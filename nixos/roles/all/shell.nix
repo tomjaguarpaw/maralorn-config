@@ -59,7 +59,7 @@
               when = "jj root";
               require_repo = true;
               command = ''
-                jj log -r@ -l1 --ignore-working-copy --no-graph --color always  -T '
+                jj log -r@ --limit=1 --ignore-working-copy --no-graph --color always  -T '
                   separate(" ",
                     if(conflict, "× "),
                     if(divergent, " "),
@@ -73,7 +73,7 @@
               when = ''jj root && [ "$EUID" -ne 0 ]'';
               require_repo = true;
               command = ''
-                jj log -r@ -l1 --no-graph -T "" --stat\
+                jj log -r@ --limit=1 --no-graph -T "" --stat\
                   | tail -n1\
                   | sd "(\d+) files? changed, (\d+) insertions?\(\+\), (\d+) deletions?\(-\)" " \''${1}󱇨 \''${2}+ \''${3}-"\
                   | sd " 0." ""
@@ -84,7 +84,7 @@
               when = "jj root";
               require_repo = true;
               command = ''
-                jj log -r@ -l1 --config-toml='${templates}' --ignore-working-copy --no-graph --color always  -T '
+                jj log -r@ --limit=1 --config-toml='${templates}' --ignore-working-copy --no-graph --color always  -T '
                   coalesce(
                     surround("@ ",
                       " " ++ coalesce(
