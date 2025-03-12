@@ -18,7 +18,13 @@ let
 in
 {
   home.packages = builtins.attrValues {
-    inherit (pkgs) glab lazyjj difftastic;
+    inherit (pkgs)
+      glab
+      lazyjj
+      difftastic
+      gg-jj
+      jjui
+      ;
     jwatch = pkgs.writeShellScriptBin "jwatch" "(jj file list; find .jj -maxdepth 3) | entr -c ${jjstat}";
     jpr = pkgs.writeShellScriptBin "jpr" ''
       set -ex -o pipefail
@@ -43,7 +49,7 @@ in
         jj bookmark set "$branch" -r "$rev" --quiet
       fi
 
-      jj git push -r "$rev"
+      jj git push -r "$rev" --allow-new
 
       if gh repo view 2> /dev/null > /dev/null; then
         reviewer=""

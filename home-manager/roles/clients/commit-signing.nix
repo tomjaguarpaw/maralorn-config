@@ -20,7 +20,7 @@ in
   programs = {
     jujutsu = {
       settings.signing = {
-        sign-all = true;
+        behavior = "own";
         backend = "ssh";
         key = signing-key;
         backends.ssh.allowed-signers = file;

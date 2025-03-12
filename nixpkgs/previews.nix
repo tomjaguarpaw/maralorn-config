@@ -6,7 +6,12 @@ final: prev: {
   unstableHaskellPackages = final.unstable.haskellPackages;
   nix-output-monitor = prev.flake-inputs'.nix-output-monitor.packages.default;
   #inherit (prev.flake-inputs'.nixos-oldstable.legacyPackages) ddcutil;
-  #inherit (final.unstable) jujutsu factorio-space-age;
+  inherit (final.unstable)
+    jujutsu
+    lazyjj
+    gg-jj
+    jjui
+    ;
   helix =
     # PR https://github.com/helix-editor/helix/pull/5063
     (builtins.getFlake "github:helix-editor/helix/3e838fff106f9dc5bef37b691ade97fb4cd885b4")
