@@ -74,7 +74,7 @@ let
         filtersFromTo = filtersFromField "to" [toToName]
         toToName :: Text -> Maybe Text
         toToName (T.splitOn "@" -> [name, "maralorn.de"])
-              | not (T.isInfixOf "randy" name) = Just . ("to/" <>) . T.intercalate "_" . T.splitOn "." $ name
+              | not (T.isInfixOf "malte.brandy" name) && not (T.isInfixOf "malte.ott" name) = Just . ("to/" <>) . T.intercalate "_" . T.splitOn "." $ name
         toToName _ = Nothing
         filtersFromField :: Text -> [Text-> Maybe Text] -> Text -> Maybe (Text,Text)
         filtersFromField field filters text = fmap ([i|#{field}:#{text}|],) . viaNonEmpty Relude.head . mapMaybe ($ text) $ filters
@@ -104,5 +104,10 @@ let
       '';
 in
 {
-  services.mbsync.postExec = "${sortMail}/bin/sort-mail-archive";
+  services.mbsync.postExec = toString (
+    pkgs.writeShellScript "sort-mail" ''
+      ${lib.getExe pkgs.fd} . ~/Maildir/hera/Archiv ~/Maildir/heilmann/Archive | ${lib.getExe' pkgs.mblaze "mflag"} -S
+      ${lib.getExe sortMail}
+    ''
+  );
 }

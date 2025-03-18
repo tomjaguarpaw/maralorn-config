@@ -18,7 +18,7 @@ let
     ;
   sync = "PATH=${lib.makeBinPath [ pkgs.coreutils ]}:$PATH ${lib.getExe' pkgs.isync "mbsync"}";
   quick-mail-sync = pkgs.writeShellScriptBin "quick-mail-sync" ''
-    ${pkgs.coreutils}/bin/mkdir -p ~/.cache/mutt
+    ${lib.getExe' pkgs.coreutils "mkdir"} -p ~/.cache/mutt
     ${sync} hera:INBOX hera:Move/todo hera:Move/readlater hera:Junk heilmann-inbox
     ${
       if config.m-0.hostName == "athene" then lib.getExe' pkgs.vikunja-tools "vikunja-mail-import" else ""
@@ -67,9 +67,7 @@ in
                 if [[ -d ${maildir}/${name}/Inbox ]]; then
                   while ${pkgs.coreutils}/bin/sleep 1s; do
                     ${lib.getExe quick-mail-sync}
-                    ${pkgs.inotify-tools}/bin/inotifywait -e move,create,delete -r ${maildir}/${name}/Inbox ${
-                      if name == "hera" then "${maildir}/${name}/Code" else ""
-                    } --exclude "\.lock"
+                    ${pkgs.inotify-tools}/bin/inotifywait -e move,create,delete -r ${maildir}/${name}/Inbox --exclude "\.lock"
                   done
                 fi
               ''
