@@ -31,6 +31,7 @@ in
 {
 
   home = {
+    packages = [ pkgs.helix-gpt ];
     activation.configureHelixProjects = lib.concatStringsSep "\n" (
       lib.mapAttrsToList (name: value: ''
         if [ -d "${config.home.homeDirectory}/git/${name}" ]; then
@@ -45,6 +46,8 @@ in
       EDITOR = "hx";
       PAGER = "less -FRX";
       VISUAL = "hx";
+      COPILOT_API_KEY = pkgs.privateValue "" "copilot-api-key";
+      HANDLER = "copilot";
     };
   };
   programs.helix = {
@@ -109,10 +112,24 @@ in
       };
     };
     languages = {
-      language-server.haskell-language-server.config.formattingProvider = "fourmolu";
+      language-server = {
+        haskell-language-server.config.formattingProvider = "fourmolu";
+        gpt.command = "helix-gpt";
+      };
       language = [
         {
+          name = "haskell";
+          language-servers = [
+            "haskell-language-server"
+            "gpt"
+          ];
+        }
+        {
           name = "nix";
+          language-servers = [
+            "nil"
+            "gpt"
+          ];
           formatter.command = "nixfmt";
         }
       ];
