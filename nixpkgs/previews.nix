@@ -11,9 +11,7 @@ final: prev: {
     lazyjj
     gg-jj
     jjui
+    helix
+    helix-gpt
     ;
-  helix =
-    # PR https://github.com/helix-editor/helix/pull/5063
-    (builtins.getFlake "github:helix-editor/helix/3e838fff106f9dc5bef37b691ade97fb4cd885b4")
-    .packages.x86_64-linux.default;
 }
