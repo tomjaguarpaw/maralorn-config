@@ -1,4 +1,9 @@
-{ lib, config, ... }:
+{
+  lib,
+  config,
+  pkgs,
+  ...
+}:
 let
   domain = config.m-0.virtualHosts."athene.id";
   certDir = config.security.acme.certs.${domain}.directory;
@@ -6,6 +11,7 @@ in
 {
   services = {
     kanidm = {
+      package = pkgs.kanidm_1_5;
       enableServer = true;
       enableClient = true;
       clientSettings.uri = "https://${domain}";
@@ -15,8 +21,10 @@ in
           mailAddresses = [ "mail@maralorn.de" ];
           displayName = "maralorn";
         };
-        groups.outline_users.members = [ "maralorn" ];
-        groups.grist_users.members = [ "maralorn" ];
+        groups = {
+          outline_users.members = [ "maralorn" ];
+          grist_users.members = [ "maralorn" ];
+        };
       };
       serverSettings = {
         origin = "https://${domain}";
