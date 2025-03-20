@@ -74,7 +74,7 @@ let
         filtersFromTo = filtersFromField "to" [toToName]
         toToName :: Text -> Maybe Text
         toToName (T.splitOn "@" -> [name, "maralorn.de"])
-              | not (T.isInfixOf "malte.brandy" name) && not (T.isInfixOf "malte.ott" name) = Just . ("to/" <>) . T.intercalate "_" . T.splitOn "." $ name
+              | not (T.isInfixOf "malte.brandy" (T.toLower name)) && not (T.isInfixOf "malte.ott" (T.toLower name)) = Just . ("to/" <>) . T.intercalate "_" . T.splitOn "." $ name
         toToName _ = Nothing
         filtersFromField :: Text -> [Text-> Maybe Text] -> Text -> Maybe (Text,Text)
         filtersFromField field filters text = fmap ([i|#{field}:#{text}|],) . viaNonEmpty Relude.head . mapMaybe ($ text) $ filters
