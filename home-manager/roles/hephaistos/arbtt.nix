@@ -31,7 +31,26 @@ in
       Timer.OnCalendar = "*:*:10/20";
       Install.WantedBy = [ "timers.target" ];
     };
+    timers.arbtt-refresh-graph = {
+      Timer.OnCalendar = "*:00/15";
+      Install.WantedBy = [ "timers.target" ];
+    };
     services = {
+
+      arbtt-refresh-graph.Service = {
+        Environment = "PATH=${
+          lib.makeBinPath [
+            pkgs.python3
+            package
+          ]
+        }";
+        ExecStart = pkgs.writeShellScript "refresh-arbtt-graph" ''
+          cd ~/git/arbtt-graph
+          ./update
+        '';
+        Type = "oneshot";
+      };
+
       arbtt-graph = {
         Service = {
           Environment = "PATH=${
