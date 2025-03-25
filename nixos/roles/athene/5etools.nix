@@ -54,7 +54,7 @@ in
     };
   };
   services.nginx.virtualHosts."${virtualHosts."5e"}".locations."/" = {
-    proxyPass = "http://127.0.0.1:${toString 5000}";
+    proxyPass = "http://127.0.0.1:${toString 5050}";
   };
 
 }
