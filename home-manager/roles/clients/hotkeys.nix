@@ -40,6 +40,8 @@ let
         Actions = link "https://github.com/heilmannsoftware/connect/actions?query=actor%3Amaralorn";
         "Pull Requests" =
           link "https://github.com/pulls?q=is%3Aopen+is%3Apr+author%3Amaralorn+archived%3Afalse+user%3Aheilmannsoftware";
+        "Review Requests" =
+          link "https://github.com/heilmannsoftware/connect/pulls?q=is%3Apr+is%3Aopen+user-review-requested%3A%40me";
       };
     }
     {
