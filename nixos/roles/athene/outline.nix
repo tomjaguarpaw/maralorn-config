@@ -18,7 +18,7 @@ in
       allowInsecureClientDisablePkce = true;
       originUrl = "https://${domain}/auth/oidc.callback";
       originLanding = "https://${domain}";
-      scopeMaps.outline_users = scopes;
+      scopeMaps.users = scopes;
     };
     outline = {
       enable = true;
@@ -37,7 +37,7 @@ in
           clientSecretFile = config.age.secrets."outline-oauth2-client-secret".path;
           displayName = "id.maralorn.de";
           tokenUrl = "${authHost}/oauth2/token";
-          userinfoUrl = "${authHost}/oauth2/openid/outline/userinfo";
+          userinfoUrl = "${authHost}/oauth2/openid/${clientId}/userinfo";
         };
     };
     nginx.virtualHosts.${domain}.locations."/" = {

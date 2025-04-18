@@ -32,7 +32,7 @@ in
       displayName = "Grist";
       originUrl = "https://${domain}/oauth2/callback";
       originLanding = "https://${domain}";
-      scopeMaps.grist_users = scopes;
+      scopeMaps.users = scopes;
       enableLegacyCrypto = true; # Otherwise grist throws: OIDC callback failed: RPError: unexpected JWT alg received, expected RS256, got: ES256
     };
     nginx.virtualHosts.${domain}.locations."/" = {

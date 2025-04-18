@@ -21,10 +21,7 @@ in
           mailAddresses = [ "mail@maralorn.de" ];
           displayName = "maralorn";
         };
-        groups = {
-          outline_users.members = [ "maralorn" ];
-          grist_users.members = [ "maralorn" ];
-        };
+        groups.users.members = [ "maralorn" ];
       };
       serverSettings = {
         origin = "https://${domain}";
