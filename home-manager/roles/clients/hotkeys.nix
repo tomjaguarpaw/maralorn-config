@@ -55,7 +55,6 @@ let
           Disable = "systemctl --user stop swayidle";
           Enable = "systemctl --user start swayidle";
         };
-        "Reset Graphics-Driver" = "sudo cat /sys/kernel/debug/dri/1/amdgpu_gpu_recover";
       };
     }
     {
