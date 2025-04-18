@@ -64,6 +64,7 @@
             athene = [
               "firefox-sync"
               "rss"
+              "rss-intern"
               "home"
               "monitoring"
               "notes"

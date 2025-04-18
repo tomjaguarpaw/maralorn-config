@@ -5,8 +5,8 @@
   ...
 }:
 let
-  inherit (config.m-0) virtualHosts;
   address = "[::1]:8100";
+  domain = config.m-0.virtualHosts."rss";
 in
 {
   environment.persistence.snapshoted.directories = [
@@ -24,13 +24,14 @@ in
         CLEANUP_ARCHIVE_UNREAD_DAYS = "-1";
       };
     };
-    nginx.virtualHosts.${virtualHosts.rss}.locations = {
-      "/" = {
+    nginx.virtualHosts = {
+      ${domain}.locations."/" = {
         proxyPass = "http://${address}";
         proxyWebsockets = true;
       };
-      "/own/".alias = "/var/www/rss/";
+      ${config.m-0.virtualHosts."rss-intern"}.locations."/".alias = "/var/www/rss/";
     };
+
   };
   systemd.services.refresh-miniflux = {
     script = ''
