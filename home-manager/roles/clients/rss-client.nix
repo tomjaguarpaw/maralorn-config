@@ -75,7 +75,7 @@ let
         name:
         {
           config ? "",
-          user,
+          user ? "maralorn",
         }:
         let
           configFile = pkgs.writeText "${name}-newsboat-config" ''
@@ -91,21 +91,18 @@ let
             ${config}
           '';
         in
-        pkgs.writeShellScriptBin name ''PATH=${lib.makeBinPath [ pkgs.bash ]} ${lib.getExe pkgs.newsboat} -r -C ${configFile} -c ~/.local/share/newsboat/${name}-cache.db "$@"''
+        pkgs.writeShellScriptBin name ''PATH=${lib.makeBinPath [ pkgs.bash ]} ${lib.getExe pkgs.newsboat} -r -C ${configFile} -c ~/.local/share/newsboat/cache.db "$@"''
       )
       {
-        news = {
-          user = "maralorn";
-        };
-        software-updates = {
-          user = "maralorn-softwareupdates";
-        };
-        watchfeeds = {
-          user = "maralorn-watchfeeds";
-          config = ''
-            browser "${lib.getExe download-and-watch} %u"
-          '';
-        };
+        news = { };
+        software-updates.config = ''
+          run-on-startup set-tag Software-Updates
+        '';
+        watchfeeds.config = ''
+          run-on-startup set-tag Video
+          browser "${lib.getExe download-and-watch} %u"
+        '';
+
       }
     // {
       inherit download-and-watch;

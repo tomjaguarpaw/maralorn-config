@@ -7,6 +7,13 @@
 let
   address = "[::1]:8100";
   domain = config.m-0.virtualHosts."rss";
+  clientId = "miniflux";
+  authHost = config.services.kanidm.serverSettings.origin;
+  scopes = [
+    "email"
+    "openid"
+    "profile"
+  ];
 in
 {
   environment.persistence.snapshoted.directories = [
@@ -14,6 +21,12 @@ in
     "/var/lib/postgresql"
   ];
   services = {
+    kanidm.provision.systems.oauth2.${clientId} = {
+      displayName = "Miniflux";
+      originUrl = "https://${domain}/oauth2/oidc/callback";
+      originLanding = "https://${domain}/oauth2/oicd/redirect";
+      scopeMaps.users = scopes;
+    };
     miniflux = {
       enable = true;
       adminCredentialsFile = config.age.secrets.miniflux-admin-credentials.path;
@@ -22,6 +35,14 @@ in
         BATCH_SIZE = "1000"; # To make sure that all feeds can get refreshed. Default is 100, which is probably fine.
         LISTEN_ADDR = address;
         CLEANUP_ARCHIVE_UNREAD_DAYS = "-1";
+        OAUTH2_PROVIDER = "oidc";
+        OAUTH2_CLIENT_ID = clientId;
+        OAUTH2_CLIENT_SECRET_FILE = "%d/oauth2-client-secret";
+        OAUTH2_REDIRECT_URL = "https://${domain}/oauth2/oidc/callback";
+        OAUTH2_OIDC_DISCOVERY_ENDPOINT = "${authHost}/oauth2/openid/${clientId}";
+        OAUTH2_OIDC_PROVIDER_NAME = "id.maralorn.de";
+        OAUTH2_USER_CREATION = 1;
+        DISABLE_LOCAL_AUTH = 1;
       };
     };
     nginx.virtualHosts = {
@@ -34,19 +55,15 @@ in
 
   };
   systemd.services.refresh-miniflux = {
-    script = ''
-      ${lib.getExe pkgs.curl} -X PUT -H @$CREDENTIALS_DIRECTORY/auth-header https://${virtualHosts.rss}/v1/feeds/refresh
-      ${lib.getExe pkgs.curl} -X PUT -H @$CREDENTIALS_DIRECTORY/auth-header-watchfeeds https://${virtualHosts.rss}/v1/feeds/refresh
-      ${lib.getExe pkgs.curl} -X PUT -H @$CREDENTIALS_DIRECTORY/auth-header-softwareupdates https://${virtualHosts.rss}/v1/feeds/refresh
-    '';
+    script = "${lib.getExe pkgs.curl} -X PUT -H @$CREDENTIALS_DIRECTORY/auth-header https://${domain}/v1/feeds/refresh";
     startAt = "19:00";
     serviceConfig = {
       Type = "oneshot";
-      LoadCredential = [
-        "auth-header:${config.age.secrets.miniflux-refresh-auth-header.path}"
-        "auth-header-watchfeeds:${config.age.secrets.miniflux-refresh-auth-header-watchfeeds.path}"
-        "auth-header-softwareupdates:${config.age.secrets.miniflux-refresh-auth-header-softwareupdates.path}"
-      ];
+      LoadCredential = [ "auth-header:${config.age.secrets.miniflux-refresh-auth-header.path}" ];
     };
   };
+  systemd.services.miniflux.serviceConfig.LoadCredential = [
+    "oauth2-client-secret:${config.age.secrets.miniflux-oauth2-client-secret.path}"
+  ];
+
 }
