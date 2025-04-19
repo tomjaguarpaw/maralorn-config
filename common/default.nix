@@ -48,6 +48,7 @@
               "lists"
               "matrix"
               "rpg"
+              "hera.id"
             ];
           };
           aliases = {
@@ -55,28 +56,28 @@
               "analytics"
               "blog"
               "cloud"
+              "code"
               "lists"
               "matrix"
               "rpg"
               "rspamd"
-              "code"
+              "hera.id"
             ];
             athene = [
+              "5e"
+              "alerts"
+              "athene.id"
+              "cache"
               "firefox-sync"
-              "rss"
-              "rss-intern"
+              "graphs"
+              "grist"
               "home"
               "monitoring"
               "notes"
-              "grist"
-              "alerts"
-              "cache"
-              "syncthing-athene"
+              "rss"
               "rss-bridge"
-              "oauth2-proxy"
-              "5e"
-              "graphs"
-              "athene.id"
+              "rss-intern"
+              "syncthing-athene"
             ];
             zeus = [ "syncthing-zeus" ];
             hephaistos = [
