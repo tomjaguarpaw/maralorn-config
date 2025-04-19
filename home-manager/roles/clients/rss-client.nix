@@ -95,9 +95,6 @@ let
       )
       {
         news = { };
-        software-updates.config = ''
-          run-on-startup set-tag Software-Updates
-        '';
         watchfeeds.config = ''
           run-on-startup set-tag Video
           browser "${lib.getExe download-and-watch} %u"
@@ -109,25 +106,5 @@ let
     };
 in
 {
-  status-script.env = [ commands.software-updates ];
-  systemd.user = {
-    services.update-software-feeds = {
-      Unit.Description = "Update software feeds";
-      Service = {
-        Type = "oneshot";
-        ExecStart =
-          (pkgs.writeShellScript "update-software-feeds" "${commands.software-updates}/bin/software-updates -x reload")
-          .outPath;
-        Restart = "on-failure";
-        RestartSec = "30m";
-      };
-      Unit.StartLimitIntervalSec = "3h";
-    };
-    timers.update-software-feeds = {
-      Unit.Description = "Update software feeds";
-      Timer.OnCalendar = "00:05";
-      Install.WantedBy = [ "timers.target" ];
-    };
-  };
   home.packages = builtins.attrValues commands;
 }

@@ -28,7 +28,6 @@ import StatusScript.Modules.Mako
 import StatusScript.Modules.Network qualified as Network
 import StatusScript.Modules.Ping
 import StatusScript.Modules.Player qualified as Player
-import StatusScript.Modules.SoftwareFeed qualified as SoftwareFeed
 import StatusScript.Modules.Timer qualified as Timer
 import StatusScript.Modules.Vikunja
 import StatusScript.Notify (notifyHomeAssistant)
@@ -68,7 +67,6 @@ warnings :: MonadHeadlessApp t m => Env -> m (Dynamic t [Warning])
 warnings env = do
   mode <- Mode.getMode env
   ping_dyn <- ping' env
-  software_feed_event <- SoftwareFeed.softwareFeed env mode
   mail_events <- Mail.mail env mode
   notification_dyn <- notifications env mode
   klog_dyn <- Klog.warnings env mode
@@ -93,7 +91,6 @@ warnings env = do
         , ping_dyn
         , notification_dyn
         , mail_events
-        , software_feed_event
         , gh_runs_dyn
         , task_dyn
         , klog_dyn
