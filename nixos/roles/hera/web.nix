@@ -1,6 +1,12 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
   locations."/".extraConfig = "return 301 https://blog.maralorn.de$request_uri;";
+  forwards = [
+    "athene.id"
+    "rss"
+    "notes"
+    "home"
+  ];
 in
 {
   networking.firewall.allowedTCPPorts = [
@@ -11,39 +17,29 @@ in
   services = {
     nginx = {
       enable = true;
-      virtualHosts = {
-        "hera.m-0.eu" = {
-          default = true;
-          forceSSL = true;
-          enableACME = true;
-          inherit locations;
-        };
-        "maralorn.de" = {
-          enableACME = true;
-          forceSSL = true;
-          inherit locations;
-        };
-        "athene.id.maralorn.de" = {
-          enableACME = true;
-          forceSSL = true;
-          locations."/".proxyPass = "https://athene.id.maralorn.de";
-        };
-        "rss.maralorn.de" = {
+      virtualHosts =
+        {
+          "hera.m-0.eu" = {
+            default = true;
+            forceSSL = true;
+            enableACME = true;
+            inherit locations;
+          };
+          "maralorn.de" = {
+            enableACME = true;
+            forceSSL = true;
+            inherit locations;
+          };
+        }
+        // pkgs.privateValue { } "extra-sites"
+        // lib.genAttrs (map (x: "${x}.maralorn.de") forwards) (name: {
           enableACME = true;
           forceSSL = true;
-          locations."/".proxyPass = "https://rss.maralorn.de";
-        };
-        "notes.maralorn.de" = {
-          enableACME = true;
-          forceSSL = true;
-          locations."/".proxyPass = "https://notes.maralorn.de";
-        };
-        "home.maralorn.de" = {
-          enableACME = true;
-          forceSSL = true;
-          locations."/".proxyPass = "https://home.maralorn.de";
-        };
-      } // pkgs.privateValue { } "extra-sites";
+          locations."/" = {
+            proxyPass = "https://${name}";
+            proxyWebsockets = true;
+          };
+        });
     };
   };
   systemd.services.nginx.serviceConfig.Restart = "always";
