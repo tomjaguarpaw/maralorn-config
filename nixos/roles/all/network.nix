@@ -45,8 +45,8 @@ in
         ) config.m-0.hosts.tailscale
       )
       // {
-        "172.30.77.1" = [ "athene.id.maralorn.de" ];
-        "172.30.77.3" = [ "hera.id.maralorn.de" ];
+        "10.0.77.1" = [ "athene.id.maralorn.de" ];
+        "10.0.77.3" = [ "hera.id.maralorn.de" ];
       };
   };
   systemd.network.wait-online.anyInterface = true;
