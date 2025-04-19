@@ -73,6 +73,7 @@
               "cache"
               "syncthing-athene"
               "rss-bridge"
+              "oauth2-proxy"
               "5e"
               "graphs"
               "athene.id"
