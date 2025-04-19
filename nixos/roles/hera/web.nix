@@ -7,9 +7,7 @@ in
     80
     443
   ];
-  security.acme.certs = {
-    "hera.m-0.eu".keyType = "rsa4096";
-  };
+  security.acme.certs."hera.m-0.eu".keyType = "rsa4096";
   services = {
     nginx = {
       enable = true;
