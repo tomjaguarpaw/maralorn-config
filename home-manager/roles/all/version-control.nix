@@ -20,9 +20,7 @@ in
   home.packages = builtins.attrValues {
     inherit (pkgs)
       glab
-      lazyjj
       difftastic
-      gg-jj
       jjui
       ;
     jwatch = pkgs.writeShellScriptBin "jwatch" "(jj file list; find .jj -maxdepth 3) | entr -c ${jjstat}";

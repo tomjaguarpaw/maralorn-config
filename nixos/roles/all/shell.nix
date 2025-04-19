@@ -181,7 +181,7 @@
         s = "sudo systemctl";
         g = "set_terminal_title lazygit $(pwd); lazygit";
         jco = "jj git fetch && jj new";
-        j = "set_terminal_title lazyjj $(pwd); lazyjj";
+        j = "set_terminal_title jjui $(pwd); jjui";
         jp = ''f() { if [[ "$2" == "" ]]; then jj bookmark set $1; jj git push -b $1; else jj bookmark set $1 -r "$2"; jj git push -b $1; fi}; f'';
         u = "systemctl --user";
         m = "man";
