@@ -50,7 +50,10 @@ in
         proxyPass = "http://${address}";
         proxyWebsockets = true;
       };
-      ${config.m-0.virtualHosts."rss-intern"}.locations."/".alias = "/var/www/rss/";
+      ${config.m-0.virtualHosts."rss-intern"}.locations."/" = {
+        root = "/var/www/rss/";
+        extraConfig = "autoindex on;";
+      };
     };
 
   };
