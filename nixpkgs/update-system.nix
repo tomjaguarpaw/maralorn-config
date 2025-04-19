@@ -84,11 +84,10 @@ let
             archive_nix_path path
             on_target <- is_remote & \case
               True -> do
-                say [i|Uploading derivation to #{host} …|]
-                nix "copy" "--derivation" path "--to" ([i|ssh://#{host}|] :: String)
+                let cmd = ssh ([i|root@#{host}|] :: String)
                 say [i|Uploading configuration to #{host} …|]
-                nix "copy" path "--to" ([i|ssh://#{host}|] :: String)
-                pure (ssh ([i|root@#{host}|] :: String))
+                cmd ["nom","build",path]
+                pure cmd
               False -> pure (exe "/run/wrappers/bin/sudo")
             on_target ["nix-env", "-p", "/nix/var/nix/profiles/system", "--set", path]
             on_target [[i|#{path}/bin/switch-to-configuration|], "switch"]
