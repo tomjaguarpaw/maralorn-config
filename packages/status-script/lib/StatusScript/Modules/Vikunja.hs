@@ -15,9 +15,8 @@ import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import Vikunja
 
-todayBucket, weekBucket, doingBucket :: Int
+todayBucket, doingBucket :: Int
 todayBucket = 49
-weekBucket = 48
 doingBucket = 50
 
 bucketOpts :: Int -> Options -> Options
@@ -42,10 +41,6 @@ getTasks mode = do
       , taskWarnings "Heute" taskChar None
           <$> fetchAll
             (MkQuery (bucketOpts todayBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
-      , on_mode (/= DND) $
-          taskWarnings "Woche" taskChar None
-            <$> fetchAll
-              (MkQuery (bucketOpts weekBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
       ]
  where
   on_mode f x = if f mode then x else pure mempty
