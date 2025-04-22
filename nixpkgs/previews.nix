@@ -10,5 +10,6 @@ final: prev: {
     jjui
     helix
     helix-gpt
+    musescore # Keep, otherwise sometimes I can’t open files.
     ;
 }
