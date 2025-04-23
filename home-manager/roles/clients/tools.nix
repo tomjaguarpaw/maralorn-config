@@ -6,7 +6,7 @@
       graphviz
       typst
       parallel
+      texliveMedium
       ;
-    #inherit (pkgs.texlive.combined) scheme-full;
   };
 }
