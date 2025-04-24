@@ -29,8 +29,34 @@ user = "maralorn"
 runs :: R.MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
 runs env _ = do
   token <- liftIO getToken
-  ev <- flexiblePoll env (fetchRuns token <&> second (maybe 300_000_000 (const 60_000_000)))
-  holdDyn mempty ev
+  evRuns <- flexiblePoll env (fetchRuns token <&> second (maybe 300_000_000 (const 60_000_000)))
+  evReviews <- flexiblePoll env (fetchReviewRequests token <&> second (maybe 300_000_000 (const 60_000_000)))
+  liftA2
+    (<>)
+    (holdDyn mempty evReviews)
+    (holdDyn mempty evRuns)
+
+fetchReviewRequests :: Auth -> IO ([Warning], Maybe IsActive)
+fetchReviewRequests token = do
+  req_res <-
+    unpackError =<< github token (searchIssuesR "is:pr is:open user-review-requested:@me org:heilmannsoftware" FetchAll)
+  pure
+    ( ffor (toList req_res.searchResultResults) mkReviewWarning
+    , if req_res.searchResultTotalCount > 0 then Just IsActive else Nothing
+    )
+
+mkReviewWarning :: Issue -> Warning
+mkReviewWarning issue =
+  MkWarning
+    { description = [[i|@#{userName}: #{title}|]]
+    , heading = "GitHub Review Requests"
+    , barDisplay = Count
+    , group = toEnum 0xf10ca -- nf-md-account_tie_outline
+    , subgroup = Nothing
+    }
+ where
+  title = issue.issueTitle
+  userName = untagName issue.issueUser.simpleUserLogin
 
 mkRunWarnings :: UTCTime -> [(WorkflowRun, [Job])] -> ([Warning], Maybe IsActive)
 mkRunWarnings time =
