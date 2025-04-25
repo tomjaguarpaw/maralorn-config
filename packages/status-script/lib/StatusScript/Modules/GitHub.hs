@@ -39,7 +39,7 @@ runs env _ = do
 fetchReviewRequests :: Auth -> IO ([Warning], Maybe IsActive)
 fetchReviewRequests token = do
   req_res <-
-    unpackError =<< github token (searchIssuesR "is:pr is:open user-review-requested:@me org:heilmannsoftware" FetchAll)
+    unpackError =<< github token (searchIssuesR "is:pr state:open user-review-requested:@me org:heilmannsoftware" FetchAll)
   pure
     ( ffor (toList req_res.searchResultResults) mkReviewWarning
     , if req_res.searchResultTotalCount > 0 then Just IsActive else Nothing
