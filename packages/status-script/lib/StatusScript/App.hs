@@ -23,6 +23,7 @@ import StatusScript.Modules.GitHub qualified as GitHub
 import StatusScript.Modules.Hyprland (hyprlandWorkspaces)
 import StatusScript.Modules.IdleState qualified as IdleState
 import StatusScript.Modules.Klog qualified as Klog
+import StatusScript.Modules.Mail (delayWarnings)
 import StatusScript.Modules.Mail qualified as Mail
 import StatusScript.Modules.Mako
 import StatusScript.Modules.Network qualified as Network
@@ -67,7 +68,7 @@ warnings :: MonadHeadlessApp t m => Env -> m (Dynamic t [Warning])
 warnings env = do
   mode <- Mode.getMode env
   ping_dyn <- ping' env
-  mail_events <- Mail.mail env mode
+  mails_dyn <- Mail.mail env mode
   notification_dyn <- notifications env mode
   klog_dyn <- Klog.warnings env mode
   let mode_warning =
@@ -83,18 +84,17 @@ warnings env = do
                   ]
               )
   gh_runs_dyn <- GitHub.runs env mode
+  gh_reviews_dyn <- GitHub.reviews env mode
+  throttled_warnings_dyn <- delayWarnings mode (gh_runs_dyn <> mails_dyn <> gh_reviews_dyn)
   task_dyn <- tasks env mode
-  pure $
-    concat
-      <$> sequence
-        [ mode_warning
-        , ping_dyn
-        , notification_dyn
-        , mail_events
-        , gh_runs_dyn
-        , task_dyn
-        , klog_dyn
-        ]
+  pure . fmap concat . sequence $
+    [ mode_warning
+    , ping_dyn
+    , notification_dyn
+    , throttled_warnings_dyn
+    , task_dyn
+    , klog_dyn
+    ]
 
 prepareSocketsDir :: MonadIO m => m ()
 prepareSocketsDir = do

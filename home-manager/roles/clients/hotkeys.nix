@@ -21,6 +21,8 @@ let
           DND = mode "DND";
           Normal = mode "Normal";
           Sort = mode "Sort";
+          Free = mode "Free";
+          FreeSort = mode "FreeSort";
         };
     }
     {
@@ -165,7 +167,13 @@ let
               mail = param: "neomutt ${param}; notmuch new";
             in
             term (shell ''
-              case "$(cat ~/.mode || echo Normal)" in Normal) ${mail "-f \"notmuch://?query=tag:unread and folder:/Inbox/\""};; DND) ${mail ""};; *) ${mail "-f \"notmuch://?query=folder:/Inbox/\""};; esac
+              case "$(cat ~/.mode || echo Normal)" in
+                DND) ${mail ""};;
+                Normal) ${mail "-f \"notmuch://?query=tag:unread and folder:/Inbox/\""};;
+                Sort) ${mail "-f \"notmuch://?query=folder:/Inbox/\""};;
+                Free) ${mail "-f \"notmuch://?query=tag:unread and folder:hera/Inbox/\""};;
+                FreeSort) ${mail "-f \"notmuch://?query=folder:hera/Inbox/\""};;
+              esac
             '');
         }
         {

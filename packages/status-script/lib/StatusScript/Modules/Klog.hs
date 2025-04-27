@@ -56,7 +56,7 @@ instance FromJSON Date where
   parseJSON = withText "date" (fmap MkDate . parseTimeM True defaultTimeLocale "%F" . toString)
 
 warnings :: R.MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
-warnings env _ = do
+warnings env mode = do
   tick <-
     liftIO (which "klog") >>= \case
       Nothing -> pure never
@@ -67,7 +67,14 @@ warnings env _ = do
         pb <- getPostBuild
         pure $ leftmost [update, hourly, pb]
   ev <- performEventThreaded env tick (const getRecords)
-  holdDyn Empty ev
+  holdDyn Empty ev <&> zipDynWith mode_filter mode
+ where
+  mode_filter = \case
+    DND -> const []
+    Free -> const []
+    FreeSort -> const []
+    Normal -> id
+    Sort -> id
 
 getRecords :: IO [Warning]
 getRecords = do

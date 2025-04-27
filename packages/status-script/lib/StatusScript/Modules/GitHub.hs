@@ -1,4 +1,4 @@
-module StatusScript.Modules.GitHub (runs) where
+module StatusScript.Modules.GitHub (runs, reviews) where
 
 import Control.Exception.Safe (throwIO)
 import Data.ByteString.Char8 qualified as Bytestring
@@ -11,6 +11,7 @@ import Data.Time.Format (defaultTimeLocale)
 import GitHub
 import Reflex
 import Reflex.Host.Headless qualified as R
+import Reflex.Network (networkView)
 import Relude
 import StatusScript.CommandUtil
 import StatusScript.Env
@@ -26,15 +27,30 @@ repos = [("heilmannsoftware", "connect")]
 user :: Text
 user = "maralorn"
 
+reviews :: R.MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
+reviews = mkFetch fetchReviewRequests
+
 runs :: R.MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
-runs env _ = do
+runs = mkFetch fetchRuns
+
+mkFetch :: R.MonadHeadlessApp t m => (Auth -> IO ([a], Maybe b)) -> Env -> Dynamic t Mode -> m (Dynamic t [a])
+mkFetch fetch env dm = do
   token <- liftIO getToken
-  evRuns <- flexiblePoll env (fetchRuns token <&> second (maybe 300_000_000 (const 60_000_000)))
-  evReviews <- flexiblePoll env (fetchReviewRequests token <&> second (maybe 300_000_000 (const 60_000_000)))
-  liftA2
-    (<>)
-    (holdDyn mempty evReviews)
-    (holdDyn mempty evRuns)
+  ed <- networkView $ ffor dm \m ->
+    if active_mode m
+      then holdDyn [] =<< flexiblePoll env (fetch token <&> mk_poll)
+      else pure (constDyn [])
+  join <$> holdDyn (constDyn []) ed
+ where
+  active_mode :: Mode -> Bool
+  active_mode = \case
+    Normal -> True
+    Sort -> True
+    DND -> False
+    Free -> False
+    FreeSort -> False
+  mk_poll :: (a, Maybe b) -> (a, Int)
+  mk_poll = second (maybe 300_000_000 (const 60_000_000))
 
 fetchReviewRequests :: Auth -> IO ([Warning], Maybe IsActive)
 fetchReviewRequests token = do
@@ -49,7 +65,7 @@ mkReviewWarning :: Issue -> Warning
 mkReviewWarning issue =
   MkWarning
     { description = [[i|@#{userName}: #{title}|]]
-    , heading = "GitHub Review Requests"
+    , heading = "HS Review"
     , barDisplay = Count
     , group = toEnum 0xf10ca -- nf-md-account_tie_outline
     , subgroup = Nothing

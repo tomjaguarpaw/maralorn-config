@@ -9,7 +9,7 @@ import Relude
 import StatusScript.Env (Env (..))
 import StatusScript.FileWatch
 
-data Mode = DND | Normal | Sort
+data Mode = DND | Normal | Free | Sort | FreeSort
   deriving (Eq, Ord, Show, Enum, Bounded, Generic)
   deriving anyclass (ToJSON)
 
@@ -25,7 +25,9 @@ modeIcon :: Mode -> Maybe Char
 modeIcon = \case
   DND -> Just $ toEnum 0xf15e2 -- nf-md-comment_off_outline
   Normal -> Nothing
+  Free -> Just $ toEnum 0xf130b -- nf-md-account_tie_voice_off_outline
   Sort -> Just $ toEnum 0xf1386 -- nf-md-sort_bool_ascending_variant
+  FreeSort -> Just $ toEnum 0xf1386 -- nf-md-sort_bool_ascending_variant
 
 modes :: [Mode]
 modes = enumFrom DND

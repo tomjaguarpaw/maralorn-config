@@ -1,4 +1,4 @@
-module StatusScript.Modules.Mail (mail, unreadChar) where
+module StatusScript.Modules.Mail (mail, unreadChar, delayWarnings) where
 
 import Data.Aeson (FromJSON, eitherDecode')
 import Data.Text qualified as Text
@@ -38,19 +38,23 @@ data NotmuchInfo = MkNotmuchInfo
   deriving anyclass (FromJSON)
 
 mkWarning :: Mode -> NotmuchInfo -> Maybe Warning
-mkWarning mode info
-  | mode == Sort || isUnread =
-      Just $
-        MkWarning
-          { description = [fst (Text.breakOn "|" info.authors) <> ": " <> info.subject]
-          , heading
-          , barDisplay = Count
-          , group = group'
-          , subgroup = if isUnread then Just unreadChar else Nothing
-          }
-  | otherwise = Nothing
+mkWarning mode info = case mode of
+  DND -> Nothing
+  Sort -> Just w
+  Normal -> if isUnread then Just w else Nothing
+  Free -> if isUnread && not isWorkTodo then Just w else Nothing
+  FreeSort -> if isWorkTodo then Nothing else Just w
  where
+  w =
+    MkWarning
+      { description = [fst (Text.breakOn "|" info.authors) <> ": " <> info.subject]
+      , heading
+      , barDisplay = Count
+      , group = group'
+      , subgroup = if isUnread then Just unreadChar else Nothing
+      }
   isUnread = "unread" `elem` info.tags
+  isWorkTodo = heading == "HS GitHub"
   (heading, group')
     | Text.isInfixOf "Basecamp" info.authors
         || Text.isInfixOf "sent you a Ping" info.subject
@@ -72,7 +76,10 @@ mail env mode = do
     mode' ->
       retryIndefinite 5 (notmuch "search" "--format=json" "folder:/Inbox/" |> Shh.captureTrim)
         <&> (eitherDecode' >>> either (error . toText) id >>> fmapMaybe (mkWarning mode') >>> sortOn (.heading))
-  warnings <- holdDyn [] events
+  holdDyn [] events
+
+delayWarnings :: R.MonadHeadlessApp t m => Dynamic t Mode -> Dynamic t [Warning] -> m (Dynamic t [Warning])
+delayWarnings mode warnings = do
   set_timeout_ev <- performEvent $ updated $ zipDynWith calcTimeout mode warnings
   next_timeout <- foldDyn ($) (Just $ UTCTime (toEnum 0) 0) set_timeout_ev
   let warning_throttle =
@@ -91,9 +98,12 @@ calcTimeout :: MonadIO m => Mode -> [Warning] -> m (Maybe UTCTime -> Maybe UTCTi
 calcTimeout m ws = do
   now' <- liftIO getCurrentTime
   pure case m of
+    DND -> id
     _ | null ws -> (const Nothing)
+    Sort -> minMaybe (Just now')
+    FreeSort -> minMaybe (Just now')
     Normal -> minMaybe $ flip addUTCTime now' <$> timeouts ws
-    _ -> minMaybe (Just now')
+    Free -> minMaybe $ flip addUTCTime now' <$> timeouts ws
  where
   minMaybe = maybe id (\new -> Just . maybe new (min new))
 
@@ -106,7 +116,7 @@ timeout = (.heading) >>> headingTimeout
 headingTimeout :: Text -> NominalDiffTime
 headingTimeout = \case
   "HS Chat" -> 30 * minute
-  "HS GitHub" -> 60 * minute
+  "HS Review" -> 60 * minute
   _ -> 120 * minute
 
 minute :: NominalDiffTime
