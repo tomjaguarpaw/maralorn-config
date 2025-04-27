@@ -106,7 +106,9 @@ in
 {
   services.mbsync.postExec = toString (
     pkgs.writeShellScript "sort-mail" ''
-      ${lib.getExe pkgs.fd} . ~/Maildir/hera/Archiv ~/Maildir/heilmann/Archive | ${lib.getExe' pkgs.mblaze "mflag"} -S
+      if [[ "$(${lib.getExe pkgs.fd} . ~/Maildir/heilmann/Inbox --type f)" == "" ]]; then
+        ${lib.getExe pkgs.fd} . ~/Maildir/hera/Archiv ~/Maildir/heilmann/Archive | ${lib.getExe' pkgs.mblaze "mflag"} -S
+      fi
       ${lib.getExe sortMail}
     ''
   );
