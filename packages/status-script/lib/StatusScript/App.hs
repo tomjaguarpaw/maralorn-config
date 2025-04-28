@@ -85,13 +85,16 @@ warnings env = do
               )
   gh_runs_dyn <- GitHub.runs env mode
   gh_reviews_dyn <- GitHub.reviews env mode
-  throttled_warnings_dyn <- delayWarnings mode (gh_runs_dyn <> mails_dyn <> gh_reviews_dyn)
+  throttled_mails_dyn <- delayWarnings mode mails_dyn
+  throttled_reviews_dyn <- delayWarnings mode gh_reviews_dyn
   task_dyn <- tasks env mode
   pure . fmap concat . sequence $
     [ mode_warning
     , ping_dyn
     , notification_dyn
-    , throttled_warnings_dyn
+    , throttled_reviews_dyn
+    , throttled_mails_dyn
+    , gh_runs_dyn
     , task_dyn
     , klog_dyn
     ]
