@@ -38,7 +38,7 @@ mkFetch fetch env dm = do
   token <- liftIO getToken
   ed <- networkView $ ffor dm \m ->
     if active_mode m
-      then holdDyn [] =<< flexiblePoll env (fetch token <&> mk_poll)
+      then holdDyn [] =<< flexiblePoll env (retryIndefinite 60 $ fetch token <&> mk_poll)
       else pure (constDyn [])
   join <$> holdDyn (constDyn []) ed
  where
