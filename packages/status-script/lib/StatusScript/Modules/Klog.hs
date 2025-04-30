@@ -10,12 +10,15 @@ import Data.Text qualified as Text
 import Data.Time
   ( Day
   , DayOfWeek (..)
+  , LocalTime (..)
   , addDays
   , dayOfWeek
   , defaultTimeLocale
   , getZonedTime
   , localDay
   , parseTimeM
+  , secondsToDiffTime
+  , timeOfDayToTime
   , weekFirstDay
   , zonedTimeToLocalTime
   )
@@ -82,8 +85,9 @@ getRecords = do
     Shh.exe "klog" "json" "-n"
       |> captureTrim
       <&> (Aeson.decode @KlogLog >>> maybe Empty (.records) >>> toList >>> fmap (\x -> (x.date, x)) >>> Map.fromList)
-  today <- localDay . zonedTimeToLocalTime <$> getZonedTime
-  let last_7_days = MkDate . flip addDays today <$> [-6 .. 0]
+  local_now <- zonedTimeToLocalTime <$> getZonedTime
+  let today = localDay local_now
+      last_7_days = MkDate . flip addDays today <$> [-6 .. 0]
       missing =
         last_7_days & mapMaybe \day -> case Map.lookup day entries of
           Nothing -> Just $ mkWarning Count [i|Kein Eintrag für #{day}|]
@@ -101,7 +105,21 @@ getRecords = do
                    in
                     [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}|]
               )
-  pure (missing <> sums)
+      today_entry =
+        Map.lookup (MkDate today) entries >>= \entry ->
+          if entry.should_total /= "0m!"
+            then
+              Just $
+                mkWarning
+                  Text
+                  if entry.diff_mins >= -60
+                    then "Feierabend!"
+                    else
+                      toText $
+                        formatTime defaultTimeLocale "Feierabend: %H:%M" $
+                          timeOfDayToTime local_now.localTimeOfDay - secondsToDiffTime (60 * (toInteger entry.diff_mins + 60))
+            else Nothing
+  pure (toList today_entry <> missing <> sums)
 
 mkWarning :: BarDisplay -> Text -> Warning
 mkWarning warn desc =
