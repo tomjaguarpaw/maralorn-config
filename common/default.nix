@@ -40,7 +40,11 @@
           # (echo '{' && tailscale status -json | jq -r '.Self,.Peer[] | .DNSName[:-11] + " = { A = \"" + .TailscaleIPs[0] + "\"; AAAA = \"" + .TailscaleIPs[1] + "\";};"' | sort && echo '}') > common/tailscale.nix
           tailscale = import ./tailscale.nix;
           publicAliases = {
-            athene = [ "home" ];
+            athene = [
+              "home"
+              "athene.id"
+              "notes"
+            ];
             hera = [
               "blog"
               "cloud"
