@@ -79,12 +79,12 @@ in
         };
         ui = {
           default-command = "log";
-          diff.tool = [
-            "difft"
-            "--color=always"
-            "$left"
-            "$right"
-          ];
+          #diff.tool = [
+          #  "difft"
+          #  "--color=always"
+          #  "$left"
+          #  "$right"
+          #];
         };
         revsets.log = "@ | trunks() | ancestors(trunks()..active(),2)";
         revset-aliases = {
