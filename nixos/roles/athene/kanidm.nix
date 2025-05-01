@@ -7,6 +7,7 @@
 let
   domain = config.m-0.virtualHosts."athene.id";
   certDir = config.security.acme.certs.${domain}.directory;
+  users = pkgs.privateValue { } "kani-users";
 in
 {
   services = {
@@ -17,11 +18,8 @@ in
       clientSettings.uri = "https://${domain}";
       provision = {
         enable = true;
-        persons.maralorn = {
-          mailAddresses = [ "mail@maralorn.de" ];
-          displayName = "maralorn";
-        };
-        groups.users.members = [ "maralorn" ];
+        persons = users;
+        groups.users.members = builtins.attrNames users;
       };
       serverSettings = {
         origin = "https://${domain}";
