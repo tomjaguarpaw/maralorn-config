@@ -116,7 +116,7 @@ getRecords = do
                     then "Feierabend!"
                     else
                       toText $
-                        formatTime defaultTimeLocale "Feierabend: %H:%M" $
+                        formatTime defaultTimeLocale "Feierabend: %02H:%02M" $
                           timeOfDayToTime local_now.localTimeOfDay - secondsToDiffTime (60 * (toInteger entry.diff_mins + 60))
             else Nothing
   pure (toList today_entry <> missing <> sums)

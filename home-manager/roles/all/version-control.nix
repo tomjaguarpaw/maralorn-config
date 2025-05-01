@@ -69,7 +69,7 @@ in
       fi
     '';
   };
-  xdg.configFile."jjui/config.toml".text = (pkgs.formats.toml { }).generate "config.toml" {
+  xdg.configFile."jjui/config.toml".source = (pkgs.formats.toml { }).generate "config.toml" {
     preview.show_at_start = true;
   };
   programs = {
