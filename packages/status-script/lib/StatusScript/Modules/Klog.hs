@@ -39,16 +39,23 @@ import System.FilePath (takeDirectory, takeFileName)
 import System.Which (which)
 
 newtype KlogLog = MkKlogLog
-  { records :: Seq Entry
+  { records :: Seq KlogDay
   }
   deriving stock (Generic)
   deriving anyclass (FromJSON)
 
-data Entry = MkEntry
+data KlogDay = MkKlogDay
   { date :: Date
   , diff_mins :: Int
   , total_mins :: Nat
   , should_total :: Text
+  , entries :: [KlogEntry]
+  }
+  deriving stock (Generic)
+  deriving anyclass (FromJSON)
+
+newtype KlogEntry = MkKlogEntry
+  { end :: Maybe Text
   }
   deriving stock (Generic)
   deriving anyclass (FromJSON)
@@ -81,10 +88,7 @@ warnings env mode = do
 
 getRecords :: IO [Warning]
 getRecords = do
-  entries <-
-    Shh.exe "klog" "json" "-n"
-      |> captureTrim
-      <&> (Aeson.decode @KlogLog >>> maybe Empty (.records) >>> toList >>> fmap (\x -> (x.date, x)) >>> Map.fromList)
+  entries <- fmap parse_klog $ Shh.exe "klog" "json" "-n" |> captureTrim
   local_now <- zonedTimeToLocalTime <$> getZonedTime
   let today = localDay local_now
       last_7_days = MkDate . flip addDays today <$> [-6 .. 0]
@@ -105,21 +109,22 @@ getRecords = do
                    in
                     [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}|]
               )
-      today_entry =
-        Map.lookup (MkDate today) entries >>= \entry ->
-          if entry.should_total /= "0m!"
-            then
-              Just $
-                mkWarning
-                  Text
-                  if entry.diff_mins >= -60
-                    then "Feierabend!"
-                    else
-                      toText $
-                        formatTime defaultTimeLocale "Feierabend: %02H:%02M" $
-                          timeOfDayToTime local_now.localTimeOfDay - secondsToDiffTime (60 * (toInteger entry.diff_mins + 60))
-            else Nothing
+      isWorkday d = d.should_total /= "0m!"
+      isRunning = any (\x -> x.end == Just (toText $ formatTime defaultTimeLocale "%H:%M" local_now)) . (.entries)
+      mk_today_entry klog_today
+        | isWorkday klog_today && isRunning klog_today = Just $ mkWarning Text msg
+        | otherwise = Nothing
+       where
+        msg
+          | klog_today.diff_mins >= -60 = "Feierabend!"
+          | otherwise =
+              toText $
+                formatTime defaultTimeLocale "Feierabend: %H:%02M" $
+                  timeOfDayToTime local_now.localTimeOfDay - secondsToDiffTime (60 * (toInteger klog_today.diff_mins + 60))
+      today_entry = Map.lookup (MkDate today) entries >>= mk_today_entry
   pure (toList today_entry <> missing <> sums)
+ where
+  parse_klog = Aeson.decode @KlogLog >>> maybe Empty (.records) >>> toList >>> fmap (\x -> (x.date, x)) >>> Map.fromList
 
 mkWarning :: BarDisplay -> Text -> Warning
 mkWarning warn desc =
