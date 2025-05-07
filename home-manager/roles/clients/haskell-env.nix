@@ -27,7 +27,6 @@
       fourmolu
       ghc-debug-brick
       hlint
-      calligraphy
       cabal-fmt
       threadscope
       nix-derivation
