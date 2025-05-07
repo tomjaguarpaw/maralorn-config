@@ -56,8 +56,8 @@ mkWarning mode info = case mode of
   isUnread = "unread" `elem` info.tags
   isWorkTodo = heading == "HS GitHub"
   (heading, group')
+    | Text.isInfixOf "sent you a Ping" info.subject = ("HS Ping", toEnum 0xf0b79) -- nf-md-chat
     | Text.isInfixOf "Basecamp" info.authors
-        || Text.isInfixOf "sent you a Ping" info.subject
         || Text.isInfixOf "basecamp.com" (fst info.query) =
         ("HS Chat", toEnum 0xf1309) -- nf-md-account_tie_voice_outline
     | Text.isInfixOf "heilmannsoftware" (fst info.query) = ("HS GitHub", toEnum 0xf10ca) -- nf-md-account_tie_outline
@@ -115,9 +115,10 @@ timeout = (.heading) >>> headingTimeout
 
 headingTimeout :: Text -> NominalDiffTime
 headingTimeout = \case
-  "HS Chat" -> 30 * minute
+  "HS Ping" -> 30 * minute
   "HS Review" -> 60 * minute
-  _ -> 120 * minute
+  "HS Chat" -> 120 * minute
+  _ -> 180 * minute
 
 minute :: NominalDiffTime
 minute = 60
