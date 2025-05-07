@@ -41,8 +41,8 @@ import System.Which (which)
 newtype KlogLog = MkKlogLog
   { records :: Seq KlogDay
   }
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 data KlogDay = MkKlogDay
   { date :: Date
@@ -51,14 +51,14 @@ data KlogDay = MkKlogDay
   , should_total :: Text
   , entries :: [KlogEntry]
   }
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 newtype KlogEntry = MkKlogEntry
   { end :: Maybe Text
   }
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 newtype Date = MkDate {un :: Day} deriving newtype (Eq, Ord, Show)
 

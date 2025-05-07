@@ -17,14 +17,14 @@ data Subject = MkSubject
   , url :: Maybe Text
   }
   deriving stock (Show, Generic)
-  deriving anyclass (FromJSON)
+  deriving anyclass FromJSON
 
 data Notifications = MkNotifications
   { subject :: Subject
   , url :: Text
   }
   deriving stock (Generic, Show)
-  deriving anyclass (FromJSON)
+  deriving anyclass FromJSON
 
 getToken :: IO Text
 getToken =

@@ -35,7 +35,7 @@ data MergingPullRequestQuery = MergingPullRequestQuery
   , _m_owner :: Text
   , _m_name :: Text
   }
-  deriving (Show)
+  deriving Show
 
 type MergingPullRequestSchema =
   [schema|
@@ -134,7 +134,7 @@ data PullRequestQuery = PullRequestQuery
   , _owner :: Text
   , _name :: Text
   }
-  deriving (Show)
+  deriving Show
 
 type PullRequestSchema =
   [schema|

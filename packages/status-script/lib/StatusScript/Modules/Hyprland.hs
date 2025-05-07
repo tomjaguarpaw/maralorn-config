@@ -119,21 +119,21 @@ data HyprctlClient = MkHyprctlClient
   , title :: Text
   , floating :: Bool
   }
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 newtype HyprctlClientWorkspace = MkHyprctlClientWorkspace
   { id :: Int
   }
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 data HyprctlWorkspace = MkHyprctlWorkspace
   { id :: Int
   , monitorID :: Int
   }
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 -- Output
 data HyprlandWindow = MkHyprlandWindow
@@ -143,8 +143,8 @@ data HyprlandWindow = MkHyprlandWindow
   , title :: Text
   -- ^ e.g. "Hoogle -- Mozilla Firefox"
   }
-  deriving stock (Generic)
-  deriving anyclass (ToJSON)
+  deriving stock Generic
+  deriving anyclass ToJSON
 
 data HyprlandWorkspace a = MkHyprlandWorkspace
   { active :: Bool
@@ -153,4 +153,4 @@ data HyprlandWorkspace a = MkHyprlandWorkspace
   , stacks :: Seq (NESeq a)
   }
   deriving stock (Generic, Functor)
-  deriving anyclass (ToJSON)
+  deriving anyclass ToJSON

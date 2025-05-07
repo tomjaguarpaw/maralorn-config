@@ -23,7 +23,7 @@ data Query = MkQuery
   { take :: TaskContext -> Bool
   , descent :: TaskContext -> Bool
   }
-  deriving stock (Generic)
+  deriving stock Generic
 
 simpleQuery :: (TaskContext -> Bool) -> Query
 simpleQuery take = MkQuery{take, descent}

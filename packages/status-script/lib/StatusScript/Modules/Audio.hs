@@ -46,11 +46,11 @@ data AudioClient = MkAudioClient
   , mute :: Bool
   }
   deriving stock (Generic, Eq)
-  deriving anyclass (Aeson.ToJSON)
+  deriving anyclass Aeson.ToJSON
 
 data AudioEndPointType = Source | Sink
-  deriving stock (Generic)
-  deriving anyclass (Aeson.ToJSON)
+  deriving stock Generic
+  deriving anyclass Aeson.ToJSON
 
 data AudioEndPoint = MkAudioEndPoint
   { name :: Text
@@ -60,7 +60,7 @@ data AudioEndPoint = MkAudioEndPoint
   , clients :: [AudioClient]
   }
   deriving stock (Generic, Eq)
-  deriving anyclass (Aeson.ToJSON)
+  deriving anyclass Aeson.ToJSON
 
 type Value = Aeson.Value
 

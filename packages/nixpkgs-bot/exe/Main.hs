@@ -35,8 +35,8 @@ data Repo = MkRepo
   , owner :: Text
   , name :: Text
   }
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 data Config = MkConfig
   { server :: Text
@@ -44,8 +44,8 @@ data Config = MkConfig
   , repo :: Repo
   , branches :: Map Text [Text]
   }
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 loadCredential :: String -> IO Text
 loadCredential name = do

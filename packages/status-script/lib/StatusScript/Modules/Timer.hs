@@ -11,7 +11,7 @@ data Timer = MkTimer
   { name :: Text
   , at :: Int
   }
-  deriving stock (Generic)
+  deriving stock Generic
   deriving anyclass (Aeson.FromJSON, Aeson.ToJSON)
 
 timers :: R.MonadHeadlessApp t m => Env -> m (R.Event t [Timer])

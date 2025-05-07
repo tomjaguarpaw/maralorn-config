@@ -7,7 +7,7 @@ import Relude
 
 data BarDisplay = None | Count | Text
   deriving stock (Eq, Generic)
-  deriving anyclass (Aeson.ToJSON)
+  deriving anyclass Aeson.ToJSON
 
 data Warning = MkWarning
   { description :: [Text]
@@ -17,14 +17,14 @@ data Warning = MkWarning
   , subgroup :: Maybe Char
   }
   deriving stock (Eq, Generic)
-  deriving anyclass (Aeson.ToJSON)
+  deriving anyclass Aeson.ToJSON
 
 data WarningGroup = MkWarningGroup
   { name :: Char
   , count :: Int
   }
   deriving stock (Eq, Generic)
-  deriving anyclass (Aeson.ToJSON)
+  deriving anyclass Aeson.ToJSON
 
 warningSections :: [Warning] -> [NonEmpty Warning]
 warningSections =

@@ -11,7 +11,7 @@ import StatusScript.FileWatch
 
 data Mode = DND | Normal | Free | Sort | FreeSort
   deriving (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass (ToJSON)
+  deriving anyclass ToJSON
 
 getMode :: R.MonadHeadlessApp t m => Env -> m (R.Dynamic t Mode)
 getMode env =

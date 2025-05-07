@@ -46,10 +46,10 @@ entryPoint = \io -> do
     ["web"] -> webApp io
     _ -> error "not implemented"
 
-data NavState = Schedule | Doc Id | Sort | Search deriving stock (Eq)
+data NavState = Schedule | Doc Id | Sort | Search deriving stock Eq
 
 data Update = Next NavState | Save Doc
-  deriving stock (Generic)
+  deriving stock Generic
 
 type AppState = Map Id DocState
 
@@ -58,7 +58,7 @@ data DocState = MkDocState
   , children :: Map Id DocState
   , parent :: Maybe DocState
   }
-  deriving stock (Generic)
+  deriving stock Generic
 
 mkState :: Docs -> AppState
 mkState docs = app_state

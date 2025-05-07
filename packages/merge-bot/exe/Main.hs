@@ -22,7 +22,7 @@ data PR = MkPR
   , num :: Integer
   }
 
-data CIState = Pending | Success | Failure | Error deriving stock (Show)
+data CIState = Pending | Success | Failure | Error deriving stock Show
 
 data Commit = MkCommit
   { id :: Text

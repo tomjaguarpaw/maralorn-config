@@ -47,10 +47,10 @@ instance Run ClearingHaskeline Haskeline where
    where
     prependClearing a = liftIO (clearScreen >> setCursorPosition 0 0) >> a
 
-data MenuEntry a = Option Text a | SubMenu (Menu a) deriving (Show)
+data MenuEntry a = Option Text a | SubMenu (Menu a) deriving Show
 
 data Menu a = Menu Text [MenuEntry a]
-  deriving (Show)
+  deriving Show
 
 cancelCharacter :: Char
 cancelCharacter = '.'

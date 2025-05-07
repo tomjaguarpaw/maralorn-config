@@ -40,7 +40,7 @@ data NotificationData = MkNotificationData
   -- ^ Keep notification when clicked
   }
   deriving stock (Show, Eq, Generic)
-  deriving anyclass (ToJSON)
+  deriving anyclass ToJSON
 
 getToken :: IO Text
 getToken = Text.strip . decodeUtf8 <$> readFileBS "/run/agenix/home-assistant-token"

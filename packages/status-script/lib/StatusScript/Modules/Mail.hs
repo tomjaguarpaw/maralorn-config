@@ -35,7 +35,7 @@ data NotmuchInfo = MkNotmuchInfo
   , tags :: Seq Text
   }
   deriving stock (Eq, Generic)
-  deriving anyclass (FromJSON)
+  deriving anyclass FromJSON
 
 mkWarning :: Mode -> NotmuchInfo -> Maybe Warning
 mkWarning mode info = case mode of

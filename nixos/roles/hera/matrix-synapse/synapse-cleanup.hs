@@ -52,12 +52,12 @@ load
   ]
 
 newtype PurgeResult = PurgeResult {purge_id :: Text}
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 newtype Status = Status {status :: Text}
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 apiUrl = [i|http://localhost:8008/_synapse/admin/v1|] :: Text
 

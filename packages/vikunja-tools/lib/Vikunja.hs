@@ -53,7 +53,7 @@ getToken = Text.strip . decodeUtf8 <$> readFileBS "/run/agenix/vikunja-token"
 newtype Label = Label
   { id :: Int
   }
-  deriving anyclass (FromJSON)
+  deriving anyclass FromJSON
   deriving stock (Generic, Show, Eq, Ord)
 
 newtype Bucket = Bucket Int
@@ -66,8 +66,8 @@ newtype Project = Project Int
   deriving newtype (Num, FromJSON, ToJSON, Show, Eq, Ord)
 
 newtype Time = Time (Maybe ZonedTime)
-  deriving newtype (Show)
-  deriving stock (Generic)
+  deriving newtype Show
+  deriving stock Generic
 
 instance Eq Time where
   Time (Just (ZonedTime a b)) == Time (Just (ZonedTime c d)) = a == c && b == d
@@ -109,7 +109,7 @@ data Task = Task
   , related_tasks :: RelatedTasks
   , position :: Double
   }
-  deriving anyclass (FromJSON)
+  deriving anyclass FromJSON
   deriving stock (Generic, Show, Eq)
 
 data RelatedTasks = RelatedTasks
@@ -117,27 +117,27 @@ data RelatedTasks = RelatedTasks
   , blocked :: Maybe (Set RelatedTask)
   , parenttask :: Maybe (Set RelatedTask)
   }
-  deriving anyclass (FromJSON)
+  deriving anyclass FromJSON
   deriving stock (Generic, Show, Eq, Ord)
 
 data RelatedTask = RelatedTask
   { done :: Bool
   , id :: Int
   }
-  deriving anyclass (FromJSON)
+  deriving anyclass FromJSON
   deriving stock (Generic, Show, Eq, Ord)
 
 data SetLabel = SetLabel
   { created :: Time
   , label_id :: Int
   }
-  deriving anyclass (ToJSON)
+  deriving anyclass ToJSON
   deriving stock (Generic, Show)
 
 newtype SetBucket = SetBucket
   { task_id :: Int
   }
-  deriving anyclass (ToJSON)
+  deriving anyclass ToJSON
   deriving stock (Generic, Show)
 
 ensureLabel :: Options -> Task -> Label -> Bool -> IO Task

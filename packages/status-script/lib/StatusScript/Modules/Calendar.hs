@@ -28,7 +28,7 @@ data Appointment = MkAppointment
   , calendar :: Text
   }
   deriving stock (Eq, Generic)
-  deriving anyclass (Aeson.ToJSON)
+  deriving anyclass Aeson.ToJSON
 
 params :: [String]
 params =

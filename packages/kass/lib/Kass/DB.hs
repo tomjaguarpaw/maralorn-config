@@ -19,19 +19,19 @@ import Reflex hiding (Reflex)
 import Relude hiding (get, put, runState)
 
 newtype Row = MkRow {doc :: Doc}
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 newtype DocsResp = MkDocsResp {rows :: List Row}
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 data ChangesResp = MkChangesResp
   { last_seq :: Text
   , results :: List Row
   }
-  deriving stock (Generic)
-  deriving anyclass (FromJSON)
+  deriving stock Generic
+  deriving anyclass FromJSON
 
 baseUrl :: String
 baseUrl = "http://admin:admin@localhost:5984/kass"

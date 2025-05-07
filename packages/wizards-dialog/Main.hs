@@ -17,7 +17,7 @@ import System.Posix.Daemon (Redirection (DevNull), runDetached)
 import System.Process (callCommand)
 import Witch
 
-data Command = Run Text | Fork Text deriving (Show)
+data Command = Run Text | Fork Text deriving Show
 
 instance FromJSON (Menu Command) where
   parseJSON = parseMenu "Hotkeys"

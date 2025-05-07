@@ -103,5 +103,5 @@ data PlayerState = MkPlayerState
   , title :: Text
   , icon :: Char
   }
-  deriving stock (Generic)
+  deriving stock Generic
   deriving anyclass (Aeson.ToJSON, Aeson.FromJSON)

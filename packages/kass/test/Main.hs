@@ -58,7 +58,7 @@ genMaybe g = Gen.choose (pure Nothing) (Just <$> g)
 
 value :: Gen Value
 value =
-  Object . KeyMap.fromMapText <$> (into <$> list ((,) <$> text <*> (String <$> text)))
+  (Object . KeyMap.fromMapText . into <$> list ((,) <$> text <*> (String <$> text)))
 
 status :: Gen Status
 status = Gen.oneof $ (pure Todo) :| [pure Done, pure Checklist, Tag <$> text, Ref . MkId <$> text]
@@ -73,8 +73,8 @@ priority =
 
 docWORest :: Gen Doc
 docWORest = do
-  MkDoc
-    <$> (MkId <$> text)
+  MkDoc . MkId
+    <$> text
     <*> genMaybe text
     <*> Gen.bool False
     <*> multilineText

@@ -27,8 +27,8 @@ data NewTask = MkNewTask
   { title :: Text
   , description :: Text
   }
-  deriving stock (Generic)
-  deriving anyclass (ToJSON)
+  deriving stock Generic
+  deriving anyclass ToJSON
 
 mshow :: [String] -> IO Text
 mshow args = fmap (Text.strip . toStrict . decodeUtf8) . readProcessStdout_ $ proc $(staticWhich "mshow") args
