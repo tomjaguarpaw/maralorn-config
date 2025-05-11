@@ -2,6 +2,7 @@
 
 module StatusScript.Modules.Klog (warnings) where
 
+import Control.Exception.Safe (tryAny)
 import Data.Aeson (FromJSON (parseJSON), withText)
 import Data.Aeson qualified as Aeson
 import Data.Map.Strict qualified as Map
@@ -88,7 +89,7 @@ warnings env mode = do
 
 getRecords :: IO [Warning]
 getRecords = do
-  entries <- fmap parse_klog $ Shh.exe "klog" "json" "-n" |> captureTrim
+  entries <- fmap (either (const Empty) parse_klog) $ tryAny $ Shh.exe "klog" "json" "-n" |> captureTrim
   local_now <- zonedTimeToLocalTime <$> getZonedTime
   let today = localDay local_now
       last_7_days = MkDate . flip addDays today <$> [-6 .. 0]
