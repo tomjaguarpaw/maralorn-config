@@ -111,7 +111,9 @@ getRecords = do
                     [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}|]
               )
       isWorkday d = d.should_total /= "0m!"
-      isRunning = any (\x -> x.end == Just (toText $ formatTime defaultTimeLocale "%H:%M" local_now)) . (.entries)
+      isRunning =
+        any (\x -> x.end == Just (toText $ formatTime defaultTimeLocale "%02H:%02M" local_now))
+          . (.entries)
       mk_today_entry klog_today
         | isWorkday klog_today && isRunning klog_today = Just $ mkWarning Text msg
         | otherwise = Nothing
