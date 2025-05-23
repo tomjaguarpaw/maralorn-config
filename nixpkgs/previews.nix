@@ -10,6 +10,8 @@ final: prev: {
     jjui
     helix
     helix-gpt
+    renovate
+    heroic
     musescore # Keep, otherwise sometimes I can’t open files.
     ;
 }
