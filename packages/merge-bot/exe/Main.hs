@@ -25,8 +25,7 @@ data PR = MkPR
 data CIState = Pending | Success | Failure | Error deriving stock Show
 
 data Commit = MkCommit
-  { id :: Text
-  , state :: CIState
+  { state :: CIState
   , lastUpdate :: Text
   }
 
@@ -121,14 +120,11 @@ hasRecentComments config pr timestamp = do
 
 fetchHeadCommit :: Config -> PR -> IO Commit
 fetchHeadCommit config pr = do
-  pr_state_resp <- getWith config.wreqOptions [i|#{prUrl config pr}|]
-  let commit_id = pr_state_resp ^?! lensVL responseBody % key "head" % key "ref" % _String
-  commit_state_resp <- getWith config.wreqOptions [i|#{repoUrl config pr}/commits/#{commit_id}/status|]
+  commit_state_resp <- getWith config.wreqOptions [i|#{repoUrl config pr}/commits/refs%2Fpull%2F#{num}%2Fhead/status|]
   let commit_state_body = commit_state_resp ^. lensVL responseBody
   pure $
     MkCommit
-      { id = commit_id
-      , state =
+      { state =
           commit_state_body
             ^?! key "state"
             % _String
@@ -146,6 +142,8 @@ fetchHeadCommit config pr = do
           fromMaybe "updated at timestamp" $
             maximumOf (key "statuses" % values % key "updated_at" % _String) commit_state_body
       }
+ where
+  num = pr.num
 
 fetchPRs :: Config -> IO [PR]
 fetchPRs config = do
