@@ -7,7 +7,7 @@
   "nix": {
     "enabled": true
   },
-  "assignees": "marabot",
+  "assignees": ["marabot"],
   "lockFileMaintenance": {
     "enabled": true,
     "schedule": [ "* * * * *" ]
