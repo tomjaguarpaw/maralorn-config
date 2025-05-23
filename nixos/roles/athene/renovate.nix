@@ -1,0 +1,35 @@
+{
+  config,
+  pkgs,
+  lib,
+  ...
+}:
+{
+  services.renovate = {
+    enable = true;
+    credentials = {
+      RENOVATE_TOKEN = config.age.secrets."renovate-bot/forgejo_token".path;
+      GITHUB_COM_TOKEN = config.age.secrets."nixpkgs-bot/github_token".path;
+      SSH_KEY = config.age.secrets."renovate-bot/forgejo_ssh_key".path;
+    };
+    runtimePackages = builtins.attrValues { inherit (pkgs) openssh nix; };
+    settings = {
+      endpoint = "https://code.maralorn.de";
+      platform = "gitea";
+      autodiscover = true;
+      gitAuthor = "Renovate Bot <marabot@maralorn.de>";
+
+      # recommendations from https://github.com/NuschtOS/nixos-modules/blob/main/modules/renovate.nix
+      cachePrivatePackages = true;
+      configMigration = true;
+      persistRepoData = true;
+      repositoryCache = "enabled";
+    };
+    schedule = "hourly";
+  };
+  systemd.services.renovate.environment.LOG_LEVEL = "DEBUG";
+  programs.ssh.extraConfig = lib.mkBefore ''
+    Match localuser renovate
+      IdentityFile /run/credentials/renovate.service/SECRET-SSH_KEY
+  '';
+}
