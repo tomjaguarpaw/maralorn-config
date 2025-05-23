@@ -5,7 +5,8 @@
     ":dependencyDashboard"
   ],
   "nix": {
-    "enabled": true
+    "enabled": true,
+    "ignorePaths": ["flake.nix"]
   },
   "assignees": ["marabot"],
   "lockFileMaintenance": {
