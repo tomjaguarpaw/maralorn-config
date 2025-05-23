@@ -9,6 +9,7 @@
     hyprland.enable = true;
     niri.enable = true;
   };
+  security.pam.services.swaylock = { };
   services.greetd = {
     enable = true;
     vt = 2;
