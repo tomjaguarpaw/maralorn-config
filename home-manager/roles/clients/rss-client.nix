@@ -29,34 +29,27 @@ let
     }
 
     filename="$(${lib.getExe pkgs.jq} -r .filename $linkfile)"
-    formatplus="$(${lib.getExe pkgs.jq} -r .format_id $linkfile | ${lib.getExe pkgs.sd} "[0-9]" "")"
 
-    if [[ -f "$filename" ]]; then
-      command="c"
+    if [[ "$(${lib.getExe pkgs.jq} -r '.state' $linkfile)" == "finished" ]]; then
+      command="p"
     else
-      echo "'p': play directly, 'd': download, 'c': download and play"
+      echo "'p': play, 'c': download and play", 'd': download
       read command
     fi
 
-    if [[ "$command" == "p" ]]; then ${lib.getExe config.programs.mpv.finalPackage} $link; fi
+    if [[ "$command" == "p" && ! -f "$filename" ]]; then ${lib.getExe config.programs.mpv.finalPackage} $link; exit; fi
     if [[ ("$command" == "d" || "$command" == "c") && "$(${lib.getExe pkgs.jq} -r '.state' $linkfile)" != "finished" ]]; then
       echo "Launching fetch …"
+      ${lib.getExe pkgs.jq} '.state = "finished"' $linkfile > $linkfile.finished
       # --user to use the user daemon
       # --no-block will wait for the unit to be created but not for it to signal succesful start
       # -G remove the unit immediately after exit, even if it fails
-      if [[ "+" == "$formatplus" && "$command" == "c" ]]; then
-        extraargs="--downloader ffmpeg"
-        echo "Optimizing for instant replay"
-      else
-        extraargs=""
-      fi
-      ${lib.getExe pkgs.jq} '.state = "finished"' $linkfile > $linkfile.finished
       ${lib.getBin pkgs.systemd}/bin/systemd-run --user --no-block -G \
         ${lib.getExe pkgs.kitty} -d "$video_dir" \
         /bin/sh -c \
-        "${dl_cmd} $extraargs \"$link\" && mv $linkfile.finished $linkfile"
+        "${dl_cmd} \"$link\" && mv $linkfile.finished $linkfile"
     fi
-    if [[ "$command" == "c" ]]; then
+    if [[ "$command" == "c" || "$command" == "p" ]]; then
        while [[ ! -f "$filename" ]]; do
          echo "Waiting for $filename to appear …"
          ${lib.getExe' pkgs.coreutils "sleep"} 1s;
