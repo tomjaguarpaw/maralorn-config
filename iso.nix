@@ -14,12 +14,6 @@
     "flakes"
   ];
 
-  boot = {
-    zfs.package = pkgs.zfs_unstable;
-    kernelPackages = pkgs.linuxPackages_latest;
-  };
-
-  #boot.supportedFilesystems = [ "bcachefs" ];
   console = {
     earlySetup = true;
     keyMap = "neo";

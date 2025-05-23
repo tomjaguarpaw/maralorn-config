@@ -56,7 +56,6 @@
       tmux
       tree
       unzip
-      ventoy-bin
       vnstat
       wget
       whois

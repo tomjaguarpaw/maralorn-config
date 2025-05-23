@@ -2,16 +2,6 @@
 {
   perSystem =
     { inputs', system, ... }:
-    #let
-    #  setupPkgs = inputs'.nixos-unstable.legacyPackages;
-    #  patchedNixpkgs =
-    #  setupPkgs.applyPatches {
-    #    src = inputs.nixos-stable;
-    #    name = "patched-nixos-stable";
-    #    patches = [
-    #    ];
-    #  };
-    #in
     {
       _module.args.pkgs = import inputs.nixos-stable {
         inherit system;

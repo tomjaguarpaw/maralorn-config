@@ -33,7 +33,7 @@ let
   nextcloudConf = hostname: {
     enable = true;
     hostName = hostname;
-    package = pkgs.nextcloud30;
+    package = pkgs.nextcloud31;
     maxUploadSize = "10g";
     caching = {
       redis = true;

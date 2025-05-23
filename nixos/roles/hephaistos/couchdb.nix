@@ -5,7 +5,7 @@
     adminUser = "admin";
     adminPass = "admin";
     bindAddress = "::";
-    extraConfig = lib.generators.toINI { } {
+    extraConfig = {
       chttpd_auth.timeout = 604800; # one week
       couchdb.max_document_size = "80000000";
       log.writer = "journald"; # to prevent redundant timestamps

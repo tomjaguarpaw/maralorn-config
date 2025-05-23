@@ -55,14 +55,6 @@
   };
   # This fixes border drawing but makes neo wonky. sessionVariables.NIXOS_OZONE_WL = "1";
   home.packages = builtins.attrValues {
-    zoom = pkgs.zoom-us.overrideAttrs (old: {
-      postFixup =
-        old.postFixup
-        + ''
-          wrapProgram $out/bin/zoom-us --unset XDG_SESSION_TYPE
-          wrapProgram $out/bin/zoom --unset XDG_SESSION_TYPE
-        '';
-    });
     mic-check = pkgs.writeShellScriptBin "mic-check" ''
       echo "Activating loopback!"
       ${pkgs.pulseaudio}/bin/pactl load-module module-loopback
@@ -87,7 +79,7 @@
       gimp
       imagemagick
       libreoffice-fresh
-      xournal
+      xournalpp
       musescore
       handbrake
       evince
@@ -96,6 +88,7 @@
       graphia
       pdfpc
       nautilus
+      zoom
 
       # media
       deluge

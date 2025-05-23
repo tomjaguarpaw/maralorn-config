@@ -5,7 +5,10 @@
     pkgs.ddcutil
   ];
   hardware.i2c.enable = true;
-  programs.hyprland.enable = true;
+  programs = {
+    hyprland.enable = true;
+    niri.enable = true;
+  };
   services.greetd = {
     enable = true;
     vt = 2;

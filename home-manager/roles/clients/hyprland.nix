@@ -17,7 +17,7 @@ in
   home.packages = builtins.attrValues { inherit (pkgs) wlr-randr; };
   wayland.windowManager.hyprland = {
     enable = true;
-    plugins = [ pkgs.hyprlandPlugins.hyprscroller ];
+    #plugins = [ pkgs.hyprlandPlugins.hyprscroller ];
     settings = {
       "$mod" = "SUPER";
       input = {
@@ -34,7 +34,7 @@ in
         border_size = 2;
         gaps_in = 0;
         gaps_out = 0;
-        layout = "scroller";
+        #layout = "scroller";
         "col.active_border" = "0xff1e66f5";
         "col.inactive_border" = "0xffccced7";
         animation = [
@@ -43,11 +43,11 @@ in
           "workspaces,1,1,default,slidevert"
         ];
       };
-      plugin.scroller = {
-        column_default_width = "onefourth";
-        focus_wrap = false;
-        column_widths = "onefourth threeeighths onehalf fiveeighths one";
-      };
+      #plugin.scroller = {
+      #  column_default_width = "onefourth";
+      #  focus_wrap = false;
+      #  column_widths = "onefourth threeeighths onehalf fiveeighths one";
+      #};
       misc = {
         disable_hyprland_logo = true;
         disable_splash_rendering = true;
@@ -78,28 +78,23 @@ in
         "$mod, p, pin"
         "$mod, m, focusmonitor, +1"
         "SUPER_SHIFT, m, movecurrentworkspacetomonitor, +1"
-        "$mod, left, scroller:movefocus, l"
-        "$mod, right, scroller:movefocus, r"
-        "$mod, up, scroller:movefocus, u"
-        "$mod, down, scroller:movefocus, d"
-        "SUPER_SHIFT, left, scroller:movewindow, l"
-        "SUPER_SHIFT, right, scroller:movewindow, r"
-        "SUPER_SHIFT, up, scroller:movewindow, u"
-        "SUPER_SHIFT, down, scroller:movewindow, d"
+        "$mod, left, movefocus, l"
+        "$mod, right, movefocus, r"
+        "$mod, up, movefocus, u"
+        "$mod, down, movefocus, d"
+        "SUPER_SHIFT, left, movewindow, l"
+        "SUPER_SHIFT, right, movewindow, r"
+        "SUPER_SHIFT, up, movewindow, u"
+        "SUPER_SHIFT, down, movewindow, d"
         "$mod, f, fullscreen"
-        "$mod, c, exec, hyprctl keyword general:col.active_border 0xffff00ff"
-        "$mod, c, scroller:setmode, col"
-        "$mod, i, scroller:fitsize, all"
-        "$mod, r, exec, hyprctl keyword general:col.active_border 0xff1e66f5"
-        "$mod, r, scroller:setmode, row"
-        "$mod, s, scroller:cyclesize, next"
-        "$mod, z, scroller:alignwindow, c"
-        "$mod, a, scroller:admitwindow"
-        "$mod, a, scroller:setmode, col"
-        "$mod, a, scroller:fitsize, all"
-        "$mod, a, scroller:setmode, row"
-        "$mod, e, scroller:expelwindow"
-        "$mod, o, scroller:toggleoverview"
+        #"$mod, s, scroller:cyclesize, next"
+        #"$mod, z, scroller:alignwindow, c"
+        #"$mod, a, scroller:admitwindow"
+        #"$mod, a, scroller:setmode, col"
+        #"$mod, a, scroller:fitsize, all"
+        #"$mod, a, scroller:setmode, row"
+        #"$mod, e, scroller:expelwindow"
+        #"$mod, o, scroller:toggleoverview"
         "$mod, t, togglefloating"
         "$mod, Prior, exec, ${lib.getExe pkgs.hyprnome} --previous"
         "$mod, Next, exec, ${lib.getExe pkgs.hyprnome}"

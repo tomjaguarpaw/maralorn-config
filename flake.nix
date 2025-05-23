@@ -3,7 +3,7 @@
 
   inputs = {
     nixos-unstable.url = "nixpkgs/nixos-unstable";
-    nixos-stable.url = "nixpkgs/nixos-24.11";
+    nixos-stable.url = "nixpkgs/nixos-25.05";
     disko = {
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixos-stable";
@@ -24,14 +24,13 @@
     nixos-mailserver = {
       inputs = {
         flake-compat.follows = "";
-        utils.follows = "";
         nixpkgs.follows = "";
         blobs.follows = "";
       };
-      url = "git+https://gitlab.com/simple-nixos-mailserver/nixos-mailserver.git?ref=nixos-24.05";
+      url = "git+https://gitlab.com/simple-nixos-mailserver/nixos-mailserver.git?ref=nixos-25.05";
     };
     home-manager = {
-      url = "home-manager/release-24.11";
+      url = "home-manager/release-25.05";
       inputs.nixpkgs.follows = "";
     };
     hexa-nur-packages = {
