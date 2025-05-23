@@ -6,7 +6,12 @@
   ],
   "nix": {
     "enabled": true,
-    "ignorePaths": ["flake.nix"]
+    "packageRules": [
+      {
+        "matchPackageNames": ["*"],
+        "enabled": false
+      }
+    ]
   },
   "assignees": ["marabot"],
   "lockFileMaintenance": {
