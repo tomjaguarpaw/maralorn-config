@@ -18,6 +18,7 @@
       platform = "gitea";
       autodiscover = true;
       gitAuthor = "Renovate Bot <marabot@maralorn.de>";
+      onboardingConfig.extends = "local>maralorn/renovate-presets";
 
       # recommendations from https://github.com/NuschtOS/nixos-modules/blob/main/modules/renovate.nix
       cachePrivatePackages = true;
