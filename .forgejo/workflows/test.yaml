@@ -1,7 +1,5 @@
 name: Nix build
-on:
-  push:
-    branches: ['*','!main']
+on: [push]
 run-name: Test and build flake
 jobs:
   nix-eval:
