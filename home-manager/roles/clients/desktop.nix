@@ -85,7 +85,6 @@
       evince
       abcde
       zbar
-      graphia
       pdfpc
       nautilus
       zoom
