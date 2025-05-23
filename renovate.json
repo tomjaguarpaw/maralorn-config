@@ -1,7 +1,17 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "schedule": [
+    "* 10 1 */1 *"
+  ],
   "nix": {
     "enabled": true
   },
-  "lockFileMaintenance": { "enabled": true }
-}
+  "lockFileMaintenance": {
+    "enabled": true
+  },
+  "semanticCommits": "disabled"}
