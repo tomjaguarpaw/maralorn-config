@@ -4,10 +4,8 @@
     "config:recommended",
     ":dependencyDashboard",
   ],
-  "schedule": [
-    "* 10 1 */1 *"
-  ],
   "lockFileMaintenance": {
-    "enabled": true
+    "enabled": true,
+    "schedule": [ "* * * * *" ]
   },
   "semanticCommits": "disabled"}
