@@ -16,7 +16,7 @@
   "assignees": ["marabot"],
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": [ "* * * * *" ]
+    "schedule": [ "0 16 * * 2,5" ]
   },
   "semanticCommits": "disabled"
 }
