@@ -267,8 +267,8 @@ in
             actions = [
               {
                 action = "number.set_value";
-                target.entity_id = "number.heizkorper_schlafzimmer_number_temperature_offset";
-                data.value = "{{ (states('number.heizkorper_schlafzimmer_number_temperature_offset') | float + states('sensor.${sensor.schlafzimmer}_temperature') | float - state_attr('climate.schlafzimmer','current_temperature') | float) | round(0) }}";
+                target.entity_id = "number.heizkorper_schlafzimmer_local_temperature_offset";
+                data.value = "{{ (states('number.heizkorper_schlafzimmer_local_temperature_offset') | float + states('sensor.${sensor.schlafzimmer}_temperature') | float - state_attr('climate.schlafzimmer','current_temperature') | float) | round(0) }}";
 
               }
             ];
@@ -631,7 +631,7 @@ in
                     name = "Heizung";
                   }
                   {
-                    entity = "number.heizkorper_wohnzimmer_number_temperature_offset";
+                    entity = "number.heizkorper_wohnzimmer_local_temperature_offset";
                     name = "Thermostatkorrektur";
                   }
                   {
@@ -783,7 +783,7 @@ in
                 type = "logbook";
                 entities = [
                   "climate.wohnzimmer"
-                  "number.heizkorper_wohnzimmer_number_temperature_offset"
+                  "number.heizkorper_wohnzimmer_local_temperature_offset"
                   "binary_sensor.wohnzimmerfenster"
                   "switch.lichterkette_fernseher"
                   "switch.lichterkette_schrank"
@@ -807,7 +807,7 @@ in
                     name = "Heizung";
                   }
                   {
-                    entity = "number.heizkorper_kuche_number_temperature_offset";
+                    entity = "number.heizkorper_kuche_local_temperature_offset";
                     name = "Thermostatkorrektur";
                   }
                   #{
@@ -943,7 +943,7 @@ in
                     name = "Heizung";
                   }
                   {
-                    entity = "number.heizkorper_schlafzimmer_number_temperature_offset";
+                    entity = "number.heizkorper_schlafzimmer_local_temperature_offset";
                     name = "Thermostatkorrektur";
                     unit = "°C";
                   }
@@ -1148,7 +1148,7 @@ in
                 entities = [
                   "switch.weihnachtsstern_schlafzimmer"
                   "switch.luftentfeuchter"
-                  "number.heizkorper_schlafzimmer_number_temperature_offset"
+                  "number.heizkorper_schlafzimmer_local_temperature_offset"
                   "climate.schlafzimmer"
                   "binary_sensor.schlafzimmerfenster"
                 ];
