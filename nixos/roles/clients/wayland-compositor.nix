@@ -5,6 +5,7 @@
       pkgs.ddcutil
       (pkgs.writeShellScriptBin "launch-wayland" "exec Hyprland |& ts '[%Y-%m-%d %H:%M:%S]' >> /run/user/$UID/hyprland.log")
     ];
+    extraSetup = "rm -r $out/etc/xdg/autostart";
   };
   hardware.i2c.enable = true;
   programs = {
