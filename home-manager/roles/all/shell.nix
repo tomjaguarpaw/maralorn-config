@@ -15,9 +15,5 @@
         size = 10000000;
       };
     };
-    direnv = {
-      enable = true;
-      config.global.warn_timeout = "1h";
-    };
   };
 }

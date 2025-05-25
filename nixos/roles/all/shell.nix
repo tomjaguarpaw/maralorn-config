@@ -6,6 +6,7 @@
     direnv = {
       enable = true;
       silent = true;
+      settings.global.warn_timeout = "1h";
     };
     starship = {
       enable = true;

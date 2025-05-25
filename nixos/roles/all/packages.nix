@@ -12,7 +12,6 @@
       builders-configurator
       compsize
       curl
-      direnv
       entr
       bcachefs-tools
       eza
