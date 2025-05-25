@@ -26,6 +26,7 @@ in
         kb_options = "altwin:swap_lalt_lwin";
         follow_mouse = 2;
       };
+      ecosystem.no_update_news = true;
       decoration = {
         blur.enabled = false;
         shadow.enabled = false;
