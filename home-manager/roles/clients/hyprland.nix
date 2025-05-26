@@ -80,7 +80,7 @@ in
         "$mod, left, layoutmsg, focus l"
         "$mod, right, layoutmsg, focus r"
         "$mod, up, layoutmsg, focus u"
-        "$mod, down, layoutmsg, focus, d"
+        "$mod, down, layoutmsg, focus d"
         "SUPER_SHIFT, left, layoutmsg, movewindowto l"
         "SUPER_SHIFT, right, layoutmsg, movewindowto r"
         "SUPER_SHIFT, up, layoutmsg, movewindowto u"
