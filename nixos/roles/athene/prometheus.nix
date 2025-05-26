@@ -8,11 +8,6 @@ let
       inherit flaky;
     }
     {
-      name = "nixos on ${name}";
-      host = "${name}:9300";
-      inherit flaky;
-    }
-    {
       name = "${name} user services";
       host = "${name}:9558";
       inherit flaky;
