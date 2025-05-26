@@ -1,7 +1,7 @@
 cabal-version: 3.4
-name:          status-script
-version:       0.1.0.0
-build-type:    Simple
+name: status-script
+version: 0.1.0.0
+build-type: Simple
 
 common common-config
   default-extensions:
@@ -18,7 +18,6 @@ common common-config
     NamedFieldPuns
     NoFieldSelectors
     NoImplicitPrelude
-    NoImplicitPrelude
     OverloadedLabels
     OverloadedRecordDot
     OverloadedStrings
@@ -30,44 +29,49 @@ common common-config
     TemplateHaskell
 
   build-depends:
-    , aeson
-    , aeson-schemas
-    , async
-    , base
-    , bytestring
-    , directory
-    , exceptions
-    , extra
-    , filepath
-    , fsnotify
-    , github
-    , network
-    , nonempty-containers
-    , optics
-    , reflex
-    , relude
-    , safe-exceptions
-    , say
-    , shh
-    , stm
-    , string-interpolate
-    , template-haskell
-    , time
-    , typed-process
-    , uuid
-    , vikunja-tools
-    , which
-    , witherable
-    , wreq
+    aeson,
+    aeson-schemas,
+    async,
+    base,
+    bytestring,
+    directory,
+    exceptions,
+    extra,
+    filepath,
+    fsnotify,
+    github,
+    network,
+    nonempty-containers,
+    optics,
+    reflex,
+    relude,
+    safe-exceptions,
+    say,
+    shh,
+    stm,
+    string-interpolate,
+    template-haskell,
+    time,
+    typed-process,
+    uuid,
+    vikunja-tools,
+    which,
+    witherable,
+    wreq,
 
-  default-language:   GHC2021
+  default-language: GHC2021
   ghc-options:
-    -Wall -Wno-type-defaults -Wcompat -fno-show-valid-hole-fits
-    -fno-show-error-context -fmax-relevant-binds=0
+    -Wall
+    -Wno-type-defaults
+    -Wcompat
+    -fno-show-valid-hole-fits
+    -fno-show-error-context
+    -fmax-relevant-binds=0
 
 library
-  import:          common-config
-  hs-source-dirs:  lib
+  import: common-config
+  hs-source-dirs: lib
+  -- cabal-gild: discover lib
   exposed-modules:
     Maralorn.Prelude
     StatusScript.App
@@ -95,15 +99,19 @@ library
     StatusScript.Warnings
 
 executable status-script
-  import:         common-config
-  main-is:        Main.hs
-  build-depends:  status-script
+  import: common-config
+  main-is: Main.hs
+  build-depends: status-script
   hs-source-dirs: exe
-  ghc-options:    -threaded -with-rtsopts=-maxN4
+  ghc-options:
+    -threaded
+    -with-rtsopts=-maxN4
 
 executable status-notify
-  import:         common-config
-  main-is:        Main.hs
-  build-depends:  status-script
+  import: common-config
+  main-is: Main.hs
+  build-depends: status-script
   hs-source-dirs: notify-exe
-  ghc-options:    -threaded -with-rtsopts=-maxN4
+  ghc-options:
+    -threaded
+    -with-rtsopts=-maxN4

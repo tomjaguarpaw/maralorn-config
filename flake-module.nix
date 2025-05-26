@@ -6,7 +6,7 @@
 }:
 {
   imports = [
-    inputs.pre-commit-hooks.flakeModule
+    inputs.git-hooks.flakeModule
     ./nixos/flake-module.nix
     ./packages/flake-module.nix
     ./nixpkgs/flake-module.nix
@@ -84,6 +84,7 @@
           settings = {
             tools = {
               fourmolu = lib.mkForce (lib.getBin pkgs.unstableHaskellPackages.fourmolu);
+              cabal-gild = lib.mkForce (lib.getBin pkgs.unstableHaskellPackages.cabal-gild);
             };
             excludes = [ "\\.zsh$" ] ++ generated_nix_files;
             hooks = {
@@ -108,7 +109,7 @@
                 "BlockArguments"
               ];
               shellcheck.enable = true;
-              cabal-fmt.enable = true;
+              cabal-gild.enable = true;
             };
           };
         };

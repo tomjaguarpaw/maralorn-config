@@ -1,10 +1,10 @@
 cabal-version: 3.4
-name:          nixpkgs-bot
-version:       0.1.0.0
-build-type:    Simple
+name: nixpkgs-bot
+version: 0.1.0.0
+build-type: Simple
 
 common common-config
-  ghc-options:        -Wall
+  ghc-options: -Wall
   default-extensions:
     BlockArguments
     DataKinds
@@ -33,40 +33,41 @@ common common-config
     UndecidableInstances
 
   build-depends:
-    , aeson-schemas
-    , async
-    , base               >=4.15 && <5
-    , clock
-    , containers
-    , esqueleto
-    , exceptions
-    , graphql-client
-    , http-client
-    , matrix-client
-    , monad-logger
-    , mtl
-    , persistent
-    , persistent-sqlite
-    , random
-    , relude
-    , resourcet
-    , time
-    , typed-process
-    , yaml
+    aeson-schemas,
+    async,
+    base >=4.15 && <5,
+    clock,
+    containers,
+    esqueleto,
+    exceptions,
+    graphql-client,
+    http-client,
+    matrix-client,
+    monad-logger,
+    mtl,
+    persistent,
+    persistent-sqlite,
+    random,
+    relude,
+    resourcet,
+    time,
+    typed-process,
+    yaml,
 
-  default-language:   Haskell2010
+  default-language: GHC2021
 
 library
-  import:          common-config
+  import: common-config
+  -- cabal-gild: discover lib
   exposed-modules:
     NixpkgsBot.GraphQL.API
     NixpkgsBot.GraphQL.Scalars
 
-  hs-source-dirs:  lib
+  hs-source-dirs: lib
 
 executable nixpkgs-bot
-  import:         common-config
-  main-is:        Main.hs
+  import: common-config
+  main-is: Main.hs
   hs-source-dirs: exe
-  ghc-options:    -threaded
-  build-depends:  nixpkgs-bot
+  ghc-options: -threaded
+  build-depends: nixpkgs-bot

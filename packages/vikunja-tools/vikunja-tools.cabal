@@ -1,12 +1,17 @@
 cabal-version: 3.4
-name:          vikunja-tools
-version:       0.1.0.0
-build-type:    Simple
+name: vikunja-tools
+version: 0.1.0.0
+build-type: Simple
 
 common warnings
   ghc-options:
-    -Wall -Wno-type-defaults -Wcompat -fno-show-valid-hole-fits
-    -fdefer-type-errors -fno-show-error-context -fmax-relevant-binds=0
+    -Wall
+    -Wno-type-defaults
+    -Wcompat
+    -fno-show-valid-hole-fits
+    -fdefer-type-errors
+    -fno-show-error-context
+    -fmax-relevant-binds=0
 
   default-extensions:
     BlockArguments
@@ -22,7 +27,6 @@ common warnings
     NamedFieldPuns
     NoFieldSelectors
     NoImplicitPrelude
-    NoImplicitPrelude
     OverloadedLabels
     OverloadedRecordDot
     OverloadedStrings
@@ -34,38 +38,39 @@ common warnings
     TemplateHaskell
 
   build-depends:
-    , aeson
-    , aeson-optics
-    , base
-    , directory
-    , filelock
-    , filepath
-    , optics
-    , os-string
-    , relude
-    , string-interpolate
-    , text
-    , time
-    , transformers
-    , typed-process
-    , which
-    , wreq
+    aeson,
+    aeson-optics,
+    base,
+    directory,
+    filelock,
+    filepath,
+    optics,
+    os-string,
+    relude,
+    string-interpolate,
+    text,
+    time,
+    transformers,
+    typed-process,
+    which,
+    wreq,
 
-  default-language:   GHC2021
+  default-language: GHC2021
 
 library
-  import:          warnings
+  import: warnings
+  -- cabal-gild: discover lib
   exposed-modules: Vikunja
-  hs-source-dirs:  lib
+  hs-source-dirs: lib
 
 executable vikunja-watch
-  import:         warnings
-  main-is:        Main.hs
-  build-depends:  vikunja-tools
+  import: warnings
+  main-is: Main.hs
+  build-depends: vikunja-tools
   hs-source-dirs: exe
 
 executable vikunja-mail-import
-  import:         warnings
-  main-is:        Main.hs
-  build-depends:  vikunja-tools
+  import: warnings
+  main-is: Main.hs
+  build-depends: vikunja-tools
   hs-source-dirs: mail-exe
