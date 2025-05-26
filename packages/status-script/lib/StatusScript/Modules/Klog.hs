@@ -148,7 +148,7 @@ intervals today =
         <&> \x -> (x, x, toText $ formatTime defaultTimeLocale "%a" (dayOfWeek x))
     )
   ,
-    [ (sunday, pred today, "Diese Woche")
+    [ (sunday, today, "Diese Woche")
     , (addDays (-7) sunday, pred sunday, "Letzte Woche")
     ]
   , [0 .. 3] <&> \d ->
