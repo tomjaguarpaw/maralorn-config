@@ -111,11 +111,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1747372754,
-        "narHash": "sha256-2Y53NGIX2vxfie1rOW0Qb86vjRZ7ngizoo+bnXU9D9k=",
+        "lastModified": 1742649964,
+        "narHash": "sha256-DwOTp7nvfi8mRfuL1escHDXabVXFGT1VlPD1JHrtrco=",
         "owner": "cachix",
         "repo": "git-hooks.nix",
-        "rev": "80479b6ec16fefd9c1db3ea13aeb038c60530f46",
+        "rev": "dcf5072734cb576d2b0c59b2ac44f5050b5eac82",
         "type": "github"
       },
       "original": {
@@ -228,11 +228,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1747540584,
-        "narHash": "sha256-cxCQ413JTUuRv9Ygd8DABJ1D6kuB/nTfQqC0Lu9C0ls=",
+        "lastModified": 1748145500,
+        "narHash": "sha256-t9fx0l61WOxtWxXCqlXPWSuG/0XMF9DtE2T7KXgMqJw=",
         "owner": "Mic92",
         "repo": "nix-index-database",
-        "rev": "ec179dd13fb7b4c6844f55be91436f7857226dce",
+        "rev": "a98adbf54d663395df0b9929f6481d4d80fc8927",
         "type": "github"
       },
       "original": {
@@ -248,11 +248,11 @@
         "pre-commit-hooks": []
       },
       "locked": {
-        "lastModified": 1747986231,
-        "narHash": "sha256-nE6qeEhnpJR4QaC2efbl9KRGbCThvADpdMhiGqMhTgQ=",
+        "lastModified": 1748023258,
+        "narHash": "sha256-wMfJNHO8IeHlJe+rNpoRzWq96j0ABerpF9hETcFmCP8=",
         "ref": "refs/heads/main",
-        "rev": "dde722694a625d164fc5bfe9ca98c2b8fb9efd4b",
-        "revCount": 524,
+        "rev": "f7fcc9cddb65334b25e695984230df8fe6505eb1",
+        "revCount": 530,
         "type": "git",
         "url": "https://code.maralorn.de/maralorn/nix-output-monitor.git"
       },
@@ -294,11 +294,11 @@
     "nixos-infra": {
       "flake": false,
       "locked": {
-        "lastModified": 1747969645,
-        "narHash": "sha256-x+bkVjVlEbtmmw4bS2kx+zWv38CoKI7D19gawDm2T3M=",
+        "lastModified": 1748042848,
+        "narHash": "sha256-3UeJJqdeGaHJe7AgnjwB7R43GdEx9inAfjZsFhpYN0o=",
         "owner": "nixos",
         "repo": "infra",
-        "rev": "f73a156ef58b85613bb8f06f81cfd9d9c8d46d3d",
+        "rev": "2c052657bfc9906f57d839e50cb8e910c46f8452",
         "type": "github"
       },
       "original": {
@@ -332,11 +332,11 @@
     },
     "nixos-stable": {
       "locked": {
-        "lastModified": 1747953325,
-        "narHash": "sha256-y2ZtlIlNTuVJUZCqzZAhIw5rrKP4DOSklev6c8PyCkQ=",
+        "lastModified": 1748162331,
+        "narHash": "sha256-rqc2RKYTxP3tbjA+PB3VMRQNnjesrT0pEofXQTrMsS8=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "55d1f923c480dadce40f5231feb472e81b0bab48",
+        "rev": "7c43f080a7f28b2774f3b3f43234ca11661bf334",
         "type": "github"
       },
       "original": {
@@ -347,11 +347,11 @@
     },
     "nixos-unstable": {
       "locked": {
-        "lastModified": 1747744144,
-        "narHash": "sha256-W7lqHp0qZiENCDwUZ5EX/lNhxjMdNapFnbErcbnP11Q=",
+        "lastModified": 1748026106,
+        "narHash": "sha256-6m1Y3/4pVw1RWTsrkAK2VMYSzG4MMIj7sqUy7o8th1o=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "2795c506fe8fb7b03c36ccb51f75b6df0ab2553f",
+        "rev": "063f43f2dbdef86376cc29ad646c45c46e93234c",
         "type": "github"
       },
       "original": {
@@ -377,11 +377,11 @@
     },
     "nixpkgs-25_05": {
       "locked": {
-        "lastModified": 1747953325,
-        "narHash": "sha256-y2ZtlIlNTuVJUZCqzZAhIw5rrKP4DOSklev6c8PyCkQ=",
+        "lastModified": 1747610100,
+        "narHash": "sha256-rpR5ZPMkWzcnCcYYo3lScqfuzEw5Uyfh+R0EKZfroAc=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "55d1f923c480dadce40f5231feb472e81b0bab48",
+        "rev": "ca49c4304acf0973078db0a9d200fd2bae75676d",
         "type": "github"
       },
       "original": {
@@ -437,11 +437,11 @@
         "nixpkgs": []
       },
       "locked": {
-        "lastModified": 1747989865,
-        "narHash": "sha256-7pluVl5kKUAGeVyGiJUfIz2DPCS4cJKuNyBvqY+P1+4=",
+        "lastModified": 1748015169,
+        "narHash": "sha256-ihfqKC2pK4vTn3PMiVbxsAYX65ZbDQaiNTrk90aBG6E=",
         "ref": "refs/heads/main",
-        "rev": "23d8b52e74413db1a3c8373b851d58f0c72fa82f",
-        "revCount": 345,
+        "rev": "c87d37673ea56c991629e2a409182121c7533522",
+        "revCount": 346,
         "type": "git",
         "url": "ssh://forgejo@code.maralorn.de/maralorn/config-secrets"
       },
