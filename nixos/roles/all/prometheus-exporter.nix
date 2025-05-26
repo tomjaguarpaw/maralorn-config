@@ -1,4 +1,7 @@
-{ pkgs, ... }:
+{ pkgs, config, ... }:
+let
+  textfilesDir = "/var/cache/prometheus-textfiles"; # see folder-size-exporter.nix
+in
 {
   services.prometheus.exporters.node = {
     enable = true;
@@ -7,20 +10,30 @@
       "logind"
     ];
     disabledCollectors = [ "timex" ];
+    extraFlags = [
+      "--collector.textfile.directory ${textfilesDir}"
+    ];
   };
 
-  systemd.services.prometheus-nixos-exporter = {
-    wantedBy = [ "multi-user.target" ];
-    after = [ "network.target" ];
+  systemd.services.version-exporter = {
+    description = "Write version for promtext exporter";
     path = [
       pkgs.nix
-      pkgs.bash
+      pkgs.git
     ];
-    serviceConfig = {
-      Restart = "always";
-      RestartSec = "30s";
-      ExecStart = "${pkgs.prometheus-nixos-exporter}/bin/prometheus-nixos-exporter";
-    };
-    unitConfig.StartLimitIntervalSec = "3m";
+    wantedBy = [ "multi-user.target" ];
+    script = ''
+      mkdir -p ${textfilesDir}
+      ${
+        pkgs.writers.writeHaskell "version-metrics"
+          {
+            libraries = builtins.attrValues pkgs.myHaskellScriptPackages;
+          }
+          (
+            builtins.replaceStrings [ "OS_RELEASE" ] [ config.system.nixos.version ] (
+              builtins.readFile ./metrics.hs
+            )
+          )
+      } ${textfilesDir}/version.prom'';
   };
 }

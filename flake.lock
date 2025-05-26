@@ -676,22 +676,6 @@
         "type": "indirect"
       }
     },
-    "nixos-infra": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1748042848,
-        "narHash": "sha256-3UeJJqdeGaHJe7AgnjwB7R43GdEx9inAfjZsFhpYN0o=",
-        "owner": "nixos",
-        "repo": "infra",
-        "rev": "2c052657bfc9906f57d839e50cb8e910c46f8452",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "repo": "infra",
-        "type": "github"
-      }
-    },
     "nixos-mailserver": {
       "inputs": {
         "blobs": [],
@@ -847,7 +831,6 @@
         "nix-index-database": "nix-index-database",
         "nix-output-monitor": "nix-output-monitor",
         "nixos-hardware": "nixos-hardware",
-        "nixos-infra": "nixos-infra",
         "nixos-mailserver": "nixos-mailserver",
         "nixos-stable": "nixos-stable",
         "nixos-unstable": "nixos-unstable",

@@ -9,10 +9,6 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixos-stable";
     };
-    nixos-infra = {
-      url = "github:nixos/infra";
-      flake = false;
-    };
     secrets = {
       url = "git+ssh://forgejo@code.maralorn.de/maralorn/config-secrets";
       inputs.nixpkgs.follows = "";
