@@ -46,7 +46,7 @@ in
       };
       plugin.hyprscrolling = {
         column_width = "0.25";
-        #column_widths = "0.25, 0.375, 0.5, 0.625";
+        explicit_column_widths = "0.25, 0.375, 0.5, 0.625";
       };
       misc = {
         disable_hyprland_logo = true;
@@ -77,17 +77,18 @@ in
         "$mod, p, pin"
         "$mod, m, focusmonitor, +1"
         "SUPER_SHIFT, m, movecurrentworkspacetomonitor, +1"
-        "$mod, left, layoutmsg, move -col"
-        "$mod, right, layoutmsg, move +col"
-        "$mod, up, movefocus, u"
-        "$mod, down, movefocus, d"
+        "$mod, left, layoutmsg, focus l"
+        "$mod, right, layoutmsg, focus r"
+        "$mod, up, layoutmsg, focus u"
+        "$mod, down, layoutmsg, focus, d"
         "SUPER_SHIFT, left, layoutmsg, movewindowto l"
         "SUPER_SHIFT, right, layoutmsg, movewindowto r"
         "SUPER_SHIFT, up, layoutmsg, movewindowto u"
         "SUPER_SHIFT, down, layoutmsg, movewindowto d"
         "$mod, f, fullscreen"
-        "$mod, s, layoutmsg, colresize +0.125"
-        "SUPER_SHIFT, s, layoutmsg, colresize -0.125"
+        "$mod, s, layoutmsg, colresize +conf"
+        "SUPER_SHIFT, s, layoutmsg, colresize -conf"
+        "$mod, e, layoutmsg, promote"
         "$mod, t, togglefloating"
         "$mod, Prior, exec, ${lib.getExe pkgs.hyprnome} --previous"
         "$mod, Next, exec, ${lib.getExe pkgs.hyprnome}"
