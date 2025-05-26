@@ -3,6 +3,9 @@ let
   inherit (config.m-0) virtualHosts;
 in
 {
+  systemd.services.alertmanager.serviceConfig.LoadCredential = [
+    "webhook_secret:${config.age.secrets.matrix-alertmanager-webhook.path}"
+  ];
   services = {
     nginx.virtualHosts.${virtualHosts.alerts}.locations."/".proxyPass = "http://localhost:9093";
     prometheus = {
@@ -25,7 +28,11 @@ in
               webhook_configs = [
                 {
                   send_resolved = false;
-                  url = "${config.services.go-neb.baseUrl}:4050/services/hooks/YWxlcnRtYW5hZ2VyX3NlcnZpY2U";
+                  url = "http://localhost:4051/alerts";
+                  http_config.basic_auth = {
+                    username = "alertmanager";
+                    password_file = "$CREDENTIALS_DIRECTORY/webhook_secret";
+                  };
                 }
               ];
             }
