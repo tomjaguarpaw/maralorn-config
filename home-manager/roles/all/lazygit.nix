@@ -15,8 +15,8 @@
     settings = {
       notARepository = "quit";
       disableStartupPopups = true;
+      skipDiscardChangeWarning = true;
       gui = {
-        skipUnstageLineWarning = true;
         nerdFontsVersion = "3";
         showBranchCommitHash = true;
       };
@@ -33,13 +33,13 @@
           key = "s";
           command = "git sync";
           context = "global";
-          subprocess = true;
+          output = "terminal";
         }
         {
           key = "s";
           command = "git sync";
           context = "files";
-          subprocess = true;
+          output = "terminal";
         }
       ];
     };
