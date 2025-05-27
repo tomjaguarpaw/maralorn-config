@@ -1,29 +1,7 @@
-{ pkgs, ... }:
-let
-  jjstat = pkgs.writeShellScript "jjstat" ''
-    jj git fetch --quiet
-    echo
-    echo === JJ DIFF ===
-    echo
-    jj diff --no-pager
-    echo
-    echo === JJ DIFF STATS ===
-    echo
-    jj diff --stat --no-pager
-    echo
-    echo === JJ LOG == $PWD ======================================================
-    echo
-    jj log --no-pager
-  '';
-in
+{ pkgs, lib, ... }:
 {
   home.packages = builtins.attrValues {
-    inherit (pkgs)
-      glab
-      difftastic
-      jjui
-      ;
-    jwatch = pkgs.writeShellScriptBin "jwatch" "(jj file list; find .jj -maxdepth 3) | entr -c ${jjstat}";
+    inherit (pkgs) jjui;
     jpr = pkgs.writeShellScriptBin "jpr" ''
       set -ex -o pipefail
       shopt -s extglob
@@ -71,6 +49,14 @@ in
   };
   xdg.configFile."jjui/config.toml".source = (pkgs.formats.toml { }).generate "config.toml" {
     preview.show_at_start = true;
+    custom_commands."create pull request" = {
+      key = [ "P" ];
+      args = [
+        "pr"
+        "$change_id"
+      ];
+      show = "interactive";
+    };
   };
   programs = {
     jujutsu = {
@@ -86,12 +72,18 @@ in
           "--"
           "jpr"
         ];
-        revsets.log = "@ | trunks() | ancestors(trunks()..active(),2)";
+        ui.default-command = "log"; # suppresses warning
         revset-aliases = {
-          "trunks()" =
-            "remote_bookmarks(exact:main,exact:origin) | remote_bookmarks(exact:master,exact:origin) | remote_bookmarks(exact:develop,exact:origin) | remote_bookmarks(exact:converts,exact:origin) | remote_bookmarks(exact:haskell-updates,exact:origin) | remote_bookmarks(exact:beta-updates,exact:origin)";
-          "immutable_heads()" = "trunks() | tags()";
-          "active()" = "heads(immutable_heads()..) ~ (remote_bookmarks() ~ bookmarks())";
+          "trunks()" = lib.concatMapStringsSep " | " (x: "present(${x}@origin)") [
+            "main"
+            "master"
+            "develop"
+            "beta"
+            "converts"
+            "haskell-updates"
+            "staging"
+          ];
+          "immutable_heads()" = "builtin_immutable_heads() | trunks()";
         };
         template-aliases."format_short_change_id(id)" = "id.shortest()";
       };
