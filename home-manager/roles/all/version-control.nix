@@ -80,15 +80,12 @@ in
           name = "maralorn";
           email = "mail@maralorn.de";
         };
-        ui = {
-          default-command = "log";
-          #diff.tool = [
-          #  "difft"
-          #  "--color=always"
-          #  "$left"
-          #  "$right"
-          #];
-        };
+        aliases.pr = [
+          "util"
+          "exec"
+          "--"
+          "jpr"
+        ];
         revsets.log = "@ | trunks() | ancestors(trunks()..active(),2)";
         revset-aliases = {
           "trunks()" =
