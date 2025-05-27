@@ -29,14 +29,14 @@
         hostname.format = "[$ssh_symbol$hostname]($style) ";
         custom =
           let
-            templates = ''
+            templates = builtins.toFile "starship-jj-templates" ''
               [template-aliases]
               "quote(x)" = """
                 surround("\\"","\\"",x)
               """
               "branchinfo(x)" = """
                   separate(" ",
-                    x.branches().map(|y| trunc(y.name())).join(" "),
+                    x.bookmarks().map(|y| trunc(y.name())).join(" "),
                     x.tags().map(|y| trunc(y.name())).join(" "),
                   )
               """
@@ -85,7 +85,7 @@
               when = "jj root";
               require_repo = true;
               command = ''
-                jj log -r@ --limit=1 --config-toml='${templates}' --ignore-working-copy --no-graph --color always  -T '
+                jj log -r@ --limit=1 --config-file=${templates} --ignore-working-copy --no-graph --color always  -T '
                   coalesce(
                     surround("@ ",
                       " " ++ coalesce(
