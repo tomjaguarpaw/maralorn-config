@@ -372,26 +372,6 @@
         "type": "github"
       }
     },
-    "hexa-nur-packages": {
-      "inputs": {
-        "nixpkgs": [
-          "nixos-stable"
-        ]
-      },
-      "locked": {
-        "lastModified": 1698926559,
-        "narHash": "sha256-BOKjD9DuSB5mRNG4JetI0yJCy9qPSS0qqbLtrjU96as=",
-        "owner": "mweinelt",
-        "repo": "nur-packages",
-        "rev": "ce964f21470ed455db9ce051d3e11838a292bbfc",
-        "type": "github"
-      },
-      "original": {
-        "owner": "mweinelt",
-        "repo": "nur-packages",
-        "type": "github"
-      }
-    },
     "home-manager": {
       "inputs": {
         "nixpkgs": "nixpkgs_2"
@@ -1019,7 +999,6 @@
         "disko": "disko",
         "flake-parts": "flake-parts",
         "git-hooks": "git-hooks",
-        "hexa-nur-packages": "hexa-nur-packages",
         "home-manager": "home-manager",
         "hyprland-plugins": "hyprland-plugins",
         "impermanence": "impermanence",

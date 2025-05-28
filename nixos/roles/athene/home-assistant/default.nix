@@ -43,11 +43,6 @@ let
     };
   };
   inherit (haLib) triggers;
-  #fenster = map (name: "binary_sensor.${name}") [
-  #  "kuechenfenster"
-  #  "wohnzimmerfenster"
-  #  "schlafzimmerfenster"
-  #];
   homeAssistantDir = "/disk/persist/home-assistant";
 in
 {
@@ -58,6 +53,12 @@ in
     home-assistant = {
       enable = true;
       configDir = homeAssistantDir;
+      customLovelaceModules = builtins.attrValues {
+        inherit (pkgs.home-assistant-custom-lovelace-modules)
+          mini-graph-card
+          rmv-card
+          ;
+      };
       extraComponents = [
         "esphome"
         "openweathermap"
@@ -538,17 +539,19 @@ in
           envstack = {
             type = "vertical-stack";
             cards = [
-              { type = "custom:sun-card"; }
               {
                 type = "picture";
                 image = "https://www.dwd.de/DWD/wetter/radar/radfilm_hes_akt.gif";
               }
               {
                 type = "weather-forecast";
+                forecast_type = "hourly";
                 entity = "weather.openweathermap_darmstadt_hourly";
               }
               {
                 type = "weather-forecast";
+                show_current = false;
+                forecast_type = "daily";
                 entity = "weather.openweathermap_darmstadt_daily";
               }
               {

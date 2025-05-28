@@ -4,17 +4,12 @@
   inputs = {
     nixos-unstable.url = "nixpkgs/nixos-unstable";
     nixos-stable.url = "nixpkgs/nixos-25.05";
-    home-manager.url = "home-manager/release-25.05";
-    nixos-hardware.url = "nixos-hardware";
     secrets.url = "git+ssh://forgejo@code.maralorn.de/maralorn/config-secrets";
 
     ### Specific system features
-    # Pinning commit to keep compatibility with hyprland 0.49
-    hexa-nur-packages = {
-      url = "github:mweinelt/nur-packages";
-      inputs.nixpkgs.follows = "nixos-stable";
-    };
+    home-manager.url = "home-manager/release-25.05";
     nixos-mailserver.url = "git+https://gitlab.com/simple-nixos-mailserver/nixos-mailserver.git?ref=nixos-25.05";
+    nixos-hardware.url = "nixos-hardware";
     impermanence.url = "github:nix-community/impermanence";
     disko = {
       url = "github:nix-community/disko";
@@ -22,6 +17,7 @@
     };
 
     ### Misc
+    # Pinning commit to keep compatibility with hyprland 0.49
     # The hope is to drop is this once unstable.hyprland and hyprland-plugins advances
     hyprland-plugins.url = "github:hyprwm/hyprland-plugins/a2157f8da740aa7d2909f7e9414f46097d4cd66d";
     # dog-fooding
