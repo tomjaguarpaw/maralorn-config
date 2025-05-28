@@ -8,6 +8,7 @@ import Bluefin.IO (effIO)
 import Control.Exception.Safe (tryAny)
 import Data.Aeson (FromJSON (parseJSON), withText)
 import Data.Aeson qualified as Aeson
+import Data.Map.Optics (toMapOf)
 import Data.Map.Strict qualified as Map
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
@@ -91,8 +92,13 @@ warnings env mode = do
     Sort -> id
 
 getRecords :: IO [Warning]
-getRecords = runEff_ $ \io -> withEarlyReturn $ \e -> do
-  entries <- fmap (either (const Empty) parse_klog) $ effIO io $ tryAny $ Shh.exe "klog" "json" "-n" |> captureTrim
+getRecords = runEff_ $ \io -> withEarlyReturn $ \r -> do
+  entries_bs <- effIO io $ tryAny $ Shh.exe "klog" "json" "-n" |> captureTrim
+  entries <- case Aeson.eitherDecode' @KlogLog <$> entries_bs of
+    Left err -> returnEarly r [mkWarning Count [i|Fehler beim Abrufen der Klog-Daten: #{err}|]]
+    Right (Left err) -> returnEarly r [mkWarning Count [i|Fehler beim Parsen der Klog-Daten: #{err}|]]
+    Right (Right en) -> pure $ toMapOf (#records % folded % ito (\x -> (x.date, x))) en
+
   local_now <- zonedTimeToLocalTime <$> effIO io getZonedTime
   let today = localDay local_now
       last_7_days = MkDate . flip addDays today <$> [-6 .. 0]
@@ -129,8 +135,6 @@ getRecords = runEff_ $ \io -> withEarlyReturn $ \e -> do
                   timeOfDayToTime local_now.localTimeOfDay - secondsToDiffTime (60 * (toInteger klog_today.diff_mins + 60))
       today_entry = Map.lookup (MkDate today) entries >>= mk_today_entry
   pure (toList today_entry <> missing <> sums)
- where
-  parse_klog = Aeson.decode @KlogLog >>> maybe Empty (.records) >>> toList >>> fmap (\x -> (x.date, x)) >>> Map.fromList
 
 mkWarning :: BarDisplay -> Text -> Warning
 mkWarning warn desc =
