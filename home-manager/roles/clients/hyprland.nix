@@ -46,7 +46,7 @@ in
       };
       plugin.hyprscrolling = {
         column_width = "0.25";
-        explicit_column_widths = "0.25, 0.375, 0.5, 0.625";
+        explicit_column_widths = "0.25, 0.375, 0.5, 0.625, 1";
       };
       misc = {
         disable_hyprland_logo = true;
