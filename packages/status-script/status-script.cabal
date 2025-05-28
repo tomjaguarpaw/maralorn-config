@@ -33,6 +33,7 @@ common common-config
     aeson-schemas,
     async,
     base,
+    bluefin,
     bytestring,
     directory,
     exceptions,

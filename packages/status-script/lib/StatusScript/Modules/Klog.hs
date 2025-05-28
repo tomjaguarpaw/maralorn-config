@@ -2,6 +2,9 @@
 
 module StatusScript.Modules.Klog (warnings) where
 
+import Bluefin.EarlyReturn (returnEarly, withEarlyReturn)
+import Bluefin.Eff (runEff_)
+import Bluefin.IO (effIO)
 import Control.Exception.Safe (tryAny)
 import Data.Aeson (FromJSON (parseJSON), withText)
 import Data.Aeson qualified as Aeson
@@ -88,9 +91,9 @@ warnings env mode = do
     Sort -> id
 
 getRecords :: IO [Warning]
-getRecords = do
-  entries <- fmap (either (const Empty) parse_klog) $ tryAny $ Shh.exe "klog" "json" "-n" |> captureTrim
-  local_now <- zonedTimeToLocalTime <$> getZonedTime
+getRecords = runEff_ $ \io -> withEarlyReturn $ \e -> do
+  entries <- fmap (either (const Empty) parse_klog) $ effIO io $ tryAny $ Shh.exe "klog" "json" "-n" |> captureTrim
+  local_now <- zonedTimeToLocalTime <$> effIO io getZonedTime
   let today = localDay local_now
       last_7_days = MkDate . flip addDays today <$> [-6 .. 0]
       missing =

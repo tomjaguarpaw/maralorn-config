@@ -1,6 +1,6 @@
-{ mkDerivation, aeson, aeson-schemas, async, base, bytestring
-, directory, exceptions, extra, filepath, fsnotify, github, lib
-, network, nonempty-containers, optics, reflex, relude
+{ mkDerivation, aeson, aeson-schemas, async, base, bluefin
+, bytestring, directory, exceptions, extra, filepath, fsnotify
+, github, lib, network, nonempty-containers, optics, reflex, relude
 , safe-exceptions, say, shh, stm, string-interpolate
 , template-haskell, time, typed-process, uuid, vikunja-tools, which
 , witherable, wreq
@@ -12,18 +12,18 @@ mkDerivation {
   isLibrary = true;
   isExecutable = true;
   libraryHaskellDepends = [
-    aeson aeson-schemas async base bytestring directory exceptions
-    extra filepath fsnotify github network nonempty-containers optics
-    reflex relude safe-exceptions say shh stm string-interpolate
-    template-haskell time typed-process uuid vikunja-tools which
-    witherable wreq
+    aeson aeson-schemas async base bluefin bytestring directory
+    exceptions extra filepath fsnotify github network
+    nonempty-containers optics reflex relude safe-exceptions say shh
+    stm string-interpolate template-haskell time typed-process uuid
+    vikunja-tools which witherable wreq
   ];
   executableHaskellDepends = [
-    aeson aeson-schemas async base bytestring directory exceptions
-    extra filepath fsnotify github network nonempty-containers optics
-    reflex relude safe-exceptions say shh stm string-interpolate
-    template-haskell time typed-process uuid vikunja-tools which
-    witherable wreq
+    aeson aeson-schemas async base bluefin bytestring directory
+    exceptions extra filepath fsnotify github network
+    nonempty-containers optics reflex relude safe-exceptions say shh
+    stm string-interpolate template-haskell time typed-process uuid
+    vikunja-tools which witherable wreq
   ];
   license = "unknown";
 }
