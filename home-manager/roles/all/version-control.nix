@@ -57,6 +57,14 @@
       ];
       show = "interactive";
     };
+    custom_commands."resolve" = {
+      key = [ "R" ];
+      args = [
+        "resolve"
+        "-r"
+        "$change_id"
+      ];
+    };
   };
   programs = {
     jujutsu = {
