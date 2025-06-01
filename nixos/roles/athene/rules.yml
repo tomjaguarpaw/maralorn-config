@@ -73,13 +73,6 @@ groups:
             description: 'mail queue {{ $labels.queue }} of {{ $labels.name }} has accumulated a waiting time of {{ $value | humanizeDuration }}.'
 
         # home assistant
-        - alert: home_device_unavailable
-          expr: hass_entity_available{domain!~"device_tracker|person|conversation|update"} == 0
-          for: 60m
-          labels:
-            severity: critical
-          annotations:
-            description: '{{ $labels.friendly_name }} is unavailable.'
         - alert: home_device_battery_low
           expr: hass_sensor_battery_percent <= 25
           for: 5m

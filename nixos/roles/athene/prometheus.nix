@@ -1,4 +1,9 @@
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   inherit (config.m-0) virtualHosts;
   hostJobs = name: flaky: [
@@ -73,7 +78,48 @@ in
         "--query.lookback-delta=180m"
         "--storage.tsdb.retention.time=180d"
       ];
-      ruleFiles = [ ./rules.yml ];
+      ruleFiles =
+        let
+          sensors = [
+            "hass_sensor_temperature_celsius{entity=\"sensor.670dcb_bme280_temperature\"}"
+            "hass_sensor_temperature_celsius{entity=\"sensor.670dbe_bme280_temperature\"}"
+            "hass_climate_current_temperature_celsius{entity=\"climate.kueche\"}"
+            "hass_climate_current_temperature_celsius{entity=\"climate.schlafzimmer\"}"
+            "hass_climate_current_temperature_celsius{entity=\"climate.wohnzimmer\"}"
+          ];
+          switches = [
+            "lichterkette_kartenwand"
+            "lueftung_bad"
+            "luftentfeuchter"
+            "lichterkette_schrank"
+            "weihnachtsstern_schlafzimmer"
+          ];
+          rules =
+            (builtins.map (sensor: {
+              alert = "hass_metric_missing";
+              expr = "absent(${sensor}) == 1";
+              for = "1h";
+              labels.severity = "critical";
+              annotations.description = "${sensor} is not reachable.";
+            }) (sensors ++ builtins.map (x: "hass_switch_state{entity=\"switch.${x}\"}") switches))
+            ++ builtins.map (sensor: {
+              alert = "hass_metric_stale";
+              expr = "changes(${sensor}[3h]) == 0";
+              for = "5m";
+              labels.severity = "critical";
+              annotations.description = "\${{ $labels.friendly_name }} is not updating.";
+            }) sensors;
+          alerts.groups = [
+            {
+              name = "nix-source-rules";
+              inherit rules;
+            }
+          ];
+        in
+        [
+          ./rules.yml
+          ((pkgs.formats.yaml { }).generate "nix-sourced-rules.yaml" alerts)
+        ];
       scrapeConfigs =
         let
           alert_type = "infrastructure";
