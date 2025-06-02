@@ -82,15 +82,21 @@
         ];
         ui.default-command = "log"; # suppresses warning
         revset-aliases = {
-          "trunks()" = lib.concatMapStringsSep " | " (x: "present(${x}@origin)") [
-            "main"
-            "master"
-            "develop"
-            "beta"
-            "converts"
-            "haskell-updates"
-            "staging"
-          ];
+          "trunks()" = lib.concatStringsSep " | " (
+            [
+              "remote_bookmarks(glob:\"release-*\")"
+              "remote_bookmarks(glob:\"staging-*\")"
+            ]
+            ++ map (x: "present(${x}@origin)") [
+              "main"
+              "master"
+              "develop"
+              "beta"
+              "converts"
+              "haskell-updates"
+              "staging"
+            ]
+          );
           "immutable_heads()" = "builtin_immutable_heads() | trunks()";
         };
         template-aliases."format_short_change_id(id)" = "id.shortest()";
