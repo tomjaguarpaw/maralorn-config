@@ -80,35 +80,49 @@ in
       ];
       ruleFiles =
         let
-          sensors = [
+          fine_sensors = [
             "hass_sensor_temperature_celsius{entity=\"sensor.670dcb_bme280_temperature\"}"
             "hass_sensor_temperature_celsius{entity=\"sensor.670dbe_bme280_temperature\"}"
-            "hass_climate_current_temperature_celsius{entity=\"climate.kueche\"}"
-            "hass_climate_current_temperature_celsius{entity=\"climate.schlafzimmer\"}"
-            "hass_climate_current_temperature_celsius{entity=\"climate.wohnzimmer\"}"
+            "hass_sensor_humidity_percent{entity=\"sensor.670dcb_bme280_humidity\"}"
+            "hass_sensor_humidity_percent{entity=\"sensor.670dbe_bme280_humidity\"}"
+            "hass_sensor_humidity_percent{entity=\"sensor.wall_humidity_schlafzimmer\"}"
+            "hass_sensor_temperature_celsius {entity=\"sensor.smoothed_outside_temperature\"}"
           ];
-          switches = [
-            "lichterkette_kartenwand"
-            "lueftung_bad"
-            "luftentfeuchter"
-            "lichterkette_schrank"
-            "weihnachtsstern_schlafzimmer"
-          ];
+          entities =
+            [
+              "climate.kueche"
+              "climate.schlafzimmer"
+              "climate.wohnzimmer"
+              "sensor.670dcb_bme280_temperature"
+              "sensor.670dbe_bme280_temperature"
+              "sensor.670dcb_bme280_humidity"
+              "sensor.670dbe_bme280_humidity"
+              "binary_sensor.schlafzimmerfenster"
+              "sensor.smoothed_outside_temperature"
+              "sensor.wull_humidity_schlafzimmer"
+            ]
+            ++ builtins.map (x: "switch.${x}") [
+              "lichterkette_kartenwand"
+              "lueftung_bad"
+              "luftentfeuchter"
+              "lichterkette_schrank"
+              "weihnachtsstern_schlafzimmer"
+            ];
           rules =
-            (builtins.map (sensor: {
+            (builtins.map (entity: {
               alert = "hass_metric_missing";
-              expr = "absent(${sensor}) == 1";
+              expr = "hass_entity_available{entity=${entity}} == 0";
               for = "1h";
               labels.severity = "critical";
-              annotations.description = "${sensor} is not reachable.";
-            }) (sensors ++ builtins.map (x: "hass_switch_state{entity=\"switch.${x}\"}") switches))
+              annotations.description = "${entity} is unavailable.";
+            }) entities)
             ++ builtins.map (sensor: {
               alert = "hass_metric_stale";
               expr = "changes(${sensor}[3h]) == 0";
               for = "5m";
               labels.severity = "critical";
-              annotations.description = "\${{ $labels.friendly_name }} is not updating.";
-            }) sensors;
+              annotations.description = "{{ $labels.friendly_name }} is not updating.";
+            }) fine_sensors;
           alerts.groups = [
             {
               name = "nix-source-rules";
