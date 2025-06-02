@@ -81,25 +81,37 @@ in
       ruleFiles =
         let
           fine_sensors = [
-            "hass_sensor_temperature_celsius{entity=\"sensor.670dcb_bme280_temperature\"}"
-            "hass_sensor_temperature_celsius{entity=\"sensor.670dbe_bme280_temperature\"}"
-            "hass_sensor_humidity_percent{entity=\"sensor.670dcb_bme280_humidity\"}"
-            "hass_sensor_humidity_percent{entity=\"sensor.670dbe_bme280_humidity\"}"
-            "hass_sensor_humidity_percent{entity=\"sensor.wall_humidity_schlafzimmer\"}"
-            "hass_sensor_temperature_celsius {entity=\"sensor.smoothed_outside_temperature\"}"
+            {
+              metric = "hass_sensor_temperature_celsius";
+              entity = "sensor.670dcb_bme280_temperature";
+            }
+            {
+              metric = "hass_sensor_temperature_celsius";
+              entity = "sensor.670dbe_bme280_temperature";
+            }
+            {
+              metric = "hass_sensor_humidity_percent";
+              entity = "sensor.670dcb_bme280_humidity";
+            }
+            {
+              metric = "hass_sensor_humidity_percent";
+              entity = "sensor.670dbe_bme280_humidity";
+            }
+            {
+              metric = "hass_sensor_humidity_percent";
+              entity = "sensor.wall_humidity_schlafzimmer";
+            }
+            {
+              metric = "hass_sensor_temperature_celsius ";
+              entity = "sensor.smoothed_outside_temperature";
+            }
           ];
           entities =
             [
               "climate.kueche"
               "climate.schlafzimmer"
               "climate.wohnzimmer"
-              "sensor.670dcb_bme280_temperature"
-              "sensor.670dbe_bme280_temperature"
-              "sensor.670dcb_bme280_humidity"
-              "sensor.670dbe_bme280_humidity"
               "binary_sensor.schlafzimmerfenster"
-              "sensor.smoothed_outside_temperature"
-              "sensor.wull_humidity_schlafzimmer"
             ]
             ++ builtins.map (x: "switch.${x}") [
               "lichterkette_kartenwand"
@@ -107,18 +119,19 @@ in
               "luftentfeuchter"
               "lichterkette_schrank"
               "weihnachtsstern_schlafzimmer"
-            ];
+            ]
+            ++ builtins.map (x: x.entity) fine_sensors;
           rules =
             (builtins.map (entity: {
-              alert = "hass_metric_missing";
-              expr = "hass_entity_available{entity=${entity}} == 0";
+              alert = builtins.replaceStrings [ "." ] [ "_" ] "hass_${entity}_unavailable";
+              expr = "hass_entity_available{entity=\"${entity}\"} == 0";
               for = "1h";
               labels.severity = "critical";
-              annotations.description = "${entity} is unavailable.";
+              annotations.description = "{{ $labels.friendly_name }} is unavailable.";
             }) entities)
             ++ builtins.map (sensor: {
-              alert = "hass_metric_stale";
-              expr = "changes(${sensor}[3h]) == 0";
+              alert = builtins.replaceStrings [ "." ] [ "_" ] "hass_${sensor.entity}_stale";
+              expr = "changes(${sensor.metric}{entity=\"${sensor.entity}\"}[3h]) == 0";
               for = "5m";
               labels.severity = "critical";
               annotations.description = "{{ $labels.friendly_name }} is not updating.";
