@@ -131,7 +131,7 @@ in
             }) entities)
             ++ builtins.map (sensor: {
               alert = builtins.replaceStrings [ "." ] [ "_" ] "hass_${sensor.entity}_stale";
-              expr = "changes(${sensor.metric}{entity=\"${sensor.entity}\"}[3h]) == 0";
+              expr = "changes(${sensor.metric}{entity=\"${sensor.entity}\"}[12h]) == 0";
               for = "5m";
               labels.severity = "critical";
               annotations.description = "{{ $labels.friendly_name }} is not updating.";
