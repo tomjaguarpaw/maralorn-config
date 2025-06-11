@@ -177,7 +177,8 @@ ensureUncheckedDescription now t
 ensureRecentRepetition :: UTCTime -> Task -> Value -> Value
 ensureRecentRepetition now t
   | t.repeat_mode == 0
-  , t.repeat_after /= 0
+  , t.repeat_after > 0
+  , t.repeat_after < 7
   , maybe
       False
       ((<= now) . addUTCTime oneDay . zonedTimeToUTC)
