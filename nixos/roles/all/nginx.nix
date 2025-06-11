@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
@@ -10,11 +9,10 @@ let
 in
 {
   services = {
-    prometheus.exporters = {
-      nginx = {
-        inherit (config.services.nginx) enable;
-      };
+    prometheus.exporters.nginx = {
+      inherit (config.services.nginx) enable;
     };
+
     nginx = {
       enable = lib.mkDefault (config.m-0.virtualHosts != { });
       virtualHosts = lib.mapAttrs' (name: hostname: {
@@ -22,32 +20,17 @@ in
         value = {
           forceSSL = true;
           enableACME = true;
-          locations."= /robots.txt".alias = pkgs.fetchurl {
-            url = "https://raw.githubusercontent.com/healsdata/ai-training-opt-out/main/robots.txt";
-            hash = "sha256-B1bNJWbAh0yFt8iOP+jFsZyYqHIVEXLvd0VUC3RyFsE=";
-          };
-          extraConfig =
-            ''
-              if ($http_user_agent ~* "claudebot|facebook\.com|semrushbot|mj12bot|bytespider|amazonbot") {
-                return 403;
-              }
-            ''
-            + (
-              if (!(builtins.elem name (hosts.publicAliases.${hostName} or [ ]))) then
-                ''
-                  satisfy any;
-                  ${lib.concatMapStringsSep "\n" (ip_range: "allow ${ip_range};") (
-                    [
-                      "127.0.0.1/30"
-                      "::1/128"
-                    ]
-                    ++ config.m-0.headscaleIPs
-                  )}
-                  deny all;
-                ''
-              else
-                ""
-            );
+          extraConfig = lib.optionalString (!(builtins.elem name (hosts.publicAliases.${hostName} or [ ]))) ''
+            satisfy any;
+            ${lib.concatMapStringsSep "\n" (ip_range: "allow ${ip_range};") (
+              [
+                "127.0.0.1/30"
+                "::1/128"
+              ]
+              ++ config.m-0.headscaleIPs
+            )}
+            deny all;
+          '';
         };
       }) config.m-0.virtualHosts;
       statusPage = true;
