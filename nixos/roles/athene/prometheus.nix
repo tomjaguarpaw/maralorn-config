@@ -78,6 +78,7 @@ in
         "--query.lookback-delta=180m"
         "--storage.tsdb.retention.time=180d"
       ];
+      webExternalUrl = "https://${virtualHosts.monitoring}";
       ruleFiles =
         let
           fine_sensors = [
