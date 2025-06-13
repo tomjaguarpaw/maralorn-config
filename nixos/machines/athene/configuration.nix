@@ -15,8 +15,6 @@ in
       ../../roles/new-sync
     ];
 
-  systemd.services.ensure-printers.serviceConfig.SuccessExitStatus = "0 1";
-
   systemd.tmpfiles.rules = [
     "d /backup 700 borg borg - -"
     "d /disk/persist/maralorn 700 maralorn users - -"
@@ -31,14 +29,10 @@ in
     hostName = "athene";
     domain = "local.maralorn.de";
     firewall = {
-      allowedUDPPorts = [
-        631 # cups
-      ];
       allowedTCPPorts = [
         21 # ftp for scanner
         80 # http
         443 # https
-        631 # cups
       ];
       allowedTCPPortRanges = [
         # also ftp
@@ -59,43 +53,10 @@ in
     };
   };
   programs.ssh.startAgent = true;
-  hardware.printers = {
-    ensureDefaultPrinter = "Klio";
-    ensurePrinters = [
-      {
-        name = "Klio";
-        location = "Wohnzimmer";
-        description = "Klio (Brother MFC-L3750CDW)";
-        deviceUri = "ipp://klio.local.maralorn.de/ipp";
-        model = "everywhere";
-      }
-    ];
-  };
   services = {
     borgbackup.repos.hera = {
       path = "/backup/hera-borg-repo";
       authorizedKeys = pkgs.privateValue [ "dummy-key" ] "backup-ssh-keys";
-    };
-    printing = {
-      enable = false; # Printer is currently disfunctional anyway
-      allowFrom = [ "all" ];
-      listenAddresses = [ "[${localAddress}]:631" ];
-      extraConf = "ServerAlias *";
-      defaultShared = true;
-    };
-    vsftpd = {
-      extraConfig = ''
-        pasv_enable=Yes
-        pasv_min_port=51000
-        pasv_max_port=51999
-      '';
-      enable = true;
-      anonymousUploadEnable = true;
-      anonymousUser = true;
-      anonymousUserHome = "/tmp/scans";
-      anonymousUserNoPassword = true;
-      anonymousUmask = "000";
-      writeEnable = true;
     };
     fstrim.enable = true;
     snapper = {
