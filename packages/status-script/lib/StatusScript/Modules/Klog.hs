@@ -109,16 +109,13 @@ getRecords = runEff_ $ \io -> withEarlyReturn $ \r -> do
           Just e | e.should_total /= "0m!" && e.total_mins == 0 -> Just $ mkWarning Count [i|Keine Zeiteinträge für #{day}|]
           _ -> Nothing
       sums =
-        intervals today
-          <&> mkWarning None
+        ffor (intervals today) $
+          mkWarning None
             . Text.intercalate " "
-            . fmap
-              ( \(f, t, name) ->
-                  let
-                    c = sum $ (.diff_mins) <$> Map.filter (\e -> f <= e.date.un && t >= e.date.un) entries
-                   in
-                    [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}|]
-              )
+            . fmap (\(c, name) -> [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}|])
+            . filter ((/= 0) . fst)
+            . fmap \(f, t, name) -> (sum $ (.diff_mins) <$> Map.filter (\e -> f <= e.date.un && t >= e.date.un) entries, name)
+
       isWorkday d = d.should_total /= "0m!"
       isRunning =
         any (\x -> x.end == Just (toText $ formatTime defaultTimeLocale "%02H:%02M" local_now))
@@ -158,7 +155,7 @@ intervals today =
     [ (sunday, today, "Diese Woche")
     , (addDays (-7) sunday, pred sunday, "Letzte Woche")
     ]
-  , [0 .. 3] <&> \d ->
+  , [0 .. 11] <&> \d ->
       ( MonthDay (addMonths (-d) mnth) 1
       , min today (pred $ MonthDay (addMonths (1 - d) mnth) 1)
       , toText $ formatTime defaultTimeLocale "%b" (MonthDay (addMonths (-d) mnth) 1)
