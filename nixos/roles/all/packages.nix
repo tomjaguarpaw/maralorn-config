@@ -34,6 +34,7 @@
       ncdu
       niv
       nix-output-monitor
+      nixos-rebuild-ng
       nmap
       ntfsprogs
       parted
