@@ -27,10 +27,10 @@ in
     $idle < 60 ==> tag Graph:other
   '';
   systemd.user = {
-    timers.my-arbtt-capture = {
-      Timer.OnCalendar = "*:*:10/20";
-      Install.WantedBy = [ "timers.target" ];
-    };
+    #timers.my-arbtt-capture = {
+    #  Timer.OnCalendar = "*:*:10/20";
+    #  Install.WantedBy = [ "timers.target" ];
+    #};
     timers.arbtt-refresh-graph = {
       Timer.OnCalendar = "*:00/15";
       Install.WantedBy = [ "timers.target" ];
@@ -67,26 +67,26 @@ in
         Install.WantedBy = [ "default.target" ];
       };
 
-      my-arbtt-capture.Service = {
-        ExecStart =
-          pkgs.writers.writeHaskell "my-arbtt-capture"
-            { libraries = builtins.attrValues pkgs.myHaskellScriptPackages; }
-            (
-              builtins.replaceStrings
-                [
-                  "\"hyprctl\" -- NIX_BIN"
-                  "\"jq\" -- NIX_BIN"
-                  "\"arbtt-import\" -- NIX_BIN"
-                ]
-                [
-                  "\"${lib.getExe' pkgs.hyprland "hyprctl"}\""
-                  "\"${lib.getExe pkgs.jq}\""
-                  "\"${lib.getExe' package "arbtt-import"}\""
-                ]
-                (builtins.readFile ./my-arbtt-capture.hs)
-            );
-        Type = "oneshot";
-      };
+      # my-arbtt-capture.Service = {
+      #   ExecStart =
+      #     pkgs.writers.writeHaskell "my-arbtt-capture"
+      #       { libraries = builtins.attrValues pkgs.myHaskellScriptPackages; }
+      #       (
+      #         builtins.replaceStrings
+      #           [
+      #             "\"hyprctl\" -- NIX_BIN"
+      #             "\"jq\" -- NIX_BIN"
+      #             "\"arbtt-import\" -- NIX_BIN"
+      #           ]
+      #           [
+      #             "\"${lib.getExe' pkgs.hyprland "hyprctl"}\""
+      #             "\"${lib.getExe pkgs.jq}\""
+      #             "\"${lib.getExe' package "arbtt-import"}\""
+      #           ]
+      #           (builtins.readFile ./my-arbtt-capture.hs)
+      #       );
+      #   Type = "oneshot";
+      # };
     };
 
   };

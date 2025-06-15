@@ -17,9 +17,6 @@
     };
 
     ### Misc
-    # Pinning commit to keep compatibility with hyprland 0.49
-    # The hope is to drop is this once unstable.hyprland and hyprland-plugins advances
-    hyprland-plugins.url = "github:hyprwm/hyprland-plugins/a2157f8da740aa7d2909f7e9414f46097d4cd66d";
     # dog-fooding
     nix-output-monitor.url = "git+https://code.maralorn.de/maralorn/nix-output-monitor.git";
     # Workaround for command-not-found being broken with flakes

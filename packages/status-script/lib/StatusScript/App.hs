@@ -20,7 +20,7 @@ import StatusScript.Mode qualified as Mode
 import StatusScript.Modules.Audio qualified as Audio
 import StatusScript.Modules.Calendar qualified as Calendar
 import StatusScript.Modules.GitHub qualified as GitHub
-import StatusScript.Modules.Hyprland (hyprlandWorkspaces)
+-- import StatusScript.Modules.Hyprland (hyprlandWorkspaces)
 import StatusScript.Modules.IdleState qualified as IdleState
 import StatusScript.Modules.Klog qualified as Klog
 import StatusScript.Modules.Mail (delayWarnings)
@@ -124,4 +124,5 @@ publishSockets = runWithEnv \env -> do
   publishJson env "timers" =<< Timer.timers env
   publishJson env "networks" =<< Network.networkState env
   publishJson env "audio" =<< Audio.audioInfos =<< Audio.audioUpdateEvent env
-  publishJson' env "workspaces" =<< hyprlandWorkspaces env
+
+-- publishJson' env "workspaces" =<< hyprlandWorkspaces env

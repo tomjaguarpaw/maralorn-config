@@ -74,6 +74,7 @@ library
   hs-source-dirs: lib
   -- cabal-gild: discover lib
   exposed-modules:
+    -- StatusScript.Modules.Hyprland
     Maralorn.Prelude
     StatusScript.App
     StatusScript.CommandUtil
@@ -84,7 +85,6 @@ library
     StatusScript.Modules.Audio
     StatusScript.Modules.Calendar
     StatusScript.Modules.GitHub
-    StatusScript.Modules.Hyprland
     StatusScript.Modules.IdleState
     StatusScript.Modules.Klog
     StatusScript.Modules.Mail

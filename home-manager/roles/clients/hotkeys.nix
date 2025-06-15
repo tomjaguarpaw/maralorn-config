@@ -51,7 +51,7 @@ let
         Shutdown = "systemctl poweroff";
         Suspend = "systemctl suspend";
         Reboot = "systemctl reboot";
-        Logout = "hyprctl dispatch exit";
+        Logout = "niri msg action quit";
         Lock = "swaylock";
         "Idle-Daemon" = {
           Disable = "systemctl --user stop swayidle";
@@ -150,7 +150,7 @@ let
     {
       Passmenu =
         let
-          copy-password = cmd: shell "${cmd} | wl-copy -o";
+          copy-password = cmd: shell "${cmd} | wl-copy";
         in
         {
           Unlock = copy-password "rbw get bitwarden";

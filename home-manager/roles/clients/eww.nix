@@ -47,7 +47,6 @@ in
           pkgs.gitMinimal
           pkgs.nix
           pkgs.jaq
-          pkgs.hyprland
           pkgs.wlr-randr
           pkgs.ripgrep
           config.programs.eww.package

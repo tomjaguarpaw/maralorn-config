@@ -23,7 +23,6 @@
         };
         overlays =
           [
-            inputs.hyprland-plugins.overlays.default
             (_: _: {
               flake-inputs = inputs;
               flake-inputs' = inputs';

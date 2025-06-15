@@ -53,58 +53,60 @@
       videos = "$HOME/media/video";
     };
   };
-  # This fixes border drawing but makes neo wonky. sessionVariables.NIXOS_OZONE_WL = "1";
-  home.packages = builtins.attrValues {
-    mic-check = pkgs.writeShellScriptBin "mic-check" ''
-      echo "Activating loopback!"
-      ${pkgs.pulseaudio}/bin/pactl load-module module-loopback
-      echo "Can your hear yourself? Fix audio setup! Then press enter …"
-      read
-      echo "Deactivating loopback!"
-      ${pkgs.pulseaudio}/bin/pactl unload-module module-loopback
-      echo "Continuing …"
-    '';
+  home = {
+    sessionVariables.NIXOS_OZONE_WL = "1";
+    packages = builtins.attrValues {
+      mic-check = pkgs.writeShellScriptBin "mic-check" ''
+        echo "Activating loopback!"
+        ${pkgs.pulseaudio}/bin/pactl load-module module-loopback
+        echo "Can your hear yourself? Fix audio setup! Then press enter …"
+        read
+        echo "Deactivating loopback!"
+        ${pkgs.pulseaudio}/bin/pactl unload-module module-loopback
+        echo "Continuing …"
+      '';
 
-    inherit (pkgs.xorg) xbacklight;
-    inherit (pkgs)
-      # web
-      chromium
-      mumble
-      upower
-      speedtest-cli
-      acpi
+      inherit (pkgs.xorg) xbacklight;
+      inherit (pkgs)
+        # web
+        chromium
+        mumble
+        upower
+        speedtest-cli
+        acpi
 
-      # tools & office
-      feh
-      gimp
-      imagemagick
-      libreoffice-fresh
-      xournalpp
-      musescore
-      handbrake
-      evince
-      abcde
-      zbar
-      pdfpc
-      nautilus
-      zoom
+        # tools & office
+        feh
+        gimp
+        imagemagick
+        libreoffice-fresh
+        xournalpp
+        musescore
+        handbrake
+        evince
+        abcde
+        zbar
+        pdfpc
+        nautilus
+        zoom
 
-      # media
-      deluge
-      vlc
-      esphome # To flash devices
-      esptool # provides esptool.py
+        # media
+        deluge
+        vlc
+        esphome # To flash devices
+        esptool # provides esptool.py
 
-      lm_sensors
-      brillo
-      xwayland
-      xdg-utils
-      libnotify
-      shotcut
-      audacity
-      wl-clipboard
-      chrysalis
-      ;
+        lm_sensors
+        brillo
+        xwayland
+        xdg-utils
+        libnotify
+        shotcut
+        audacity
+        wl-clipboard
+        chrysalis
+        ;
+    };
   };
 
   gtk = {

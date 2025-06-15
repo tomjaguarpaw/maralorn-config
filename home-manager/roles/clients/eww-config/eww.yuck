@@ -7,7 +7,7 @@
 (deflisten bluetooth         :initial "[]" "bash scripts/listen.sh bluetooth")
 (deflisten audio             :initial "[]" "bash scripts/listen.sh audio")
 (deflisten networks          :initial "[]" "bash scripts/listen.sh networks")
-(deflisten workspaces        :initial "[]" "bash scripts/listen.sh workspaces")
+; (deflisten workspaces        :initial "[]" "bash scripts/listen.sh workspaces")
 (deflisten idle_state        :initial "{\"at\":1000000000000000,\"idle\":false}" "bash scripts/listen.sh idle_state")
 
 (defpoll alerts :interval "1m" :initial "[]" `curl https://alerts.maralorn.de/api/v2/alerts | jq 'map(select(.status.state != "suppressed"))'`)
@@ -15,22 +15,22 @@
 (defpoll host :interval "1440m" :initial "unknown" "cat /etc/hostname")
 (defvar disks '{"hephaistos":["/","/efi"],"zeus":["/","/efi"],"unknown":[]}')
 
-(defwidget workspaces [monitor]
-  (box :space-evenly false
-    (for workspace in workspaces
-      (box :space-evenly false :class "workspace ${workspace.monitor != monitor ? "off-screen" : (workspace.active ? "active-workspace" : "")}"
-        (for stack in {workspace.stacks}
-          (box :orientation "vertical" (for window in stack
-            (box :class "window ${window.active ? "active-window" : ""}")
-          ))
-        )
-        (when :if {arraylength(workspace.floating) > 0}
-          "+${arraylength(workspace.floating)}"
-        )
-      )
-    )
-  )
-)
+; (defwidget workspaces [monitor]
+;   (box :space-evenly false
+;     (for workspace in workspaces
+;       (box :space-evenly false :class "workspace ${workspace.monitor != monitor ? "off-screen" : (workspace.active ? "active-workspace" : "")}"
+;         (for stack in {workspace.stacks}
+;           (box :orientation "vertical" (for window in stack
+;             (box :class "window ${window.active ? "active-window" : ""}")
+;           ))
+;         )
+;         (when :if {arraylength(workspace.floating) > 0}
+;           "+${arraylength(workspace.floating)}"
+;         )
+;       )
+;     )
+;   )
+; )
 
 (defwidget time []
   (box {formattime(EWW_TIME, " ${host}   %F KW%V %a   %H:%M:%S ")})
@@ -133,7 +133,7 @@
   (centerbox :class "topbar"
     (players-bar)
     (centerbox
-      (workspaces :monitor monitor)
+      (box) ; (workspaces :monitor monitor)
       (time)
       (box :space-evenly false :spacing 5
         (icon-bar)
