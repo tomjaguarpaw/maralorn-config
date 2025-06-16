@@ -1,7 +1,10 @@
 { pkgs, lib, ... }:
 {
   environment = {
-    systemPackages = [ pkgs.ddcutil ];
+    systemPackages = [
+      pkgs.ddcutil
+      pkgs.catppuccin-cursors.latteBlue
+    ];
     extraSetup = "rm -r $out/etc/xdg/autostart";
   };
   hardware.i2c.enable = true;

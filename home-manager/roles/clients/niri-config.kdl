@@ -76,6 +76,12 @@ overview {
     backdrop-color "#ccced7"
 }
 
+cursor {
+    xcursor-theme "catppuccin-latte-blue-cursors"
+    hide-when-typing
+    hide-after-inactive-ms 15000
+}
+
 
 binds {
     // Keys consist of modifiers separated by + signs, followed by an XKB key name
