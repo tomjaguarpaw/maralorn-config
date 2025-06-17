@@ -67,6 +67,14 @@ window-rule {
     block-out-from "screen-capture"
 }
 
+window-rule {
+    match is-window-cast-target=true
+    border {
+        active-color "#ff0099"
+        inactive-color "#cc0000"
+    }
+}
+
 layer-rule {
     match namespace="^notifications$"
     match namespace="^gtk-layer-shell$"
