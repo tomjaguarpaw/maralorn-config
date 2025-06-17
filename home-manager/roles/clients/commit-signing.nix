@@ -6,25 +6,27 @@ let
   '';
 in
 {
-  # Enabling signing might break ob thunk because of outdated git versions
-  # programs.git = {
-  #   signing = {
-  #     signByDefault = true;
-  #     key = "key::${signing-key}";
-  #   };
-  #   extraConfig = {
-  #     gpg.format = "ssh";
-  #     gpg.ssh.allowedSignersFile = file;
-  #   };
-  # };
   programs = {
-    jujutsu = {
-      settings.signing = {
+    # Enabling signing might break ob thunk because of outdated git versions
+    git = {
+      signing = {
+        signByDefault = true;
+        key = "key::${signing-key}";
+      };
+      extraConfig = {
+        gpg.format = "ssh";
+        gpg.ssh.allowedSignersFile = file;
+      };
+    };
+    jujutsu.settings = {
+      git.write-change-id-header = false;
+      signing = {
         behavior = "own";
         backend = "ssh";
         key = signing-key;
         backends.ssh.allowed-signers = file;
       };
     };
+
   };
 }
