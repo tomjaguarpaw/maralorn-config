@@ -24,6 +24,7 @@ hotkey-overlay { skip-at-startup; }
 layout {
     center-focused-column "never"
     always-center-single-column
+    empty-workspace-above-first
 
     preset-column-widths {
         proportion 0.25
