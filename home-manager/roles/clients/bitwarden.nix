@@ -10,10 +10,7 @@ let
     sha256 = "sha256:0yrgdpjfwcwv93yb1vr5rzplp4ak9avaahqn8fic7cxxvccqjcm0";
   };
   jsonFormat = pkgs.formats.json { };
-in
-{
-  status-script.env = [ config.programs.rbw.package ];
-  home.packages = builtins.attrValues rec {
+  packages = rec {
     rbw-fzf = pkgs.runCommand "rbw-fzf" { } ''
       mkdir -p $out/bin
       install ${rbw-fzf-src} $out/bin/rbw-totp-fzf
@@ -54,15 +51,12 @@ in
       ssh-add <(${lib.getExe ssh-rbw-privkey} "$1")
     '';
     unlock-keys = pkgs.writeShellScriptBin "unlock-keys" ''
-      set -x
+      set -ex
       ${lib.getBin pkgs.dbus}/bin/dbus-update-activation-environment --systemd SSH_AUTH_SOCK
+      export DISPLAY=":0"
       echo "Ensuring unlock …"
-      if ! rbw unlocked; then
-        killall rbw-agent;
-        rbw unlock
-      fi
-      echo "Waiting until unlocked …"
-      until rbw unlocked; do sleep 1s; echo "Still waiting …"; done
+      killall rbw-agent || true
+      rbw unlock
 
       echo "Loading keys …"
       ${lib.getExe ssh-rbw-add} code
@@ -70,11 +64,38 @@ in
       ${lib.getExe ssh-rbw-add} login
     '';
   };
+in
+{
+  status-script.env = [ config.programs.rbw.package ];
+  home.packages = builtins.attrValues packages;
   programs.rbw.enable = true;
   xdg.configFile."rbw/config.json".source = jsonFormat.generate "rbw-config.json" {
     email = "bitwarden@maralorn.de";
     base_url = "https://bitwarden.darmstadt.ccc.de";
     lock_timeout = 86400; # One day
     pinentry = lib.getExe pkgs.pinentry;
+  };
+  systemd.user.services.rbw-agent = {
+    Service = {
+      ExecStart = lib.getExe packages.unlock-keys;
+      Type = "forking";
+      Environment = "PATH=${
+        lib.makeBinPath [
+          config.programs.rbw.package
+          pkgs.pinentry
+          pkgs.coreutils
+          pkgs.psmisc
+          pkgs.openssh
+        ]
+      }";
+      Restart = "on-failure";
+      RestartSec = "30s";
+    };
+    Unit = {
+      Description = "Start rbw-agent and load ssh-keys";
+      After = [ "graphical-session.target" ];
+      StartLimitIntervalSec = "6min";
+    };
+    Install.WantedBy = [ "niri.service" ];
   };
 }
