@@ -20,7 +20,7 @@ default (String)
 -- Executables used.
 load
   Absolute
-  [ "hyprctl" -- NIX_BIN
+  [ "niri" -- NIX_BIN
   , "jq" -- NIX_BIN
   , "arbtt-import" -- NIX_BIN
   ]
@@ -35,10 +35,9 @@ main = do
   let inactive = case idle_state of
         "Idle" -> "1"
         _ -> "0"
-  act <- hyprctl "activewindow" "-j" |> jq ".address" |> captureTrim
-  hyprctl "clients" "-j"
+  niri "msg" "-j" "windows"
     |> jq
       ( id @String
-          [i|{date:now|strftime("%FT%TZ"),rate:#{sampleRateInSeconds * 1000},inactive:#{inactive},windows:map({title,program:.class,active:(.address == #{act})}),desktop:""}|]
+          [i|{date:now|strftime("%FT%TZ"),rate:#{sampleRateInSeconds * 1000},inactive:#{inactive},windows:map({title,program:.app_id,active:.is_focused}),desktop:""}|]
       )
     |> arbtt_import "-a" "-t" "JSON"
