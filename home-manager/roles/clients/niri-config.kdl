@@ -25,6 +25,7 @@ layout {
     center-focused-column "never"
     always-center-single-column
     empty-workspace-above-first
+    background-color "transparent"
 
     preset-column-widths {
         proportion 0.25
@@ -60,7 +61,6 @@ screenshot-path "~/media/images/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.pn
 
 prefer-no-csd
 
-
 window-rule {
     match app-id="launcher"
     open-floating true
@@ -81,8 +81,15 @@ layer-rule {
     block-out-from "screen-capture"
 }
 
+layer-rule {
+    match namespace="^wallpaper$"
+    place-within-backdrop true
+}
+
 overview {
-    backdrop-color "#ccced7"
+    workspace-shadow {
+        color "#1e66f5"
+    }
 }
 
 cursor {
