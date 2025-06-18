@@ -47,7 +47,6 @@ let
     // lib.mapAttrs (_: package: package final) myHaskellPackages;
   selectHaskellPackages = attrs: lib.mapAttrs (name: _: attrs.${name}) myHaskellPackages;
   myHaskellPackages = {
-    wizards-dialog = cleanCabalPackage ./wizards-dialog { };
     merge-bot = cleanCabalPackage ./merge-bot { };
     rssfeeds = cleanCabalPackage ./rssfeeds { };
     nixpkgs-bot = cleanCabalPackage ./nixpkgs-bot { };
