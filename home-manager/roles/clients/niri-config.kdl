@@ -62,12 +62,6 @@ screenshot-path "~/media/images/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.pn
 prefer-no-csd
 
 window-rule {
-    match app-id="launcher"
-    open-floating true
-    block-out-from "screen-capture"
-}
-
-window-rule {
     match is-window-cast-target=true
     border {
         active-color "#ff0099"
@@ -78,6 +72,7 @@ window-rule {
 layer-rule {
     match namespace="^notifications$"
     match namespace="^gtk-layer-shell$"
+    match namespace="^wlr_which_key$";
     block-out-from "screen-capture"
 }
 
@@ -116,7 +111,7 @@ binds {
 
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+Return hotkey-overlay-title="Open a Terminal" { spawn "kitty"; }
-    Mod+E hotkey-overlay-title="Run an Application" { spawn "kitty" "--app-id=launcher" "my-hotkeys"; }
+    Mod+E hotkey-overlay-title="Run an Application" { spawn "my-hotkeys"; }
     Mod+Space hotkey-overlay-title="Toggle Overlay" { spawn "toggle-overlay"; }
 
     // You can also use a shell. Do this if you need pipes, multiple commands, etc.

@@ -5,217 +5,215 @@
   ...
 }:
 let
-  fork = cmd: "fork ${cmd}";
-  link = url: fork "firefox ${url}";
-  term = cmd: fork "${config.home.sessionVariables.TERMINAL} ${cmd}";
+  link = url: "firefox ${url}";
+  term = cmd: "${config.home.sessionVariables.TERMINAL} ${cmd}";
   edit_dir = dir: term (shell "cd ${dir}; hx ${dir}");
   shell = cmd: "sh -c '${cmd}'";
-  with-mic-check = cmd: fork (shell "${config.home.sessionVariables.TERMINAL} mic-check; ${cmd}");
-  hotkeys = [
-    {
-      Mode =
+  with-mic-check = cmd: shell "${config.home.sessionVariables.TERMINAL} mic-check; ${cmd}";
+  submenu = desc: submenu: {
+    inherit desc submenu;
+  };
+  cmd = desc: cmd: {
+    inherit desc cmd;
+  };
+  hotkeys = {
+    color = "#4c4f69";
+    background = "#eff1f5";
+    border = "#1e66f5";
+    border_width = 2;
+    corner_r = 0;
+    padding = 10;
+    separator = "  ";
+    menu = {
+      m = submenu "Mode" (
         let
-          mode = mode: shell "echo ${mode} > ~/.mode";
+          mode = mode: cmd mode (shell "echo ${mode} > ~/.mode");
         in
         {
-          DND = mode "DND";
-          Normal = mode "Normal";
-          Sort = mode "Sort";
-          Free = mode "Free";
-          FreeSort = mode "FreeSort";
-        };
-    }
-    {
-      Orga = [
-        { Tasks = link "https://todo.darmstadt.ccc.de/projects/33/kanban"; }
-        { Checklisten = link "https://todo.darmstadt.ccc.de/projects/-4/list"; }
-        { Kalendar = term "ikhal"; }
-        { Notes = link "https://notes.maralorn.de/doc/scratchpad-VEtvbVwIAT"; }
-      ];
-    }
-    {
-      Heilmann = {
-        Klog = shell "EDITOR='hx' klog edit";
-        Chat = link "https://3.basecamp.com/3601168/projects";
-        Issueboard = link "https://github.com/orgs/heilmannsoftware/projects/17/views/5?groupedBy%5BcolumnId%5D=126215311\\&filterQuery=assignee%3A%40me+-status%3ADone";
-        Support = link "https://github.com/orgs/heilmannsoftware/projects/18/views/6";
-        Actions = link "https://github.com/heilmannsoftware/connect/actions?query=actor%3Amaralorn";
-        "Pull Requests" =
-          link "https://github.com/pulls?q=is%3Aopen+is%3Apr+author%3Amaralorn+archived%3Afalse+user%3Aheilmannsoftware";
-        "Review Requests" =
-          link "https://github.com/pulls?q=is%3Aopen+is%3Apr+org%3Aheilmannsoftware+review-requested%3A%40me";
+          d = mode "DND";
+          n = mode "Normal";
+          s = mode "Sort";
+          f = mode "Free";
+          o = mode "FreeSort";
+        }
+      );
+
+      o = submenu "Orga" {
+        t = cmd "Tasks" (link "https://todo.darmstadt.ccc.de/projects/33/kanban");
+        c = cmd "Checklisten" (link "https://todo.darmstadt.ccc.de/projects/-4/list");
+        k = cmd "Kalendar" (term "ikhal");
+        n = cmd "Notes" (link "https://notes.maralorn.de/doc/scratchpad-VEtvbVwIAT");
       };
-    }
-    {
-      Power = {
-        Shutdown = "systemctl poweroff";
-        Suspend = "systemctl suspend";
-        Reboot = "systemctl reboot";
-        Logout = "niri msg action quit";
-        Lock = "swaylock";
-        "Idle-Daemon" = {
-          Disable = "systemctl --user stop swayidle";
-          Enable = "systemctl --user start swayidle";
+
+      h = submenu "Heilmann" {
+        k = cmd "Klog" (shell "EDITOR='hx' kitty klog edit");
+        c = cmd "Chat" (link "https://3.basecamp.com/3601168/projects");
+        i = cmd "Issueboard" (
+          link "https://github.com/orgs/heilmannsoftware/projects/17/views/5?groupedBy%5BcolumnId%5D=126215311\\&filterQuery=assignee%3A%40me+-status%3ADone"
+        );
+        s = cmd "Support" (link "https://github.com/orgs/heilmannsoftware/projects/18/views/6");
+        a = cmd "Actions" (
+          link "https://github.com/heilmannsoftware/connect/actions?query=actor%3Amaralorn"
+        );
+        p = cmd "Pull Requests" (
+          link "https://github.com/pulls?q=is%3Aopen+is%3Apr+author%3Amaralorn+archived%3Afalse+user%3Aheilmannsoftware"
+        );
+        r = cmd "Review Requests" (
+          link "https://github.com/pulls?q=is%3Aopen+is%3Apr+org%3Aheilmannsoftware+review-requested%3A%40me"
+        );
+      };
+
+      p = submenu "Power" {
+        s = cmd "Shutdown" "systemctl poweroff";
+        u = cmd "Suspend" "systemctl suspend";
+        r = cmd "Reboot" "systemctl reboot";
+        o = cmd "Logout" "niri msg action quit";
+        l = cmd "Lock" "swaylock";
+        i = submenu "Idle-Daemon" {
+          d = cmd "Disable" "systemctl --user stop swayidle";
+          e = cmd "Enable" "systemctl --user start swayidle";
         };
       };
-    }
-    {
-      SSH =
+
+      s = submenu "SSH" (
         let
           ssh = host: term "kitten ssh ${host}";
         in
-        [
-          { "hera via vpn" = ssh "hera.vpn.m-0.eu"; }
-          { "athene via vpn" = ssh "athene.vpn.m-0.eu"; }
-          { "zeus via vpn" = ssh "zeus.vpn.m-0.eu"; }
-          { remote-builder = ssh "phoibe.cased.de"; }
-          { ag = ssh "ag-forward"; }
-          { mathe-gateway = ssh "gw"; }
-          { backup-server = ssh "borg.cased.de"; }
-          { shells = ssh "shells"; }
-          { "bach (ved)" = ssh "bach.vocalensemble-darmstadt.de"; }
-          { "nixbuild.net" = "${pkgs.rlwrap}/bin/rlwrap ssh eu.nixbuild.net shell"; }
-          { "athene via local network" = ssh "home.local.maralorn.de"; }
-          { "hera via public v4" = ssh "hera-v4"; }
-          { "TU Tunnel" = "sshuttle --python python3.9 -r gw 130.83.0.0/16"; }
-        ];
-    }
-    {
-      Sound =
-        let
-          mpdclient = host: shell "switch-mpd ${host}; ncmpcpp -h ${host}";
-        in
-        [
-          { "Play/Pause" = "${pkgs.playerctl}/bin/playerctl play-pause"; }
-          { "Toggle Output Mute" = "${pkgs.pulseaudio}/bin/pactl set-sink-mute @DEFAULT_SINK@ toggle"; }
-          { "Toggle Input Mute" = "${pkgs.pulseaudio}/bin/pactl set-source-mute @DEFAULT_SOURCE@ toggle"; }
-          {
-            MPD = {
-              Lokal = mpdclient "::";
-              Athene = mpdclient "athene";
-              Lounge = mpdclient "lounge.cccda.de";
-              Kitchen = mpdclient "kitchen.cccda.de";
-              Space = mpdclient "burbon.cccda.de";
-            };
-          }
-          {
-            "Forward to Athene" = {
-              Connect = "pactl load-module module-tunnel-sink server=athene";
-              Disconnect = "pactl unload-module module-tunnel-sink";
-            };
-          }
-          { "Lautstärke" = fork "pavucontrol"; }
-          {
-            Headset = {
-              Earplugs = {
-                connect = "bluetoothctl connect 00:00:AB:BD:7D:68";
-                disconnect = "bluetoothctl disconnect 00:00:AB:BD:7D:68";
-              };
-              Overears = {
-                connect = "bluetoothctl connect E8:EE:CC:25:66:C3";
-                disconnect = "bluetoothctl disconnect E8:EE:CC:25:66:C3";
-              };
-            };
-          }
-        ];
-    }
-    {
-      Apps = {
-        Config = edit_dir "~/git/config";
-        Files = fork "nautilus";
-        Accounting = {
-          Update = term (shell "cd ~/git/buchhaltung; nix develop -c interactive-update");
-          Display = term "hledger -f ~/git/buchhaltung/buchhaltung.journal ui -- --watch --theme=terminal -X€ -t -E";
+        {
+          h = cmd "hera via vpn" (ssh "hera.vpn.m-0.eu");
+          a = cmd "athene via vpn" (ssh "athene.vpn.m-0.eu");
+          z = cmd "zeus via vpn" (ssh "zeus.vpn.m-0.eu");
+          r = cmd "remote-builder" (ssh "phoibe.cased.de");
+          b = cmd "backup-server" (ssh "borg.cased.de");
+          e = cmd "shells" (ssh "shells");
+          v = cmd "bach (ved)" (ssh "bach.vocalensemble-darmstadt.de");
+          n = cmd "nixbuild.net" "${pkgs.rlwrap}/bin/rlwrap ssh eu.nixbuild.net shell";
+          l = cmd "athene via local network" (ssh "home.local.maralorn.de");
+          p = cmd "hera via public v4" (ssh "hera-v4");
+        }
+      );
+
+      u = submenu "Sound" {
+        p = cmd "Play/Pause" "${pkgs.playerctl}/bin/playerctl play-pause";
+        o = cmd "Toggle Output Mute" "${pkgs.pulseaudio}/bin/pactl set-sink-mute @DEFAULT_SINK@ toggle";
+        i = cmd "Toggle Input Mute" "${pkgs.pulseaudio}/bin/pactl set-source-mute @DEFAULT_SOURCE@ toggle";
+        m =
+          let
+            mpdclient = host: shell "switch-mpd ${host}; kitty ncmpcpp -h ${host}";
+          in
+          submenu "MPD" {
+            l = cmd "Lokal" (mpdclient "::");
+            a = cmd "Athene" (mpdclient "athene");
+            o = cmd "Lounge" (mpdclient "lounge.cccda.de");
+            k = cmd "Kitchen" (mpdclient "kitchen.cccda.de");
+            s = cmd "Space" (mpdclient "burbon.cccda.de");
+          };
+        f = submenu "Forward to Athene" {
+          c = cmd "Connect" "pactl load-module module-tunnel-sink server=athene";
+          d = cmd "Disconnect" "pactl unload-module module-tunnel-sink";
         };
-        Games = {
-          "Heroic Launcher" = fork "heroic";
-          "Steam Lanucher" = fork "steam";
-          "The Witcher 3" = fork "xdg-open heroic://launch/gog/1495134320";
-          "Baldurs Gate 3" = fork "steam steam://rungameid/1086940";
-          "Guild Wars 2" = fork "xdg-open heroic://launch/sideload/9gC1jhFqE9cV2xNz43ciaE";
-          "Minecraft" = fork "prismlauncher";
-          "Factorio" = fork "factorio";
+        v = cmd "Lautstärke" "pavucontrol";
+        h = submenu "Headset" {
+          e = submenu "Earplugs" {
+            c = cmd "connect" "bluetoothctl connect 00:00:AB:BD:7D:68";
+            d = cmd "disconnect" "bluetoothctl disconnect 00:00:AB:BD:7D:68";
+          };
+          o = submenu "Overears" {
+            c = cmd "connect" "bluetoothctl connect E8:EE:CC:25:66:C3";
+            d = cmd "disconnect" "bluetoothctl disconnect E8:EE:CC:25:66:C3";
+          };
         };
       };
-    }
-    {
-      Web = {
-        Browser = fork "firefox";
-        "Private Browser" = fork "firefox --private-window";
-        Chromium = fork "chromium";
-        News = term "news";
-        Watchfeeds = term "watchfeeds";
+
+      a = submenu "Apps" {
+        c = cmd "Config" (edit_dir "~/git/config");
+        f = cmd "Files" "nautilus";
+        g = submenu "Games" {
+          h = cmd "Heroic Launcher" "heroic";
+          s = cmd "Steam Lanucher" "steam";
+          w = cmd "The Witcher 3" "xdg-open heroic://launch/gog/1495134320";
+          b = cmd "Baldurs Gate 3" "steam steam://rungameid/1086940";
+          g = cmd "Guild Wars 2" "xdg-open heroic://launch/sideload/9gC1jhFqE9cV2xNz43ciaE";
+          m = cmd "Minecraft" "prismlauncher";
+          f = cmd "Factorio" "factorio";
+        };
       };
-    }
-    {
-      Passmenu =
+
+      w = submenu "Web" {
+        b = cmd "Browser" "firefox";
+        p = cmd "Private Browser" "firefox --private-window";
+        c = cmd "Chromium" "chromium";
+        n = cmd "News" (term "news");
+        f = cmd "Watchfeeds" (term "watchfeeds");
+      };
+
+      e = submenu "Passmenu" (
         let
           copy-password = cmd: shell "${cmd} | wl-copy";
         in
         {
-          Unlock = copy-password "rbw get bitwarden";
-          Password = copy-password "rbw-fzf";
-          "OTP" = copy-password "rbw-totp-fzf";
+          u = cmd "Unlock" (copy-password "rbw get bitwarden");
+          p = cmd "Password" (copy-password "rbw-fzf");
+          o = cmd "OTP" (copy-password "rbw-totp-fzf");
+        }
+      );
+
+      c = submenu "Communication" {
+        m = cmd "Matrix" "element-desktop";
+        e = cmd "Mail" (
+          let
+            mail = param: "neomutt ${param}; notmuch new";
+          in
+          term (shell ''
+            case "$(cat ~/.mode || echo Normal)" in
+              DND) ${mail ""};;
+              Normal) ${mail "-f \"notmuch://?query=tag:unread and folder:/Inbox/\""};;
+              Sort) ${mail "-f \"notmuch://?query=folder:/Inbox/\""};;
+              Free) ${mail "-f \"notmuch://?query=tag:unread and folder:hera/Inbox/\""};;
+              FreeSort) ${mail "-f \"notmuch://?query=folder:hera/Inbox/\""};;
+            esac
+          '')
+        );
+        u = submenu "Mumble" {
+          c = cmd "CDA" (with-mic-check "mumble mumble://maralorn@mumble.hax404.de");
+          n = cmd "Nixos" (with-mic-check "mumble mumble://maralorn@lassul.us/nixos");
+          d = cmd "CCC" (with-mic-check "mumble mumble://maralorn@mumble.c3pb.de");
         };
-    }
-    {
-      Communication = [
-        { Matrix = fork "element-desktop"; }
-        {
-          Mail =
-            let
-              mail = param: "neomutt ${param}; notmuch new";
-            in
-            term (shell ''
-              case "$(cat ~/.mode || echo Normal)" in
-                DND) ${mail ""};;
-                Normal) ${mail "-f \"notmuch://?query=tag:unread and folder:/Inbox/\""};;
-                Sort) ${mail "-f \"notmuch://?query=folder:/Inbox/\""};;
-                Free) ${mail "-f \"notmuch://?query=tag:unread and folder:hera/Inbox/\""};;
-                FreeSort) ${mail "-f \"notmuch://?query=folder:hera/Inbox/\""};;
-              esac
-            '');
-        }
-        {
-          Mumble = {
-            CDA = with-mic-check "mumble mumble://maralorn@mumble.hax404.de";
-            Nixos = with-mic-check "mumble mumble://maralorn@lassul.us/nixos";
-            CCC = with-mic-check "mumble mumble://maralorn@mumble.c3pb.de";
-          };
-        }
-        { Weechat = "weechat"; }
-        { Signal = fork "signal-desktop"; }
-        { Zoom = with-mic-check "zoom"; }
-        { Telegram = fork "telegram-desktop"; }
-        { Rocket = fork "rocketchat-desktop"; }
-        { Discord = with-mic-check "Discord"; }
-        { Tmate = "tmate"; }
-      ];
-    }
-    { "Monitor" = "htop"; }
-    {
-      W17 = {
-        Strichliste = link "https://strichliste.cccda.de/#!/user/56";
-        Hub = link "https://hub.cccda.de";
-        Summer = "ssh door@burbon.cccda.de buzzer";
-        Open = "ssh door@burbon.cccda.de open";
-        Close = "ssh door@burbon.cccda.de close";
+        w = cmd "Weechat" (term "weechat");
+        s = cmd "Signal" "signal-desktop";
+        z = cmd "Zoom" (with-mic-check "zoom");
+        t = cmd "Telegram" "telegram-desktop";
+        r = cmd "Rocket" "rocketchat-desktop";
+        d = cmd "Discord" (with-mic-check "Discord");
+        x = cmd "Tmate" (term "tmate");
       };
-    }
-    { "Dismiss last notification" = "makoctl dismiss"; }
-    {
-      Timers = {
-        "Start Pomodoro" = shell "set-timer Pause; set-timer Pomodoro 25minutes";
-        "Pause Pomodoro" = shell "set-timer Pomodoro; set-timer Pause 5minutes";
-        "Stop Pomodoro" = shell "set-timer Pause; set-timer Pomodoro";
-        "Start Tee" = "set-timer Tee 7minutes";
-        "Stop Tee" = "set-timer Tee";
-        "Clear Timers" = shell "echo [] > ~/.timers";
+
+      n = cmd "Monitor" "htop";
+
+      "1" = submenu "W17" {
+        s = cmd "Strichliste" (link "https://strichliste.cccda.de/#!/user/56");
+        h = cmd "Hub" (link "https://hub.cccda.de");
+        u = cmd "Summer" (term "ssh door@burbon.cccda.de buzzer");
+        o = cmd "Open" (term "ssh door@burbon.cccda.de open");
+        c = cmd "Close" (term "ssh door@burbon.cccda.de close");
       };
-    }
-    { Emoji = lib.getExe pkgs.emote; }
-  ];
-  my-hotkeys = pkgs.writeShellScriptBin "my-hotkeys" "${lib.getBin pkgs.wizards-dialog}/bin/hotkeys ${pkgs.writeText "hotkeys.yaml" (builtins.toJSON hotkeys)}";
+
+      d = cmd "Dismiss last notification" "makoctl dismiss";
+
+      t = submenu "Timers" {
+        s = cmd "Start Pomodoro" (shell "set-timer Pause; set-timer Pomodoro 25minutes");
+        p = cmd "Pause Pomodoro" (shell "set-timer Pomodoro; set-timer Pause 5minutes");
+        x = cmd "Stop Pomodoro" (shell "set-timer Pause; set-timer Pomodoro");
+        e = cmd "Start Tee" "set-timer Tee 7minutes";
+        t = cmd "Stop Tee" "set-timer Tee";
+        c = cmd "Clear Timers" (shell "echo [] > ~/.timers");
+      };
+
+      i = cmd "Emoji" (lib.getExe pkgs.emote);
+    };
+  };
+
+  my-hotkeys = pkgs.writeShellScriptBin "my-hotkeys" "${lib.getExe pkgs.wlr-which-key} ${pkgs.writeText "hotkeys.yaml" (builtins.toJSON hotkeys)}";
 in
 {
   home.packages = [ my-hotkeys ];
