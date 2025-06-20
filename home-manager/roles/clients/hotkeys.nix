@@ -160,7 +160,7 @@ let
 
       c = submenu "Communication" {
         m = cmd "Matrix" "element-desktop";
-        e = cmd "Mail" (
+        a = cmd "Mail" (
           let
             mail = param: "neomutt ${param}; notmuch new";
           in
