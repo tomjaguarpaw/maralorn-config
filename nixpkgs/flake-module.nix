@@ -18,6 +18,10 @@
               "factorio-space-age"
               "teamviewer"
               "outline"
+              "vscode"
+              "vscode-extension-github-copilot"
+              "vscode-extension-github-copilot-chat"
+              "vscode-extension-visualjj-visualjj"
             ];
           permittedInsecurePackages = [ "olm-3.2.16" ];
         };

@@ -43,6 +43,8 @@
         ".weechat"
         ".zoom"
         ".zotero/zotero"
+        ".vscode"
+        ".config/Code"  # VS Code user data directory
         "Games"
         "Maildir"
         "git"
