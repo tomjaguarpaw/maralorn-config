@@ -3,28 +3,20 @@
   programs.vscode = {
     enable = true;
     profiles.default = {
-      extensions = with pkgs.vscode-extensions; [
-        # AI coding assistance
-        github.copilot
-        github.copilot-chat
-
-        # Haskell support
-        haskell.haskell
-        justusadam.language-haskell
-
-        # Nix support
-        jnoortheen.nix-ide
-
-        # General development tools
-        eamodio.gitlens
-        usernamehw.errorlens
-        github.vscode-pull-request-github
-
-        # Editor enhancements
-        kamikillerto.vscode-colorize
-
-        visualjj.visualjj
-      ];
+      extensions =
+        let
+          exts = pkgs.vscode-extensions;
+        in
+        builtins.attrValues {
+          inherit (exts.github) copilot copilot-chat vscode-pull-request-github;
+          inherit (exts.haskell) haskell;
+          inherit (exts.justusadam) language-haskell;
+          inherit (exts.jnoortheen) nix-ide;
+          inherit (exts.eamodio) gitlens;
+          inherit (exts.usernamehw) errorlens;
+          inherit (exts.kamikillerto) vscode-colorize;
+          inherit (exts.visualjj) visualjj;
+        };
 
       userSettings = {
         # Haskell settings
