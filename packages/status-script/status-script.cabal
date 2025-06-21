@@ -9,6 +9,7 @@ common common-config
     DataKinds
     DeriveAnyClass
     DerivingStrategies
+    DerivingVia
     DuplicateRecordFields
     ExtendedDefaultRules
     GADTs
@@ -74,8 +75,8 @@ library
   hs-source-dirs: lib
   -- cabal-gild: discover lib
   exposed-modules:
-    -- StatusScript.Modules.Hyprland
     Maralorn.Prelude
+    Niri
     StatusScript.App
     StatusScript.CommandUtil
     StatusScript.Env
