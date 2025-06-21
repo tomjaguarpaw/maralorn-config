@@ -27,6 +27,7 @@ import StatusScript.Modules.Mail (delayWarnings)
 import StatusScript.Modules.Mail qualified as Mail
 import StatusScript.Modules.Mako
 import StatusScript.Modules.Network qualified as Network
+import StatusScript.Modules.Niri (niriWorkspaces)
 import StatusScript.Modules.Ping
 import StatusScript.Modules.Player qualified as Player
 import StatusScript.Modules.Timer qualified as Timer
@@ -124,5 +125,4 @@ publishSockets = runWithEnv \env -> do
   publishJson env "timers" =<< Timer.timers env
   publishJson env "networks" =<< Network.networkState env
   publishJson env "audio" =<< Audio.audioInfos =<< Audio.audioUpdateEvent env
-
--- publishJson' env "workspaces" =<< hyprlandWorkspaces env
+  publishJson' env "workspaces" =<< niriWorkspaces env

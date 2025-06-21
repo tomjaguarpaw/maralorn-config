@@ -1,65 +1,70 @@
 module StatusScript.Modules.Niri (niriWorkspaces, niriEventStream) where
 
-import Control.Monad.Extra (untilJustM)
-import Data.Aeson qualified as Aeson
-import Data.ByteString qualified as ByteString
-import Data.ByteString.Lazy qualified as LazyByteString
-import Data.String.Interpolate (i)
-import Network.Socket qualified as Network
-import Network.Socket.ByteString qualified as Network
+import Data.Aeson (ToJSON)
+import Data.List.Extra (groupOn)
+import Data.Map.Strict qualified as Map
+import Data.Sequence qualified as Seq
+import GHC.Generics (Generically (..))
+import Niri (NiriState, Workspace (..), initialNiriState, updateNiriState)
 import Niri qualified
+import Optics
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude hiding (mapMaybe)
-import StatusScript.CommandUtil (loadSystemdEnv, retryIndefinite)
+import StatusScript.CommandUtil (retryIndefinite)
 import StatusScript.Env (Env (..))
-import System.Environment (getEnv)
 
 -- Stream Niri IPC events
 niriEventStream :: MonadHeadlessApp t m => Env -> m (Event t Niri.Event)
 niriEventStream env = do
   (event, triggerEvent) <- newTriggerEvent
-  liftIO $ env.fork "Niri IPC event stream" $ watchNiri triggerEvent
+  liftIO $ env.fork "Niri IPC event stream" $ forever $ retryIndefinite 2 $ Niri.niriEvents triggerEvent
   pure event
-
-watchNiri :: (Niri.Event -> IO ()) -> IO ()
-watchNiri callback = forever $ retryIndefinite 2 watch
- where
-  watch = do
-    socket <- Network.socket Network.AF_UNIX Network.Stream Network.defaultProtocol
-    loadSystemdEnv "NIRI_SOCKET"
-    socket_name <- getEnv "NIRI_SOCKET"
-    Network.connect socket (Network.SockAddrUnix socket_name)
-    untilJustM $ do
-      message <- Network.recv socket 4096
-      if ByteString.null message
-        then pure $ Just ()
-        else do
-          case Aeson.decode' (LazyByteString.fromStrict message) of
-            Just event -> callback event >> pure Nothing
-            Nothing -> pure Nothing -- Skip malformed messages
-
--- Legacy Event types for backward compatibility
 
 data Monitor = MkMonitor
   { name :: Text
-  , workspaces :: Seq Workspace
+  , workspaces :: Seq SimpleWorkspace
   }
+  deriving stock (Show, Generic)
+  deriving ToJSON via Generically Monitor
 
-data Workspace = MkWorkspace
+data SimpleWorkspace = MkWorkspace
   { windows :: Int
   , focused :: Bool
+  , active :: Bool
+  , urgent :: Bool
   }
-  deriving Show
+  deriving stock (Show, Generic)
+  deriving ToJSON via Generically SimpleWorkspace
 
+-- Returns a dynamic containing a map of monitors to their workspaces
 niriWorkspaces
   :: MonadHeadlessApp t m
   => Env
   -> m (Dynamic t (Seq Monitor))
 niriWorkspaces env = do
   events <- niriEventStream env
-  let workspaceEvents = mapMaybe extractWorkspaces events
-  holdDyn mempty workspaceEvents
+  fmap extractInfo <$> foldDyn updateNiriState initialNiriState events
  where
-  extractWorkspaces :: Niri.Event -> Maybe (Seq Monitor)
-  extractWorkspaces = undefined
+  extractInfo :: NiriState -> Seq Monitor
+  extractInfo niriState =
+    niriState.workspaces
+      & groupOn (.output)
+      & mapMaybe toOutputWorkspaces
+      & Map.fromListWith (<>)
+      & fmap (Seq.filter (\ws -> ws.windows > 0 || ws.focused || ws.active) . fmap simplify . Seq.sortOn (.idx))
+      & Map.toList
+      & fmap (\(output, ws) -> MkMonitor{name = output, workspaces = ws})
+      & Seq.fromList
+   where
+    toOutputWorkspaces :: [Workspace] -> Maybe (Text, Seq Workspace)
+    toOutputWorkspaces ws = (,fromList ws) <$> headOf (folded % #output % #_Just) ws
+
+    simplify :: Niri.Workspace -> SimpleWorkspace
+    simplify ws =
+      MkWorkspace
+        { windows = length $ filter (\win -> win.workspaceId == Just ws.id) niriState.windows
+        , focused = ws.isFocused
+        , active = ws.isActive
+        , urgent = ws.isUrgent
+        }

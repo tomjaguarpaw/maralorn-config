@@ -7,7 +7,7 @@
 (deflisten bluetooth         :initial "[]" "bash scripts/listen.sh bluetooth")
 (deflisten audio             :initial "[]" "bash scripts/listen.sh audio")
 (deflisten networks          :initial "[]" "bash scripts/listen.sh networks")
-; (deflisten workspaces        :initial "[]" "bash scripts/listen.sh workspaces")
+(deflisten monitors          :initial "[]" "bash scripts/listen.sh workspaces")
 (deflisten idle_state        :initial "{\"at\":1000000000000000,\"idle\":false}" "bash scripts/listen.sh idle_state")
 
 (defpoll alerts :interval "1m" :initial "[]" `curl https://alerts.maralorn.de/api/v2/alerts | jq 'map(select(.status.state != "suppressed"))'`)
@@ -15,22 +15,21 @@
 (defpoll host :interval "1440m" :initial "unknown" "cat /etc/hostname")
 (defvar disks '{"hephaistos":["/","/efi"],"zeus":["/","/efi"],"unknown":[]}')
 
-; (defwidget workspaces [monitor]
-;   (box :space-evenly false
-;     (for workspace in workspaces
-;       (box :space-evenly false :class "workspace ${workspace.monitor != monitor ? "off-screen" : (workspace.active ? "active-workspace" : "")}"
-;         (for stack in {workspace.stacks}
-;           (box :orientation "vertical" (for window in stack
-;             (box :class "window ${window.active ? "active-window" : ""}")
-;           ))
-;         )
-;         (when :if {arraylength(workspace.floating) > 0}
-;           "+${arraylength(workspace.floating)}"
-;         )
-;       )
-;     )
-;   )
-; )
+(defwidget workspaces [monitor]
+  (box :space-evenly false
+    (for monitor in monitors
+      (box :class "monitor" :space-evenly false
+        {monitor.name}
+        (box :space-evenly false (for workspace in {monitor.workspaces}
+            (box :class "workspace ${workspace.active ? "active-workspace" : ""}" :halign "start" :hexpand true
+              (label :text {workspace.windows})
+            )
+          )
+        )
+      )
+    )
+  )
+)
 
 (defwidget time []
   (box {formattime(EWW_TIME, " ${host}   %F KW%V %a   %H:%M:%S ")})
@@ -48,92 +47,92 @@
   (box :space-evenly false
     (label :text "${alerts}${rbw}${warnings}${warninggroups}}${players}${uptime}${networks}" :visible false)
     (box :space-evenly false (for group in warninggroups
-      (box (icon {group.name}) "${group.count > 1 ? group.count : "" }")
-    ))
+        (box (icon {group.name}) "${group.count > 1 ? group.count : "" }")
+      ))
     (box :space-evenly false (for warningsection in warnings
-      (box :space-evenly false (for warning in warningsection
-        (when :if {warning.barDisplay == "Text"}
-          (box :spacing 2 :space-evenly false
-            (box :space-evenly false :valign "start" (icon {warning.group}))
-            (when :if {(warning.subgroup ?: "") != ""} (box :valign "start" (icon {warning.subgroup})))
-            {warning.description[0]}
-          )
+        (box :space-evenly false (for warning in warningsection
+            (when :if {warning.barDisplay == "Text"}
+              (box :spacing 2 :space-evenly false
+                (box :space-evenly false :valign "start" (icon {warning.group}))
+                (when :if {(warning.subgroup ?: "") != ""} (box :valign "start" (icon {warning.subgroup})))
+                {warning.description[0]}
+              )
+            )
+          ))
+      ))
+    (box :space-evenly false (for timer in timers
+        (box :class "${EWW_TIME >= timer.at ? "blink" :""}" :space-evenly false
+          (icon "󰀠")
+          {"${timer.name} ${formattime(EWW_TIME < timer.at ? timer.at - EWW_TIME : EWW_TIME - timer.at,(EWW_TIME < timer.at ? timer.at - EWW_TIME : EWW_TIME - timer.at) > 60*60 ? "%H:%M:%S": "%M:%S","UTC")}"}
         )
       ))
-    ))
-    (box :space-evenly false (for timer in timers
-      (box :class "${EWW_TIME >= timer.at ? "blink" :""}" :space-evenly false
-        (icon "󰀠")
-        {"${timer.name} ${formattime(EWW_TIME < timer.at ? timer.at - EWW_TIME : EWW_TIME - timer.at,(EWW_TIME < timer.at ? timer.at - EWW_TIME : EWW_TIME - timer.at) > 60*60 ? "%H:%M:%S": "%M:%S","UTC")}"}
-      )
-    ))
     (when :if {arraylength(alerts) > 0}
       (icon "󰧠")
       "${arraylength(alerts)}"
     )
     (when :if {!rbw} (icon "") "rbw")
     (box :space-evenly false (for battery in {((EWW_BATTERY ?: {}).BAT0  ?: "") != "" && EWW_BATTERY.BAT0.status != "Charging" && (EWW_BATTERY.BAT0.status != "Not charging" || EWW_BATTERY.BAT0.capacity < 90) && EWW_BATTERY.BAT0.status != "Full"  ? [EWW_BATTERY.BAT0] : []}
-      (box (icon "󱊡") "${battery.capacity}%")
-    ))
+        (box (icon "󱊡") "${battery.capacity}%")
+      ))
     (box :space-evenly false (for ramwarning in {EWW_RAM.used_mem_perc > 70 ? [1] : []}
-      (box :class " ${EWW_RAM.used_mem_perc > 85 ? "blink" : ""}" :space-evenly false
-        (box (icon "󰍛") "${round(EWW_RAM.used_mem_perc,0)}%")
-      )
-    ))
+        (box :class " ${EWW_RAM.used_mem_perc > 85 ? "blink" : ""}" :space-evenly false
+          (box (icon "󰍛") "${round(EWW_RAM.used_mem_perc,0)}%")
+        )
+      ))
   )
 )
 
 (defwidget idle-bar []
   (box :space-evenly false (for x in {idle_state.tag != "Active" ? [""] : []}
-    (box :space-evenly false :orientation "horizontal"
-      (icon {idle_state.tag == "Idle" ? "󰔟" : "󱦠"})
-      (box :halign "end" :hexpand true {idle_state.tag == "Idle" ? formattime(EWW_TIME - idle_state.contents,"%M:%S","UTC") : ""})
-    )
-  ))
+      (box :space-evenly false :orientation "horizontal"
+        (icon {idle_state.tag == "Idle" ? "󰔟" : "󱦠"})
+        (box :halign "end" :hexpand true {idle_state.tag == "Idle" ? formattime(EWW_TIME - idle_state.contents,"%M:%S","UTC") : ""})
+      )
+    ))
 )
 
 (defwidget calendar-bar []
   (box :spacing 5 :space-evenly false (for appointment in calendar
-    (label :text "${appointment.start_time} ${appointment.title}")
-  ))
+      (label :text "${appointment.start_time} ${appointment.title}")
+    ))
 )
 
 (defwidget pipewire-bar []
- (box :halign "start" :space-evenly false (for endpoint in audio
-   (box :space-evenly false :class "${endpoint.mute ? "disabled" : ""}"
-     (box :orientation "vertical" :valign "center" :space-evenly false
-       (box :space-evenly false
-         (icon {endpoint.icons})
-         (label :text {endpoint.name})
-       )
-       (progress :value {endpoint.volume})
-     )
-     (for client in {endpoint.clients}
-       (box :class "lighter ${client.mute ? "disabled" : ""}" :orientation "vertical" :space-evenly false
-         (label :text {client.name})
-         (progress :value {client.volume})
-       )
-     )
-   )
- ))
+  (box :halign "start" :space-evenly false (for endpoint in audio
+      (box :space-evenly false :class "${endpoint.mute ? "disabled" : ""}"
+        (box :orientation "vertical" :valign "center" :space-evenly false
+          (box :space-evenly false
+            (icon {endpoint.icons})
+            (label :text {endpoint.name})
+          )
+          (progress :value {endpoint.volume})
+        )
+        (for client in {endpoint.clients}
+          (box :class "lighter ${client.mute ? "disabled" : ""}" :orientation "vertical" :space-evenly false
+            (label :text {client.name})
+            (progress :value {client.volume})
+          )
+        )
+      )
+    ))
 )
 
 (defwidget players-bar []
   (box :halign "end" (for player in {jq(players,"map(select(.status==\"Playing\"))")}
-    (box :space-evenly false :spacing 5
-      (box  :space-evenly false :spacing 5
-        (icon {player.icon})
-        (label :wrap true :text "${player.name} | ${player.title}")
+      (box :space-evenly false :spacing 5
+        (box  :space-evenly false :spacing 5
+          (icon {player.icon})
+          (label :wrap true :text "${player.name} | ${player.title}")
+        )
       )
-    )
-  ))
+    ))
 )
 
 (defwidget topbar [monitor]
   (centerbox :class "topbar"
     (players-bar)
     (centerbox
-      (box) ; (workspaces :monitor monitor)
+      (workspaces :monitor monitor)
       (time)
       (box :space-evenly false :spacing 5
         (icon-bar)
@@ -162,28 +161,28 @@
         )
         (box :halign "center" :class "component" (calendar))
         (box :halign "center" :orientation "vertical" :space-evenly false (for appointment in calendar
-          (box :class "component" :orientation "vertical" :space-evenly false
-            (box :style "padding-bottom: 10px;" :space-evenly false
-              (icon "󰃭")
-              (label :halign "center" :hexpand true :justify "left" :text {appointment.title})
+            (box :class "component" :orientation "vertical" :space-evenly false
+              (box :style "padding-bottom: 10px;" :space-evenly false
+                (icon "󰃭")
+                (label :halign "center" :hexpand true :justify "left" :text {appointment.title})
+              )
+              (label :wrap true :halign "start" :hexpand true :justify "left" :text
+                "${appointment.start_date != "" ? "${appointment.start_date} ":""}${appointment.start_time} → ${appointment.end}${appointment.location != "" ? "
+                ${appointment.location}":""}${appointment.description != "" ? "
+                ${appointment.description}":""}"
+              )
+              (label :halign "end" :hexpand true :justify "right" :text {appointment.calendar})
             )
-            (label :wrap true :halign "start" :hexpand true :justify "left" :text
-  "${appointment.start_date != "" ? "${appointment.start_date} ":""}${appointment.start_time} → ${appointment.end}${appointment.location != "" ? "
-  ${appointment.location}":""}${appointment.description != "" ? "
-  ${appointment.description}":""}"
-            )
-            (label :halign "end" :hexpand true :justify "right" :text {appointment.calendar})
-          )
-        ))
+          ))
       )
       (centerbox :orientation "vertical"
         (box :halign "center" :orientation "vertical" :space-evenly false
           (box :orientation "vertical" :space-evenly false (for battery in {((EWW_BATTERY ?: {}).BAT0  ?: "") != "" ? [EWW_BATTERY.BAT0] : []}
-            (box :class "component" :space-evenly false
-              (icon "󰁹")
-              (label :hexpand true :halign "center" :text "${battery.capacity}% ${battery.status}")
-            )
-          ))
+              (box :class "component" :space-evenly false
+                (icon "󰁹")
+                (label :hexpand true :halign "center" :text "${battery.capacity}% ${battery.status}")
+              )
+            ))
           (for alert in {alerts}
             (box :class "component" :spacing 10 :space-evenly false
               (icon "󰧠")
@@ -206,14 +205,14 @@
           )
         )
         (box :halign "center" :orientation "vertical" :space-evenly false (for player in players
-          (box :class "component" :orientation "vertical" :space-evenly false :spacing 10
-            (box  :space-evenly false :spacing 10
-              (icon {player.icon})
-              (label :hexpand true :halign "center" :text {player.name})
+            (box :class "component" :orientation "vertical" :space-evenly false :spacing 10
+              (box  :space-evenly false :spacing 10
+                (icon {player.icon})
+                (label :hexpand true :halign "center" :text {player.name})
+              )
+              (label :wrap true :hexpand true :halign "center" :text {player.title})
             )
-            (label :wrap true :hexpand true :halign "center" :text {player.title})
-          )
-        ))
+          ))
         (systray)
       )
       (centerbox :orientation "vertical"
@@ -262,10 +261,10 @@
   :focusable false
   :stacking "overlay"
   :geometry (geometry :x "0%"
-                      :y "0%"
-                      :width "100%"
-                      :height "100%"
-                      :anchor "top left")
+    :y "0%"
+    :width "100%"
+    :height "100%"
+  :anchor "top left")
   (info-overlay)
 )
 
@@ -274,10 +273,10 @@
   :focusable false
   :exclusive true
   :geometry (geometry :x "0%"
-                      :y "0%"
-                      :width "100%"
-                      :height "20px"
-                      :anchor "top center")
+    :y "0%"
+    :width "100%"
+    :height "20px"
+  :anchor "top center")
   (topbar :monitor 0)
 )
 
@@ -286,10 +285,10 @@
   :focusable false
   :stacking "overlay"
   :geometry (geometry :x "0%"
-                      :y "0%"
-                      :width "100%"
-                      :height "100%"
-                      :anchor "top left")
+    :y "0%"
+    :width "100%"
+    :height "100%"
+  :anchor "top left")
   (info-overlay)
 )
 
@@ -298,9 +297,9 @@
   :focusable false
   :exclusive true
   :geometry (geometry :x "0%"
-                      :y "0%"
-                      :width "100%"
-                      :height "20px"
-                      :anchor "top center")
+    :y "0%"
+    :width "100%"
+    :height "20px"
+  :anchor "top center")
   (topbar :monitor 1)
 )

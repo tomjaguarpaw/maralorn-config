@@ -14,8 +14,9 @@ $accent: #1E66F5;
   font-size: 12px;
 }
 
-.window {
+.workspace {
   border-radius: 1px;
+  color: $foreground;
   padding: 2px;
   padding-bottom: 1px;
   padding-top: 1px;
@@ -23,25 +24,17 @@ $accent: #1E66F5;
   background: $background-lighter;
 }
 
-.active-window {
+.active-workspace {
   background: $background;
 }
 
-.workspace {
+.monitor {
   background: $foreground;
   color: $background;
   border-radius: 1px;
   min-width: 6px;
   padding: 1px;
   margin: 1px 5px;
-}
-
-.active-workspace {
-  background: $accent;
-}
-
-.off-screen {
-  background: rgba($foreground,0.3);
 }
 
 .icon {
@@ -66,7 +59,7 @@ $accent: #1E66F5;
 }
 
 .disabled {
-  color: rgba($foreground,0.6);
+  color: rgba($foreground, 0.6);
 }
 
 progress {
@@ -74,29 +67,30 @@ progress {
   min-height: 1px;
 }
 
-progressbar {
-}
+progressbar {}
 
-progressbar > trough {
+progressbar>trough {
   min-width: 10px;
   min-height: 1px;
   background: #ffffff;
 }
 
 .overlay {
-  background: rgba($accent,0.2);
+  background: rgba($accent, 0.2);
   padding: 100px;
 }
 
 @keyframes blinking {
   0% {
-    background-color:$background;
+    background-color: $background;
   }
+
   50% {
     background-color: #82184f;
   }
+
   100% {
-    background-color:$background;
+    background-color: $background;
   }
 }
 
