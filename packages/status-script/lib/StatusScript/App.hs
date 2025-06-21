@@ -20,7 +20,6 @@ import StatusScript.Mode qualified as Mode
 import StatusScript.Modules.Audio qualified as Audio
 import StatusScript.Modules.Calendar qualified as Calendar
 import StatusScript.Modules.GitHub qualified as GitHub
--- import StatusScript.Modules.Hyprland (hyprlandWorkspaces)
 import StatusScript.Modules.IdleState qualified as IdleState
 import StatusScript.Modules.Klog qualified as Klog
 import StatusScript.Modules.Mail (delayWarnings)

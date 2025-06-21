@@ -15,9 +15,6 @@ let
     }
 
     open-bars
-    socat -u UNIX-CONNECT:$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock - | rg monitoradded --line-buffered | while read; do
-      open-bars
-    done
   '';
 in
 {
@@ -35,7 +32,7 @@ in
       Requires = [ "graphical-session.target" ];
       StartLimitIntervalSec = "60s";
     };
-    Install.WantedBy = [ "graphical-session.target" ];
+    Install.WantedBy = [ "niri.service" ];
     Service = {
       Environment = "PATH=${
         lib.makeBinPath [
