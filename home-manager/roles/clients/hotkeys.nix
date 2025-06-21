@@ -144,7 +144,7 @@ let
         p = cmd "Private Browser" "firefox --private-window";
         c = cmd "Chromium" "chromium";
         n = cmd "News" (term "news");
-        f = cmd "Watchfeeds" (term "watchfeeds");
+        w = cmd "Watchfeeds" (term "watchfeeds");
       };
 
       e = submenu "Passmenu" (
