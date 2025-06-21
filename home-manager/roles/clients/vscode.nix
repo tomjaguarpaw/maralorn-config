@@ -10,6 +10,7 @@
 
         # Haskell support
         haskell.haskell
+        justusadam.language-haskell
 
         # Nix support
         jnoortheen.nix-ide
@@ -43,7 +44,7 @@
         "nix.serverSettings" = {
           "nil" = {
             "formatting" = {
-              "command" = ["nixfmt"];
+              "command" = [ "nixfmt" ];
             };
           };
         };
