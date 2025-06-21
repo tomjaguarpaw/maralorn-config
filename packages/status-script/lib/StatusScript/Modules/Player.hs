@@ -4,6 +4,7 @@ import Control.Exception qualified as Exception
 import Data.Aeson qualified as Aeson
 import Data.List qualified as List
 import Data.Text qualified as Text
+import GHC.Generics (Generically (..))
 import Maralorn.Prelude hiding (catMaybes, filter, mapMaybe)
 import Reflex (throttle)
 import Reflex qualified as R
@@ -104,4 +105,5 @@ data PlayerState = MkPlayerState
   , icon :: Char
   }
   deriving stock Generic
-  deriving anyclass (Aeson.ToJSON, Aeson.FromJSON)
+  deriving Aeson.ToJSON via (Generically PlayerState)
+  deriving Aeson.FromJSON via (Generically PlayerState)

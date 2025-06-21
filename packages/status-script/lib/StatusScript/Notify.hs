@@ -3,6 +3,7 @@ module StatusScript.Notify (notifyHomeAssistant) where
 import Data.Aeson (Options (..), ToJSON (..), defaultOptions, encode, genericToJSON)
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
+import GHC.Generics (Generically (..))
 import Network.Wreq (defaults, header, postWith)
 import Network.Wreq qualified as Wreq
 import Optics
@@ -40,7 +41,7 @@ data NotificationData = MkNotificationData
   -- ^ Keep notification when clicked
   }
   deriving stock (Show, Eq, Generic)
-  deriving anyclass ToJSON
+  deriving ToJSON via (Generically NotificationData)
 
 getToken :: IO Text
 getToken = Text.strip . decodeUtf8 <$> readFileBS "/run/agenix/home-assistant-token"

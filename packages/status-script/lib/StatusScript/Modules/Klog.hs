@@ -29,6 +29,7 @@ import Data.Time
   )
 import Data.Time.Calendar.Month (addMonths, pattern MonthDay)
 import Data.Time.Format (formatTime)
+import GHC.Generics (Generically (..))
 import Numeric.Extra (intToDouble)
 import Optics hiding ((|>))
 import Reflex hiding (mapMaybe)
@@ -47,7 +48,7 @@ newtype KlogLog = MkKlogLog
   { records :: Seq KlogDay
   }
   deriving stock Generic
-  deriving anyclass FromJSON
+  deriving FromJSON via (Generically KlogLog)
 
 data KlogDay = MkKlogDay
   { date :: Date
@@ -57,13 +58,13 @@ data KlogDay = MkKlogDay
   , entries :: [KlogEntry]
   }
   deriving stock Generic
-  deriving anyclass FromJSON
+  deriving FromJSON via (Generically KlogDay)
 
 newtype KlogEntry = MkKlogEntry
   { end :: Maybe Text
   }
   deriving stock Generic
-  deriving anyclass FromJSON
+  deriving FromJSON via (Generically KlogEntry)
 
 newtype Date = MkDate {un :: Day} deriving newtype (Eq, Ord, Show)
 

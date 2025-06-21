@@ -4,6 +4,7 @@ import Data.Aeson qualified as Aeson
 import Data.Text qualified as Text
 import Data.Time (getCurrentTime)
 import Data.Time qualified as Time
+import GHC.Generics (Generically (..))
 import Reflex qualified as R
 import Reflex.Host.Headless qualified as R
 import Relude
@@ -28,7 +29,7 @@ data Appointment = MkAppointment
   , calendar :: Text
   }
   deriving stock (Eq, Generic)
-  deriving anyclass Aeson.ToJSON
+  deriving Aeson.ToJSON via (Generically Appointment)
 
 params :: [String]
 params =

@@ -9,6 +9,7 @@ import Data.Foldable qualified as Foldable
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
 import Data.Text qualified as Text
+import GHC.Generics (Generically (..))
 import Reflex
 import Reflex qualified as R
 import Reflex.Host.Headless qualified as R
@@ -46,11 +47,11 @@ data AudioClient = MkAudioClient
   , mute :: Bool
   }
   deriving stock (Generic, Eq)
-  deriving anyclass Aeson.ToJSON
+  deriving Aeson.ToJSON via (Generically AudioClient)
 
 data AudioEndPointType = Source | Sink
   deriving stock Generic
-  deriving anyclass Aeson.ToJSON
+  deriving Aeson.ToJSON via (Generically AudioEndPointType)
 
 data AudioEndPoint = MkAudioEndPoint
   { name :: Text
@@ -60,7 +61,7 @@ data AudioEndPoint = MkAudioEndPoint
   , clients :: [AudioClient]
   }
   deriving stock (Generic, Eq)
-  deriving anyclass Aeson.ToJSON
+  deriving Aeson.ToJSON via (Generically AudioEndPoint)
 
 type Value = Aeson.Value
 

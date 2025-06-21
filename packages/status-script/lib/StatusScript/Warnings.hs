@@ -2,12 +2,13 @@ module StatusScript.Warnings (Warning (..), BarDisplay (..), warningSections, wa
 
 import Data.Aeson qualified as Aeson
 import Data.List.NonEmpty qualified as NonEmpty
+import GHC.Generics (Generically (..))
 import Optics
 import Relude
 
 data BarDisplay = None | Count | Text
   deriving stock (Eq, Generic)
-  deriving anyclass Aeson.ToJSON
+  deriving Aeson.ToJSON via (Generically BarDisplay)
 
 data Warning = MkWarning
   { description :: [Text]
@@ -17,14 +18,14 @@ data Warning = MkWarning
   , subgroup :: Maybe Char
   }
   deriving stock (Eq, Generic)
-  deriving anyclass Aeson.ToJSON
+  deriving Aeson.ToJSON via (Generically Warning)
 
 data WarningGroup = MkWarningGroup
   { name :: Char
   , count :: Int
   }
   deriving stock (Eq, Generic)
-  deriving anyclass Aeson.ToJSON
+  deriving Aeson.ToJSON via (Generically WarningGroup)
 
 warningSections :: [Warning] -> [NonEmpty Warning]
 warningSections =

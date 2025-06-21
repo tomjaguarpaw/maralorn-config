@@ -3,6 +3,7 @@ module StatusScript.Mode (getMode, Mode (..), modeIcon) where
 import Data.Aeson (ToJSON)
 import Data.String.Interpolate (i)
 import Data.Text (strip, toLower)
+import GHC.Generics (Generically (..))
 import Reflex qualified as R
 import Reflex.Host.Headless qualified as R
 import Relude
@@ -11,7 +12,7 @@ import StatusScript.FileWatch
 
 data Mode = DND | Normal | Free | Sort | FreeSort
   deriving (Eq, Ord, Show, Enum, Bounded, Generic)
-  deriving anyclass ToJSON
+  deriving ToJSON via (Generically Mode)
 
 getMode :: R.MonadHeadlessApp t m => Env -> m (R.Dynamic t Mode)
 getMode env =

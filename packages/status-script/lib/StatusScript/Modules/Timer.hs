@@ -1,6 +1,7 @@
 module StatusScript.Modules.Timer (timers) where
 
 import Data.Aeson qualified as Aeson
+import GHC.Generics (Generically (..))
 import Maralorn.Prelude
 import Reflex qualified as R
 import Reflex.Host.Headless qualified as R
@@ -12,7 +13,8 @@ data Timer = MkTimer
   , at :: Int
   }
   deriving stock Generic
-  deriving anyclass (Aeson.FromJSON, Aeson.ToJSON)
+  deriving Aeson.FromJSON via (Generically Timer)
+  deriving Aeson.ToJSON via (Generically Timer)
 
 timers :: R.MonadHeadlessApp t m => Env -> m (R.Event t [Timer])
 timers = \env ->

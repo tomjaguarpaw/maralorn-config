@@ -7,7 +7,6 @@ common common-config
   default-extensions:
     BlockArguments
     DataKinds
-    DeriveAnyClass
     DerivingStrategies
     DerivingVia
     DuplicateRecordFields

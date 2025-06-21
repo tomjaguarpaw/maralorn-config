@@ -4,6 +4,7 @@ import Data.Aeson (FromJSON, eitherDecode')
 import Data.Text qualified as Text
 import Data.Time (NominalDiffTime, addUTCTime, getCurrentTime)
 import Data.Time.Clock (UTCTime (..))
+import GHC.Generics (Generically (..))
 import Optics hiding ((|>))
 import Reflex
 import Reflex qualified as R
@@ -35,7 +36,7 @@ data NotmuchInfo = MkNotmuchInfo
   , tags :: Seq Text
   }
   deriving stock (Eq, Generic)
-  deriving anyclass FromJSON
+  deriving FromJSON via (Generically NotmuchInfo)
 
 mkWarning :: Mode -> NotmuchInfo -> Maybe Warning
 mkWarning mode info = case mode of

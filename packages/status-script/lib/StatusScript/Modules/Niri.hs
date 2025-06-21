@@ -52,46 +52,6 @@ data Workspace = MkWorkspace
   }
   deriving Show
 
-data NiriWorkspace = NiriMkWorkspace
-  { id :: Int
-  , idx :: Int
-  , output :: Maybe Text
-  , is_focused :: Bool
-  , is_active :: Bool
-  }
-  deriving Show
-
-data NiriWindow = NiriMkWindow
-  { title :: Maybe Text
-  , app_id :: Maybe Text
-  , is_focused :: Bool
-  , is_floating :: Bool
-  , is_urgent :: Bool
-  }
-  deriving Show
-
--- Convert new IPC workspace to legacy format
-convertWorkspace :: Niri.Workspace -> NiriWorkspace
-convertWorkspace ws =
-  NiriMkWorkspace
-    { id = fromIntegral ws.workspaceId
-    , idx = fromIntegral ws.workspaceIdx
-    , output = ws.workspaceOutput
-    , is_focused = ws.workspaceIsFocused
-    , is_active = ws.workspaceIsActive
-    }
-
--- Convert new IPC window to legacy format
-convertWindow :: Niri.Window -> NiriWindow
-convertWindow win =
-  NiriMkWindow
-    { title = win.windowTitle
-    , app_id = win.appId
-    , is_focused = win.windowIsFocused
-    , is_floating = win.windowIsFloating
-    , is_urgent = win.windowIsUrgent
-    }
-
 niriWorkspaces
   :: MonadHeadlessApp t m
   => Env
@@ -102,13 +62,4 @@ niriWorkspaces env = do
   holdDyn mempty workspaceEvents
  where
   extractWorkspaces :: Niri.Event -> Maybe (Seq Monitor)
-  extractWorkspaces (Niri.WorkspacesChanged workspaces) =
-    Just $ fromList [MkMonitor "default" (fromList $ map convertToWorkspace workspaces)]
-  extractWorkspaces _ = Nothing
-
-  convertToWorkspace :: Niri.Workspace -> Workspace
-  convertToWorkspace ws =
-    MkWorkspace
-      { windows = 0 -- Would need window information to calculate this
-      , focused = ws.workspaceIsFocused
-      }
+  extractWorkspaces = undefined
