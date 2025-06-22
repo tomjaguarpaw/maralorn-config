@@ -32,14 +32,21 @@
         "nix.serverPath" = "nil";
         "nix.serverSettings".nil.formatting.command = [ "nixfmt" ];
 
+        # GitHub Copilot settings
+        "github.copilot.nextEditSuggestions.enabled" = true;
+
         # Editor settings
         "editor.fontLigatures" = true;
         "editor.fontSize" = 12;
         "editor.tabSize" = 3;
+        "files.autoSave" = "onFocusChange";
+
+        # Theme settings
         "workbench.colorTheme" = "Catppuccin Latte";
         "catppuccin.accentColor" = "blue";
         "workbench.iconTheme" = "catppuccin-latte";
-        "files.autoSave" = "onFocusChange";
+
+        # Terminal settings
         "terminal.integrated.fontLigatures.enabled" = true;
         "terminal.integrated.fontSize" = 12;
       };

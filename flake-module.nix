@@ -92,10 +92,6 @@
               nixfmt-rfc-style.enable = true;
               cabal2nix.enable = true;
               nil.enable = true;
-              editorconfig-checker = {
-                excludes = [ ".*\\.json" ];
-                enable = true;
-              };
               deadnix.enable = true;
               statix = {
                 enable = true;
