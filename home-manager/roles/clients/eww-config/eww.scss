@@ -21,16 +21,15 @@ $accent: #1E66F5;
   padding-bottom: 1px;
   padding-top: 1px;
   margin: 1px;
-  background: $background-lighter;
-}
-
-.active-workspace {
   background: $background;
 }
 
+.active-workspace {
+  color: $accent;
+}
+
 .monitor {
-  background: $foreground;
-  color: $background;
+  background: $background-lighter;
   border-radius: 1px;
   min-width: 6px;
   padding: 1px;
@@ -66,8 +65,6 @@ progress {
   background: $accent;
   min-height: 1px;
 }
-
-progressbar {}
 
 progressbar>trough {
   min-width: 10px;

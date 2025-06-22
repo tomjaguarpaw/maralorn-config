@@ -1,7 +1,6 @@
-module StatusScript.Modules.Niri (niriWorkspaces, niriEventStream) where
+module StatusScript.Modules.Niri (niriWorkspaces) where
 
 import Data.Aeson (ToJSON)
-import Data.List.Extra (groupOn)
 import Data.Map.Strict qualified as Map
 import Data.Sequence qualified as Seq
 import GHC.Generics (Generically (..))
@@ -22,7 +21,7 @@ niriEventStream env = do
   pure event
 
 data Monitor = MkMonitor
-  { name :: Text
+  { icon :: Char
   , workspaces :: Seq SimpleWorkspace
   }
   deriving stock (Show, Generic)
@@ -45,26 +44,30 @@ niriWorkspaces
 niriWorkspaces env = do
   events <- niriEventStream env
   fmap extractInfo <$> foldDyn updateNiriState initialNiriState events
- where
-  extractInfo :: NiriState -> Seq Monitor
-  extractInfo niriState =
-    niriState.workspaces
-      & groupOn (.output)
-      & mapMaybe toOutputWorkspaces
-      & Map.fromListWith (<>)
-      & fmap (Seq.filter (\ws -> ws.windows > 0 || ws.focused || ws.active) . fmap simplify . Seq.sortOn (.idx))
-      & Map.toList
-      & fmap (\(output, ws) -> MkMonitor{name = output, workspaces = ws})
-      & Seq.fromList
-   where
-    toOutputWorkspaces :: [Workspace] -> Maybe (Text, Seq Workspace)
-    toOutputWorkspaces ws = (,fromList ws) <$> headOf (folded % #output % #_Just) ws
 
-    simplify :: Niri.Workspace -> SimpleWorkspace
-    simplify ws =
-      MkWorkspace
-        { windows = length $ filter (\win -> win.workspaceId == Just ws.id) niriState.windows
-        , focused = ws.isFocused
-        , active = ws.isActive
-        , urgent = ws.isUrgent
-        }
+extractInfo :: NiriState -> Seq Monitor
+extractInfo niriState =
+  niriState.workspaces
+    & mapMaybe toOutputWorkspaces
+    & Map.fromListWith (<>)
+    & fmap (Seq.filter (\ws -> ws.windows > 0 || ws.focused || ws.active) . fmap simplify . Seq.sortOn (.idx))
+    & Map.toList
+    & fmap (\(output, ws) -> MkMonitor{icon = outputIcon output, workspaces = ws})
+    & Seq.fromList
+ where
+  simplify :: Niri.Workspace -> SimpleWorkspace
+  simplify ws =
+    MkWorkspace
+      { windows = lengthOf (folded % filtered (\win -> win.workspaceId == Just ws.id)) niriState.windows
+      , focused = ws.isFocused
+      , active = ws.isActive
+      , urgent = ws.isUrgent
+      }
+
+outputIcon :: Text -> Char
+outputIcon = \case
+  "eDP-1" -> toEnum 0xf0322 -- nf-md-laptop
+  _ -> toEnum 0xf0379 -- nf-md-monitor
+
+toOutputWorkspaces :: Workspace -> Maybe (Text, Seq Workspace)
+toOutputWorkspaces ws = (,Seq.singleton ws) <$> ws.output
