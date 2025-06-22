@@ -17,7 +17,11 @@
           inherit (exts.kamikillerto) vscode-colorize;
           inherit (exts.visualjj) visualjj;
         };
-
+      # The following extensions need to be installed manually:
+      # - catppuccin-vsc catppuccin-vsc-icons; (Because they want to write to themselves)
+      # - Helix for vscode
+      # - yuck
+      # - KDL
       userSettings = {
         # Haskell settings
         "haskell.formattingProvider" = "fourmolu";
@@ -26,21 +30,18 @@
         # Nix settings
         "nix.enableLanguageServer" = true;
         "nix.serverPath" = "nil";
+        "nix.serverSettings".nil.formatting.command = [ "nixfmt" ];
 
         # Editor settings
         "editor.fontLigatures" = true;
-        "editor.fontFamiliy" = "monospace";
+        "editor.fontSize" = 12;
         "editor.tabSize" = 3;
-
-        "workbench.colorTheme" = "Visual Studio Light";
-        "nix.serverSettings" = {
-          "nil" = {
-            "formatting" = {
-              "command" = [ "nixfmt" ];
-            };
-          };
-        };
+        "workbench.colorTheme" = "Catppuccin Latte";
+        "catppuccin.accentColor" = "blue";
+        "workbench.iconTheme" = "catppuccin-latte";
         "files.autoSave" = "onFocusChange";
+        "terminal.integrated.fontLigatures.enabled" = true;
+        "terminal.integrated.fontSize" = 12;
       };
     };
   };
