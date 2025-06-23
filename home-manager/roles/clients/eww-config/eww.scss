@@ -1,5 +1,5 @@
 $background: #eff1f5;
-$background-lighter: #ccced7;
+$background-variant: #ccced7;
 $foreground: #4c4f69;
 $accent: #1E66F5;
 
@@ -16,23 +16,23 @@ $accent: #1E66F5;
 
 .workspace {
   border-radius: 1px;
+  border: 1px solid $background;
   color: $foreground;
   padding: 2px;
   padding-bottom: 1px;
   padding-top: 1px;
   margin: 1px;
-  background: $background;
+  background: $background-variant;
 }
 
 .active-workspace {
-  color: $accent;
+  background: $background;
 }
 
 .monitor {
-  background: $background-lighter;
   border-radius: 1px;
+  background: $background-variant;
   min-width: 6px;
-  padding: 1px;
   margin: 1px 5px;
 }
 
@@ -52,7 +52,7 @@ $accent: #1E66F5;
 }
 
 .lighter {
-  background: $background-lighter;
+  background: $background-variant;
   padding: 1px;
   margin: 1px;
 }
