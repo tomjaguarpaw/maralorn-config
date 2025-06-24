@@ -11,6 +11,10 @@
   programs.niri.enable = true;
   services = {
     gnome.gnome-keyring.enable = false;
+    keyd = {
+      enable = true;
+      keyboards.default.settings.main.alt = "overload(alt, macro(leftalt+f))";
+    };
     greetd = {
       enable = true;
       vt = 2;
