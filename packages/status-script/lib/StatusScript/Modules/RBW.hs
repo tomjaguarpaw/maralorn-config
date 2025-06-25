@@ -28,6 +28,6 @@ rbwWarning =
     { description = ["Bitwarden vault is locked"]
     , heading = "Bitwarden"
     , barDisplay = Count
-    , group = toEnum 0xf0784 -- nf-md-lock
+    , group = toEnum 0xf099d -- nf-md-shield_lock
     , subgroup = Nothing
     }
