@@ -5,11 +5,12 @@ import Data.ByteString qualified as BS
 import GHC.Generics (Generically (..))
 import Reflex qualified as R
 import Reflex.Host.Headless qualified as R
-import Relude
+import Relude hiding (mapMaybe)
 import Shh qualified
 import StatusScript.Env (Env (..))
 import StatusScript.FileWatch qualified as FileWatch
 import StatusScript.ReflexUtil qualified as ReflexUtil
+import Witherable (mapMaybe)
 
 Shh.load Shh.Absolute ["journalctl"]
 
@@ -23,14 +24,14 @@ data IdleState = Off | Active | Idle Int
 idleState :: R.MonadHeadlessApp t m => Env -> m (R.Dynamic t IdleState)
 idleState = \env -> do
   service_running_dyn <-
-    ReflexUtil.processLines env (journalctl "--user" "-n1" "-fu" "swayidle.service")
-      <&> fmap
-        ( \case
-            line | "Stopped" `BS.isInfixOf` line -> Just False
-            line | "Started" `BS.isInfixOf` line -> Just True
-            _ -> Nothing
-        )
-      <&> R.mapMaybe id
+    ( ReflexUtil.processLines env (journalctl "--user" "-n1" "-fu" "swayidle.service")
+        <&> mapMaybe
+          ( \case
+              line | "Stopped" `BS.isInfixOf` line -> Just False
+              line | "Started" `BS.isInfixOf` line -> Just True
+              _ -> Nothing
+          )
+      )
       >>= R.holdDyn True
   file_dyn <-
     FileWatch.watchFileContents env env.homeDir ".idle_state"

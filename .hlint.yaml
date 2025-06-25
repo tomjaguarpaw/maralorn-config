@@ -43,6 +43,9 @@
 # Will suggest replacing "wibbleMany [myvar]" with "wibbleOne myvar"
 # - error: {lhs: "wibbleMany [x]", rhs: wibbleOne x}
 
+# Optimize fmap composition
+- warn: {lhs: "fmap f >>> fmap g", rhs: "fmap (f >>> g)"}
+
 # The hints are named by the string they display in warning messages.
 # For example, if you see a warning starting like
 #

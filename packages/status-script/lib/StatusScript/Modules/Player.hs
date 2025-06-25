@@ -34,13 +34,15 @@ playerModule = \env -> do
       [i|#{home}/.config/mpDris2/mpDris2.conf|]
         & ( readFileBS
               >>> Exception.try @Exception.IOException
-              >>> fmap (fromRight "")
-              >>> fmap decodeUtf8
-              >>> fmap lines
-              >>> fmap (mapMaybe (Text.stripPrefix "host = "))
-              >>> fmap (find (/= "::"))
-              >>> fmap (fmap (" " <>))
-              >>> fmap (fromMaybe "")
+              >>> fmap
+                ( fromRight ""
+                    >>> decodeUtf8
+                    >>> lines
+                    >>> mapMaybe (Text.stripPrefix "host = ")
+                    >>> find (/= "::")
+                    >>> fmap (" " <>)
+                    >>> fromMaybe ""
+                )
           )
     retryTimeout 5 15 (playerctl "metadata" "-a" "-f" playerCTLFormat |> Shh.captureTrim)
       <&> fmap \player_states ->
@@ -48,22 +50,20 @@ playerModule = \env -> do
           & ( decodeUtf8
                 >>> Text.lines
                 >>> fmap (Text.splitOn "@@@")
-                >>> mapMaybe
-                  ( \case
-                      [name, status, title] ->
-                        Just $
-                          MkPlayerState
-                            { name = if name == "mpd" then name <> mpd_host else name
-                            , title = cleanTitle title
-                            , status = status
-                            , icon = case status of
-                                "Playing" -> toEnum 0xf040a -- nf-md-player
-                                "Paused" -> toEnum 0xf03e4 -- nf-md-pause
-                                "Stopped" -> toEnum 0xf04db -- nf-md-stop
-                                _ -> '?'
-                            }
-                      _ -> Nothing
-                  )
+                >>> mapMaybe \case
+                  [name, status, title] ->
+                    Just $
+                      MkPlayerState
+                        { name = if name == "mpd" then name <> mpd_host else name
+                        , title = cleanTitle title
+                        , status = status
+                        , icon = case status of
+                            "Playing" -> toEnum 0xf040a -- nf-md-player
+                            "Paused" -> toEnum 0xf03e4 -- nf-md-pause
+                            "Stopped" -> toEnum 0xf04db -- nf-md-stop
+                            _ -> '?'
+                        }
+                  _ -> Nothing
             )
 
 cleanList :: [Text]
@@ -89,17 +89,17 @@ cleanList =
 
 cleanTitle :: Text -> Text
 cleanTitle =
-  Text.intercalate " | "
-    . List.nub
-    . filter (not . Text.null)
-    . fmap Text.strip
-    . Text.splitOn "|"
-    . Text.replace " - " "|"
-    . Text.unwords
-    . filter (not . Text.null)
-    . Text.splitOn " "
-    . Text.replace "Season " "S"
-    . foldl' (.) id (map (`Text.replace` "") cleanList)
+  foldl' (.) id (map (`Text.replace` "") cleanList)
+    >>> Text.replace "Season " "S"
+    >>> Text.splitOn " "
+    >>> filter (not . Text.null)
+    >>> Text.unwords
+    >>> Text.replace " - " "|"
+    >>> Text.splitOn "|"
+    >>> fmap Text.strip
+    >>> filter (not . Text.null)
+    >>> List.nub
+    >>> Text.intercalate " | "
 
 data PlayerState = MkPlayerState
   { name :: Text
