@@ -4,8 +4,8 @@ import Data.Aeson (ToJSON)
 import Data.String.Interpolate (i)
 import Data.Text (strip, toLower)
 import GHC.Generics (Generically (..))
-import Reflex qualified as R
-import Reflex.Host.Headless qualified as R
+import Reflex
+import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
 import StatusScript.Env (Env (..))
 import StatusScript.FileWatch
@@ -14,7 +14,7 @@ data Mode = DND | Normal | Free | Sort | FreeSort
   deriving (Eq, Ord, Show, Enum, Bounded, Generic)
   deriving ToJSON via (Generically Mode)
 
-getMode :: R.MonadHeadlessApp t m => Env -> m (R.Dynamic t Mode)
+getMode :: MonadHeadlessApp t m => Env -> m (Dynamic t Mode)
 getMode env =
   watchFileContents env env.homeDir ".mode" <&> fmap \case
     Nothing -> Normal

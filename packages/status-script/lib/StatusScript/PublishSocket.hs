@@ -8,7 +8,6 @@ import Network.Socket qualified as Network
 import Network.Socket.ByteString qualified as Network
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
-import Reflex.Host.Headless qualified as R
 import Relude
 import Say (sayErr)
 import StatusScript.Env
@@ -46,7 +45,7 @@ mkSendToSocketCallback = \env socket_name -> do
     Exception.try @Exception.IOException (Network.sendAll socket (msg <> "\n")) <&> isRight
 
 publish
-  :: R.MonadHeadlessApp t m
+  :: MonadHeadlessApp t m
   => Env
   -> Text
   -> Event t ByteString
@@ -57,7 +56,7 @@ publish = \env socket_name event -> do
   performEvent_ $ event <&> (liftIO . env.fork [i|Publishing to socket #{socket_name}|] . callback)
 
 publish'
-  :: R.MonadHeadlessApp t m
+  :: MonadHeadlessApp t m
   => Env
   -> Text
   -> Dynamic t ByteString
@@ -67,7 +66,7 @@ publish' = \env socket_name d_val -> do
   publish env socket_name $ leftmost [updated d_val, current d_val <@ pb]
 
 publishJson
-  :: (R.MonadHeadlessApp t m, Aeson.ToJSON a)
+  :: (MonadHeadlessApp t m, Aeson.ToJSON a)
   => Env
   -> Text
   -> Event t a

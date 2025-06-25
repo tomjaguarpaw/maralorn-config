@@ -11,8 +11,7 @@ import Data.IntSet qualified as IntSet
 import Data.Text qualified as Text
 import GHC.Generics (Generically (..))
 import Reflex
-import Reflex qualified as R
-import Reflex.Host.Headless qualified as R
+import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude hiding (get, mapMaybe)
 import Shh qualified
 import StatusScript.CommandUtil qualified as CommandUtil
@@ -22,11 +21,11 @@ import StatusScript.ReflexUtil qualified as ReflexUtil
 Shh.load Shh.Absolute ["pw-dump"]
 
 missingExecutables :: IO [FilePath]
-audioUpdateEvent :: R.MonadHeadlessApp t m => Env -> m (R.Event t [Aeson.Value])
+audioUpdateEvent :: MonadHeadlessApp t m => Env -> m (Event t [Aeson.Value])
 audioUpdateEvent = \env -> do
   CommandUtil.reportMissing missingExecutables
   line <- ReflexUtil.processLines env (pw_dump "-m")
-  R.mapMaybe snd . R.updated <$> R.foldDyn foldJsonLines ([], Nothing) line
+  mapMaybe snd . updated <$> foldDyn foldJsonLines ([], Nothing) line
 
 foldJsonLines :: ByteString -> ([ByteString], Maybe [Aeson.Value]) -> ([ByteString], Maybe [Aeson.Value])
 foldJsonLines = \next_line -> \case
@@ -199,11 +198,11 @@ mkInfos = \objects ->
           )
       & filter \endpoint -> length endpoint.clients + length endpoint.icons > 1
 
-audioInfos :: R.MonadHeadlessApp t m => R.Event t [Aeson.Value] -> m (R.Event t [AudioEndPoint])
+audioInfos :: MonadHeadlessApp t m => Event t [Aeson.Value] -> m (Event t [AudioEndPoint])
 audioInfos =
-  R.foldDyn foldPipeWireEvents mempty
+  foldDyn foldPipeWireEvents mempty
     >=> fmap updated
-    . R.holdUniqDyn
+    . holdUniqDyn
     . fmap mkInfos
 
 foldPipeWireEvents :: [Aeson.Value] -> IntMap (Schema.Object PipeWireObject) -> IntMap (Schema.Object PipeWireObject)

@@ -10,7 +10,7 @@ import Data.Time.Clock (addUTCTime)
 import Data.Time.Format (defaultTimeLocale)
 import GitHub
 import Reflex
-import Reflex.Host.Headless qualified as R
+import Reflex.Host.Headless (MonadHeadlessApp)
 import Reflex.Network (networkView)
 import Relude
 import StatusScript.CommandUtil
@@ -27,13 +27,13 @@ repos = [("heilmannsoftware", "connect")]
 user :: Text
 user = "maralorn"
 
-reviews :: R.MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
+reviews :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
 reviews = mkFetch fetchReviewRequests
 
-runs :: R.MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
+runs :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
 runs = mkFetch fetchRuns
 
-mkFetch :: R.MonadHeadlessApp t m => (Auth -> IO ([a], Maybe b)) -> Env -> Dynamic t Mode -> m (Dynamic t [a])
+mkFetch :: MonadHeadlessApp t m => (Auth -> IO ([a], Maybe b)) -> Env -> Dynamic t Mode -> m (Dynamic t [a])
 mkFetch fetch env dm = do
   token <- liftIO getToken
   ed <- networkView $ ffor dm \m ->

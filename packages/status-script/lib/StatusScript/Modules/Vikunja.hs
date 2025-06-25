@@ -6,7 +6,7 @@ import Data.Text qualified as Text
 import Network.Wreq (Options, param)
 import Optics
 import Reflex
-import Reflex.Host.Headless qualified as R
+import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
 import StatusScript.CommandUtil
 import StatusScript.Env
@@ -90,7 +90,7 @@ parseChecklist =
     . drop 1
     . Text.splitOn "<li data-checked=\"false\""
 
-tasks :: R.MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
+tasks :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
 tasks env mode = do
   tick <- taggedAndUpdated mode <$> tickEvent 60
   ev <- performEventThreaded env tick getTasks

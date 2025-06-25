@@ -8,8 +8,7 @@ import Data.String.Interpolate (i)
 import Data.Time.Clock.POSIX qualified as Time
 import Optics
 import Reflex
-import Reflex.Host.Headless (MonadHeadlessApp)
-import Reflex.Host.Headless qualified as R
+import Reflex.Host.Headless (MonadHeadlessApp, runHeadlessApp)
 import Relude
 import Say (sayErr)
 import Shh (ExecReference (Absolute), load)
@@ -52,7 +51,7 @@ runWithEnv w = Notify.withManager \watch_manager -> do
           , fork = curry (STM.writeTQueue job_queue >>> atomically)
           , watch_manager
           }
-  R.runHeadlessApp $ do
+  runHeadlessApp $ do
     w env
     (end_event, trigger) <- newTriggerEvent
     let run_job_queue = do

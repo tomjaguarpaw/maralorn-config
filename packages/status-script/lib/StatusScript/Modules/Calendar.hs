@@ -5,9 +5,9 @@ import Data.Text qualified as Text
 import Data.Time (getCurrentTime)
 import Data.Time qualified as Time
 import GHC.Generics (Generically (..))
-import Reflex qualified as R
-import Reflex.Host.Headless qualified as R
-import Relude
+import Reflex
+import Reflex.Host.Headless (MonadHeadlessApp)
+import Relude hiding (mapMaybe)
 import Shh ((|>))
 import Shh qualified
 import StatusScript.CommandUtil
@@ -51,11 +51,11 @@ params =
   , "@=@{start-date}@@@{start-time}@@@{end}@@@{title}@@@{description}@@@{location}@@@{calendar}"
   ]
 
-calendar :: R.MonadHeadlessApp t m => Env -> m (R.Event t [Appointment])
+calendar :: MonadHeadlessApp t m => Env -> m (Event t [Appointment])
 calendar = \env -> do
   CommandUtil.reportMissing missingExecutables
   tick <- ReflexUtil.tickEvent (5 * 60)
-  pb_ev <- R.getPostBuild
+  pb_ev <- getPostBuild
   ReflexUtil.performEventThreaded env (pb_ev <> tick) $ const do
     tdy <- toText . Time.formatTime Time.defaultTimeLocale "%F " <$> getCurrentTime
     appointments <- decodeUtf8 <$> retryIndefinite 10 (khal params |> Shh.captureTrim)

@@ -33,7 +33,7 @@ import GHC.Generics (Generically (..))
 import Numeric.Extra (intToDouble)
 import Optics hiding ((|>))
 import Reflex hiding (mapMaybe)
-import Reflex.Host.Headless qualified as R
+import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
 import Shh hiding ((>>>))
 import StatusScript.Env
@@ -71,7 +71,7 @@ newtype Date = MkDate {un :: Day} deriving newtype (Eq, Ord, Show)
 instance FromJSON Date where
   parseJSON = withText "date" (fmap MkDate . parseTimeM True defaultTimeLocale "%F" . toString)
 
-warnings :: R.MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
+warnings :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
 warnings env mode = do
   tick <-
     liftIO (which "klog") >>= \case

@@ -7,8 +7,7 @@ import Data.Time.Clock (UTCTime (..))
 import GHC.Generics (Generically (..))
 import Optics hiding ((|>))
 import Reflex
-import Reflex qualified as R
-import Reflex.Host.Headless qualified as R
+import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude hiding (catMaybes)
 import Shh ((|>))
 import Shh qualified
@@ -68,7 +67,7 @@ mkWarning mode info = case mode of
 unreadChar :: Char
 unreadChar = toEnum 0xf0394 -- nf-md-new_box
 
-mail :: R.MonadHeadlessApp t m => Env -> R.Dynamic t Mode -> m (Dynamic t [Warning])
+mail :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
 mail env mode = do
   CommandUtil.reportMissing missingExecutables
   notmuch_update <- FileWatch.watchFile env (env.homeDir </> "Maildir/.notmuch/xapian") "flintlock"
@@ -79,7 +78,7 @@ mail env mode = do
         <&> (eitherDecode' >>> either (error . toText) id >>> fmapMaybe (mkWarning mode') >>> sortOn (.heading))
   holdDyn [] events
 
-delayWarnings :: R.MonadHeadlessApp t m => Dynamic t Mode -> Dynamic t [Warning] -> m (Dynamic t [Warning])
+delayWarnings :: MonadHeadlessApp t m => Dynamic t Mode -> Dynamic t [Warning] -> m (Dynamic t [Warning])
 delayWarnings mode warnings = do
   set_timeout_ev <- performEvent $ updated $ zipDynWith calcTimeout mode warnings
   next_timeout <- foldDyn ($) (Just $ UTCTime (toEnum 0) 0) set_timeout_ev

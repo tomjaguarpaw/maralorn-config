@@ -1,7 +1,7 @@
-module StatusScript.Modules.Network where
+module StatusScript.Modules.Network (networkState) where
 
-import Reflex qualified as R
-import Reflex.Host.Headless qualified as R
+import Reflex
+import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude hiding (catMaybes)
 import Say (sayErr)
 import Shh ((|>))
@@ -12,12 +12,12 @@ import StatusScript.ReflexUtil qualified as ReflexUtil
 import System.Which (which)
 import Witherable (catMaybes)
 
-networkState :: R.MonadHeadlessApp t m => Env -> m (R.Event t [Text])
+networkState :: MonadHeadlessApp t m => Env -> m (Event t [Text])
 networkState = \env ->
   liftIO (which "nmcli") >>= \case
     Nothing -> do
       sayErr "No nmcli in PATH, disabling networkmanager support."
-      pure R.never
+      pure never
     Just _ -> do
       monitor_event <- ReflexUtil.processLines env (Shh.exe "nmcli" "monitor")
       catMaybes <$> ReflexUtil.performEventThreaded env monitor_event \_ -> do

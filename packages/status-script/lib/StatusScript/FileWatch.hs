@@ -5,8 +5,8 @@ import Data.ByteString.Char8 qualified as ByteStringChar
 import Data.Either.Extra (eitherToMaybe)
 import Data.List qualified as List
 import Data.String.Interpolate (i)
-import Reflex qualified as R
-import Reflex.Host.Headless qualified as R
+import Reflex
+import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
 import Say (sayErr)
 import StatusScript.Env (Env (..))
@@ -14,10 +14,10 @@ import StatusScript.ReflexUtil qualified as ReflexUtil
 import System.FSNotify qualified as Notify
 import System.FilePath ((</>))
 
-watchDir :: R.MonadHeadlessApp t m => Env -> FilePath -> Bool -> Notify.ActionPredicate -> m (R.Event t Notify.Event)
+watchDir :: MonadHeadlessApp t m => Env -> FilePath -> Bool -> Notify.ActionPredicate -> m (Event t Notify.Event)
 watchDir env path recursive predicate = do
   let watch = if recursive then Notify.watchTree else Notify.watchDir
-  R.newEventWithLazyTriggerWithOnComplete \callback -> do
+  newEventWithLazyTriggerWithOnComplete \callback -> do
     finish_callback <- newEmptyTMVarIO
     env.fork [i|Activating watches for dir #{path}|] do
       cb <- Exception.handle
@@ -36,9 +36,9 @@ watchDir env path recursive predicate = do
       (\(e :: Exception.IOException) -> sayErr [i|Failed to cleanup watches for #{path}: #{e}|])
       do join $ atomically $ takeTMVar finish_callback
 
-watchFile :: R.MonadHeadlessApp t m => Env -> FilePath -> FilePath -> m (R.Event t ())
+watchFile :: MonadHeadlessApp t m => Env -> FilePath -> FilePath -> m (Event t ())
 watchFile env dir file = do
-  start <- R.getPostBuild
+  start <- getPostBuild
   event <-
     watchDir
       env
@@ -52,15 +52,15 @@ watchFile env dir file = do
             _ -> False
       )
       <&> void
-  R.throttle 0.2 (R.leftmost [start, event])
+  throttle 0.2 (leftmost [start, event])
 
-watchFileContents :: R.MonadHeadlessApp t m => Env -> FilePath -> FilePath -> m (R.Dynamic t (Maybe Text))
+watchFileContents :: MonadHeadlessApp t m => Env -> FilePath -> FilePath -> m (Dynamic t (Maybe Text))
 watchFileContents env dir file = do
   start_val <- liftIO read
   event_event <- watchFile env dir file
   content_event <- ReflexUtil.performEventThreaded env event_event (const read)
-  stored_event <- R.holdDyn start_val content_event
-  R.holdUniqDyn stored_event
+  stored_event <- holdDyn start_val content_event
+  holdUniqDyn stored_event
  where
   read =
     readFileBS (dir </> file)

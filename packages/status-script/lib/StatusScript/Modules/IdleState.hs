@@ -1,16 +1,17 @@
-module StatusScript.Modules.IdleState where
+module StatusScript.Modules.IdleState (idleState) where
 
 import Data.Aeson qualified as Aeson
 import Data.ByteString qualified as BS
 import GHC.Generics (Generically (..))
-import Reflex qualified as R
-import Reflex.Host.Headless qualified as R
-import Relude hiding (mapMaybe)
+import Reflex
+import Reflex.Host.Headless (MonadHeadlessApp)
+import Relude hiding (catMaybes, mapMaybe)
 import Shh qualified
+import StatusScript.CommandUtil qualified as CommandUtil
 import StatusScript.Env (Env (..))
 import StatusScript.FileWatch qualified as FileWatch
 import StatusScript.ReflexUtil qualified as ReflexUtil
-import Witherable (mapMaybe)
+import Witherable (catMaybes)
 
 Shh.load Shh.Absolute ["journalctl"]
 
@@ -21,8 +22,9 @@ data IdleState = Off | Active | Idle Int
   deriving Aeson.FromJSON via (Generically IdleState)
   deriving Aeson.ToJSON via (Generically IdleState)
 
-idleState :: R.MonadHeadlessApp t m => Env -> m (R.Dynamic t IdleState)
+idleState :: MonadHeadlessApp t m => Env -> m (Dynamic t IdleState)
 idleState = \env -> do
+  CommandUtil.reportMissing missingExecutables
   service_running_dyn <-
     ( ReflexUtil.processLines env (journalctl "--user" "-n1" "-fu" "swayidle.service")
         <&> mapMaybe
@@ -32,16 +34,16 @@ idleState = \env -> do
               _ -> Nothing
           )
       )
-      >>= R.holdDyn True
+      >>= holdDyn True
   file_dyn <-
     FileWatch.watchFileContents env env.homeDir ".idle_state"
-      <&> ( R.updated
-              >>> R.mapMaybe id
+      <&> ( updated
+              >>> catMaybes
               >>> fmap encodeUtf8
-              >>> R.mapMaybe Aeson.decode'
+              >>> mapMaybe Aeson.decode'
           )
-      >>= R.holdDyn Active
-  R.holdUniqDyn (liftA2 combine service_running_dyn file_dyn)
+      >>= holdDyn Active
+  holdUniqDyn (liftA2 combine service_running_dyn file_dyn)
 
 combine :: Bool -> IdleState -> IdleState
 combine True x = x

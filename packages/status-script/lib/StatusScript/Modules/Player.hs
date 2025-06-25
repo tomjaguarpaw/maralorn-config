@@ -6,9 +6,8 @@ import Data.List qualified as List
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import GHC.Generics (Generically (..))
-import Reflex (throttle)
-import Reflex qualified as R
-import Reflex.Host.Headless qualified as R
+import Reflex
+import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude hiding (catMaybes, filter, mapMaybe)
 import Shh ((|>))
 import Shh qualified
@@ -24,7 +23,7 @@ missingExecutables :: IO [FilePath]
 playerCTLFormat :: String
 playerCTLFormat = [i|{{playerName}}@@@{{status}}@@@{{title}} | {{album}} | {{artist}}|]
 
-playerModule :: R.MonadHeadlessApp t m => Env -> m (R.Event t [PlayerState])
+playerModule :: MonadHeadlessApp t m => Env -> m (Event t [PlayerState])
 playerModule = \env -> do
   let home = env.homeDir
   CommandUtil.reportMissing missingExecutables

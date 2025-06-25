@@ -2,11 +2,12 @@ module StatusScript.Modules.Timer (timers) where
 
 import Data.Aeson qualified as Aeson
 import GHC.Generics (Generically (..))
-import Reflex qualified as R
-import Reflex.Host.Headless qualified as R
-import Relude
+import Reflex
+import Reflex.Host.Headless (MonadHeadlessApp)
+import Relude hiding (catMaybes, mapMaybe)
 import StatusScript.Env (Env (..))
 import StatusScript.FileWatch qualified as FileWatch
+import Witherable (catMaybes)
 
 data Timer = MkTimer
   { name :: Text
@@ -16,11 +17,11 @@ data Timer = MkTimer
   deriving Aeson.FromJSON via (Generically Timer)
   deriving Aeson.ToJSON via (Generically Timer)
 
-timers :: R.MonadHeadlessApp t m => Env -> m (R.Event t [Timer])
+timers :: MonadHeadlessApp t m => Env -> m (Event t [Timer])
 timers = \env ->
   FileWatch.watchFileContents env env.homeDir ".timers"
-    <&> ( R.updated
-            >>> R.fmapMaybe id
+    <&> ( updated
+            >>> catMaybes
             >>> fmap encodeUtf8
-            >>> R.mapMaybe Aeson.decode'
+            >>> mapMaybe Aeson.decode'
         )
