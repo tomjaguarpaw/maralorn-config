@@ -10,5 +10,6 @@ final: prev: {
     jjui
     vscode
     vscode-extensions
+    lix
     ;
 }
