@@ -1,6 +1,6 @@
 module StatusScript.Env (Env (..)) where
 
-import Maralorn.Prelude
+import Relude
 import System.FSNotify qualified as Notify
 
 data Env = MkEnv

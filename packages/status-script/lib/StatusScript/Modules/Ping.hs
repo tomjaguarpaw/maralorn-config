@@ -1,8 +1,9 @@
 module StatusScript.Modules.Ping (ping') where
 
-import Maralorn.Prelude
+import Data.String.Interpolate (i)
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
+import Relude
 import Shh ((&>))
 import Shh qualified
 import StatusScript.CommandUtil

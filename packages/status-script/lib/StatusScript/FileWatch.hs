@@ -2,10 +2,13 @@ module StatusScript.FileWatch (watchDir, watchFile, watchFileContents) where
 
 import Control.Exception qualified as Exception
 import Data.ByteString.Char8 qualified as ByteStringChar
+import Data.Either.Extra (eitherToMaybe)
 import Data.List qualified as List
-import Maralorn.Prelude
+import Data.String.Interpolate (i)
 import Reflex qualified as R
 import Reflex.Host.Headless qualified as R
+import Relude
+import Say (sayErr)
 import StatusScript.Env (Env (..))
 import StatusScript.ReflexUtil qualified as ReflexUtil
 import System.FSNotify qualified as Notify
@@ -65,6 +68,6 @@ watchFileContents env dir file = do
       <&> either
         (const Nothing)
         ( ByteStringChar.strip
-            % decodeUtf8Strict @Text
-            % hush
+            >>> decodeUtf8Strict @Text
+            >>> eitherToMaybe
         )

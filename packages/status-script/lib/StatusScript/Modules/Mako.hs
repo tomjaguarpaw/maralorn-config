@@ -4,9 +4,9 @@ import Data.Aeson (Value)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Schema (get, schema)
 import Data.Aeson.Schema qualified as Schema
-import Maralorn.Prelude hiding (get)
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
+import Relude hiding (get)
 import Shh (captureTrim, (|>))
 import Shh qualified
 import StatusScript.CommandUtil
@@ -36,18 +36,21 @@ notifications = \env mode -> do
       Just _ -> taggedAndUpdated mode tick
   ev <- ReflexUtil.performEventThreaded env trigger_ev \_ ->
     retryIndefinite 5 (makoctl "list" |> captureTrim)
-      <&> Aeson.decode @(Schema.Object MakoList)
-        %> [get|.data|]
-        %> join
-        % fromMaybe []
-        %> const
-          MkWarning
-            { group = toEnum 985604
-            , heading = "Benachrichtigungen"
-            , subgroup = Nothing
-            , barDisplay = Count
-            , description = []
-            }
+      <&> ( Aeson.decode @(Schema.Object MakoList)
+              >>> fmap [get|.data|]
+              >>> fmap join
+              >>> fromMaybe []
+              >>> fmap
+                ( const
+                    MkWarning
+                      { group = toEnum 985604
+                      , heading = "Benachrichtigungen"
+                      , subgroup = Nothing
+                      , barDisplay = Count
+                      , description = []
+                      }
+                )
+          )
   warning_dyn <- holdDyn [] ev
   pure $
     zipDynWith

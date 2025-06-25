@@ -12,11 +12,12 @@ where
 
 import Control.Concurrent (threadDelay)
 import Control.Concurrent qualified as Conc
-import Maralorn.Prelude
 import Reflex
 import Reflex qualified as R
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Reflex.Host.Headless qualified as R
+import Relude
+import Say (sayErr)
 import Shh ((|>))
 import Shh qualified
 import StatusScript.Env (Env (..))
@@ -46,18 +47,16 @@ oneSecond = 1000000
 concatEvents :: (R.MonadHeadlessApp t m, Monoid b, Eq b) => [R.Event t b] -> m (R.Event t b)
 concatEvents =
   mapM (R.holdDyn mempty)
-    %> mconcat
+    >>> fmap mconcat
     >=> R.holdUniqDyn
-    %> R.updated
+    >>> fmap R.updated
 
 processLines :: forall t m. R.MonadHeadlessApp t m => Env -> Shh.Proc () -> m (R.Event t ByteString)
 processLines = \env command -> do
   (event, trigger) <- R.newTriggerEvent
   liftIO $ env.fork "Processing lines" $ forever do
     Conc.threadDelay oneSecond
-    Shh.ignoreFailure
-      ( command |> Shh.readInputLines (mapM_ (toStrict % trigger))
-      )
+    Shh.ignoreFailure (command |> Shh.readInputLines (mapM_ (trigger . toStrict)))
     sayErr "A processLines command failed and will be restarted in a second."
   pure event
 
@@ -73,7 +72,7 @@ performEventThreaded :: R.MonadHeadlessApp t m => Env -> R.Event t a -> (a -> IO
 performEventThreaded env event action = do
   runnerState <- liftIO newEmptyTMVarIO
   (out_event, callback) <- R.newTriggerEvent
-  R.performEvent_ $ event <&> putTMVar runnerState % atomically % liftIO
+  R.performEvent_ $ event <&> liftIO . atomically . putTMVar runnerState
   liftIO $ env.fork "event performing control thread" $ forever do
     input <- atomically $ do
       takeTMVar runnerState

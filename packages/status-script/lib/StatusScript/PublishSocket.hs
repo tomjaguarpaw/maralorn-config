@@ -3,12 +3,14 @@ module StatusScript.PublishSocket (publish, publish', publishJson, socketsDir, p
 import Control.Exception qualified as Exception
 import Data.Aeson (ToJSON)
 import Data.Aeson qualified as Aeson
-import Maralorn.Prelude
+import Data.String.Interpolate (i)
 import Network.Socket qualified as Network
 import Network.Socket.ByteString qualified as Network
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Reflex.Host.Headless qualified as R
+import Relude
+import Say (sayErr)
 import StatusScript.Env
 
 mkSendToSocketCallback :: Env -> FilePath -> IO (ByteString -> IO ())
@@ -52,7 +54,7 @@ publish
 publish = \env socket_name event -> do
   -- Listen socket
   callback <- liftIO $ mkSendToSocketCallback env [i|#{socketsDir}/#{socket_name}|]
-  performEvent_ $ event <&> (callback % env.fork [i|Publishing to socket #{socket_name}|] % liftIO)
+  performEvent_ $ event <&> (liftIO . env.fork [i|Publishing to socket #{socket_name}|] . callback)
 
 publish'
   :: R.MonadHeadlessApp t m

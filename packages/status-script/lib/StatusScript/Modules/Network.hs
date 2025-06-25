@@ -1,8 +1,9 @@
 module StatusScript.Modules.Network where
 
-import Maralorn.Prelude hiding (catMaybes)
 import Reflex qualified as R
 import Reflex.Host.Headless qualified as R
+import Relude hiding (catMaybes)
+import Say (sayErr)
 import Shh ((|>))
 import Shh qualified
 import StatusScript.CommandUtil

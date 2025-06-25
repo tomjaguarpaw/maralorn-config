@@ -74,7 +74,6 @@ library
   hs-source-dirs: lib
   -- cabal-gild: discover lib
   exposed-modules:
-    Maralorn.Prelude
     Niri
     StatusScript.App
     StatusScript.CommandUtil
