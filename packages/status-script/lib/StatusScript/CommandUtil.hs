@@ -25,9 +25,7 @@ retryIndefinite
   -> IO a
 retryIndefinite max_sec act = either absurd id <$> retry (const Nothing) max_sec 0 act
 
-{- | Retries starting at 1ms with exponential backoff to the given limit.
-| Fails with last exception after given timeout.
--}
+-- | Retries starting at 1ms with exponential backoff to the given limit.
 retryTimeout
   :: Int
   -- ^ Retry maximally every _ seconds

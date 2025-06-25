@@ -10,7 +10,6 @@
 (deflisten monitors          :initial "[]" "bash scripts/listen.sh workspaces")
 (deflisten idle_state        :initial "{\"at\":1000000000000000,\"idle\":false}" "bash scripts/listen.sh idle_state")
 
-(defpoll alerts :interval "1m" :initial "[]" `curl https://alerts.maralorn.de/api/v2/alerts | jq 'map(select(.status.state != "suppressed"))'`)
 (defpoll rbw :interval "5s" :initial false "if rbw unlocked; then echo true; else echo false; fi")
 (defpoll host :interval "1440m" :initial "unknown" "cat /etc/hostname")
 (defvar disks '{"hephaistos":["/","/efi"],"zeus":["/","/efi"],"unknown":[]}')
@@ -45,7 +44,7 @@
 
 (defwidget icon-bar []
   (box :space-evenly false
-    (label :text "${alerts}${rbw}${warnings}${warninggroups}}${players}${uptime}${networks}" :visible false)
+    (label :text "${rbw}${warnings}${warninggroups}}${players}${uptime}${networks}" :visible false)
     (box :space-evenly false (for group in warninggroups
         (box (icon {group.name}) "${group.count > 1 ? group.count : "" }")
       ))
@@ -66,10 +65,6 @@
           {"${timer.name} ${formattime(EWW_TIME < timer.at ? timer.at - EWW_TIME : EWW_TIME - timer.at,(EWW_TIME < timer.at ? timer.at - EWW_TIME : EWW_TIME - timer.at) > 60*60 ? "%H:%M:%S": "%M:%S","UTC")}"}
         )
       ))
-    (when :if {arraylength(alerts) > 0}
-      (icon "󰧠")
-      "${arraylength(alerts)}"
-    )
     (when :if {!rbw} (icon "") "rbw")
     (box :space-evenly false (for battery in {((EWW_BATTERY ?: {}).BAT0  ?: "") != "" && EWW_BATTERY.BAT0.status != "Charging" && (EWW_BATTERY.BAT0.status != "Not charging" || EWW_BATTERY.BAT0.capacity < 90) && EWW_BATTERY.BAT0.status != "Full"  ? [EWW_BATTERY.BAT0] : []}
         (box (icon "󱊡") "${battery.capacity}%")
@@ -182,11 +177,6 @@
                 (icon "󰁹")
                 (label :hexpand true :halign "center" :text "${battery.capacity}% ${battery.status}")
               )
-            ))
-          (for alert in {alerts}
-            (box :class "component" :spacing 10 :space-evenly false
-              (icon "󰧠")
-              (label :hexpand true :halign "center" :text {alert.annotations.description})
             )
           )
           (for warningsection in warnings
