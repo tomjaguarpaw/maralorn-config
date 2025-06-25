@@ -93,6 +93,7 @@ library
     StatusScript.Modules.Ping
     StatusScript.Modules.Player
     StatusScript.Modules.PrometheusAlerts
+    StatusScript.Modules.RBW
     StatusScript.Modules.Timer
     StatusScript.Modules.Vikunja
     StatusScript.Notify

@@ -30,6 +30,7 @@ import StatusScript.Modules.Niri (niriWorkspaces)
 import StatusScript.Modules.Ping
 import StatusScript.Modules.Player qualified as Player
 import StatusScript.Modules.PrometheusAlerts qualified as PrometheusAlerts
+import StatusScript.Modules.RBW qualified as RBW
 import StatusScript.Modules.Timer qualified as Timer
 import StatusScript.Modules.Vikunja
 import StatusScript.Notify (notifyHomeAssistant)
@@ -87,6 +88,7 @@ warnings env = do
   gh_runs_dyn <- GitHub.runs env mode
   gh_reviews_dyn <- GitHub.reviews env mode
   prometheus_alerts_dyn <- PrometheusAlerts.prometheusAlerts env mode
+  rbw_dyn <- RBW.rbwStatus env
   throttled_mails_dyn <- delayWarnings mode mails_dyn
   throttled_reviews_dyn <- delayWarnings mode gh_reviews_dyn
   task_dyn <- tasks env mode
@@ -100,6 +102,7 @@ warnings env = do
     , task_dyn
     , klog_dyn
     , prometheus_alerts_dyn
+    , rbw_dyn
     ]
 
 prepareSocketsDir :: MonadIO m => m ()

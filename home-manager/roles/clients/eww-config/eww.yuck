@@ -1,16 +1,13 @@
-(deflisten uptime            :initial "0" "bash scripts/listen.sh uptime")
 (deflisten warnings          :initial "[]" "bash scripts/listen.sh warnings")
 (deflisten warninggroups     :initial "[]" "bash scripts/listen.sh warninggroups")
 (deflisten players           :initial "[]" "bash scripts/listen.sh players")
 (deflisten calendar          :initial "[]" "bash scripts/listen.sh calendar")
 (deflisten timers            :initial "[]" "bash scripts/listen.sh timers")
-(deflisten bluetooth         :initial "[]" "bash scripts/listen.sh bluetooth")
 (deflisten audio             :initial "[]" "bash scripts/listen.sh audio")
 (deflisten networks          :initial "[]" "bash scripts/listen.sh networks")
 (deflisten monitors          :initial "[]" "bash scripts/listen.sh workspaces")
 (deflisten idle_state        :initial "{\"at\":1000000000000000,\"idle\":false}" "bash scripts/listen.sh idle_state")
 
-(defpoll rbw :interval "5s" :initial false "if rbw unlocked; then echo true; else echo false; fi")
 (defpoll host :interval "1440m" :initial "unknown" "cat /etc/hostname")
 (defvar disks '{"hephaistos":["/","/efi"],"zeus":["/","/efi"],"unknown":[]}')
 
@@ -44,7 +41,7 @@
 
 (defwidget icon-bar []
   (box :space-evenly false
-    (label :text "${rbw}${warnings}${warninggroups}}${players}${uptime}${networks}" :visible false)
+    (label :text "${warnings}${warninggroups}}${players}${networks}" :visible false)
     (box :space-evenly false (for group in warninggroups
         (box (icon {group.name}) "${group.count > 1 ? group.count : "" }")
       ))
@@ -65,7 +62,6 @@
           {"${timer.name} ${formattime(EWW_TIME < timer.at ? timer.at - EWW_TIME : EWW_TIME - timer.at,(EWW_TIME < timer.at ? timer.at - EWW_TIME : EWW_TIME - timer.at) > 60*60 ? "%H:%M:%S": "%M:%S","UTC")}"}
         )
       ))
-    (when :if {!rbw} (icon "") "rbw")
     (box :space-evenly false (for battery in {((EWW_BATTERY ?: {}).BAT0  ?: "") != "" && EWW_BATTERY.BAT0.status != "Charging" && (EWW_BATTERY.BAT0.status != "Not charging" || EWW_BATTERY.BAT0.capacity < 90) && EWW_BATTERY.BAT0.status != "Full"  ? [EWW_BATTERY.BAT0] : []}
         (box (icon "󱊡") "${battery.capacity}%")
       ))
@@ -240,7 +236,7 @@
             )
           )
         )
-        "status uptime: ${formattime(EWW_TIME - uptime, "%H:%M:%S", "UTC")}"
+        ""
       )
     )
   )
