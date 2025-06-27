@@ -112,7 +112,7 @@ let
           c = cmd "Connect" "pactl load-module module-tunnel-sink server=athene";
           d = cmd "Disconnect" "pactl unload-module module-tunnel-sink";
         };
-        v = cmd "Lautstärke" "pavucontrol";
+        l = cmd "Lautstärke" "pavucontrol";
         h = submenu "Headset" {
           e = submenu "Earplugs" {
             c = cmd "connect" "bluetoothctl connect 00:00:AB:BD:7D:68";
@@ -188,7 +188,7 @@ let
         x = cmd "Tmate" (term "tmate");
       };
 
-      n = cmd "Monitor" "htop";
+      n = cmd "Monitor" (term "htop");
 
       "1" = submenu "W17" {
         s = cmd "Strichliste" (link "https://strichliste.cccda.de/#!/user/56");
