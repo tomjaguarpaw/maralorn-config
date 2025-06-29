@@ -28,7 +28,6 @@
     };
     schedule = "hourly";
   };
-  systemd.services.renovate.environment.LOG_LEVEL = "DEBUG";
   programs.ssh.extraConfig = lib.mkBefore ''
     Match localuser renovate
       IdentityFile /run/credentials/renovate.service/SECRET-SSH_KEY
