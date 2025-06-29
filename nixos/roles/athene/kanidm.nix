@@ -12,7 +12,7 @@ in
 {
   services = {
     kanidm = {
-      package = pkgs.kanidm_1_5;
+      package = pkgs.kanidm_1_6;
       enableServer = true;
       enableClient = true;
       clientSettings.uri = "https://${domain}";
