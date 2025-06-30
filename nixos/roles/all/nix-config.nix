@@ -14,6 +14,9 @@
         "nix-command"
         "flakes"
       ];
+      deprecated-features = [
+        "url-literals"
+      ];
       fallback = true;
       auto-optimise-store = true;
       builders-use-substitutes = true;
