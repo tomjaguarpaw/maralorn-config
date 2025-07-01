@@ -12,5 +12,5 @@ final: prev: {
     vscode-extensions
     ;
   # TODO: Temporary fix until https://github.com/NixOS/nixpkgs/pull/421136 reaches nixos-25.05
-  lix = final.unstable.lixPackageSets.latest.lix;
+  inherit (final.unstable.lixPackageSets.latest) lix;
 }
