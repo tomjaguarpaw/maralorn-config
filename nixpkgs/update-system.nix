@@ -26,7 +26,7 @@ let
         {
           name = "archive-nix-path";
           bins = [
-            pkgs.nix
+            pkgs.lix
             pkgs.openssh
           ];
           imports = [
@@ -64,7 +64,7 @@ let
         {
           name = "update-system";
           bins = [
-            pkgs.nix
+            pkgs.lix
             pkgs.openssh
             pkgs.archive-nix-path
             pkgs.builders-configurator

@@ -7,7 +7,7 @@
 {
   nix = {
     # Extra Option which is on by default: allow-import-from-derivation = true
-    package = pkgs.lixPackageSets.latest.lix;
+    package = pkgs.lix;
     settings = {
       trusted-public-keys = [ "cache.maralorn.de:nul5zddJUyqgWvtcailq5WMdnqWXMmSY/JOxumIvTdU=" ];
       experimental-features = [
