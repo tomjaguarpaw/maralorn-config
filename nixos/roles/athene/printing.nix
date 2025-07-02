@@ -37,4 +37,10 @@
       writeEnable = true;
     };
   };
+
+  # Ensure printer configuration waits for network and DNS
+  systemd.services.ensure-printers = {
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+  };
 }

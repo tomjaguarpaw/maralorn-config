@@ -21,6 +21,8 @@ in
 
     ${name} = {
       wantedBy = [ "multi-user.target" ];
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
       description = "5etools server";
       path = [
         pkgs.coreutils

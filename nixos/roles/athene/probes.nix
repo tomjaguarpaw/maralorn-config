@@ -36,6 +36,12 @@ let
 in
 { config, lib, ... }:
 {
+  # Ensure blackbox exporter waits for network and DNS
+  systemd.services.prometheus-blackbox-exporter = {
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
+  };
+
   services.prometheus = {
     exporters.blackbox = {
       enable = true;

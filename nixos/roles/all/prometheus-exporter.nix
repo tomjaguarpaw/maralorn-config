@@ -17,8 +17,10 @@ in
 
   systemd.services.version-exporter = {
     description = "Write version for promtext exporter";
+    after = [ "network-online.target" ];
+    wants = [ "network-online.target" ];
     path = [
-      pkgs.nix
+      pkgs.lix
       pkgs.git
     ];
     wantedBy = [ "multi-user.target" ];
