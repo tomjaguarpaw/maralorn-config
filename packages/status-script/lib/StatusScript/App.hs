@@ -2,8 +2,7 @@ module StatusScript.App (publishSockets, notify) where
 
 import Control.Concurrent.Async qualified as Async
 import Control.Concurrent.STM qualified as STM
-import Control.Exception qualified as Exception
-import Control.Exception.Safe (catchAny)
+import Control.Exception.Safe (catchAny, throw)
 import Data.String.Interpolate (i)
 import Data.Time.Clock.POSIX qualified as Time
 import Optics
@@ -59,7 +58,7 @@ runWithEnv w = Notify.withManager \watch_manager -> do
           Async.concurrently_ run_job_queue $
             catchAny job \e -> do
               sayErr [i|In async job "#{job_name}" error: #{e}|]
-              Exception.throwIO e
+              throw e
     void $ liftIO $ Async.async $ catchAny run_job_queue \_ -> trigger ()
     pure end_event
   sayErr "Exiting because of previous errors."
@@ -93,15 +92,15 @@ warnings env = do
   task_dyn <- tasks env mode
   pure . fmap concat . sequence $
     [ mode_warning
+    , rbw_dyn
     , ping_dyn
     , notification_dyn
+    , prometheus_alerts_dyn
     , throttled_reviews_dyn
     , throttled_mails_dyn
     , gh_runs_dyn
     , task_dyn
     , klog_dyn
-    , prometheus_alerts_dyn
-    , rbw_dyn
     ]
 
 prepareSocketsDir :: MonadIO m => m ()
