@@ -82,8 +82,7 @@ in
           schlafzimmer_lights = {
             name = "Lichter Schlafzimmer";
             entities = [
-              "switch.lichterkette_schlafzimmer"
-              "switch.weihnachtsstern_schlafzimmer"
+              "switch.stern"
             ];
           };
         };
@@ -347,6 +346,12 @@ in
               {
                 platform = "time";
                 at = "08:30:00";
+              }
+            ];
+            conditions = [
+              {
+                condition = "sun";
+                before = "sunrise";
               }
             ];
             action = [
