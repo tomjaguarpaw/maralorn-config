@@ -49,8 +49,8 @@
         (box :space-evenly false (for warning in warningsection
             (when :if {warning.barDisplay == "Text"}
               (box :spacing 2 :space-evenly false
-                (box :space-evenly false :valign "start" (icon {warning.group}))
-                (when :if {(warning.subgroup ?: "") != ""} (box :valign "start" (icon {warning.subgroup})))
+                (box (icon {warning.group}))
+                (when :if {(warning.subgroup ?: "") != ""} (box (icon {warning.subgroup})))
                 {warning.description[0]}
               )
             )
