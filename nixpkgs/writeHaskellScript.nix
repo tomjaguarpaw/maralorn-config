@@ -67,7 +67,7 @@ in
             map lib.getBin (
               [
                 pkgs.coreutils
-                pkgs.nix
+                pkgs.lix
               ]
               ++ bins
             )

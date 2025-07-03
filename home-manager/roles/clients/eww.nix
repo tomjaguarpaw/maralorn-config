@@ -42,7 +42,7 @@ in
           pkgs.bash
           pkgs.curl
           pkgs.gitMinimal
-          pkgs.nix
+          pkgs.lix
           pkgs.jaq
           pkgs.wlr-randr
           pkgs.ripgrep
