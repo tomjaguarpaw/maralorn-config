@@ -80,35 +80,38 @@ mkRunWarnings time =
     >>> fmap (\t@(r, _) -> (r.workflowRunHeadBranch, t))
     >>> M.fromListWith (\a@(ra, _) b@(rb, _) -> if ra.workflowRunCreatedAt >= rb.workflowRunCreatedAt then a else b)
     >>> toList
-    >>> fmap (runToWarning time)
+    >>> fmapMaybe (runToWarning time)
     >>> unzip
     >>> second (getFirst . foldMap First)
 
-runToWarning :: UTCTime -> (WorkflowRun, [Job]) -> (Warning, Maybe IsActive)
-runToWarning time (wfRun, wfJobs) =
-  ( MkWarning
-      { description =
-          [ wfRun.workflowRunHeadBranch
-              <> " "
-              <> (if isNothing subgroup then status <> " " else "")
-              <> printDuration
-                ( diffUTCTime
-                    (if isJust wfRun.workflowRunConclusion then wfRun.workflowRunUpdatedAt else time)
-                    wfRun.workflowRunStartedAt
-                )
-              <> (if null step_msgs then "" else " (" <> Text.intercalate ", " step_msgs <> ")")
-          ]
-      , heading = "GitHub Actions"
-      , barDisplay = None
-      , group = toEnum 0xeaff -- nf-cod-github_action
-      , subgroup
-      }
-  , case status of
-      "in_progress" -> Just IsActive
-      "queued" -> Just IsActive
-      "pending" -> Just IsActive
-      _ -> Nothing
-  )
+runToWarning :: UTCTime -> (WorkflowRun, [Job]) -> Maybe (Warning, Maybe IsActive)
+runToWarning time (wfRun, wfJobs) = case status of
+  "success" | diffUTCTime time wfRun.workflowRunUpdatedAt > 600 -> Nothing
+  _ ->
+    Just
+      ( MkWarning
+          { description =
+              [ wfRun.workflowRunHeadBranch
+                  <> " "
+                  <> (if isNothing subgroup then status <> " " else "")
+                  <> printDuration
+                    ( diffUTCTime
+                        (if isJust wfRun.workflowRunConclusion then wfRun.workflowRunUpdatedAt else time)
+                        wfRun.workflowRunStartedAt
+                    )
+                  <> (if null step_msgs then "" else " (" <> Text.intercalate ", " step_msgs <> ")")
+              ]
+          , heading = "GitHub Actions"
+          , barDisplay = None
+          , group = toEnum 0xeaff -- nf-cod-github_action
+          , subgroup
+          }
+      , case status of
+          "in_progress" -> Just IsActive
+          "queued" -> Just IsActive
+          "pending" -> Just IsActive
+          _ -> Nothing
+      )
  where
   steps = foldMap ((.jobSteps) >>> toList) wfJobs
   runningSteps =
