@@ -6,6 +6,7 @@
       tig
       jujutsu
       lazygit
+      mergiraf
       ;
   };
   programs.git.config.init.defaultBranch = "main";
