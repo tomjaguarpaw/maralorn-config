@@ -49,21 +49,38 @@
   };
   xdg.configFile."jjui/config.toml".source = (pkgs.formats.toml { }).generate "config.toml" {
     preview.show_at_start = true;
-    custom_commands."create pull request" = {
-      key = [ "P" ];
-      args = [
-        "pr"
-        "$change_id"
-      ];
-      show = "interactive";
-    };
-    custom_commands."resolve" = {
-      key = [ "R" ];
-      args = [
+    custom_commands = {
+      "create pull request" = {
+        key = [ "P" ];
+        args = [
+          "pr"
+          "$change_id"
+        ];
+        show = "interactive";
+      };
+      "resolve with mergiraf" = {
+        key = [ "R" ];
+        args = [
+          "resolve"
+          "-r"
+          "$change_id"
+          "--tool"
+          "mergiraf"
+        ];
+      };
+      "resolve with meld".args = [
         "resolve"
         "-r"
         "$change_id"
       ];
+      "resolve with vscode".args = [
+        "resolve"
+        "-r"
+        "$change_id"
+        "--tool"
+        "vscode"
+      ];
+
     };
   };
   programs = {
