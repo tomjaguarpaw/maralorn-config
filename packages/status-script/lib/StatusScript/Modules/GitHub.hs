@@ -102,7 +102,7 @@ runToWarning time (wfRun, wfJobs) = case status of
                   <> (if null step_msgs then "" else " (" <> Text.intercalate ", " step_msgs <> ")")
               ]
           , heading = "GitHub Actions"
-          , barDisplay = None
+          , barDisplay = if status == "failure" && diffUTCTime time wfRun.workflowRunUpdatedAt < 3600 then Count else None
           , group = toEnum 0xeaff -- nf-cod-github_action
           , subgroup
           }
