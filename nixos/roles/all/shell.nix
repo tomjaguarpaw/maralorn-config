@@ -171,9 +171,6 @@
       shellAliases = {
         nom-build-remote = "nom build --builders @$(builders-configurator $(hostname) --force)";
         nix-build-remote = "nix build --builders @$(builders-configurator $(hostname) --force)";
-        man = "batman";
-        less = "batpipe";
-        rg = "batgrep";
         nb = "nom build";
         nbr = "nom-build-remote";
         sj = "journalctl -efu";

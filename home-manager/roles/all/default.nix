@@ -60,7 +60,11 @@
         fi
       '';
     };
-    sessionVariables.SSH_AUTH_SOCK = "/run/user/1000/ssh-agent";
+    sessionVariables = {
+      SSH_AUTH_SOCK = "/run/user/1000/ssh-agent";
+      MANPAGER = "less -R --use-color -Dd+b -Du+m";
+      MANROFFOPT = "-P -c";
+    };
   };
 
   systemd.user = {
