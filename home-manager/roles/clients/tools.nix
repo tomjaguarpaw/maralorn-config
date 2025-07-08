@@ -7,6 +7,7 @@
       typst
       parallel
       texliveMedium
+      nix-diff
       ;
   };
 }
