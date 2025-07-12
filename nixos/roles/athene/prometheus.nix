@@ -119,7 +119,7 @@ in
               "lueftung_bad"
               "luftentfeuchter"
               "lichterkette_schrank"
-              "weihnachtsstern_schlafzimmer"
+              "stern"
             ]
             ++ builtins.map (x: x.entity) fine_sensors;
           rules =
