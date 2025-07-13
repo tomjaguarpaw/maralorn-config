@@ -19,7 +19,7 @@ let
   sync = "PATH=${lib.makeBinPath [ pkgs.coreutils ]}:$PATH ${lib.getExe' pkgs.isync "mbsync"}";
   quick-mail-sync = pkgs.writeShellScriptBin "quick-mail-sync" ''
     ${lib.getExe' pkgs.coreutils "mkdir"} -p ~/.cache/mutt
-    ${sync} hera:INBOX hera:Move/todo hera:Move/readlater hera:Junk heilmann-inbox
+    ${sync} hera:INBOX hera:Code hera:HS hera:Move/todo hera:Move/readlater hera:Junk heilmann-inbox
     ${
       if config.m-0.hostName == "athene" then lib.getExe' pkgs.vikunja-tools "vikunja-mail-import" else ""
     }

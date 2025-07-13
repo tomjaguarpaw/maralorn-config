@@ -167,10 +167,10 @@ let
           term (shell ''
             case "$(cat ~/.mode || echo Normal)" in
               DND) ${mail ""};;
-              Normal) ${mail "-f \"notmuch://?query=tag:unread and folder:/Inbox/\""};;
-              Sort) ${mail "-f \"notmuch://?query=folder:/Inbox/\""};;
-              Free) ${mail "-f \"notmuch://?query=tag:unread and folder:hera/Inbox/\""};;
-              FreeSort) ${mail "-f \"notmuch://?query=folder:hera/Inbox/\""};;
+              Normal) ${mail "-f \"notmuch://?query=tag:unread and folder:/\/Inbox|\/Code|\/HS/\""};;
+              Sort) ${mail "-f \"notmuch://?query=folder:/\/Inbox|\/Code|\/HS/\""};;
+              Free) ${mail "-f \"notmuch://?query=tag:unread and folder:/hera\/Inbox|\/Code/\""};;
+              FreeSort) ${mail "-f \"notmuch://?query=folder:/hera\/Inbox|\/Code/\""};;
             esac
           '')
         );
