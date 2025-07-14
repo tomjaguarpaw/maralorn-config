@@ -5,7 +5,6 @@ import Control.Concurrent.STM qualified as STM
 import Control.Exception.Safe (catchAny, throw)
 import Data.String.Interpolate (i)
 import Data.Time.Clock.POSIX qualified as Time
-import Optics
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp, runHeadlessApp)
 import Relude
@@ -66,23 +65,13 @@ runWithEnv w = Notify.withManager \watch_manager -> do
 
 warnings :: MonadHeadlessApp t m => Env -> m (Dynamic t [Warning])
 warnings env = do
-  mode <- Mode.getMode env
+  modes <- Mode.getModes env
+  let mode = fst <$> modes
   ping_dyn <- ping' env
-  mails_dyn <- Mail.mail env mode
+  mails_dyn <- Mail.mail env modes
   notification_dyn <- notifications env mode
   klog_dyn <- Klog.warnings env mode
-  let mode_warning =
-        mode
-          <&> ( modeIcon >>> maybe [] \m ->
-                  [ MkWarning
-                      { group = m
-                      , description = []
-                      , subgroup = Nothing
-                      , barDisplay = Count
-                      , heading = "Mode"
-                      }
-                  ]
-              )
+
   gh_runs_dyn <- GitHub.runs env mode
   gh_reviews_dyn <- GitHub.reviews env mode
   prometheus_alerts_dyn <- PrometheusAlerts.prometheusAlerts env mode
@@ -91,7 +80,7 @@ warnings env = do
   throttled_reviews_dyn <- delayWarnings mode gh_reviews_dyn
   task_dyn <- tasks env mode
   pure . fmap concat . sequence $
-    [ mode_warning
+    [ modeWarnings <$> modes
     , rbw_dyn
     , ping_dyn
     , notification_dyn

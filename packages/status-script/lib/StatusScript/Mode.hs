@@ -1,18 +1,30 @@
-module StatusScript.Mode (getMode, Mode (..), modeIcon) where
+module StatusScript.Mode (getModes, WorkMode (..), Mode (..), Modes, workModeIcon, modeIcon, modeWarnings) where
 
-import Data.Aeson (ToJSON)
+import Data.Aeson (ToJSON, Value (..), eitherDecode', withObject, (.:))
+import Data.Aeson.Types (Parser, parseEither)
 import Data.String.Interpolate (i)
 import Data.Text (strip, toLower)
+import Data.Text qualified as Text
 import GHC.Generics (Generically (..))
+import Network.Wreq (defaults, getWith, header, responseBody)
+import Network.Wreq qualified as Wreq
+import Optics
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
 import StatusScript.Env (Env (..))
 import StatusScript.FileWatch
+import StatusScript.ReflexUtil
+import StatusScript.Warnings (BarDisplay (..), Warning (..))
 
-data Mode = DND | Normal | Free | Sort | FreeSort
+data Mode = DND | Normal | Sort
   deriving (Eq, Ord, Show, Enum, Bounded, Generic)
   deriving ToJSON via (Generically Mode)
+
+data WorkMode = Holiday | Available | Working
+  deriving (Eq, Ord, Show, Enum, Bounded, Generic)
+
+type Modes = (Mode, WorkMode)
 
 getMode :: MonadHeadlessApp t m => Env -> m (Dynamic t Mode)
 getMode env =
@@ -22,13 +34,65 @@ getMode env =
       find (\mode -> strip (toLower name) == toLower (show mode)) modes
         & fromMaybe (error [i|Unknown mode #{name}|])
 
+modeWarnings :: Modes -> [Warning]
+modeWarnings (mode, work_mode) = catMaybes [mkWarning modeIcon mode, mkWarning workModeIcon work_mode]
+ where
+  mkWarning f m =
+    f m <&> \g ->
+      MkWarning
+        { group = g
+        , description = [show m]
+        , subgroup = Nothing
+        , barDisplay = None
+        , heading = "Mode"
+        }
+
+getModes :: MonadHeadlessApp t m => Env -> m (Dynamic t Modes)
+getModes env = liftA2 (liftA2 (,)) (getMode env) (getWorkMode env)
+
+getWorkMode :: MonadHeadlessApp t m => Env -> m (Dynamic t WorkMode)
+getWorkMode env = do
+  ev <- flexiblePoll env fetchWorkMode
+  holdDyn Available ev
+
+getToken :: IO Text
+getToken = Text.strip . decodeUtf8 <$> readFileBS "/run/agenix/home-assistant-token"
+
+wreqOptions :: IO Wreq.Options
+wreqOptions = do
+  token <- getToken
+  pure $ defaults & lensVL (header "Authorization") .~ [[i|Bearer #{token}|]]
+
+fetchWorkMode :: IO (WorkMode, Int)
+fetchWorkMode = do
+  opts <- wreqOptions
+  response <- getWith opts "https://home.maralorn.de/api/states/input_select.working"
+  case parseEither parseWorkMode =<< eitherDecode' (response ^. lensVL responseBody) of
+    Left err -> do
+      putStrLn $ "Failed to parse work mode: " <> show err
+      pure (Available, 30_000_000) -- 30 seconds fallback
+    Right workMode -> pure (workMode, 30_000_000) -- 30 seconds
+
+parseWorkMode :: Value -> Parser WorkMode
+parseWorkMode = withObject "WorkMode" $ \obj -> do
+  workState <- obj .: "state"
+  case workState of
+    "Urlaub" -> pure Holiday
+    "Verfügbar" -> pure Available
+    "Arbeitend" -> pure Working
+    other -> fail $ "Unknown work mode state: " <> show other
+
 modeIcon :: Mode -> Maybe Char
 modeIcon = \case
   DND -> Just $ toEnum 0xf15e2 -- nf-md-comment_off_outline
   Normal -> Nothing
-  Free -> Just $ toEnum 0xf130b -- nf-md-account_tie_voice_off_outline
   Sort -> Just $ toEnum 0xf1386 -- nf-md-sort_bool_ascending_variant
-  FreeSort -> Just $ toEnum 0xf1386 -- nf-md-sort_bool_ascending_variant
+
+workModeIcon :: WorkMode -> Maybe Char
+workModeIcon = \case
+  Holiday -> Just $ toEnum 0xf1055 -- nf-md-palm_tree
+  Available -> Nothing
+  Working -> Just $ toEnum 0xf0519 -- nf-md-tie
 
 modes :: [Mode]
 modes = enumFrom DND

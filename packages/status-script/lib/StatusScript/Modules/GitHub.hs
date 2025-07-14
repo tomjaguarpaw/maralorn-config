@@ -47,8 +47,6 @@ mkFetch fetch env dm = do
     Normal -> True
     Sort -> True
     DND -> False
-    Free -> False
-    FreeSort -> False
   mk_poll :: (a, Maybe b) -> (a, Int)
   mk_poll = second (maybe 300_000_000 (const 60_000_000))
 

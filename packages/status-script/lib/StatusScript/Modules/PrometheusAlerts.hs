@@ -60,8 +60,6 @@ prometheusAlerts env mode = do
   active_mode = \case
     Normal -> True
     Sort -> True
-    Free -> True
-    FreeSort -> True
     DND -> False
   mk_poll :: [Warning] -> ([Warning], Int)
   mk_poll warnings = (warnings, if null warnings then 600_000_000 else 60_000_000) -- Poll every 10 minutes if no alerts, every 60 seconds if there are alerts

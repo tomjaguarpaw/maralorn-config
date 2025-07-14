@@ -27,7 +27,7 @@ getTasks mode = do
   opts <- defaultOptions
   retryIndefinite 60 $
     fold
-      [ on_mode (\case Sort -> True; FreeSort -> True; _ -> False) $
+      [ on_mode (\case Sort -> True; _ -> False) $
           (taskWarnings "Inbox" inboxChar Count <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
             <> (taskWarnings "Unsortiert" unsortedChar Count <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
       , injectOnEmpty mode nothingThere $

@@ -33,8 +33,6 @@ let
           d = mode "DND";
           n = mode "Normal";
           s = mode "Sort";
-          f = mode "Free";
-          o = mode "FreeSort";
         }
       );
 

@@ -1,4 +1,4 @@
-module StatusScript.Modules.Mail (mail, unreadChar, delayWarnings) where
+module StatusScript.Modules.Mail (mail, unreadChar, delayWarnings, MailKind (..)) where
 
 import Data.Aeson (FromJSON, eitherDecode')
 import Data.Text qualified as Text
@@ -15,7 +15,7 @@ import StatusScript.CommandUtil
 import StatusScript.CommandUtil qualified as CommandUtil
 import StatusScript.Env (Env (..))
 import StatusScript.FileWatch qualified as FileWatch
-import StatusScript.Mode (Mode (..))
+import StatusScript.Mode (Mode (..), Modes, WorkMode (..))
 import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import System.FilePath ((</>))
@@ -37,42 +37,90 @@ data NotmuchInfo = MkNotmuchInfo
   deriving stock (Eq, Generic)
   deriving FromJSON via (Generically NotmuchInfo)
 
-mkWarning :: Mode -> NotmuchInfo -> Maybe Warning
-mkWarning mode info = case mode of
-  DND -> Nothing
-  Sort -> Just w
-  Normal -> if isUnread then Just w else Nothing
-  Free -> if isUnread && not isWorkTodo then Just w else Nothing
-  FreeSort -> if isWorkTodo then Nothing else Just w
+data MailKind
+  = HSPing
+  | HSChat
+  | HSGitHub
+  | GitHub
+  | EMail
+  deriving stock (Eq, Show, Generic, Enum, Bounded)
+
+mailKindHeading :: MailKind -> Text
+mailKindHeading = \case
+  HSPing -> "HS Ping"
+  HSChat -> "HS Chat"
+  HSGitHub -> "HS GitHub"
+  GitHub -> "GitHub"
+  EMail -> "E-Mail"
+
+mailKindIcon :: MailKind -> Char
+mailKindIcon = \case
+  HSPing -> toEnum 0xf0b79 -- nf-md-chat
+  HSChat -> toEnum 0xf1309 -- nf-md-account_tie_voice_outline
+  HSGitHub -> toEnum 0xf10ca -- nf-md-account_tie_outline
+  GitHub -> toEnum 0xea84 -- nf-cod-github
+  EMail -> toEnum 0xeb1c -- nf-cod-mail
+
+classifyMail :: NotmuchInfo -> MailKind
+classifyMail info
+  | Text.isInfixOf "sent you a Ping" info.subject = HSPing
+  | Text.isInfixOf "Basecamp" info.authors
+      || Text.isInfixOf "basecamp.com" (fst info.query) =
+      HSChat
+  | Text.isInfixOf "heilmannsoftware" (fst info.query) = HSGitHub
+  | Text.isInfixOf "github.com" (fst info.query) = GitHub
+  | otherwise = EMail
+
+mailKindTimeout :: MailKind -> NominalDiffTime
+mailKindTimeout = \case
+  HSPing -> 30 * minute
+  HSChat -> 120 * minute
+  HSGitHub -> 180 * minute
+  GitHub -> 180 * minute
+  EMail -> 180 * minute
+
+parseMailKind :: Text -> Maybe MailKind
+parseMailKind = \case
+  "HS Ping" -> Just HSPing
+  "HS Chat" -> Just HSChat
+  "HS GitHub" -> Just HSGitHub
+  "GitHub" -> Just GitHub
+  "E-Mail" -> Just EMail
+  _ -> Nothing
+
+mkWarning :: Modes -> NotmuchInfo -> Maybe Warning
+mkWarning modes info
+  | mailKind `elem` showKinds, (not onlyUnread || isUnread) = Just w
+  | otherwise = Nothing
  where
+  (showKinds, onlyUnread) = case modes of
+    (DND, _) -> ([], True)
+    (Sort, Working) -> ([minBound .. maxBound], False)
+    (Sort, _) -> ([GitHub, EMail], False)
+    (Normal, Holiday) -> ([GitHub, EMail, HSPing], True)
+    (Normal, Available) -> ([GitHub, EMail, HSPing, HSChat], True)
+    (Normal, Working) -> ([minBound .. maxBound], True)
+
   w =
     MkWarning
       { description = [fst (Text.breakOn "|" info.authors) <> ": " <> info.subject]
-      , heading
+      , heading = mailKindHeading mailKind
       , barDisplay = Count
-      , group = group'
+      , group = mailKindIcon mailKind
       , subgroup = if isUnread then Just unreadChar else Nothing
       }
   isUnread = "unread" `elem` info.tags
-  isWorkTodo = heading == "HS GitHub"
-  (heading, group')
-    | Text.isInfixOf "sent you a Ping" info.subject = ("HS Ping", toEnum 0xf0b79) -- nf-md-chat
-    | Text.isInfixOf "Basecamp" info.authors
-        || Text.isInfixOf "basecamp.com" (fst info.query) =
-        ("HS Chat", toEnum 0xf1309) -- nf-md-account_tie_voice_outline
-    | Text.isInfixOf "heilmannsoftware" (fst info.query) = ("HS GitHub", toEnum 0xf10ca) -- nf-md-account_tie_outline
-    | Text.isInfixOf "github.com" (fst info.query) = ("GitHub", toEnum 0xea84) -- nf-cod-github
-    | otherwise = ("E-Mail", toEnum 0xeb1c) -- nf-cod-mail
+  mailKind = classifyMail info
 
 unreadChar :: Char
 unreadChar = toEnum 0xf0394 -- nf-md-new_box
 
-mail :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
+mail :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> m (Dynamic t [Warning])
 mail env mode = do
   CommandUtil.reportMissing missingExecutables
   notmuch_update <- FileWatch.watchFile env (env.homeDir </> "Maildir/.notmuch/xapian") "flintlock"
   events <- performEventThreaded env (taggedAndUpdated mode notmuch_update) \case
-    DND -> pure mempty
+    (DND, _) -> pure mempty
     mode' ->
       retryIndefinite 5 (notmuch "search" "--format=json" "folder:/\\/Inbox|\\/HS|\\/Code/" |> Shh.captureTrim)
         <&> (eitherDecode' >>> either (error . toText) id >>> fmapMaybe (mkWarning mode') >>> sortOn (.heading))
@@ -101,9 +149,7 @@ calcTimeout m ws = do
     DND -> id
     _ | null ws -> (const Nothing)
     Sort -> minMaybe (Just now')
-    FreeSort -> minMaybe (Just now')
     Normal -> minMaybe $ flip addUTCTime now' <$> timeouts ws
-    Free -> minMaybe $ flip addUTCTime now' <$> timeouts ws
  where
   minMaybe = maybe id (\new -> Just . maybe new (min new))
 
@@ -111,13 +157,13 @@ timeouts :: [Warning] -> Maybe NominalDiffTime
 timeouts = fmap timeout >>> maximumOf folded
 
 timeout :: Warning -> NominalDiffTime
-timeout = (.heading) >>> headingTimeout
+timeout w = case parseMailKind w.heading of
+  Just mailKind -> mailKindTimeout mailKind
+  Nothing -> headingTimeout w.heading
 
 headingTimeout :: Text -> NominalDiffTime
 headingTimeout = \case
-  "HS Ping" -> 30 * minute
   "HS Review" -> 60 * minute
-  "HS Chat" -> 120 * minute
   _ -> 180 * minute
 
 minute :: NominalDiffTime

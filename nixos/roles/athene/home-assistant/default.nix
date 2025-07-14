@@ -89,16 +89,27 @@ in
         homeassistant = pkgs.privateValue { } "homeassistant-home";
         frontend.themes.ourdefault.modes.dark.primary-color = colors.primary;
         timer.block_heating_schlafzimmer = { };
-        input_select.presence = {
-          name = "Anwesenheit";
-          icon = "mdi:home-account";
-          options = [
-            "Urlaub"
-            "Niemand Home-Office"
-            "Claire Home-Office"
-            "Malte Home-Office"
-            "Alle Home-Office"
-          ];
+        input_select = {
+          working = {
+            name = "Arbeitsmodus";
+            icon = "mdi:briefcase-outline";
+            options = [
+              "Urlaub"
+              "Verfügbar"
+              "Arbeitend"
+            ];
+          };
+          presence = {
+            name = "Anwesenheit";
+            icon = "mdi:home-account";
+            options = [
+              "Urlaub"
+              "Niemand Home-Office"
+              "Claire Home-Office"
+              "Malte Home-Office"
+              "Alle Home-Office"
+            ];
+          };
         };
         automation = [
           {
@@ -541,6 +552,31 @@ in
       };
       lovelaceConfig =
         let
+          summarystack = {
+            type = "vertical-stack";
+            cards = [
+              {
+                type = "entities";
+                title = "Übersicht";
+                entities = [
+                  {
+                    entity = "input_select.working";
+                  }
+                  {
+                    entity = "input_select.presence";
+                  }
+                  {
+                    entity = "group.wohnzimmer_lights";
+                    name = "Wohnzimmer Lichter";
+                  }
+                  {
+                    entity = "group.schlafzimmer_lights";
+                    name = "Schlafzimmer Lichter";
+                  }
+                ];
+              }
+            ];
+          };
           envstack = {
             type = "vertical-stack";
             cards = [
@@ -1288,6 +1324,10 @@ in
         {
           views = [
             # panels don’t support badges
+            {
+              icon = "mdi:view-compact-outline";
+              cards = [ summarystack ];
+            }
             {
               icon = "mdi:sofa";
               type = "panel";

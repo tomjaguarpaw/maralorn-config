@@ -87,8 +87,6 @@ warnings env mode = do
  where
   mode_filter = \case
     DND -> const []
-    Free -> const []
-    FreeSort -> const []
     Normal -> id
     Sort -> id
 
