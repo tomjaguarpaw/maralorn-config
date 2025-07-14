@@ -12,6 +12,7 @@ import Optics
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
+import StatusScript.CommandUtil (retryIndefinite)
 import StatusScript.Env (Env (..))
 import StatusScript.FileWatch
 import StatusScript.ReflexUtil
@@ -52,7 +53,7 @@ getModes env = liftA2 (liftA2 (,)) (getMode env) (getWorkMode env)
 
 getWorkMode :: MonadHeadlessApp t m => Env -> m (Dynamic t WorkMode)
 getWorkMode env = do
-  ev <- flexiblePoll env fetchWorkMode
+  ev <- flexiblePoll env $ retryIndefinite 60 fetchWorkMode
   holdDyn Available ev
 
 getToken :: IO Text
