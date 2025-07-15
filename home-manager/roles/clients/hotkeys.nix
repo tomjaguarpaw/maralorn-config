@@ -158,20 +158,7 @@ let
 
       c = submenu "Communication" {
         m = cmd "Matrix" "element-desktop";
-        a = cmd "Mail" (
-          let
-            mail = param: "neomutt ${param}; notmuch new";
-          in
-          term (shell ''
-            case "$(cat ~/.mode || echo Normal)" in
-              DND) ${mail ""};;
-              Normal) ${mail "-f \"notmuch://?query=tag:unread and folder:/\/Inbox|\/Code|\/HS/\""};;
-              Sort) ${mail "-f \"notmuch://?query=folder:/\/Inbox|\/Code|\/HS/\""};;
-              Free) ${mail "-f \"notmuch://?query=tag:unread and folder:/hera\/Inbox|\/Code/\""};;
-              FreeSort) ${mail "-f \"notmuch://?query=folder:/hera\/Inbox|\/Code/\""};;
-            esac
-          '')
-        );
+        a = cmd "Mail" "mail";
         u = submenu "Mumble" {
           c = cmd "CDA" (with-mic-check "mumble mumble://maralorn@mumble.hax404.de");
           n = cmd "Nixos" (with-mic-check "mumble mumble://maralorn@lassul.us/nixos");

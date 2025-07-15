@@ -29,6 +29,24 @@ let
     mshow -N -h "list-unsubscribe" -q - | rg 'https://github.com/notifications/unsubscribe/one-click/[A-Z0-9=]+' -o | (read url;  curl -d List-Unsubscribe=One-Click -L "$url")
   '';
   maildir = config.accounts.email.maildirBasePath;
+  mail =
+    let
+      mail = param: "neomutt ${param}; notmuch new";
+    in
+    pkgs.writeShellScriptBin "mail" ''
+      work_mode=$(curl -H "Authorization: Bearer $(cat /run/agenix/home-assistant-token | tr -d "\\n" )" "https://home.maralorn.de/api/states/input_select.working" | jq -r .state)
+      mode="$(cat ~/.mode || echo Normal)"
+
+      case $mode$work_mode in
+        DND*) ${mail ""};;
+        NormalUrlaub) ${mail "-f \"notmuch://?query=tag:unread and folder:/hera\/Inbox|\/Code/\""};;
+        NormalVerfügbar) ${mail "-f \"notmuch://?query=tag:unread and folder:/\/Inbox|\/Code/\""};;
+        NormalArbeitend) ${mail "-f \"notmuch://?query=tag:unread and folder:/\/Inbox|\/Code|\/HS/\""};;
+        SortUrlaub) ${mail "-f \"notmuch://?query=folder:/hera\/Inbox|\/Code/\""};;
+        SortVerfügbar) ${mail "-f \"notmuch://?query=folder:/\/Inbox|\/Code/\""};;
+        SortArbeitend) ${mail "-f \"notmuch://?query=folder:/\/Inbox|\/Code|\/HS/\""};;
+      esac
+    '';
 in
 {
   services = {
@@ -109,7 +127,10 @@ in
   };
 
   home = {
-    packages = [ quick-mail-sync ];
+    packages = [
+      quick-mail-sync
+      mail
+    ];
     file =
       let
         mutt_alternates = "@maralorn.de " + (builtins.concatStringsSep " " alternates);
