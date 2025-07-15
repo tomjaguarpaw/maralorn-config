@@ -44,7 +44,7 @@ modeWarnings (mode, work_mode) = catMaybes [mkWarning modeIcon mode, mkWarning w
         { group = g
         , description = [show m]
         , subgroup = Nothing
-        , barDisplay = None
+        , barDisplay = Count
         , heading = "Mode"
         }
 
