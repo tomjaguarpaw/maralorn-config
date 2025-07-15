@@ -49,7 +49,7 @@ modeWarnings (mode, work_mode) = catMaybes [mkWarning modeIcon mode, mkWarning w
         }
 
 getModes :: MonadHeadlessApp t m => Env -> m (Dynamic t Modes)
-getModes env = liftA2 (liftA2 (,)) (getMode env) (getWorkMode env)
+getModes env = holdUniqDyn =<< liftA2 (liftA2 (,)) (getMode env) (getWorkMode env)
 
 getWorkMode :: MonadHeadlessApp t m => Env -> m (Dynamic t WorkMode)
 getWorkMode env = do
