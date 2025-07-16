@@ -21,7 +21,6 @@
       # - catppuccin-vsc catppuccin-vsc-icons; (Because they want to write to themselves)
       # - Helix for vscode
       # - yuck
-      # - KDL
       userSettings = {
         # Haskell settings
         "haskell.formattingProvider" = "fourmolu";
