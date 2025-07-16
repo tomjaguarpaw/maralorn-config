@@ -158,7 +158,7 @@ let
 
       c = submenu "Communication" {
         m = cmd "Matrix" "element-desktop";
-        a = cmd "Mail" "mail";
+        a = cmd "Mail" (term "mail");
         u = submenu "Mumble" {
           c = cmd "CDA" (with-mic-check "mumble mumble://maralorn@mumble.hax404.de");
           n = cmd "Nixos" (with-mic-check "mumble mumble://maralorn@lassul.us/nixos");
