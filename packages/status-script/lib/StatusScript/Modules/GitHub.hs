@@ -27,26 +27,27 @@ repos = [("heilmannsoftware", "connect")]
 user :: Text
 user = "maralorn"
 
-reviews :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
+reviews :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> m (Dynamic t [Warning])
 reviews = mkFetch fetchReviewRequests
 
-runs :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
+runs :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> m (Dynamic t [Warning])
 runs = mkFetch fetchRuns
 
-mkFetch :: MonadHeadlessApp t m => (Auth -> IO ([a], Maybe b)) -> Env -> Dynamic t Mode -> m (Dynamic t [a])
+mkFetch :: MonadHeadlessApp t m => (Auth -> IO ([a], Maybe b)) -> Env -> Dynamic t Modes -> m (Dynamic t [a])
 mkFetch fetch env mode_dyn = do
   token <- liftIO getToken
-  active_dyn <- holdUniqDyn $ active_mode <$> mode_dyn
+  active_dyn <- holdUniqDyn $ uncurry active_mode <$> mode_dyn
   ed <- networkView $ ffor active_dyn \case
     True -> holdDyn [] =<< flexiblePoll env (retryIndefinite 60 $ fetch token <&> mk_poll)
     False -> pure (constDyn [])
   join <$> holdDyn (constDyn []) ed
  where
-  active_mode :: Mode -> Bool
-  active_mode = \case
-    Normal -> True
-    Sort -> True
-    DND -> False
+  active_mode :: Mode -> WorkMode -> Bool
+  active_mode = \cases
+    DND _ -> False
+    _ Holiday -> False
+    Normal _ -> True
+    Sort _ -> True
   mk_poll :: (a, Maybe b) -> (a, Int)
   mk_poll = second (maybe 300_000_000 (const 60_000_000))
 

@@ -72,8 +72,8 @@ warnings env = do
   notification_dyn <- notifications env mode
   klog_dyn <- Klog.warnings env mode
 
-  gh_runs_dyn <- GitHub.runs env mode
-  gh_reviews_dyn <- GitHub.reviews env mode
+  gh_runs_dyn <- GitHub.runs env modes
+  gh_reviews_dyn <- GitHub.reviews env modes
   prometheus_alerts_dyn <- PrometheusAlerts.prometheusAlerts env mode
   rbw_dyn <- RBW.rbwStatus env
   throttled_mails_dyn <- delayWarnings mode mails_dyn
