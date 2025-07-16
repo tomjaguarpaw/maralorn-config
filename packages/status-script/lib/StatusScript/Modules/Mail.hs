@@ -127,37 +127,44 @@ mail env mode = do
   holdDyn [] events
 
 delayWarnings :: MonadHeadlessApp t m => Dynamic t Mode -> Dynamic t [Warning] -> m (Dynamic t [Warning])
-delayWarnings mode warnings = do
-  set_timeout_ev <- performEvent $ updated $ zipDynWith calcTimeout mode warnings
-  next_timeout <- foldDyn ($) (Just $ UTCTime (toEnum 0) 0) set_timeout_ev
+delayWarnings mode warnings_dyn = do
+  timeout_update_ev <- performEvent $ updated $ zipDynWith calcTimeout mode warnings_dyn
+  current_timeout_dyn <- foldDyn ($) (Just $ UTCTime (toEnum 0) 0) timeout_update_ev
   let warning_throttle =
         zipDynWith
-          ( maybe
-              (const $ pure Nothing)
-              \next w -> liftIO getCurrentTime <&> \now' -> if now' >= next then (Just w) else Nothing
+          ( \cases
+              (Just timeout) warnings -> do
+                now' <- liftIO getCurrentTime
+                pure $ if now' >= timeout then Just warnings else Nothing
+              Nothing _ -> pure Nothing
           )
-          next_timeout
-          warnings
+          current_timeout_dyn
+          warnings_dyn
   tick_minutes <- tickEvent 60
   holdDyn [] . catMaybes
     =<< performEvent (leftmost [updated warning_throttle, tag (current warning_throttle) tick_minutes])
 
+-- Warnings will be shown if the current time is after the timeout.
+-- A timeout of Nothing means we are waiting for a timeout to start.
 calcTimeout :: MonadIO m => Mode -> [Warning] -> m (Maybe UTCTime -> Maybe UTCTime)
 calcTimeout m ws = do
   now' <- liftIO getCurrentTime
   pure case m of
     DND -> id
-    _ | null ws -> (const Nothing)
-    Sort -> minMaybe (Just now')
-    Normal -> minMaybe $ flip addUTCTime now' <$> timeouts ws
+    _ | null ws -> (const Nothing) -- No warnings, reset timeout.
+    Sort -> minMaybe (Just now') -- Show now.
+    Normal -> minMaybe $ flip addUTCTime now' <$> warningsOffset ws -- Calculate minimum of current and previous timeout.
  where
-  minMaybe = maybe id (\new -> Just . maybe new (min new))
+  -- Calculate minimum on both Justs otherwise use the given value if any.
+  minMaybe :: Maybe UTCTime -> Maybe UTCTime -> Maybe UTCTime
+  minMaybe mnew mold = (min <$> mnew <*> mold) <|> mnew <|> mold
 
-timeouts :: [Warning] -> Maybe NominalDiffTime
-timeouts = fmap timeout >>> maximumOf folded
+-- Calculate earliest timeout of all warnings.
+warningsOffset :: [Warning] -> Maybe NominalDiffTime
+warningsOffset = fmap warningOffset >>> minimumOf folded
 
-timeout :: Warning -> NominalDiffTime
-timeout w = case parseMailKind w.heading of
+warningOffset :: Warning -> NominalDiffTime
+warningOffset w = case parseMailKind w.heading of
   Just mailKind -> mailKindTimeout mailKind
   Nothing -> headingTimeout w.heading
 

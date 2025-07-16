@@ -34,12 +34,12 @@ runs :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
 runs = mkFetch fetchRuns
 
 mkFetch :: MonadHeadlessApp t m => (Auth -> IO ([a], Maybe b)) -> Env -> Dynamic t Mode -> m (Dynamic t [a])
-mkFetch fetch env dm = do
+mkFetch fetch env mode_dyn = do
   token <- liftIO getToken
-  ed <- networkView $ ffor dm \m ->
-    if active_mode m
-      then holdDyn [] =<< flexiblePoll env (retryIndefinite 60 $ fetch token <&> mk_poll)
-      else pure (constDyn [])
+  active_dyn <- holdUniqDyn $ active_mode <$> mode_dyn
+  ed <- networkView $ ffor active_dyn \case
+    True -> holdDyn [] =<< flexiblePoll env (retryIndefinite 60 $ fetch token <&> mk_poll)
+    False -> pure (constDyn [])
   join <$> holdDyn (constDyn []) ed
  where
   active_mode :: Mode -> Bool
