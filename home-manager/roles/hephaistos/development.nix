@@ -7,7 +7,7 @@ let
         command = "ormolu";
         args = [
           "--stdin-input-file"
-          "/home/maralorn/git/connect-app/common/src/Common/Api.hs"
+          "/home/maralorn/git/connect/common/src/Common/Api.hs"
         ];
       };
     }
