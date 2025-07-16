@@ -33,6 +33,8 @@
 
         # GitHub Copilot settings
         "github.copilot.nextEditSuggestions.enabled" = true;
+        "github.copilot.chat.agent.thinkingTool" = true;
+        "github.copilot.chat.codesearch.enabled" = true;
 
         # Editor settings
         "editor.fontLigatures" = true;
