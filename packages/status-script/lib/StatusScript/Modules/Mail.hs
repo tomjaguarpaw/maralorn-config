@@ -63,10 +63,8 @@ mailKindIcon = \case
 
 classifyMail :: NotmuchInfo -> MailKind
 classifyMail info
-  | Text.isInfixOf "sent you a Ping" info.subject = HSPing
-  | Text.isInfixOf "Basecamp" info.authors
-      || Text.isInfixOf "basecamp.com" (fst info.query) =
-      HSChat
+  | Text.isInfixOf "sent you a Ping" info.subject || Text.isInfixOf "@mentioned you in" info.subject = HSPing
+  | Text.isInfixOf "Basecamp" info.authors || Text.isInfixOf "basecamp.com" (fst info.query) = HSChat
   | Text.isInfixOf "heilmannsoftware" (fst info.query) = HSGitHub
   | Text.isInfixOf "github.com" (fst info.query) = GitHub
   | otherwise = EMail
