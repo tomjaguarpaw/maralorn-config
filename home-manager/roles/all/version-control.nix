@@ -98,13 +98,10 @@
           "jpr"
         ];
         ui.default-command = "log"; # suppresses warning
-        revset-aliases = {
-          "trunks()" = lib.concatStringsSep " | " (
-            [
-              "remote_bookmarks(glob:\"release-*\")"
-              "remote_bookmarks(glob:\"staging-*\")"
-            ]
-            ++ map (x: "present(${x}@origin)") [
+        revsets.log = "present(@) | ancestors(immutable_heads().., 2) | trackedtrunks()";
+        revset-aliases =
+          let
+            trunkcandidates = [
               "main"
               "master"
               "develop"
@@ -112,10 +109,25 @@
               "converts"
               "haskell-updates"
               "staging"
-            ]
-          );
-          "immutable_heads()" = "builtin_immutable_heads() | trunks()";
-        };
+            ];
+          in
+          {
+            "trunks()" = lib.concatStringsSep " | " (
+              [
+                "remote_bookmarks(glob:\"release-*\")"
+                "remote_bookmarks(glob:\"staging-*\")"
+              ]
+              ++ map (x: "present(${x}@origin)") trunkcandidates
+            );
+            "trackedtrunks()" = lib.concatStringsSep " | " (
+              [
+                "bookmarks(glob:\"release-*\")"
+                "bookmarks(glob:\"staging-*\")"
+              ]
+              ++ map (x: "present(${x})") trunkcandidates
+            );
+            "immutable_heads()" = "builtin_immutable_heads() | trunks()";
+          };
         template-aliases."format_short_change_id(id)" = "id.shortest()";
       };
     };
