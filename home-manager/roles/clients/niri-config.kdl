@@ -5,7 +5,7 @@
 input {
     keyboard {
         xkb {
-            layout "de"
+            layout "de,de"
             variant "neo"
             options "altwin:swap_lalt_lwin"
         }
