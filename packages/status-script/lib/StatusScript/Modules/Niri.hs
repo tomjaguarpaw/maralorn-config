@@ -12,6 +12,7 @@ import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude hiding (mapMaybe)
 import StatusScript.CommandUtil (retryIndefinite)
 import StatusScript.Env (Env (..))
+import StatusScript.Warnings (BarDisplay (..), Warning (..))
 
 -- Stream Niri IPC events
 niriEventStream :: MonadHeadlessApp t m => Env -> m (Event t Niri.Event)
@@ -40,10 +41,22 @@ data SimpleWorkspace = MkWorkspace
 niriWorkspaces
   :: MonadHeadlessApp t m
   => Env
-  -> m (Dynamic t (Seq Monitor))
+  -> m (Dynamic t (Seq Monitor, [Warning]))
 niriWorkspaces env = do
   events <- niriEventStream env
-  fmap extractInfo <$> foldDyn updateNiriState initialNiriState events
+  fmap (extractInfo &&& extractLayoutWarning) <$> foldDyn updateNiriState initialNiriState events
+
+extractLayoutWarning :: NiriState -> [Warning]
+extractLayoutWarning niriState =
+  [ MkWarning
+    { description = niriState.keyboardLayouts.names ^.. ix (fromEnum niriState.keyboardLayouts.currentIdx)
+    , heading = "Current keyboard layout"
+    , barDisplay = Text
+    , group = toEnum 0xf0313 -- nf-md-keyboard_variant
+    , subgroup = Nothing
+    }
+  | niriState.keyboardLayouts.currentIdx /= 0
+  ]
 
 extractInfo :: NiriState -> Seq Monitor
 extractInfo niriState =
