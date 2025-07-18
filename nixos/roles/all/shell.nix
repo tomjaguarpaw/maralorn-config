@@ -23,6 +23,7 @@
         git_branch.disabled = true;
         git_commit.disabled = true;
         git_status.disabled = true;
+        aws.disabled = true;
         direnv.disabled = false;
         time.format = "[$time]($style)";
         username.format = "[$user]($style) ";
