@@ -13,7 +13,7 @@
     gnome.gnome-keyring.enable = false;
     keyd = {
       enable = true;
-      keyboards.default.settings.main.alt = "overload(alt, macro(leftalt+f))";
+      keyboards.default.settings.main.alt = "overload(alt, macro(leftalt+/))";
     };
     greetd = {
       enable = true;

@@ -114,7 +114,9 @@ binds {
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+Return hotkey-overlay-title="Open a Terminal" { spawn "kitty"; }
     Mod+Space hotkey-overlay-title="Run an Application" { spawn "my-hotkeys"; }
-    Mod+E hotkey-overlay-title="Toggle Overlay" { spawn "toggle-overlay"; }
+    Mod+J hotkey-overlay-title="Toggle Overlay" { spawn "toggle-overlay"; }
+    Mod+Slash hotkey-overlay-title="Toggle Overlay" { spawn "toggle-overlay"; }
+    Mod+Minus hotkey-overlay-title="Toggle Overlay" { spawn "toggle-overlay"; }
 
     // You can also use a shell. Do this if you need pipes, multiple commands, etc.
     // Note: the entire command goes as a single argument in the end.
