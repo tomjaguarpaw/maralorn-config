@@ -5,7 +5,7 @@
 input {
     keyboard {
         xkb {
-            layout "de,de"
+            layout "de,de,us"
             variant "neo"
             options "altwin:swap_lalt_lwin"
         }
@@ -173,9 +173,9 @@ binds {
     Mod+S { switch-preset-column-width; }
     Mod+Shift+S { switch-preset-window-height; }
     Mod+Ctrl+S { reset-window-height; }
-    Mod+M { maximize-column; }
-    Mod+Shift+M { expand-column-to-available-width; }
+    Mod+M { switch-layout "next"; }
     Mod+F { fullscreen-window; }
+    Mod+Shift+M { maximize-column; }
     Mod+C { center-column; }
     Mod+Shift+C { center-visible-columns; }
     Mod+I { set-dynamic-cast-window; }
