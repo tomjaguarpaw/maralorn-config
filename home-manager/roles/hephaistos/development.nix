@@ -22,6 +22,7 @@ in
     pkgs.klog-time-tracker
   ];
   home.packages = [
+    pkgs.awscli2
     pkgs.klog-time-tracker
     (pkgs.writeShellScriptBin "unpack" ''
       ob --no-handoff thunk unpack "$1"
