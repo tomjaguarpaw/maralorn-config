@@ -1,4 +1,7 @@
 { pkgs, ... }:
 {
-  home.packages = [ pkgs.wineWowPackages.wayland ];
+  home.packages = [
+    pkgs.wineWowPackages.wayland
+    pkgs.winetricks
+  ];
 }
