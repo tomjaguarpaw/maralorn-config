@@ -112,6 +112,7 @@
             ];
           in
           {
+            "closure(x)" = "fork_point(x)::x";
             "trunks()" = lib.concatStringsSep " | " (
               [
                 "remote_bookmarks(glob:\"release-*\")"
