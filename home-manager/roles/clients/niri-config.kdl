@@ -18,6 +18,7 @@ input {
 output "eDP-1" { scale 1; }
 output "Panasonic Industry Company Panasonic-TV 0x01010101" { scale 1; mode "1920x1080";}
 output "HDMI-A-1" { scale 1; }
+output "DP-3" { scale 1; }
 
 hotkey-overlay { skip-at-startup; }
 
