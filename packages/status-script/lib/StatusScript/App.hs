@@ -70,7 +70,7 @@ warnings env = do
   ping_dyn <- ping' env
   mails_dyn <- Mail.mail env modes
   notification_dyn <- notifications env mode
-  klog_dyn <- Klog.warnings env mode
+  klog_dyn <- Klog.warnings env modes
 
   gh_runs_dyn <- GitHub.runs env modes
   gh_reviews_dyn <- GitHub.reviews env modes

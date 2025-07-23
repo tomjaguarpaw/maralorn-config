@@ -71,7 +71,7 @@ newtype Date = MkDate {un :: Day} deriving newtype (Eq, Ord, Show)
 instance FromJSON Date where
   parseJSON = withText "date" (fmap MkDate . parseTimeM True defaultTimeLocale "%F" . toString)
 
-warnings :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
+warnings :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> m (Dynamic t [Warning])
 warnings env mode = do
   tick <-
     liftIO (which "klog") >>= \case
@@ -81,17 +81,19 @@ warnings env mode = do
         update <- FileWatch.watchFile env (takeDirectory bkmrk) (takeFileName bkmrk)
         hourly <- tickEvent 360 -- Every 6 minutes is one decile of an hour
         pb <- getPostBuild
-        pure $ leftmost [update, hourly, pb]
-  ev <- performEventThreaded env tick (const getRecords)
+        pure $ taggedAndUpdated work_mode $ leftmost [update, hourly, pb]
+  ev <- performEventThreaded env tick getRecords
   holdDyn Empty ev <&> zipDynWith mode_filter mode
  where
-  mode_filter = \case
-    DND -> const []
-    Normal -> id
-    Sort -> id
+  work_mode = snd <$> mode
+  mode_filter =
+    fst >>> \case
+      DND -> const []
+      Normal -> id
+      Sort -> id
 
-getRecords :: IO [Warning]
-getRecords = runEff_ $ \io -> withEarlyReturn $ \r -> do
+getRecords :: WorkMode -> IO [Warning]
+getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
   entries_bs <- effIO io $ tryAny $ Shh.exe "klog" "json" "-n" |> captureTrim
   entries <- case Aeson.eitherDecode' @KlogLog <$> entries_bs of
     Left err -> returnEarly r [mkWarning Count [i|Fehler beim Abrufen der Klog-Daten: #{err}|]]
@@ -120,6 +122,8 @@ getRecords = runEff_ $ \io -> withEarlyReturn $ \r -> do
         any (\x -> x.end == Just (toText $ formatTime defaultTimeLocale "%02H:%02M" local_now))
           . (.entries)
       mk_today_entry klog_today
+        | isRunning klog_today && work_mode /= Working = Just $ mkWarning Text "Timetracking ohne Arbeitsmodus!"
+        | not (isRunning klog_today) && work_mode == Working = Just $ mkWarning Text "Arbeitsmodus ohne Timetracking!"
         | isWorkday klog_today && isRunning klog_today = Just $ mkWarning Text msg
         | otherwise = Nothing
        where
