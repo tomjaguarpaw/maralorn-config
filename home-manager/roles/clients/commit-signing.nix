@@ -8,16 +8,16 @@ in
 {
   programs = {
     # Enabling signing might break ob thunk because of outdated git versions
-    git = {
-      signing = {
-        signByDefault = true;
-        key = "key::${signing-key}";
-      };
-      extraConfig = {
-        gpg.format = "ssh";
-        gpg.ssh.allowedSignersFile = file;
-      };
-    };
+    #git = {
+    #  signing = {
+    #    signByDefault = true;
+    #    key = "key::${signing-key}";
+    #  };
+    #  extraConfig = {
+    #    gpg.format = "ssh";
+    #    gpg.ssh.allowedSignersFile = file;
+    #  };
+    #};
     jujutsu.settings = {
       git.write-change-id-header = false;
       signing = {
