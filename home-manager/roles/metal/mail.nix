@@ -31,11 +31,11 @@ let
   maildir = config.accounts.email.maildirBasePath;
   mail =
     let
-      mail = param: "neomutt ${param}; notmuch new";
+      mail = param: "neomutt ${param}; notmuch new --quiet";
     in
     pkgs.writeShellScriptBin "mail" ''
-      work_mode=$(curl -H "Authorization: Bearer $(cat /run/agenix/home-assistant-token | tr -d "\\n" )" "https://home.maralorn.de/api/states/input_select.working" | jq -r .state)
-      mode="$(cat ~/.mode || echo Normal)"
+      work_mode=$(curl -s -H "Authorization: Bearer $(cat /run/agenix/home-assistant-token | tr -d "\\n" )" "https://home.maralorn.de/api/states/input_select.working" | jq -r .state)
+      mode="$(cat ~/.mode 2>/dev/null || echo Normal)"
 
       case $mode$work_mode in
         DND*) ${mail ""};;
