@@ -177,12 +177,12 @@ binds {
     Mod+Ctrl+S { reset-window-height; }
     Mod+M { switch-layout "next"; }
     Mod+F { fullscreen-window; }
-    Mod+Shift+M { maximize-column; }
+    Mod+Shift+F { maximize-column; }
     Mod+C { center-column; }
     Mod+Shift+C { center-visible-columns; }
     Mod+I { set-dynamic-cast-window; }
-    Mod+Shift+I { set-dynamic-cast-monitor; }
-    Mod+Ctrl+I { clear-dynamic-cast-target; }
+    Mod+Ctrl+I { set-dynamic-cast-monitor; }
+    Mod+Shift+I { clear-dynamic-cast-target; }
 
     Mod+Shift+V       { toggle-window-floating; }
     Mod+V { switch-focus-between-floating-and-tiling; }
