@@ -17,11 +17,13 @@
           sansSerif = [
             "B612"
             "Noto Sans"
-          ] ++ unicode-fallback;
+          ]
+          ++ unicode-fallback;
           serif = [
             "Libertinus Serif"
             "Noto Serif"
-          ] ++ unicode-fallback;
+          ]
+          ++ unicode-fallback;
         };
     };
     packages = builtins.attrValues {

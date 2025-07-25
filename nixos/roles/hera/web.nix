@@ -17,29 +17,28 @@ in
   services = {
     nginx = {
       enable = true;
-      virtualHosts =
-        {
-          "hera.m-0.eu" = {
-            default = true;
-            forceSSL = true;
-            enableACME = true;
-            inherit locations;
-          };
-          "maralorn.de" = {
-            enableACME = true;
-            forceSSL = true;
-            inherit locations;
-          };
-        }
-        // pkgs.privateValue { } "extra-sites"
-        // lib.genAttrs (map (x: "${x}.maralorn.de") forwards) (name: {
+      virtualHosts = {
+        "hera.m-0.eu" = {
+          default = true;
+          forceSSL = true;
+          enableACME = true;
+          inherit locations;
+        };
+        "maralorn.de" = {
           enableACME = true;
           forceSSL = true;
-          locations."/" = {
-            proxyPass = "https://${name}";
-            proxyWebsockets = true;
-          };
-        });
+          inherit locations;
+        };
+      }
+      // pkgs.privateValue { } "extra-sites"
+      // lib.genAttrs (map (x: "${x}.maralorn.de") forwards) (name: {
+        enableACME = true;
+        forceSSL = true;
+        locations."/" = {
+          proxyPass = "https://${name}";
+          proxyWebsockets = true;
+        };
+      });
     };
   };
   systemd.services.nginx.serviceConfig.Restart = "always";

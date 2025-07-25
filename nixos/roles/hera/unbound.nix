@@ -12,7 +12,8 @@
             "::1/128 allow"
             "100.64.7.0/24 allow"
             "fd7a:115c:a1e0:77::/64 allow"
-          ] ++ map (range: "${range} allow") config.m-0.headscaleIPs;
+          ]
+          ++ map (range: "${range} allow") config.m-0.headscaleIPs;
           interface = [
             "lo"
             "tailscale0"

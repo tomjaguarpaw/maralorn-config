@@ -43,25 +43,25 @@ let
         path = "~/.calendars/${name}/";
         fileext = ".ics";
       };
-      "storage ${remoteName}" =
-        {
-          inherit type;
-          inherit url;
-        }
-        // (
-          if (type == "caldav") then
-            {
-              inherit username;
-              "password.fetch" = [
-                "command"
-                (lib.getExe config.programs.rbw.package)
-                "get"
-              ] ++ passwordPath;
-              read_only = readOnly;
-            }
-          else
-            { }
-        );
+      "storage ${remoteName}" = {
+        inherit type;
+        inherit url;
+      }
+      // (
+        if (type == "caldav") then
+          {
+            inherit username;
+            "password.fetch" = [
+              "command"
+              (lib.getExe config.programs.rbw.package)
+              "get"
+            ]
+            ++ passwordPath;
+            read_only = readOnly;
+          }
+        else
+          { }
+      );
     };
   mkAddressbook =
     {
@@ -99,7 +99,8 @@ let
           "command"
           (lib.getExe config.programs.rbw.package)
           "get"
-        ] ++ passwordPath;
+        ]
+        ++ passwordPath;
         read_only = readOnly;
       };
     };

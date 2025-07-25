@@ -4,16 +4,17 @@ let
   localAddress = "fdc0:1::2";
 in
 {
-  imports =
-    [ (flake-inputs.secrets.lib.vpn "athene") ]
-    ++ mylib.nixFromDirs [
-      ../../roles/athene
-      ../../roles/all
-      ../../roles/impermanent
-      ../../roles/servers
-      ../../roles/metal
-      ../../roles/new-sync
-    ];
+  imports = [
+    (flake-inputs.secrets.lib.vpn "athene")
+  ]
+  ++ mylib.nixFromDirs [
+    ../../roles/athene
+    ../../roles/all
+    ../../roles/impermanent
+    ../../roles/servers
+    ../../roles/metal
+    ../../roles/new-sync
+  ];
 
   systemd.tmpfiles.rules = [
     "d /backup 700 borg borg - -"

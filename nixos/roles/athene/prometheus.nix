@@ -107,21 +107,20 @@ in
               entity = "sensor.smoothed_outside_temperature";
             }
           ];
-          entities =
-            [
-              "climate.kueche"
-              "climate.schlafzimmer"
-              "climate.wohnzimmer"
-              "binary_sensor.schlafzimmerfenster"
-            ]
-            ++ builtins.map (x: "switch.${x}") [
-              "lichterkette_kartenwand"
-              "lueftung_bad"
-              "luftentfeuchter"
-              "lichterkette_schrank"
-              "stern"
-            ]
-            ++ builtins.map (x: x.entity) fine_sensors;
+          entities = [
+            "climate.kueche"
+            "climate.schlafzimmer"
+            "climate.wohnzimmer"
+            "binary_sensor.schlafzimmerfenster"
+          ]
+          ++ builtins.map (x: "switch.${x}") [
+            "lichterkette_kartenwand"
+            "lueftung_bad"
+            "luftentfeuchter"
+            "lichterkette_schrank"
+            "stern"
+          ]
+          ++ builtins.map (x: x.entity) fine_sensors;
           rules =
             (builtins.map (entity: {
               alert = builtins.replaceStrings [ "." ] [ "_" ] "hass_${entity}_unavailable";

@@ -10,19 +10,18 @@ let
   inherit (import ../../../common/common.nix { inherit pkgs; }) syncthing;
 in
 {
-  imports =
-    [
-      (flake-inputs.secrets.lib.vpn "zeus")
-      "${flake-inputs.nixos-hardware}/common/gpu/amd/sea-islands"
-    ]
-    ++ mylib.nixFromDirs [
-      ./../../roles/all
-      ./../../roles/clients
-      ./../../roles/zeus
-      ./../../roles/impermanent
-      ./../../roles/beefs
-      ./../../roles/metal
-    ];
+  imports = [
+    (flake-inputs.secrets.lib.vpn "zeus")
+    "${flake-inputs.nixos-hardware}/common/gpu/amd/sea-islands"
+  ]
+  ++ mylib.nixFromDirs [
+    ./../../roles/all
+    ./../../roles/clients
+    ./../../roles/zeus
+    ./../../roles/impermanent
+    ./../../roles/beefs
+    ./../../roles/metal
+  ];
 
   services = {
     syncthing = {
