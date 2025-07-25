@@ -80,6 +80,19 @@
         "--tool"
         "vscode"
       ];
+      "simplify-parents".args = [
+        "simplify-parents"
+        "-r"
+        "$change_id"
+      ];
+      "fix" = {
+        key = [ "f" ];
+        args = [
+          "fix"
+          "-s"
+          "$change_id"
+        ];
+      };
 
     };
   };
