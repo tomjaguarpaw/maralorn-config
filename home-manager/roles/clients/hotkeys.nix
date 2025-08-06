@@ -151,8 +151,8 @@ let
         in
         {
           u = cmd "Unlock" (copy-password "rbw get bitwarden");
-          p = cmd "Password" (copy-password "rbw-fzf");
-          o = cmd "OTP" (copy-password "rbw-totp-fzf");
+          p = cmd "Password" (term (copy-password "rbw-fzf"));
+          o = cmd "OTP" (term (copy-password "rbw-totp-fzf"));
         }
       );
 
