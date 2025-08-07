@@ -12,18 +12,48 @@ let
     (pkgs.formats.ini { }).generate "vdirsyncer-config" (
       lib.mapAttrs (_: lib.mapAttrs (_: builtins.toJSON)) config
     );
+  remoteConfig = rec {
+    caldav =
+      {
+        url,
+        username,
+        passwordPath,
+      }:
+      readOnly: {
+        inherit url;
+        inherit username;
+        "password.fetch" = [
+          "command"
+          (lib.getExe config.programs.rbw.package)
+          "get"
+        ]
+        ++ passwordPath;
+        read_only = readOnly;
+      };
+    carddav = caldav;
+    http = url: _: {
+      inherit url;
+    };
+
+    google_calendar =
+      {
+        token_file,
+        client_id,
+        client_secret,
+      }:
+      _: { inherit token_file client_id client_secret; };
+    google_contacts = google_calendar;
+  };
   mkCalendar =
     {
       name,
-      url,
-      username,
-      passwordPath,
+      credentials,
       collections ? [
         "from a"
         "from b"
       ],
-      readOnly ? false,
       type ? "caldav",
+      readOnly ? false,
     }:
     let
       pairName = "${name}_calendar";
@@ -45,34 +75,18 @@ let
       };
       "storage ${remoteName}" = {
         inherit type;
-        inherit url;
       }
-      // (
-        if (type == "caldav") then
-          {
-            inherit username;
-            "password.fetch" = [
-              "command"
-              (lib.getExe config.programs.rbw.package)
-              "get"
-            ]
-            ++ passwordPath;
-            read_only = readOnly;
-          }
-        else
-          { }
-      );
+      // remoteConfig.${type} credentials readOnly;
     };
   mkAddressbook =
     {
       name,
-      url,
-      username,
-      passwordPath,
+      credentials,
       collections ? [
         "from a"
         "from b"
       ],
+      type ? "carddav",
       readOnly ? false,
     }:
     let
@@ -93,16 +107,9 @@ let
         fileext = ".vcf";
       };
       "storage ${remoteName}" = {
-        type = "carddav";
-        inherit url username;
-        "password.fetch" = [
-          "command"
-          (lib.getExe config.programs.rbw.package)
-          "get"
-        ]
-        ++ passwordPath;
-        read_only = readOnly;
-      };
+        inherit type;
+      }
+      // remoteConfig.${type} credentials readOnly;
     };
 in
 {
