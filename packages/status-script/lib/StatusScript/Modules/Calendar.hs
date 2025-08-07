@@ -1,6 +1,7 @@
 module StatusScript.Modules.Calendar (calendar) where
 
 import Data.Aeson qualified as Aeson
+import Data.List qualified as List
 import Data.Text qualified as Text
 import Data.Time (getCurrentTime)
 import Data.Time qualified as Time
@@ -31,18 +32,20 @@ data Appointment = MkAppointment
   deriving stock (Eq, Generic)
   deriving Aeson.ToJSON via (Generically Appointment)
 
+calendars :: [String]
+calendars =
+  [ "Standard"
+  , "Planung"
+  , "HS"
+  , "Ott"
+  , "Mathechor"
+  , "Konzertmeister"
+  ]
+
 params :: [String]
 params =
   [ "list"
   , "-o"
-  , "-a"
-  , "Standard"
-  , "-a"
-  , "Planung"
-  , "-a"
-  , "Uni"
-  , "-a"
-  , "Maltaire"
   , "now"
   , "2h"
   , "-df"
@@ -50,6 +53,7 @@ params =
   , "-f"
   , "@=@{start-date}@@@{start-time}@@@{end}@@@{title}@@@{description}@@@{location}@@@{calendar}"
   ]
+    <> ("-a" : List.intersperse "-a" calendars)
 
 calendar :: MonadHeadlessApp t m => Env -> m (Event t [Appointment])
 calendar = \env -> do
