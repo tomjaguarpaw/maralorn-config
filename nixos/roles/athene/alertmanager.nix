@@ -3,9 +3,6 @@ let
   inherit (config.m-0) virtualHosts;
 in
 {
-  systemd.services.alertmanager.serviceConfig.LoadCredential = [
-    "webhook_secret:${config.age.secrets.matrix-alertmanager-webhook.path}"
-  ];
   services = {
     nginx.virtualHosts.${virtualHosts.alerts}.locations."/".proxyPass = "http://localhost:9093";
     prometheus = {
@@ -22,21 +19,7 @@ in
             repeat_interval = "168h";
             receiver = "alerts";
           };
-          receivers = [
-            {
-              name = "alerts";
-              webhook_configs = [
-                {
-                  send_resolved = false;
-                  url = "http://localhost:4051/alerts";
-                  http_config.basic_auth = {
-                    username = "alertmanager";
-                    password_file = "$CREDENTIALS_DIRECTORY/webhook_secret";
-                  };
-                }
-              ];
-            }
-          ];
+          receivers = [ { name = "alerts"; } ];
         };
       };
     };
