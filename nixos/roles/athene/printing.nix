@@ -42,5 +42,11 @@
   systemd.services.ensure-printers = {
     after = [ "network-online.target" ];
     wants = [ "network-online.target" ];
+    # Then it still fails because of DNS, so we restart it …
+    serviceConfig = {
+      Restart = "on-failure";
+      RestartSec = "60s";
+    };
+    unitConfig.StartLimitIntervalSec = "6m";
   };
 }
