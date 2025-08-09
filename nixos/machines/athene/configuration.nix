@@ -25,7 +25,6 @@ flake-inputs:
 
   networking.hostName = "athene";
 
-  programs.ssh.startAgent = true;
   services = {
     borgbackup.repos.hera = {
       path = "/backup/hera-borg-repo";

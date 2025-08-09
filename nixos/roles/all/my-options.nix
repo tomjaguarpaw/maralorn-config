@@ -1,7 +1,6 @@
 { config, lib, ... }:
 {
-
-  options.m-0 =
+  options.myOptions =
     let
       inherit (lib) mkOption types;
     in
@@ -24,7 +23,7 @@
         description = "hosts";
         default = {
           hera = {
-            AAAA = "${config.m-0.prefix}::1";
+            AAAA = "${config.myOptions.prefix}::1";
             A = "213.136.94.190";
           };
 

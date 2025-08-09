@@ -4,7 +4,7 @@
   ...
 }:
 let
-  inherit (config.m-0) hosts;
+  inherit (config.myOptions) hosts;
   inherit (config.networking) hostName;
 in
 {
@@ -14,7 +14,7 @@ in
     };
 
     nginx = {
-      enable = lib.mkDefault (config.m-0.virtualHosts != { });
+      enable = lib.mkDefault (config.myOptions.virtualHosts != { });
       virtualHosts = lib.mapAttrs' (name: hostname: {
         name = hostname;
         value = {
@@ -25,12 +25,12 @@ in
             ${lib.concatMapStringsSep "\n" (ip_range: "allow ${ip_range};") [
               "127.0.0.1/30"
               "::1/128"
-              "${config.m-0.meshHosts.hera.address}/24"
+              "${config.myOptions.meshHosts.hera.address}/24"
             ]}
             deny all;
           '';
         };
-      }) config.m-0.virtualHosts;
+      }) config.myOptions.virtualHosts;
       statusPage = true;
       recommendedOptimisation = true;
       recommendedGzipSettings = true;

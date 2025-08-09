@@ -9,7 +9,7 @@
       bindAddress = "localhost";
       secretKeyFile = config.age.secrets.nix-serve-secret-key.path;
     };
-    nginx.virtualHosts.${config.m-0.virtualHosts.cache}.locations."/".proxyPass =
+    nginx.virtualHosts.${config.myOptions.virtualHosts.cache}.locations."/".proxyPass =
       "http://[::1]:${toString config.services.nix-serve.port}";
   };
 }

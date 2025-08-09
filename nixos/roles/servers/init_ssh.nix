@@ -4,7 +4,7 @@ let
 in
 {
 
-  options.m-0.server = {
+  options.myOptions.server = {
     initrd-ssh = {
       key = mkOption { type = types.path; };
       ip-config = mkOption {
@@ -16,16 +16,16 @@ in
   };
 
   config.boot = {
-    kernelParams = [ "ip=${config.m-0.server.initrd-ssh.ip-config}" ];
+    kernelParams = [ "ip=${config.myOptions.server.initrd-ssh.ip-config}" ];
     initrd = {
-      kernelModules = config.m-0.server.initrd-ssh.networkingModules;
+      kernelModules = config.myOptions.server.initrd-ssh.networkingModules;
       network = {
         enable = true;
         ssh = {
           enable = true;
           shell = "/bin/cryptsetup-askpass";
           authorizedKeys = config.users.users.root.openssh.authorizedKeys.keys;
-          hostKeys = [ config.m-0.server.initrd-ssh.key ];
+          hostKeys = [ config.myOptions.server.initrd-ssh.key ];
         };
       };
     };

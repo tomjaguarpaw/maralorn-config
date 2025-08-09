@@ -1364,7 +1364,7 @@ in
           ];
         };
     };
-    nginx.virtualHosts.${config.m-0.virtualHosts.home} = {
+    nginx.virtualHosts.${config.myOptions.virtualHosts.home} = {
       serverAliases = [ "home.local.maralorn.de" ];
       extraConfig = "proxy_buffering off;";
       locations = {

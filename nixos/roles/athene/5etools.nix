@@ -7,7 +7,7 @@
 let
   name = "five-e-tools";
   stateDir = "/var/lib/${name}";
-  inherit (config.m-0) virtualHosts;
+  inherit (config.myOptions) virtualHosts;
 in
 {
   environment.persistence.snapshoted.directories = [ "/var/lib/private/${name}" ];

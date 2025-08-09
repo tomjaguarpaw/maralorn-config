@@ -15,7 +15,7 @@ in
       hide-keyboard-layout = true;
       indicator = true;
       clock = true;
-      datestr = "${config.m-0.hostName}";
+      datestr = "${config.myOptions.hostName}";
       scaling = "fill";
     };
   };

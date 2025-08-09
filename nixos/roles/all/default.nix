@@ -5,8 +5,6 @@
   ...
 }:
 {
-  imports = [ ../../../common ];
-
   i18n = {
     defaultLocale = "en_DK.UTF-8";
     supportedLocales = [
@@ -17,21 +15,21 @@
   };
 
   time.timeZone = "Europe/Berlin";
-
-  security.acme = {
-    defaults = {
-      dnsProvider = "inwx";
-      credentialsFile = config.age.secrets.inwx_credentials.path;
-      email = "security@maralorn.de";
+  security = {
+    acme = {
+      defaults = {
+        dnsProvider = "inwx";
+        credentialsFile = config.age.secrets.inwx_credentials.path;
+        email = "security@maralorn.de";
+      };
+      acceptTerms = true;
+      certs = lib.genAttrs (builtins.attrValues config.myOptions.virtualHosts) (_: {
+        webroot = null;
+        dnsProvider = "inwx";
+      });
     };
-    acceptTerms = true;
-    certs = lib.genAttrs (builtins.attrValues config.m-0.virtualHosts) (_: {
-      webroot = null;
-      dnsProvider = "inwx";
-    });
+    pam.services."login".failDelay.enable = true;
   };
-
-  security.pam.services."login".failDelay.enable = true;
 
   users.mutableUsers = false;
 

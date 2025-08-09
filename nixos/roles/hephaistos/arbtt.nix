@@ -3,7 +3,7 @@ let
   port = 9999;
 in
 {
-  services.nginx.virtualHosts.${config.m-0.virtualHosts.arbtt}.locations."/" = {
+  services.nginx.virtualHosts.${config.myOptions.virtualHosts.arbtt}.locations."/" = {
     proxyPass = "http://localhost:${toString port}";
   };
 }

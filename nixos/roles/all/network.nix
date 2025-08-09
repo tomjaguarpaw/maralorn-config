@@ -1,6 +1,6 @@
 { config, lib, ... }:
 let
-  inherit (config.m-0) hosts;
+  inherit (config.myOptions) hosts;
   inherit (config.networking) hostName;
 in
 {
@@ -29,22 +29,24 @@ in
         lib.mapAttrsToList (host: ips: {
           ${(replaceLocalHost host ips).AAAA or null} = "${host}.maralorn.de";
           ${(replaceLocalHost host ips).A or null} = "${host}.maralorn.de";
-        }) config.m-0.hosts
+        }) config.myOptions.hosts
         ++ lib.mapAttrsToList (
           host:
           { address, ... }:
           let
             mkHost = name: "${name} ${name}.maralorn.de";
             name = "${host} ${host}.vpn.maralorn.de ${
-              lib.concatMapStringsSep " " mkHost config.m-0.hosts.aliases.${host} or [ ]
+              lib.concatMapStringsSep " " mkHost config.myOptions.hosts.aliases.${host} or [ ]
             }";
           in
           {
             ${(replaceLocalHost host { A = address; }).A} = name;
           }
-        ) config.m-0.meshHosts
+        ) config.myOptions.meshHosts
       );
   };
   systemd.network.wait-online.anyInterface = true;
-  m-0.virtualHosts = lib.genAttrs (hosts.aliases.${hostName} or [ ]) (name: "${name}.maralorn.de");
+  myOptions.virtualHosts = lib.genAttrs (hosts.aliases.${hostName} or [ ]) (
+    name: "${name}.maralorn.de"
+  );
 }

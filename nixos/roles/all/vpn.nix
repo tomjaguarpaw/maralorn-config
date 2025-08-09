@@ -6,7 +6,7 @@ let
   prefix = "10.0.77";
 in
 {
-  m-0.meshHosts = {
+  myOptions.meshHosts = {
     athene = {
       pubkey = "atheMO5T0C1EHJGgXaR9EUIf93idHUEIIF2HC1/pBRk=";
       address = "${prefix}.1";
@@ -30,7 +30,7 @@ in
     gossipSecretFile = config.age.secrets."wg/gossip-secret".path;
     settings = {
       inherit interface;
-      peers = builtins.attrValues (builtins.removeAttrs config.m-0.meshHosts [ hostName ]);
+      peers = builtins.attrValues (builtins.removeAttrs config.myOptions.meshHosts [ hostName ]);
     };
   };
 
@@ -55,7 +55,7 @@ in
     };
     networks.${interface} = {
       matchConfig.Name = interface;
-      address = [ "${config.m-0.meshHosts.${hostName}.address}/24" ];
+      address = [ "${config.myOptions.meshHosts.${hostName}.address}/24" ];
     };
   };
   environment = lib.mkIf config.has-persistence {

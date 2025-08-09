@@ -1,6 +1,6 @@
 { config, ... }:
 let
-  inherit (config.m-0) hosts;
+  inherit (config.myOptions) hosts;
 in
 {
   boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;

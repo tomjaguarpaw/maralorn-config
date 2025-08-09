@@ -7,7 +7,7 @@
 let
   certPath = "/var/lib/acme/hera.m-0.eu";
   nonMailboxDomains = [ "lists.maralorn.de" ];
-  inherit (config.m-0) hosts virtualHosts;
+  inherit (config.myOptions) hosts virtualHosts;
   rspamd-address = "[::1]:11334";
 in
 {
@@ -70,7 +70,7 @@ in
       networks = [
         "[::1]/128"
         "127.0.0.1/32"
-        "[${config.m-0.prefix}::]/64"
+        "[${config.myOptions.prefix}::]/64"
         "10.0.0.0/24"
       ];
       virtual = lib.mkForce (pkgs.privateValue "" "mail/virtual-regex");

@@ -1,5 +1,5 @@
 #let
-#  domain = config.m-0.virtualHosts."grist";
+#  domain = config.myOptions.virtualHosts."grist";
 #  clientId = "grist";
 #  port = 8484;
 #  authHost = config.services.kanidm.serverSettings.origin;

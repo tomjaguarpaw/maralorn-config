@@ -5,7 +5,7 @@
   ...
 }:
 let
-  inherit (config.m-0) virtualHosts;
+  inherit (config.myOptions) virtualHosts;
   hostJobs = name: flaky: [
     {
       inherit name;

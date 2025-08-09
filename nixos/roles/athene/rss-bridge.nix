@@ -2,7 +2,7 @@
 {
   services.rss-bridge = {
     enable = true;
-    virtualHost = config.m-0.virtualHosts."rss-bridge";
+    virtualHost = config.myOptions.virtualHosts."rss-bridge";
     config = {
       system.enabled_bridges = [ "*" ];
       FileCache.path = "${config.services.rss-bridge.dataDir}/cache/";

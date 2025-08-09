@@ -1,5 +1,5 @@
 {
-  m-0.server.initrd-ssh = {
+  myOptions.server.initrd-ssh = {
     key = "/var/boot-ssh-key";
     ip-config = "213.136.94.190::213.136.94.1:255.255.255.0:hera";
     networkingModules = [ ];

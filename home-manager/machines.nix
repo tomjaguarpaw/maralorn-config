@@ -10,7 +10,7 @@ let
         ]
       )
     );
-    m-0.hostName = hostName;
+    myOptions.hostName = hostName;
   };
 in
 {

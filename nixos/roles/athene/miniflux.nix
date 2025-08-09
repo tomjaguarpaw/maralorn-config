@@ -6,7 +6,7 @@
 }:
 let
   address = "[::1]:8100";
-  domain = config.m-0.virtualHosts."rss";
+  domain = config.myOptions.virtualHosts."rss";
   clientId = "miniflux";
   authHost = config.services.kanidm.serverSettings.origin;
   scopes = [
@@ -50,7 +50,7 @@ in
         proxyPass = "http://${address}";
         proxyWebsockets = true;
       };
-      ${config.m-0.virtualHosts."rss-intern"}.locations."/" = {
+      ${config.myOptions.virtualHosts."rss-intern"}.locations."/" = {
         root = "/var/www/rss/";
         extraConfig = "autoindex on;";
       };
