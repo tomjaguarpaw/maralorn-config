@@ -46,6 +46,7 @@ in
     exporters.blackbox = {
       enable = true;
       configFile = ./blackbox_rules.yml;
+      extraFlags = [ "--log.level=debug" ];
     };
     scrapeConfigs = [
       (makeProbe "tls_connect" [
