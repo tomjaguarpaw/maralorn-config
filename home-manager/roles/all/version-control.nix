@@ -49,51 +49,65 @@
   };
   xdg.configFile."jjui/config.toml".source = (pkgs.formats.toml { }).generate "config.toml" {
     preview.show_at_start = true;
-    custom_commands = {
-      "create pull request" = {
-        key = [ "P" ];
-        args = [
-          "pr"
-          "$change_id"
-        ];
-        show = "interactive";
-      };
-      "resolve with mergiraf" = {
-        key = [ "R" ];
-        args = [
-          "resolve"
-          "-r"
-          "$change_id"
-          "--tool"
-          "mergiraf"
+    leader = {
+      p = {
+        context = [ "$change_id" ];
+        help = "pull request";
+        send = [
+          ":"
+          "pr $change_id"
+          "enter"
         ];
       };
-      "resolve with meld".args = [
-        "resolve"
-        "-r"
-        "$change_id"
-      ];
-      "resolve with vscode".args = [
-        "resolve"
-        "-r"
-        "$change_id"
-        "--tool"
-        "vscode"
-      ];
-      "simplify-parents".args = [
-        "simplify-parents"
-        "-r"
-        "$change_id"
-      ];
-      "fix" = {
-        key = [ "f" ];
-        args = [
-          "fix"
-          "-s"
-          "$change_id"
+      r = {
+        context = [ "$change_id" ];
+        help = "resolve";
+      };
+      rg = {
+        context = [ "$change_id" ];
+        help = "with mergiraf";
+        send = [
+          ":"
+          "resolve -r $change_id --tool mergiraf"
+          "enter"
         ];
       };
-
+      rm = {
+        context = [ "$change_id" ];
+        help = "with meld";
+        send = [
+          ":"
+          "resolve -r $change_id"
+          "enter"
+        ];
+      };
+      rv = {
+        context = [ "$change_id" ];
+        help = "with vscode";
+        send = [
+          ":"
+          "resolve -r $change_id --tool vscode"
+          "enter"
+        ];
+      };
+      s = {
+        context = [ "$change_id" ];
+        help = "simplify parents";
+        send = [
+          ":"
+          "simplify-parents -r $change_id"
+          "enter"
+        ];
+      };
+      f = {
+        context = [ "$change_id" ];
+        help = "fix";
+        send = [
+          ":"
+          "fix -s $change_id"
+          "enter"
+        ];
+      };
     };
   };
   programs = {
