@@ -23,7 +23,7 @@
         email = "security@maralorn.de";
       };
       acceptTerms = true;
-      certs = lib.genAttrs (builtins.attrValues config.myOptions.virtualHosts) (_: {
+      certs = lib.genAttrs (builtins.attrValues config.myOptions.local.virtualHosts) (_: {
         webroot = null;
         dnsProvider = "inwx";
       });

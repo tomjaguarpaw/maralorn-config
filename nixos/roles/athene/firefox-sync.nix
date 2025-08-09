@@ -23,7 +23,7 @@
       settings.port = 5259;
       singleNode = {
         enable = true;
-        hostname = config.myOptions.virtualHosts.firefox-sync;
+        hostname = config.myOptions.local.virtualHosts.firefox-sync;
         capacity = 1;
         enableTLS = true;
         enableNginx = true;

@@ -60,7 +60,7 @@ in
       ])
       (makeProbe "http" (
         [ "hera.maralorn.de" ]
-        ++ lib.pipe (config.myOptions.hosts.aliases.athene ++ config.myOptions.hosts.aliases.hera) [
+        ++ lib.pipe (config.myOptions.global.aliases.athene ++ config.myOptions.global.aliases.hera) [
           (builtins.filter (name: name != "cache"))
           (map (name: "http://${name}.maralorn.de/"))
         ]
@@ -72,7 +72,7 @@ in
           "https://lists.vocalensemble-darmstadt.de"
           "https://www.vocalensemble-darmstadt.de"
         ]
-        ++ lib.pipe (config.myOptions.hosts.aliases.athene ++ config.myOptions.hosts.aliases.hera) [
+        ++ lib.pipe (config.myOptions.global.aliases.athene ++ config.myOptions.global.aliases.hera) [
           (builtins.filter (name: name != "cache"))
           (map (name: "https://${name}.maralorn.de/"))
         ]

@@ -1,14 +1,14 @@
 { config, ... }:
 let
-  inherit (config.myOptions) hosts;
+  inherit (config.myOptions.global) publicHosts;
 in
 {
   boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;
   systemd.network.networks."10-wan" = {
     matchConfig.Name = "ens18";
     address = [
-      "${hosts.hera.A}/24"
-      "${hosts.hera.AAAA}/128"
+      "${publicHosts.hera.A}/24"
+      "${publicHosts.hera.AAAA}/128"
     ];
     routes = [
       { Gateway = "213.136.94.1"; }

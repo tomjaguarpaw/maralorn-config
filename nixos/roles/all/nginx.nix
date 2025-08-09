@@ -4,8 +4,8 @@
   ...
 }:
 let
-  inherit (config.myOptions) hosts;
   inherit (config.networking) hostName;
+  inherit (config.myOptions.global) publicAliases vpnPeers;
 in
 {
   services = {
@@ -14,23 +14,23 @@ in
     };
 
     nginx = {
-      enable = lib.mkDefault (config.myOptions.virtualHosts != { });
+      enable = lib.mkDefault (config.myOptions.local.virtualHosts != { });
       virtualHosts = lib.mapAttrs' (name: hostname: {
         name = hostname;
         value = {
           forceSSL = true;
           enableACME = true;
-          extraConfig = lib.optionalString (!(builtins.elem name (hosts.publicAliases.${hostName} or [ ]))) ''
+          extraConfig = lib.optionalString (!(builtins.elem name (publicAliases.${hostName} or [ ]))) ''
             satisfy any;
             ${lib.concatMapStringsSep "\n" (ip_range: "allow ${ip_range};") [
               "127.0.0.1/30"
               "::1/128"
-              "${config.myOptions.meshHosts.hera.address}/24"
+              "${vpnPeers.hera.address}/24"
             ]}
             deny all;
           '';
         };
-      }) config.myOptions.virtualHosts;
+      }) config.myOptions.local.virtualHosts;
       statusPage = true;
       recommendedOptimisation = true;
       recommendedGzipSettings = true;

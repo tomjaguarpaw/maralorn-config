@@ -5,7 +5,7 @@
   ...
 }:
 let
-  inherit (config.myOptions) virtualHosts;
+  inherit (config.myOptions.local) virtualHosts;
   heading = name: link: ''<h2><a href=\"${link}\">${name}</a></h2>'';
   badge = src: link: ''<a href=\"${link}\">\n  <img src=\"${src}\">\n</a>'';
   badges = lib.concatStringsSep "\\n" [

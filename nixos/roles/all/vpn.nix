@@ -3,10 +3,11 @@ let
   interface = "wg-mesh";
   port = 53077;
   inherit (config.networking) hostName;
+  inherit (config.myOptions.global) vpnPeers;
   prefix = "10.0.77";
 in
 {
-  myOptions.meshHosts = {
+  myOptions.global.vpnPeers = {
     athene = {
       pubkey = "atheMO5T0C1EHJGgXaR9EUIf93idHUEIIF2HC1/pBRk=";
       address = "${prefix}.1";
@@ -30,7 +31,7 @@ in
     gossipSecretFile = config.age.secrets."wg/gossip-secret".path;
     settings = {
       inherit interface;
-      peers = builtins.attrValues (builtins.removeAttrs config.myOptions.meshHosts [ hostName ]);
+      peers = builtins.attrValues (builtins.removeAttrs vpnPeers [ hostName ]);
     };
   };
 
@@ -55,7 +56,7 @@ in
     };
     networks.${interface} = {
       matchConfig.Name = interface;
-      address = [ "${config.myOptions.meshHosts.${hostName}.address}/24" ];
+      address = [ "${vpnPeers.${hostName}.address}/24" ];
     };
   };
   environment = lib.mkIf config.has-persistence {

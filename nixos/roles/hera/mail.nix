@@ -7,7 +7,8 @@
 let
   certPath = "/var/lib/acme/hera.m-0.eu";
   nonMailboxDomains = [ "lists.maralorn.de" ];
-  inherit (config.myOptions) hosts virtualHosts;
+  inherit (config.myOptions.global) publicHosts;
+  inherit (config.myOptions.local) virtualHosts;
   rspamd-address = "[::1]:11334";
 in
 {
@@ -70,7 +71,7 @@ in
       networks = [
         "[::1]/128"
         "127.0.0.1/32"
-        "[${config.myOptions.prefix}::]/64"
+        "[${config.myOptions.global.prefix}::]/64"
         "10.0.0.0/24"
       ];
       virtual = lib.mkForce (pkgs.privateValue "" "mail/virtual-regex");
@@ -85,8 +86,8 @@ in
             )
           )
         );
-        smtp_bind_address = hosts.hera.A;
-        smtp_bind_address6 = hosts.hera.AAAA;
+        smtp_bind_address = publicHosts.hera.A;
+        smtp_bind_address6 = publicHosts.hera.AAAA;
       };
     };
   };

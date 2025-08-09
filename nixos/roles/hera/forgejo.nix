@@ -1,6 +1,6 @@
 { config, ... }:
 let
-  inherit (config.myOptions) virtualHosts;
+  inherit (config.myOptions.local) virtualHosts;
 in
 {
   services = {

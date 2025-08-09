@@ -1,6 +1,6 @@
 { config, ... }:
 let
-  domain = config.myOptions.virtualHosts."notes";
+  domain = config.myOptions.local.virtualHosts."notes";
   clientId = "outline";
   port = 3796;
   scopes = [
