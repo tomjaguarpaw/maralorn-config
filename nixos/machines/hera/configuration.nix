@@ -7,7 +7,7 @@ _:
   ...
 }:
 let
-  inherit (import ../../../common/common.nix { inherit pkgs; }) syncthing;
+  inherit (import ../../common.nix { inherit pkgs; }) syncthing;
   backupJobs = pkgs.privateValue { } "borgbackup";
   backupJobNames = map (name: "borgbackup-job-${name}") (lib.attrNames backupJobs);
 in
