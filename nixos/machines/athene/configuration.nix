@@ -1,8 +1,5 @@
 flake-inputs:
 { pkgs, mylib, ... }:
-let
-  localAddress = "fdc0:1::2";
-in
 {
   imports = [
     (flake-inputs.secrets.lib.vpn "athene")
@@ -26,33 +23,8 @@ in
     "d /tmp/scans/scans 777 ftp ftp - -"
   ];
 
-  networking = {
-    hostName = "athene";
-    domain = "local.maralorn.de";
-    firewall = {
-      allowedTCPPorts = [
-        21 # ftp for scanner
-        80 # http
-        443 # https
-      ];
-      allowedTCPPortRanges = [
-        # also ftp
-        {
-          from = 51000;
-          to = 51999;
-        }
-      ];
-    };
-    interfaces.enp1s0 = {
-      ipv6.addresses = [
-        {
-          address = localAddress;
-          prefixLength = 64;
-        }
-      ];
-      useDHCP = true;
-    };
-  };
+  networking.hostName = "athene";
+
   programs.ssh.startAgent = true;
   services = {
     borgbackup.repos.hera = {

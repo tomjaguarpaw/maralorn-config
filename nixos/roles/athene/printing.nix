@@ -12,6 +12,17 @@
       }
     ];
   };
+  networking.firewall = {
+    allowedTCPPorts = [ 21 ]; # ftp for scanner
+    # also ftp
+    allowedTCPPortRanges = [
+      {
+        from = 51000;
+        to = 51999;
+      }
+    ];
+  };
+
   services = {
     printing = {
       stateless = true;
