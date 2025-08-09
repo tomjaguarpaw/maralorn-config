@@ -163,7 +163,7 @@ in
             {
               type = "metrics";
               port = 9148;
-              bind_addresses = [ "${config.m-0.hosts.tailscale.hera.AAAA}" ];
+              bind_addresses = [ "${config.m-0.meshHosts.hera.address}" ];
               resources = [ ];
               tls = false;
             }

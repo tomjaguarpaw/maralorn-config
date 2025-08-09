@@ -11,17 +11,13 @@
         type = types.str;
         description = "External ipv6 prefix";
       };
-      headscaleIPs = mkOption {
-        type = types.listOf types.str;
-        default = [
-          "100.64.7.0/24"
-          "fd7a:115c:a1e0:77::/64"
-        ];
-        description = "Internal headscale ips";
-      };
       virtualHosts = mkOption {
         type = types.attrs;
         description = "available aliases on this machine";
+      };
+      meshHosts = mkOption {
+        type = types.attrs;
+        description = "available hosts";
       };
       hosts = mkOption {
         type = types.attrs;
@@ -32,9 +28,6 @@
             A = "213.136.94.190";
           };
 
-          # generate with:
-          # (echo '{' && tailscale status -json | jq -r '.Self,.Peer[] | .DNSName[:-11] + " = { A = \"" + .TailscaleIPs[0] + "\"; AAAA = \"" + .TailscaleIPs[1] + "\";};"' | sort && echo '}') > common/tailscale.nix
-          tailscale = import ./tailscale.nix;
           publicAliases = {
             athene = [
               "home"

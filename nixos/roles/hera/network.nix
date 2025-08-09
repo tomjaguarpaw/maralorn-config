@@ -4,7 +4,6 @@ let
 in
 {
   boot.kernel.sysctl."net.ipv6.conf.all.forwarding" = 1;
-  m-0.tailscale-routes = "fd42:ccc:da:64::/64,172.20.64.0/24";
   systemd.network.networks."10-wan" = {
     matchConfig.Name = "ens18";
     address = [
@@ -26,7 +25,6 @@ in
       	chain post {
       		type nat hook postrouting priority srcnat; policy accept;
       		iifname "bridge" oifname "ens18" masquerade comment "from internal interfaces"
-      		iifname "tailscale0" oifname "tinc.cdark.net" masquerade comment "snat queries to hackspace"
       	}
 
       	chain out {
@@ -40,7 +38,6 @@ in
 
       	chain post {
       		type nat hook postrouting priority srcnat; policy accept;
-      		iifname "tailscale0" oifname "tinc.cdark.net" masquerade comment "snat queries to hackspace"
       	}
 
       	chain out {

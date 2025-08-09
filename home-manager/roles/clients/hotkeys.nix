@@ -78,15 +78,15 @@ let
           ssh = host: term "kitten ssh ${host}";
         in
         {
-          h = cmd "hera via vpn" (ssh "hera.vpn.m-0.eu");
-          a = cmd "athene via vpn" (ssh "athene.vpn.m-0.eu");
-          z = cmd "zeus via vpn" (ssh "zeus.vpn.m-0.eu");
+          h = cmd "hera via vpn" (ssh "hera.vpn.maralorn.de");
+          a = cmd "athene via vpn" (ssh "athene.vpn.maralorn.de");
+          z = cmd "zeus via vpn" (ssh "zeus.vpn.maralorn.de");
           r = cmd "remote-builder" (ssh "phoibe.cased.de");
           b = cmd "backup-server" (ssh "borg.cased.de");
           e = cmd "shells" (ssh "shells");
           v = cmd "bach (ved)" (ssh "bach.vocalensemble-darmstadt.de");
           n = cmd "nixbuild.net" "${pkgs.rlwrap}/bin/rlwrap ssh eu.nixbuild.net shell";
-          l = cmd "athene via local network" (ssh "home.local.maralorn.de");
+          l = cmd "athene via local network" (ssh "athene.fritz.box");
           p = cmd "hera via public v4" (ssh "hera-v4");
         }
       );

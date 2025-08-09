@@ -4,7 +4,9 @@ let
   port = 53077;
   inherit (config.networking) hostName;
   prefix = "10.0.77";
-  peers = {
+in
+{
+  m-0.meshHosts = {
     athene = {
       pubkey = "atheMO5T0C1EHJGgXaR9EUIf93idHUEIIF2HC1/pBRk=";
       address = "${prefix}.1";
@@ -23,19 +25,23 @@ let
       address = "${prefix}.4";
     };
   };
-in
-{
   services.wgautomesh = {
     enable = true;
     gossipSecretFile = config.age.secrets."wg/gossip-secret".path;
     settings = {
       inherit interface;
-      peers = builtins.attrValues (builtins.removeAttrs peers [ hostName ]);
+      peers = builtins.attrValues (builtins.removeAttrs config.m-0.meshHosts [ hostName ]);
     };
   };
-  networking.firewall.allowedUDPPorts = [
-    port
-  ];
+
+  networking.firewall = {
+    allowedUDPPorts = [ port ];
+    extraInputRules = ''
+      meta iifname wg-mesh accept comment "wireguard vpn"
+    '';
+    checkReversePath = "loose";
+  };
+
   systemd.network = {
     netdevs."50-${interface}" = {
       netdevConfig = {
@@ -49,7 +55,7 @@ in
     };
     networks.${interface} = {
       matchConfig.Name = interface;
-      address = [ "${peers.${hostName}.address}/24" ];
+      address = [ "${config.m-0.meshHosts.${hostName}.address}/24" ];
     };
   };
   environment = lib.mkIf config.has-persistence {

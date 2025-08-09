@@ -126,7 +126,7 @@ runWithPing :: Eff.IOE :> es => Eff (Ping : es) a -> Eff es a
 runWithPing = Eff.interpret $ \_ -> \case
   CheckConnectivity host_name -> liftIO $ Exception.handle (\(_ :: SomeException) -> pure False) do
     let reqUrl = Req.http case builder host_name of
-          "zeus.builder" -> "zeus.vpn.m-0.eu"
+          "zeus.builder" -> "zeus.vpn.maralorn.de"
           x -> x
     response <-
       (Req.runReq Req.defaultHttpConfig $ Req.req Req.GET reqUrl Req.NoReqBody Req.lbsResponse (Req.responseTimeout 500_000))

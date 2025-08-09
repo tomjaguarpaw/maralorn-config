@@ -36,10 +36,6 @@ let
     ++ hostJobs "hera" false
     ++ [
       {
-        name = "headscale on hera";
-        host = "hera:9098";
-      }
-      {
         name = "postfix on hera";
         host = "hera:9154";
       }

@@ -22,13 +22,11 @@ in
           enableACME = true;
           extraConfig = lib.optionalString (!(builtins.elem name (hosts.publicAliases.${hostName} or [ ]))) ''
             satisfy any;
-            ${lib.concatMapStringsSep "\n" (ip_range: "allow ${ip_range};") (
-              [
-                "127.0.0.1/30"
-                "::1/128"
-              ]
-              ++ config.m-0.headscaleIPs
-            )}
+            ${lib.concatMapStringsSep "\n" (ip_range: "allow ${ip_range};") [
+              "127.0.0.1/30"
+              "::1/128"
+              "${config.m-0.meshHosts.hera.address}/24"
+            ]}
             deny all;
           '';
         };

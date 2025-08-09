@@ -27,27 +27,23 @@ in
       in
       lib.zipAttrs (
         lib.mapAttrsToList (host: ips: {
-          ${(replaceLocalHost host ips).AAAA or null} = "${host} ${host}.m-0.eu";
-          ${(replaceLocalHost host ips).A or null} = "${host} ${host}.m-0.eu";
+          ${(replaceLocalHost host ips).AAAA or null} = "${host}.m-0.eu";
+          ${(replaceLocalHost host ips).A or null} = "${host}.m-0.eu";
         }) config.m-0.hosts
         ++ lib.mapAttrsToList (
-          host: ips:
+          host:
+          { address, ... }:
           let
             mkHost = name: "${name} ${name}.maralorn.de";
-            name = "${host} ${host}.vpn.m-0.eu ${
+            name = "${host} ${host}.vpn.maralorn.de ${
               lib.concatMapStringsSep " " mkHost config.m-0.hosts.aliases.${host} or [ ]
             }";
           in
           {
-            ${(replaceLocalHost host ips).AAAA} = name;
-            ${(replaceLocalHost host ips).A} = name;
+            ${(replaceLocalHost host { A = address; }).A} = name;
           }
-        ) config.m-0.hosts.tailscale
-      )
-      // {
-        "10.0.77.1" = [ "athene.id.maralorn.de" ];
-        "10.0.77.3" = [ "hera.id.maralorn.de" ];
-      };
+        ) config.m-0.meshHosts
+      );
   };
   systemd.network.wait-online.anyInterface = true;
   m-0.virtualHosts = lib.genAttrs (hosts.aliases.${hostName} or [ ]) (name: "${name}.maralorn.de");

@@ -64,7 +64,6 @@ let
             playerctl
             notmuch
             iputils
-            tailscale
             pipewire
             mako
             ;

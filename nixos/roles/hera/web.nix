@@ -1,4 +1,4 @@
-{ pkgs, lib, ... }:
+{ lib, ... }:
 let
   locations."/".extraConfig = "return 301 https://blog.maralorn.de$request_uri;";
   forwards = [
@@ -30,7 +30,6 @@ in
           inherit locations;
         };
       }
-      // pkgs.privateValue { } "extra-sites"
       // lib.genAttrs (map (x: "${x}.maralorn.de") forwards) (name: {
         enableACME = true;
         forceSSL = true;
