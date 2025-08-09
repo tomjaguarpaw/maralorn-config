@@ -27,8 +27,8 @@ in
       in
       lib.zipAttrs (
         lib.mapAttrsToList (host: ips: {
-          ${(replaceLocalHost host ips).AAAA or null} = "${host}.m-0.eu";
-          ${(replaceLocalHost host ips).A or null} = "${host}.m-0.eu";
+          ${(replaceLocalHost host ips).AAAA or null} = "${host}.maralorn.de";
+          ${(replaceLocalHost host ips).A or null} = "${host}.maralorn.de";
         }) config.m-0.hosts
         ++ lib.mapAttrsToList (
           host:

@@ -18,7 +18,7 @@ in
     nginx = {
       enable = true;
       virtualHosts = {
-        "hera.m-0.eu" = {
+        "hera.maralorn.de" = {
           default = true;
           forceSSL = true;
           enableACME = true;

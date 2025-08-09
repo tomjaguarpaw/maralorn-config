@@ -46,6 +46,7 @@ in
     exporters.blackbox = {
       enable = true;
       configFile = ./blackbox_rules.yml;
+      extraFlags = [ "--log.prober=info" ];
     };
     scrapeConfigs = [
       (makeProbe "tls_connect" [
@@ -58,7 +59,7 @@ in
         "hera.m-0.eu:25"
       ])
       (makeProbe "http" (
-        [ "hera.m-0.eu" ]
+        [ "hera.maralorn.de" ]
         ++ lib.pipe (config.m-0.hosts.aliases.athene ++ config.m-0.hosts.aliases.hera) [
           (builtins.filter (name: name != "cache"))
           (map (name: "http://${name}.maralorn.de/"))
@@ -66,7 +67,7 @@ in
       ))
       (makeProbe "https" (
         [
-          "https://hera.m-0.eu"
+          "https://hera.maralorn.de"
 
           "https://lists.vocalensemble-darmstadt.de"
           "https://www.vocalensemble-darmstadt.de"
