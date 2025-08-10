@@ -50,13 +50,13 @@ in
     };
     scrapeConfigs = [
       (makeProbe "tls_connect" [
-        "hera.m-0.eu:993"
+        "hera.maralorn.de:993"
         "bach.vocalensemble-darmstadt.de:993"
       ])
       (makeProbe "smtp_starttls" [
-        "hera.m-0.eu:587"
+        "hera.maralorn.de:587"
         "bach.vocalensemble-darmstadt.de:587"
-        "hera.m-0.eu:25"
+        "hera.maralorn.de:25"
       ])
       (makeProbe "http" (
         [ "hera.maralorn.de" ]

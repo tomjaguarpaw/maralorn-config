@@ -46,7 +46,7 @@ in
       }
     '';
     hostName = "hera";
-    domain = "m-0.eu";
+    domain = "maralorn.de";
     nameservers = [
       "213.136.95.10"
       "2a02:c207::1:53"

@@ -29,7 +29,7 @@ in
           FROM = "forgejo@code.maralorn.de"; # Could also be "Forgejo <...>" or "Git minion on Hera"
           USER = "forgejo@code.maralorn.de";
           PROTOCOL = "smtps";
-          SMTP_ADDR = "hera.m-0.eu";
+          SMTP_ADDR = "hera.maralorn.de";
           SMTP_PORT = "465";
         };
         session.SESSION_LIFE_TIME = 2419200; # 2 weeks

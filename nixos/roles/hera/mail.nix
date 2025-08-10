@@ -5,7 +5,8 @@
   ...
 }:
 let
-  certPath = "/var/lib/acme/hera.m-0.eu";
+  fqdn = "hera.maralorn.de";
+  certPath = "/var/lib/acme/${fqdn}";
   nonMailboxDomains = [ "lists.maralorn.de" ];
   inherit (config.myOptions.global) publicHosts;
   inherit (config.myOptions.local) virtualHosts;
@@ -98,10 +99,9 @@ in
     openFirewall = true;
     enableImapSsl = true;
     enableManageSieve = true;
-    fqdn = "hera.m-0.eu";
+    inherit fqdn;
     rewriteMessageId = true;
     domains = [
-      "m-0.eu"
       "maralorn.de"
       "choreutes.de"
       "lists.maralorn.de"
