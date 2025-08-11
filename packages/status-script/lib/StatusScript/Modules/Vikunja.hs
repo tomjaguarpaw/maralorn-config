@@ -45,12 +45,13 @@ getTasks mode = do
   retryIndefinite 60 $
     fold
       [ sortmode
-      , do
-          active <- fold [checklist, running]
-          if null active then nextup else pure active
+      , fallback running $ fallback checklist nextup
       ]
  where
   on_mode f x = if f mode then x else pure mempty
+  fallback x y = do
+    a <- x
+    if null a then y else pure a
 
 checklistChar, taskChar, unsortedChar, inboxChar, missingChar, activeChar :: Char
 checklistChar = toEnum 0xf10d5 -- nf-md-clipboard_list_outline
