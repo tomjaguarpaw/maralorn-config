@@ -1,5 +1,6 @@
 module StatusScript.Notify (notifyHomeAssistant) where
 
+import Control.Exception.Safe (tryAny)
 import Data.Aeson (Options (..), ToJSON (..), defaultOptions, encode, genericToJSON)
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
@@ -10,7 +11,6 @@ import Optics
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
-import StatusScript.CommandUtil
 import StatusScript.Env
 import StatusScript.Modules.Mail
 import StatusScript.Modules.Vikunja
@@ -88,12 +88,16 @@ notifyHomeAssistant env warnings = do
   opts <- liftIO wreqOptions
   forM_ [("pegasus", True), ("kalliope", False)] \(device, with_unread) -> do
     notify_ev <- updated <$> holdUniqDyn (mkNotification with_unread <$> warnings)
-    performEventThreaded env notify_ev $ liftIO . sendNotification opts device
+    notification_b <- hold (mkNotification False []) notify_ev
+    rec result_ev <-
+          performEventThreaded env (leftmost [notify_ev, notification_b <@ failed_tick_ev]) $
+            tryAny . liftIO . sendNotification opts device
+        failed_b <- hold False (isLeft <$> result_ev)
+        failed_tick_ev <- gate failed_b <$> tickEvent 60
+    pass
 
 sendNotification :: Wreq.Options -> Text -> Notification -> IO ()
-sendNotification opts device n = do
-  void $
-    retryTimeout 2 5 $
-      postWith opts [i|https://home.maralorn.de/api/services/notify/mobile_app_#{device}|] d
- where
-  d = encode n
+sendNotification opts device =
+  void
+    . postWith opts [i|https://home.maralorn.de/api/services/notify/mobile_app_#{device}|]
+    . encode

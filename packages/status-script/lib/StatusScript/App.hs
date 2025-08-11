@@ -101,8 +101,7 @@ uptime :: (Reflex t, MonadIO m) => m (Dynamic t Int)
 uptime = liftIO $ constDyn . round <$> Time.getPOSIXTime
 
 notify :: IO ()
-notify = runWithEnv \env -> do
-  notifyHomeAssistant env =<< warnings env
+notify = runWithEnv \env -> notifyHomeAssistant env =<< warnings env
 
 publishSockets :: IO ()
 publishSockets = runWithEnv \env -> do
