@@ -25,30 +25,32 @@ bucketOpts bucket = (set (lensVL (param "filter")) ["bucket_id=" <> show bucket]
 getTasks :: Mode -> IO (Seq Warning)
 getTasks mode = do
   opts <- defaultOptions
-  retryIndefinite 60 $
-    fold
-      [ on_mode (\case Sort -> True; _ -> False) $
-          (taskWarnings "Inbox" inboxChar Count <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
-            <> (taskWarnings "Unsortiert" unsortedChar Count <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
-      , injectOnEmpty mode nothingThere $
-          fold
-            [ on_mode (/= DND) $
-                taskWarnings "Checklisten" checklistChar Count <$> fetchAll (MkQuery opts [i|#{url}/projects/-4/tasks|] False)
-            , taskWarnings "In Bearbeitung" activeChar Text
-                <$> fetchAll
-                  (MkQuery (bucketOpts doingBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
-            ]
-      , taskWarnings "Heute" taskChar None
+  let
+    sortmode =
+      on_mode (\case Sort -> True; _ -> False) $
+        (taskWarnings "Inbox" inboxChar Count <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
+          <> (taskWarnings "Unsortiert" unsortedChar Count <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
+    nextup =
+      on_mode (== Normal) $
+        (nothingThere <|) . taskWarnings "Heute" taskChar None
           <$> fetchAll
             (MkQuery (bucketOpts todayBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
+    checklist =
+      on_mode (/= DND) $
+        taskWarnings "Checklisten" checklistChar Text <$> fetchAll (MkQuery opts [i|#{url}/projects/-4/tasks|] False)
+    running =
+      taskWarnings "In Bearbeitung" activeChar Text
+        <$> fetchAll
+          (MkQuery (bucketOpts doingBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
+  retryIndefinite 60 $
+    fold
+      [ sortmode
+      , do
+          active <- fold [checklist, running]
+          if null active then nextup else pure active
       ]
  where
   on_mode f x = if f mode then x else pure mempty
-
-injectOnEmpty :: Mode -> Warning -> IO (Seq Warning) -> IO (Seq Warning)
-injectOnEmpty m w act = do
-  ws <- act
-  pure if null ws && m /= DND then Seq.singleton w else ws
 
 checklistChar, taskChar, unsortedChar, inboxChar, missingChar, activeChar :: Char
 checklistChar = toEnum 0xf10d5 -- nf-md-clipboard_list_outline
@@ -64,12 +66,19 @@ taskWarnings t c d = fmap (taskWarning t c d . snd) . Seq.sortOn (view (_2 % #po
 taskWarning :: Text -> Char -> BarDisplay -> Task -> Warning
 taskWarning heading group' barDisplay t =
   MkWarning
-    { description = t.title : (truncateSubTask <$> parseChecklist t.description)
+    { description =
+        if barDisplay == Text
+          then case subtasks of
+            [] -> [t.title]
+            s : _ -> [s <> " (" <> t.title <> ")"]
+          else t.title : (truncateSubTask <$> parseChecklist t.description)
     , heading
     , barDisplay
     , group = group'
     , subgroup = Nothing
     }
+ where
+  subtasks = parseChecklist t.description
 
 nothingThere :: Warning
 nothingThere =
