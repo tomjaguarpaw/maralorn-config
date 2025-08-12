@@ -7,7 +7,7 @@ import Optics
 import Relude
 
 data BarDisplay = None | Count | Text
-  deriving stock (Eq, Generic)
+  deriving stock (Eq, Generic, Show)
   deriving Aeson.ToJSON via (Generically BarDisplay)
 
 data Warning = MkWarning
@@ -17,7 +17,7 @@ data Warning = MkWarning
   , group :: Char
   , subgroup :: Maybe Char
   }
-  deriving stock (Eq, Generic)
+  deriving stock (Eq, Generic, Show)
   deriving Aeson.ToJSON via (Generically Warning)
 
 data WarningGroup = MkWarningGroup

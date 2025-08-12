@@ -6,6 +6,7 @@ let
   includePatterns = [
     ".hs"
     ".cabal"
+    ".graphql"
     "LICENSE"
     "CHANGELOG.md"
   ];

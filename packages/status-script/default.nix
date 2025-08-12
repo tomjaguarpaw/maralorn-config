@@ -11,6 +11,7 @@ mkDerivation {
   src = ./.;
   isLibrary = true;
   isExecutable = true;
+  enableSeparateDataOutput = true;
   libraryHaskellDepends = [
     aeson aeson-schemas async base bluefin bytestring directory
     exceptions extra filepath fsnotify github network

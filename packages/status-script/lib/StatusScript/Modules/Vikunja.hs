@@ -1,5 +1,6 @@
 module StatusScript.Modules.Vikunja (tasks, taskChar) where
 
+import Data.List qualified as List
 import Data.Sequence qualified as Seq
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
@@ -11,6 +12,7 @@ import Relude
 import StatusScript.CommandUtil
 import StatusScript.Env
 import StatusScript.Mode
+import StatusScript.Modules.GitHub (GraphQLIssue (..), IssueStatus (..), mkGraphQLIssueWarning)
 import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import Vikunja
@@ -22,24 +24,29 @@ doingBucket = 50
 bucketOpts :: Int -> Options -> Options
 bucketOpts bucket = (set (lensVL (param "filter")) ["bucket_id=" <> show bucket])
 
-getTasks :: Mode -> IO (Seq Warning)
-getTasks mode = do
+getTasks :: Mode -> [GraphQLIssue] -> IO (Seq Warning)
+getTasks mode issues = do
   opts <- defaultOptions
   let
+    -- Partition GitHub issues by status
+    (todoIssues, inProgressIssues) = List.partition (\issue -> issue.status == ToDo) issues
+    todoWarnings = Seq.fromList $ fmap mkGraphQLIssueWarning todoIssues
+    inProgressWarnings = Seq.fromList $ fmap mkGraphQLIssueWarning inProgressIssues
+
     sortmode =
       on_mode (\case Sort -> True; _ -> False) $
         (taskWarnings "Inbox" inboxChar Count <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
           <> (taskWarnings "Unsortiert" unsortedChar Count <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
     nextup =
       on_mode (== Normal) $
-        (nothingThere <|) . taskWarnings "Heute" taskChar None
+        (nothingThere <|) . (<> todoWarnings) . taskWarnings "Heute" taskChar None
           <$> fetchAll
             (MkQuery (bucketOpts todayBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
     checklist =
       on_mode (/= DND) $
         taskWarnings "Checklisten" checklistChar Text <$> fetchAll (MkQuery opts [i|#{url}/projects/-4/tasks|] False)
     running =
-      taskWarnings "In Bearbeitung" activeChar Text
+      (inProgressWarnings <>) . taskWarnings "In Bearbeitung" activeChar Text
         <$> fetchAll
           (MkQuery (bucketOpts doingBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
   retryIndefinite 60 $
@@ -100,8 +107,9 @@ parseChecklist =
     . drop 1
     . Text.splitOn "<li data-checked=\"false\""
 
-tasks :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
-tasks env mode = do
+tasks :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> Dynamic t [GraphQLIssue] -> m (Dynamic t [Warning])
+tasks env mode issues = do
   tick <- taggedAndUpdated mode <$> tickEvent 60
-  ev <- performEventThreaded env tick getTasks
+  let combinedDyn = (,) <$> mode <*> issues
+  ev <- performEventThreaded env (tagPromptlyDyn combinedDyn tick) (uncurry getTasks)
   holdDyn mempty (toList <$> ev)

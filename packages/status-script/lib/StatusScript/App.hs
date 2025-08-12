@@ -74,11 +74,12 @@ warnings env = do
 
   gh_runs_dyn <- GitHub.runs env modes
   gh_reviews_dyn <- GitHub.reviews env modes
+  gh_issues_dyn <- GitHub.graphqlIssues env modes
   prometheus_alerts_dyn <- PrometheusAlerts.prometheusAlerts env mode
   rbw_dyn <- RBW.rbwStatus env
   throttled_mails_dyn <- delayWarnings mode mails_dyn
   throttled_reviews_dyn <- delayWarnings mode gh_reviews_dyn
-  task_dyn <- tasks env mode
+  task_dyn <- tasks env mode gh_issues_dyn
   pure . fmap concat . sequence $
     [ modeWarnings <$> modes
     , rbw_dyn
