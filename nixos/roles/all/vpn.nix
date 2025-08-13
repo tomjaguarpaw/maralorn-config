@@ -10,6 +10,7 @@ in
   myOptions.global.vpnPeers = {
     athene = {
       pubkey = "atheMO5T0C1EHJGgXaR9EUIf93idHUEIIF2HC1/pBRk=";
+      endpoint = "hermes.maralorn.de:${toString port}";
       address = "${prefix}.1";
     };
     hephaistos = {
