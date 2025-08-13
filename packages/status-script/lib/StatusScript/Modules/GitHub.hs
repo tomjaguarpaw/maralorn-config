@@ -343,9 +343,9 @@ mkGraphQLIssueWarning :: GraphQLIssue -> Warning
 mkGraphQLIssueWarning issue =
   MkWarning
     { description = [issue.repo <> "#" <> show issue.number <> ": " <> issue.title]
-    , heading = "GitHub Issues" -- Customize this heading
+    , heading = "GitHub Issues"
     , barDisplay = if issue.status == InProgress then Text else None
-    , group = toEnum 0xf09b -- nf-fa-github, customize as needed
+    , group = toEnum 0xf09b -- nf-fa-github
     , subgroup = Nothing
     }
 
