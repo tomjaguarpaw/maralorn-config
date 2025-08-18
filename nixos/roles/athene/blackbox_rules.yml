@@ -45,12 +45,16 @@ modules:
             - send: "EHLO prober"
             - expect: "^250-AUTH"
             - send: "QUIT"
-   icmp_example:
+   icmp4:
       prober: icmp
       timeout: 20s
       icmp:
          preferred_ip_protocol: "ip4"
-         source_ip_address: "127.0.0.1"
+   icmp6:
+      prober: icmp
+      timeout: 20s
+      icmp:
+         preferred_ip_protocol: "ip6"
    dns_udp_example:
       prober: dns
       timeout: 20s

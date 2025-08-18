@@ -49,6 +49,15 @@ in
       extraFlags = [ "--log.prober=info" ];
     };
     scrapeConfigs = [
+      (makeProbe "icmp4" [
+        "hera.maralorn.de"
+        "bach.vocalensemble-darmstadt.de"
+      ])
+      (makeProbe "icmp6" [
+        "hera.maralorn.de"
+        "bach.vocalensemble-darmstadt.de"
+        "hermes.maralorn.de"
+      ])
       (makeProbe "tls_connect" [
         "hera.maralorn.de:993"
         "bach.vocalensemble-darmstadt.de:993"
