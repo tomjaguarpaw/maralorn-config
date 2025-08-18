@@ -11,8 +11,10 @@ import StatusScript.Env
 import StatusScript.ReflexUtil
 import StatusScript.Warnings
 
-hosts :: [Text]
-hosts = ["hera", "athene"]
+data IP = V4 | V6
+
+hosts :: [(Text, Maybe IP)]
+hosts = [("hera", Nothing), ("hera.maralorn.de", Just V4), ("hera.maralorn.de", Just V6), ("athene", Nothing)]
 
 Shh.load Shh.Absolute ["ping"]
 
@@ -25,11 +27,11 @@ ping' = \env -> do
  where
   fetchPingResults :: IO ([Warning], Int)
   fetchPingResults = do
-    unreachable_hosts <- flip filterM hosts \host ->
-      isLeft <$> (Shh.tryFailure do (ping "-c" "1" (toString host)) &> Shh.devNull)
-    let warnings = ffor unreachable_hosts \host ->
+    unreachable_hosts <- flip filterM hosts \(host, ip) ->
+      isLeft <$> Shh.tryFailure (ping (["-c1", toString host] <> ip_opt ip) &> Shh.devNull)
+    let warnings = ffor unreachable_hosts \(host, ip) ->
           MkWarning
-            { description = [[i|No tunnel to #{host}|]]
+            { description = [[i|No connection to #{host}#{ip_opt ip}|]]
             , heading = "Ping"
             , barDisplay = Count
             , group = toEnum 983387
@@ -37,3 +39,7 @@ ping' = \env -> do
             }
         pollInterval = if null warnings then 60_000_000 else 5_000_000 -- 60 seconds if no issues, 5 seconds if there are issues
     pure (warnings, pollInterval)
+  ip_opt = \case
+    Just V4 -> ["-4"]
+    Just V6 -> ["-6"]
+    Nothing -> []

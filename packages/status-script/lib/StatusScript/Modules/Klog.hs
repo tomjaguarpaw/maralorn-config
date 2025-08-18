@@ -123,12 +123,12 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
           . (.entries)
       mk_today_entry klog_today
         | isRunning klog_today && work_mode /= Working = Just $ mkWarning Text "Timetracking ohne Arbeitsmodus!"
-        | not (isRunning klog_today) && work_mode == Working = Just $ mkWarning Text "Arbeitsmodus ohne Timetracking!"
+        | not (isRunning klog_today) && work_mode == Working = Just $ mkWarning Count "Arbeitsmodus ohne Timetracking!"
         | isWorkday klog_today && isRunning klog_today = Just msg
         | otherwise = Nothing
        where
         msg
-          | klog_today.diff_mins >= -60 = mkWarning Text "Feierabend!"
+          | klog_today.diff_mins >= -60 = mkWarning Count "Feierabend!"
           | otherwise =
               mkWarning None $
                 toText $
