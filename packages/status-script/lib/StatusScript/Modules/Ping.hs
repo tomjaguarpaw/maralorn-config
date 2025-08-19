@@ -31,7 +31,7 @@ ping' = \env -> do
       isLeft <$> Shh.tryFailure (ping (["-c1", toString host] <> ip_opt ip) &> Shh.devNull)
     let warnings = ffor unreachable_hosts \(host, ip) ->
           MkWarning
-            { description = [[i|No connection to #{host}#{ip_opt ip}|]]
+            { description = [[i|No connection to #{host}#{unwords $ ip_opt ip}|]]
             , heading = "Ping"
             , barDisplay = Count
             , group = toEnum 983387
@@ -39,6 +39,7 @@ ping' = \env -> do
             }
         pollInterval = if null warnings then 60_000_000 else 5_000_000 -- 60 seconds if no issues, 5 seconds if there are issues
     pure (warnings, pollInterval)
+  ip_opt :: IsString t => Maybe IP -> [t]
   ip_opt = \case
     Just V4 -> ["-4"]
     Just V6 -> ["-6"]
