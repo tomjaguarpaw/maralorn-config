@@ -49,6 +49,7 @@ in
       netdevConfig = {
         Kind = "wireguard";
         Name = interface;
+        MTUBytes = "1372";
       };
       wireguardConfig = {
         PrivateKeyFile = config.age.secrets."wg/${hostName}-private-key".path;
