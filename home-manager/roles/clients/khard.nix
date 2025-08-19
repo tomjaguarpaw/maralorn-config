@@ -5,6 +5,10 @@
     [addressbooks]
     [[Kontakte]]
     path = ~/.contacts/nextcloud/Kontakte
+    [[Ott]]
+    path = ~/.contacts/nextcloud/Ott
+    [[HS]]
+    path = ~/.contacts/google/HS
 
     [general]
     debug = no
