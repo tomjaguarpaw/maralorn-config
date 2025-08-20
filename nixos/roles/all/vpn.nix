@@ -1,6 +1,6 @@
 { config, lib, ... }:
 let
-  interface = "wg-mesh";
+  interface = "wgmesh";
   inherit (config.networking) hostName;
   inherit (config.myOptions.global) vpnPeers;
   mkPeer =
@@ -51,10 +51,19 @@ in
     };
   };
 
+  # Ensure wgautomesh only starts once the WireGuard interface exists and networking is up
+  systemd.services.wgautomesh = {
+    after = [
+      "network-online.target"
+      "sys-subsystem-net-devices-${interface}.device"
+    ];
+    wants = [ "network-online.target" ];
+  };
+
   networking.firewall = {
     allowedUDPPorts = [ vpnPeers.${hostName}.port ];
     extraInputRules = ''
-      meta iifname wg-mesh accept comment "wireguard vpn"
+      meta iifname ${interface} accept comment "wireguard vpn"
     '';
     checkReversePath = "loose";
   };

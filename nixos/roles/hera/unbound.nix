@@ -13,7 +13,7 @@
         ];
         interface = [
           "lo"
-          "wg-mesh"
+          "wgmesh"
         ];
       };
 
