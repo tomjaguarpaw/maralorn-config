@@ -14,6 +14,7 @@
         "nix-command"
         "flakes"
       ];
+      connect-timeout = 2;
       # deprecated-features = [
       #   "url-literals"
       # ];
