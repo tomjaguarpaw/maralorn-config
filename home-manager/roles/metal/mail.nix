@@ -37,7 +37,7 @@ let
       mail = param: "neomutt ${param}; notmuch new --quiet";
     in
     pkgs.writeShellScriptBin "mail" ''
-      work_mode=$(curl -s -H "Authorization: Bearer $(cat /run/agenix/home-assistant-token | tr -d "\\n" )" "https://home.maralorn.de/api/states/input_select.working" | jq -r .state)
+      work_mode=$((curl -m2 -s -H "Authorization: Bearer $(cat /run/agenix/home-assistant-token | tr -d "\\n" )" "https://home.maralorn.de/api/states/input_select.working" || echo '{"state":"Verfügbar"}') | jq -r .state)
       mode="$(cat ~/.mode 2>/dev/null || echo Normal)"
 
       case $mode$work_mode in
