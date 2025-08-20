@@ -1,7 +1,7 @@
 { pkgs, lib, ... }:
 {
   services.teamviewer.enable = true;
-  systemd.services.teamviewerd.serviceConfig.Environment = "PATH=${
+  systemd.services.teamviewerd.environment.PATH = lib.mkForce "${
     lib.makeBinPath [ pkgs.coreutils ]
   }:/run/wrappers/bin";
 }
