@@ -49,7 +49,9 @@ let
         i = cmd "Issueboard" (
           link "https://github.com/orgs/heilmannsoftware/projects/17/views/5?groupedBy%5BcolumnId%5D=126215311\\&filterQuery=assignee%3A%40me+-status%3ADone"
         );
-        s = cmd "Support" (link "https://github.com/orgs/heilmannsoftware/projects/18/views/6");
+        t = cmd "Top100" (
+          link "https://github.com/orgs/heilmannsoftware/projects/17/views/38?sliceBy%5Bvalue%5D=maralorn"
+        );
         a = cmd "Actions" (
           link "https://github.com/heilmannsoftware/connect/actions?query=actor%3Amaralorn"
         );
