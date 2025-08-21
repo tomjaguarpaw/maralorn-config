@@ -22,6 +22,7 @@ in
     athene = {
       pubkey = "atheMO5T0C1EHJGgXaR9EUIf93idHUEIIF2HC1/pBRk=";
       endpoint = "athene.maralorn.de";
+      port = 53078;
       idx = 1;
     };
     hephaistos = {
