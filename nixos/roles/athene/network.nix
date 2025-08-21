@@ -5,6 +5,11 @@
       80
       443
     ];
-    interfaces.enp1s0.useDHCP = true;
+  };
+
+  systemd.network.networks."10-lan" = {
+    matchConfig.Name = "enp1s0";
+    ipv6AcceptRAConfig.Token = "static:::1";
+    networkConfig.DHCP = "ipv4";
   };
 }
