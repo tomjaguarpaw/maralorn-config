@@ -35,10 +35,10 @@ user :: Text
 user = "maralorn"
 
 reviews :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> m (Dynamic t [Warning])
-reviews = mkFetch available fetchReviewRequests
+reviews = mkFetch fetchReviewRequests
 
 runs :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> m (Dynamic t [Warning])
-runs = mkFetch available fetchRuns
+runs = mkFetch fetchRuns
 
 -- Active when Available or Working (not on Holiday)
 available :: WorkMode -> Bool
@@ -48,8 +48,8 @@ available = \case
   Working -> True
 
 mkFetch
-  :: MonadHeadlessApp t m => (WorkMode -> Bool) -> (Auth -> IO ([a], Maybe b)) -> Env -> Dynamic t Modes -> m (Dynamic t [a])
-mkFetch workModeActive fetch env mode_dyn = do
+  :: MonadHeadlessApp t m => (Auth -> IO ([a], Maybe b)) -> Env -> Dynamic t Modes -> m (Dynamic t [a])
+mkFetch fetch env mode_dyn = do
   token <- liftIO getToken
   active_dyn <- holdUniqDyn $ active_mode <$> mode_dyn
   ed <- networkView $ ffor active_dyn \case
@@ -58,9 +58,10 @@ mkFetch workModeActive fetch env mode_dyn = do
   join <$> holdDyn (constDyn []) ed
  where
   active_mode :: Modes -> Bool
-  active_mode (mode, workMode) = case mode of
-    DND -> False
-    _ -> workModeActive workMode
+  active_mode = \case
+    (DND, _) -> False
+    (_, Holiday) -> False
+    _ -> True
   mk_poll :: (a, Maybe b) -> (a, Int)
   mk_poll = second (maybe 300_000_000 (const 60_000_000))
 
@@ -344,18 +345,11 @@ mkGraphQLIssueWarning issue =
   MkWarning
     { description = [issue.repo <> "#" <> show issue.number <> ": " <> issue.title]
     , heading = "GitHub Issues"
-    , barDisplay = if issue.status == InProgress then Text else None
+    , barDisplay = if issue.status == InProgress then Text issue.title else None
     , group = toEnum 0xf09b -- nf-fa-github
     , subgroup = Nothing
     }
 
 -- Function to use with mkFetch (same pattern as reviews and runs)
 graphqlIssues :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> m (Dynamic t [GraphQLIssue])
-graphqlIssues = mkFetchNormalOnly working fetchGraphQLIssues
-
--- Active only when Working
-working :: WorkMode -> Bool
-working = \case
-  Working -> True
-  Available -> False
-  Holiday -> False
+graphqlIssues = mkFetchNormalOnly available fetchGraphQLIssues

@@ -6,7 +6,7 @@ import GHC.Generics (Generically (..))
 import Optics
 import Relude
 
-data BarDisplay = None | Count | Text
+data BarDisplay = None | Count | Text Text
   deriving stock (Eq, Generic, Show)
   deriving Aeson.ToJSON via (Generically BarDisplay)
 

@@ -47,11 +47,11 @@
       ))
     (box :space-evenly false (for warningsection in warnings
         (box :space-evenly false (for warning in warningsection
-            (when :if {warning.barDisplay == "Text"}
+            (when :if {warning.barDisplay.tag == "Text"}
               (box :spacing 2 :space-evenly false
                 (box (icon {warning.group}))
                 (when :if {(warning.subgroup ?: "") != ""} (box (icon {warning.subgroup})))
-                {warning.description[0]}
+                {warning.barDisplay.contents}
               )
             )
           ))

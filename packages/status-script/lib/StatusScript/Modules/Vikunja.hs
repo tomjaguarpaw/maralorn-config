@@ -5,7 +5,7 @@ import Data.Sequence qualified as Seq
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Network.Wreq (Options, param)
-import Optics
+import Optics hiding (Empty)
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
@@ -24,8 +24,10 @@ doingBucket = 50
 bucketOpts :: Int -> Options -> Options
 bucketOpts bucket = (set (lensVL (param "filter")) ["bucket_id=" <> show bucket])
 
-getTasks :: Mode -> [GraphQLIssue] -> IO (Seq Warning)
-getTasks mode issues = do
+data Level = Active | Upcoming | Listing
+
+getTasks :: Modes -> [GraphQLIssue] -> IO (Seq Warning)
+getTasks (mode, work_mode) issues = do
   opts <- defaultOptions
   let
     -- Partition GitHub issues by status
@@ -35,27 +37,38 @@ getTasks mode issues = do
 
     sortmode =
       on_mode (\case Sort -> True; _ -> False) $
-        (taskWarnings "Inbox" inboxChar Count <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
-          <> (taskWarnings "Unsortiert" unsortedChar Count <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
+        (taskWarnings "Inbox" inboxChar Listing <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
+          <> (taskWarnings "Unsortiert" unsortedChar Listing <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
     nextup =
       on_mode (== Normal) $
-        (nothingThere <|) . (<> todoWarnings) . taskWarnings "Heute" taskChar None
+        (nothingThere <|) . (if work_mode == Working then (todoWarnings <>) else id) . taskWarnings "Heute" taskChar Upcoming
           <$> fetchAll
             (MkQuery (bucketOpts todayBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
     checklist =
       on_mode (/= DND) $
-        taskWarnings "Checklisten" checklistChar Text <$> fetchAll (MkQuery opts [i|#{url}/projects/-4/tasks|] False)
+        taskWarnings "Checklisten" checklistChar Active <$> fetchAll (MkQuery opts [i|#{url}/projects/-4/tasks|] False)
     running =
-      (inProgressWarnings <>) . taskWarnings "In Bearbeitung" activeChar Text
+      taskWarnings "In Bearbeitung" activeChar Active
         <$> fetchAll
           (MkQuery (bucketOpts doingBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
   retryIndefinite 60 $
     fold
       [ sortmode
-      , fallback running $ fallback checklist nextup
+      , fallback
+          ( only_first_bar
+              . (if work_mode == Working then (inProgressWarnings <>) else (<> inProgressWarnings))
+              <$> (running <> checklist)
+          )
+          nextup
       ]
  where
   on_mode f x = if f mode then x else pure mempty
+  only_first_bar :: Traversable f => f Warning -> f Warning
+  only_first_bar =
+    flip evalState False . traverse \x -> do
+      found <- get
+      put $ found || has #_Text x.barDisplay
+      pure $ x & if found then #barDisplay .~ None else id
   fallback x y = do
     a <- x
     if null a then y else pure a
@@ -68,38 +81,38 @@ unsortedChar = toEnum 0xebba -- nf-cod-type_hierarchy_sub
 missingChar = toEnum 0xf12ed -- nf-md-checkbox_blank_off_outline
 activeChar = toEnum 0xf070e -- nf-md-run
 
-taskWarnings :: Text -> Char -> BarDisplay -> Seq (a, Task) -> Seq Warning
+taskWarnings :: Text -> Char -> Level -> Seq (a, Task) -> Seq Warning
 taskWarnings t c d = fmap (taskWarning t c d . snd) . Seq.sortOn (view (_2 % #position))
 
-taskWarning :: Text -> Char -> BarDisplay -> Task -> Warning
-taskWarning heading group' barDisplay t =
+taskWarning :: Text -> Char -> Level -> Task -> Warning
+taskWarning heading group' level t =
   MkWarning
-    { description =
-        if barDisplay == Text
-          then case subtasks of
-            [] -> [t.title]
-            s : _ -> [s <> " (" <> t.title <> ")"]
-          else t.title : (truncateSubTask <$> parseChecklist t.description)
+    { description = t.title : ffor subtasks (\s -> [i|#{taskChar}  #{s}|])
     , heading
-    , barDisplay
+    , barDisplay = case level of
+        Listing -> Count
+        Active -> Text case subtasks of
+          [] -> t.title
+          s : _ -> s
+        Upcoming -> None
     , group = group'
     , subgroup = Nothing
     }
  where
-  subtasks = parseChecklist t.description
+  subtasks = truncateSubTask <$> parseChecklist t.description
 
 nothingThere :: Warning
 nothingThere =
   MkWarning
-    { description = ["Kein Task aktiv"]
+    { description = []
     , heading = "In Bearbeitung"
-    , barDisplay = Text
+    , barDisplay = Text "Kein Task aktiv"
     , group = missingChar
     , subgroup = Nothing
     }
 
 truncateSubTask :: Text -> Text
-truncateSubTask t = [i|#{taskChar}  #{Text.take 30 t}#{if Text.length t > 30 then "…" else ""}|]
+truncateSubTask t = [i|#{Text.take 30 t}#{if Text.length t > 30 then "…" else ""}|]
 
 parseChecklist :: Text -> [Text]
 parseChecklist =
@@ -107,7 +120,7 @@ parseChecklist =
     . drop 1
     . Text.splitOn "<li data-checked=\"false\""
 
-tasks :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> Dynamic t [GraphQLIssue] -> m (Dynamic t [Warning])
+tasks :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> Dynamic t [GraphQLIssue] -> m (Dynamic t [Warning])
 tasks env mode issues = do
   tick <- taggedAndUpdated mode <$> tickEvent 60
   let combinedDyn = (,) <$> mode <*> issues
