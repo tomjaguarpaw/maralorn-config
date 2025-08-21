@@ -52,11 +52,12 @@ in
       (makeProbe "icmp4" [
         "hera.maralorn.de"
         "bach.vocalensemble-darmstadt.de"
+        "athene.maralorn.de"
       ])
       (makeProbe "icmp6" [
         "hera.maralorn.de"
         "bach.vocalensemble-darmstadt.de"
-        "hermes.maralorn.de"
+        "athene.maralorn.de"
       ])
       (makeProbe "tls_connect" [
         "hera.maralorn.de:993"
