@@ -17,9 +17,12 @@ import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import Vikunja
 
-todayBucket, doingBucket :: Int
+todayBucket, doingBucket, checklistBucket, checklistProject, checklistView :: Int
 todayBucket = 49
 doingBucket = 50
+checklistBucket = 57
+checklistProject = 40
+checklistView = 132
 
 bucketOpts :: Int -> Options -> Options
 bucketOpts bucket = (set (lensVL (param "filter")) ["bucket_id=" <> show bucket])
@@ -46,7 +49,13 @@ getTasks (mode, work_mode) issues = do
             (MkQuery (bucketOpts todayBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
     checklist =
       on_mode (/= DND) $
-        taskWarnings "Checklisten" checklistChar Active <$> fetchAll (MkQuery opts [i|#{url}/projects/-4/tasks|] False)
+        taskWarnings "Checklisten" checklistChar Active
+          <$> fetchAll
+            ( MkQuery
+                ((over (lensVL (param "filter")) (fmap ("start_date<=now-2h && " <>))) $ bucketOpts checklistBucket opts)
+                [i|#{url}/projects/#{checklistProject}/views/#{checklistView}/tasks|]
+                False
+            )
     running =
       taskWarnings "In Bearbeitung" activeChar Active
         <$> fetchAll
