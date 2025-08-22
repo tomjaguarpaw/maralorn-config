@@ -25,6 +25,7 @@
       htop
       inotifyTools
       jq
+      yj
       libargon2
       liboping
       lsof
