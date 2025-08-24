@@ -39,6 +39,8 @@ scheduleBuckets =
     , 49 -- Heute,
     , 48 -- Diese Woche,
     , 42 -- Backlog
+    , 103 -- Open Source
+    , 104 -- Arbeit
     ]
 
 wantColor, mustColor, shouldColor, urgentColor :: Text
