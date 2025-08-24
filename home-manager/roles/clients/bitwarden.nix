@@ -89,12 +89,12 @@ in
         ]
       }";
       Restart = "on-failure";
-      RestartSec = "30s";
+      RestartSec = "5s";
     };
     Unit = {
       Description = "Start rbw-agent and load ssh-keys";
       After = [ "graphical-session.target" ];
-      StartLimitIntervalSec = "6min";
+      StartLimitIntervalSec = "1min";
     };
     Install.WantedBy = [ "niri.service" ];
   };
