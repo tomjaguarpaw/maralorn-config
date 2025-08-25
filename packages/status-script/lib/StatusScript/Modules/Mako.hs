@@ -1,9 +1,7 @@
 module StatusScript.Modules.Mako (notifications) where
 
-import Data.Aeson (Value)
-import Data.Aeson qualified as Aeson
-import Data.Aeson.Schema (get, schema)
-import Data.Aeson.Schema qualified as Schema
+import Data.ByteString.Lazy qualified as Lazy
+import Data.Text qualified as Text
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude hiding (get)
@@ -13,15 +11,9 @@ import StatusScript.CommandUtil
 import StatusScript.CommandUtil qualified as CommandUtil
 import StatusScript.Env (Env (..))
 import StatusScript.Mode
-import StatusScript.ReflexUtil (taggedAndUpdated)
 import StatusScript.ReflexUtil qualified as ReflexUtil
 import StatusScript.Warnings
 import System.Which (which)
-
-type MakoList =
-  [schema|{
-   data: List List Value
-  }|]
 
 Shh.load Shh.Absolute ["makoctl"]
 
@@ -29,28 +21,13 @@ missingExecutables :: IO [FilePath]
 notifications :: MonadHeadlessApp t m => Env -> Dynamic t Mode -> m (Dynamic t [Warning])
 notifications = \env mode -> do
   CommandUtil.reportMissing missingExecutables
-  tick <- ReflexUtil.tickEvent 5
-  trigger_ev <-
-    liftIO (which "makoctl") <&> \case
-      Nothing -> never
-      Just _ -> taggedAndUpdated mode tick
-  ev <- ReflexUtil.performEventThreaded env trigger_ev \_ ->
-    retryIndefinite 5 (makoctl "list" |> captureTrim)
-      <&> ( Aeson.decode @(Schema.Object MakoList)
-              >>> fmap [get|.data|]
-              >>> fmap join
-              >>> fromMaybe []
-              >>> fmap
-                ( const
-                    MkWarning
-                      { group = toEnum 985604
-                      , heading = "Benachrichtigungen"
-                      , subgroup = Nothing
-                      , barDisplay = Count
-                      , description = []
-                      }
-                )
-          )
+
+  ev <-
+    liftIO (which "makoctl") >>= \case
+      Nothing -> pure never
+      Just _ -> ReflexUtil.flexiblePoll env $ do
+        wrngs <- parseNotifications <$> retryIndefinite 5 (makoctl "list" |> captureTrim)
+        pure (wrngs, if null wrngs then 30_000_000 else 2_000_000)
   warning_dyn <- holdDyn [] ev
   pure $
     zipDynWith
@@ -60,3 +37,16 @@ notifications = \env mode -> do
       )
       mode
       warning_dyn
+
+parseNotifications :: Lazy.ByteString -> [Warning]
+parseNotifications = decodeUtf8 >>> lines >>> filter (Text.isPrefixOf "Notification") >>> fmap (const warning)
+
+warning :: Warning
+warning =
+  MkWarning
+    { group = toEnum 985604
+    , heading = "Benachrichtigungen"
+    , subgroup = Nothing
+    , barDisplay = Count
+    , description = []
+    }
