@@ -123,13 +123,13 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
           . (.entries)
       mk_today_entry klog_today
         | isRunning klog_today && work_mode /= Working =
-            Just $ mkWarning (Text "Timetracking ohne Arbeitsmodus!") "Timetracking ohne Arbeitsmodus!"
+            Just $ barWarning "Timetracking ohne Arbeitsmodus!"
         | not (isRunning klog_today) && work_mode == Working = Just $ mkWarning Count "Arbeitsmodus ohne Timetracking!"
         | isWorkday klog_today && isRunning klog_today = Just msg
         | otherwise = Nothing
        where
         msg
-          | klog_today.diff_mins >= -60 = mkWarning Count "Feierabend!"
+          | klog_today.diff_mins >= -60 = barWarning "Feierabend!"
           | otherwise =
               mkWarning None $
                 toText $
@@ -137,6 +137,9 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
                     timeOfDayToTime local_now.localTimeOfDay - secondsToDiffTime (60 * (toInteger klog_today.diff_mins + 60))
       today_entry = Map.lookup (MkDate today) entries >>= mk_today_entry
   pure (toList today_entry <> missing <> sums)
+
+barWarning :: Text -> Warning
+barWarning t = mkWarning (Text t) t
 
 mkWarning :: BarDisplay -> Text -> Warning
 mkWarning warn desc =
