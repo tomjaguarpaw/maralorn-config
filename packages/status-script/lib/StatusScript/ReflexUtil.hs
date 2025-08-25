@@ -26,6 +26,7 @@ tickEvent wait_time =
   tickLossyFromPostBuildTime (realToFrac wait_time)
     <&> void
 
+-- | Int is microseconds to wait before polling again.
 flexiblePoll :: MonadHeadlessApp t m => Env -> IO (a, Int) -> m (Event t a)
 flexiblePoll env act = do
   pb <- getPostBuild
