@@ -21,6 +21,8 @@
       gnumake
       gnupg
       helix
+      nix-eval-jobs
+      nix-fast-build
       home-manager
       htop
       inotifyTools
