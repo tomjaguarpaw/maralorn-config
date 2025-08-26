@@ -16,8 +16,8 @@ jobs:
       - name: Configuring remote builders
         run: |
           mkdir -p ~/.config/nix
-          cp $(builders-configurator) ~/.config/nix/machines
-          echo "builders = @$(pwd)/.config/nix/machines" >> ~/.config/nix/nix.conf
+          cp $(builders-configurator) ~/machines
+          echo "builders = @$HOME/machines" > ~/.config/nix/nix.conf
       - name: Evaluate all jobs
         id: generate-matrix
         run: |
@@ -49,8 +49,8 @@ jobs:
       - name: Configuring remote builders
         run: |
           mkdir -p ~/.config/nix
-          cp $(builders-configurator) ~/.config/nix/machines
-          echo "builders = @$(pwd)/.config/nix/machines" >> ~/.config/nix/nix.conf
+          cp $(builders-configurator) ~/machines
+          echo "builders = @$HOME/machines" > ~/.config/nix/nix.conf
       - name: Running nix build
         run: nix-build $(jq -r '."${{ matrix.job }}"' <<< '${{ needs.nix-eval.outputs.jobs }}')
       - run: archive-nix-path
