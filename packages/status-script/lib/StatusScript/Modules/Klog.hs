@@ -128,10 +128,11 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
         | isWorkday klog_today && isRunning klog_today = Just msg
         | otherwise = Nothing
        where
-        msg
-          | klog_today.diff_mins >= -60 = barWarning "Feierabend!"
-          | otherwise =
-              mkWarning None $
+        msg =
+          barWarning $
+            if klog_today.diff_mins >= -60
+              then "Feierabend!"
+              else
                 toText $
                   formatTime defaultTimeLocale "Feierabend: %H:%02M" $
                     timeOfDayToTime local_now.localTimeOfDay - secondsToDiffTime (60 * (toInteger klog_today.diff_mins + 60))
