@@ -19,4 +19,6 @@
       ];
     };
   };
+  # Make sure config is in place before user services get started.
+  systemd.services.home-manager-maralorn.before = [ "user@1000.service" ];
 }
