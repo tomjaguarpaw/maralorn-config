@@ -39,9 +39,15 @@ in
   config = {
     myOptions = {
       global = {
-        publicHosts.hera = {
-          AAAA = "${config.myOptions.global.prefix}::1";
-          A = "213.136.94.190";
+        publicHosts = {
+          hera = {
+            AAAA = "${config.myOptions.global.prefix}::1";
+            A = "213.136.94.190";
+          };
+          "athene.local" = {
+            AAAA = "fd00:77::1";
+            A = "192.168.178.58";
+          };
         };
         publicAliases = {
           athene = [
