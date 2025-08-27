@@ -120,6 +120,36 @@
         add-zsh-hook chpwd chpwd_recent_dirs
         zstyle ':chpwd:*' recent-dirs-max 100
 
+        # Auto-fetch jj repos before prompt
+        function jj_auto_fetch() {
+          
+          local jj_root=$(jj root 2>/dev/null)
+          if [[ -z "$jj_root" ]]; then
+            return
+          fi
+          
+          local fetched_file="$jj_root/.jj/fetched"
+          local current_time=$(date +%s)
+          local fetch_threshold=900  # 15 minutes in seconds
+          
+          # Check if .jj/fetched exists and get its timestamp
+          if [[ -f "$fetched_file" ]]; then
+            local file_time=$(stat -c %Y "$fetched_file" 2>/dev/null || echo 0)
+            local time_diff=$((current_time - file_time))
+            
+            # If less than 15 minutes old, don't fetch
+            if [[ $time_diff -lt $fetch_threshold ]]; then
+              return
+            fi
+          fi
+          
+          # Run jj git fetch and update timestamp
+          jj git fetch &>/dev/null
+          touch "$fetched_file"
+        }
+
+        add-zsh-hook precmd jj_auto_fetch
+
         if [[ $PWD == "$HOME" && -e ~/.chpwd-recent-dirs ]] {
         	cd "$(head -n1 ~/.chpwd-recent-dirs | sed s/\\$// | sed s/\'//g)"
         }
