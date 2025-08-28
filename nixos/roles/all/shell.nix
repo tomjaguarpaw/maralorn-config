@@ -129,9 +129,7 @@
 
           local fetched_file="$jj_root/.jj/fetched"
           local current_time=$(date +%s)
-          local fetch_threshold=900  # 15 minutes in seconds
-
-          # Check if we need to fetch (file doesn't exist or is old)
+          local fetch_threshold=300  # 5 minutes in seconds
           local should_fetch=false
           if [[ ! -f "$fetched_file" ]]; then
             should_fetch=true
@@ -141,18 +139,29 @@
             if [[ $time_diff -ge $fetch_threshold ]]; then
               should_fetch=true
             fi
-          fi
-
-          # If fetched file exists and has content, display it and clear it
-          if [[ -f "$fetched_file" && -s "$fetched_file" ]]; then
-            echo "Background fetch results:"
-            cat "$fetched_file"
-            : > "$fetched_file"  # Clear the file
+            if [[ -s "$fetched_file" ]]; then
+              if [[ $time_diff -gt 60 ]]; then
+                local age_display=""
+                if [[ $time_diff -ge 86400 ]]; then
+                  local days=$((time_diff / 86400))
+                  age_display="''${days}d"
+                elif [[ $time_diff -ge 3600 ]]; then
+                  local hours=$((time_diff / 3600))
+                  age_display="''${hours}h"
+                else
+                  local minutes=$((time_diff / 60))
+                  age_display="''${minutes}m"
+                fi
+                echo "Background fetch results (''${age_display} ago):"
+              else
+                echo "Background fetch results:"
+              fi
+              cat "$fetched_file"
+              : > "$fetched_file"  # Clear the file
+            fi
           fi
 
           if [[ "$should_fetch" == "true" ]]; then
-            echo "Launching jj git fetch in background …"
-            # Force color output and capture both stdout and stderr, filter out "Nothing changed."
             jj git fetch --all-remotes --ignore-working-copy --color=always 2>&1 | sd "Nothing changed.\n" "" > "$fetched_file" &!
           fi
         }
