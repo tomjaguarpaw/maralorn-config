@@ -122,7 +122,6 @@
 
         # Auto-fetch jj repos before prompt
         function jj_auto_fetch() {
-
           local jj_root=$(jj root 2>/dev/null)
           if [[ -z "$jj_root" ]]; then
             return
@@ -132,21 +131,30 @@
           local current_time=$(date +%s)
           local fetch_threshold=900  # 15 minutes in seconds
 
-          # Check if .jj/fetched exists and get its timestamp
-          if [[ -f "$fetched_file" ]]; then
+          # Check if we need to fetch (file doesn't exist or is old)
+          local should_fetch=false
+          if [[ ! -f "$fetched_file" ]]; then
+            should_fetch=true
+          else
             local file_time=$(stat -c %Y "$fetched_file" 2>/dev/null || echo 0)
             local time_diff=$((current_time - file_time))
-
-            # If less than 15 minutes old, don't fetch
-            if [[ $time_diff -lt $fetch_threshold ]]; then
-              return
+            if [[ $time_diff -ge $fetch_threshold ]]; then
+              should_fetch=true
             fi
           fi
 
-          # Run jj git fetch and update timestamp
-          echo "Automatic jj git fetch …"
-          jj git fetch --all-remotes --ignore-working-copy
-          touch "$fetched_file"
+          # If fetched file exists and has content, display it and clear it
+          if [[ -f "$fetched_file" && -s "$fetched_file" ]]; then
+            echo "Background fetch results:"
+            cat "$fetched_file"
+            : > "$fetched_file"  # Clear the file
+          fi
+
+          if [[ "$should_fetch" == "true" ]]; then
+            echo "Launching jj git fetch in background …"
+            # Force color output and capture both stdout and stderr, filter out "Nothing changed."
+            jj git fetch --all-remotes --ignore-working-copy --color=always 2>&1 | sd "Nothing changed.\n" "" > "$fetched_file" &!
+          fi
         }
 
         add-zsh-hook precmd jj_auto_fetch
