@@ -144,7 +144,8 @@
           fi
 
           # Run jj git fetch and update timestamp
-          jj git fetch --all-remotes --ignore-working-copy &>/dev/null
+          echo "Automatic jj git fetch …"
+          jj git fetch --all-remotes --ignore-working-copy
           touch "$fetched_file"
         }
 
