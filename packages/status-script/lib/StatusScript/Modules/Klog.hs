@@ -5,7 +5,7 @@ module StatusScript.Modules.Klog (warnings) where
 import Bluefin.EarlyReturn (returnEarly, withEarlyReturn)
 import Bluefin.Eff (runEff_)
 import Bluefin.IO (effIO)
-import Control.Exception.Safe (tryAny)
+import Control.Exception.Safe (catchAny)
 import Data.Aeson (FromJSON (parseJSON), withText)
 import Data.Aeson qualified as Aeson
 import Data.Map.Optics (toMapOf)
@@ -44,11 +44,23 @@ import StatusScript.Warnings
 import System.FilePath (takeDirectory, takeFileName)
 import System.Which (which)
 
-newtype KlogLog = MkKlogLog
-  { records :: Seq KlogDay
+data KlogLog = MkKlogLog
+  { records :: Maybe (Seq KlogDay)
+  , errors :: Maybe (Seq KlogError)
   }
   deriving stock Generic
   deriving FromJSON via (Generically KlogLog)
+
+data KlogError = MkKlogError
+  { line :: Int
+  , column :: Int
+  , length :: Int
+  , title :: Text
+  , details :: Text
+  , file :: Text
+  }
+  deriving stock Generic
+  deriving FromJSON via (Generically KlogError)
 
 data KlogDay = MkKlogDay
   { date :: Date
@@ -94,24 +106,33 @@ warnings env mode = do
 
 getRecords :: WorkMode -> IO [Warning]
 getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
-  entries_bs <- effIO io $ tryAny $ Shh.exe "klog" "json" "-n" |> captureTrim
-  entries <- case Aeson.eitherDecode' @KlogLog <$> entries_bs of
-    Left err -> returnEarly r [mkWarning Count [i|Fehler beim Abrufen der Klog-Daten: #{err}|]]
-    Right (Left err) -> returnEarly r [mkWarning Count [i|Fehler beim Parsen der Klog-Daten: #{err}|]]
-    Right (Right en) -> pure $ toMapOf (#records % folded % ito (\x -> (x.date, x))) en
+  (exit_code, entries_bs) <-
+    effIO io $
+      catchAny
+        ((0,) <$> (Shh.exe "klog" "json" "-n" |> captureTrim))
+        (const (pipe (exitCode (Shh.exe "klog" "json") &!> StdOut) captureTrim))
+  entries <- case Aeson.eitherDecode' @KlogLog entries_bs of
+    Right (MkKlogLog{errors = Just errs}) ->
+      returnEarly r $
+        mkWarning Count
+          <$> toList (errs <&> \e -> ["Klog-Fehler: " <> e.title, " line: " <> show e.line, e.details, "file: " <> e.file])
+    Right (MkKlogLog{records = Just recs}) -> pure $ toMapOf (folded % ito (\x -> (x.date, x))) recs
+    Left err | exit_code == 0 -> returnEarly r [mkWarning Count ["Fehler beim Parsen der Klog-Daten:", toText err]]
+    _ -> returnEarly r [mkWarning Count ("Fehler beim Abrufen der Klog-Daten:" : Text.lines (decodeUtf8 entries_bs))]
 
   local_now <- zonedTimeToLocalTime <$> effIO io getZonedTime
   let today = localDay local_now
       last_7_days = MkDate . flip addDays today <$> [-6 .. 0]
       missing =
         last_7_days & mapMaybe \day -> case Map.lookup day entries of
-          Nothing -> Just $ mkWarning Count [i|Kein Eintrag für #{day}|]
-          Just e | not (Text.isSuffixOf "!" e.should_total) -> Just $ mkWarning Count [i|Keine Zielzeit für #{day}|]
-          Just e | e.should_total /= "0m!" && e.total_mins == 0 -> Just $ mkWarning Count [i|Keine Zeiteinträge für #{day}|]
+          Nothing -> Just $ mkWarning Count [[i|Kein Eintrag für #{day}|]]
+          Just e | not (Text.isSuffixOf "!" e.should_total) -> Just $ mkWarning Count [[i|Keine Zielzeit für #{day}|]]
+          Just e | e.should_total /= "0m!" && e.total_mins == 0 -> Just $ mkWarning Count [[i|Keine Zeiteinträge für #{day}|]]
           _ -> Nothing
       sums =
         ffor (intervals today) $
           mkWarning None
+            . one
             . Text.intercalate " "
             . fmap (\(c, name) -> [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}|])
             . filter ((/= 0) . fst)
@@ -124,7 +145,7 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
       mk_today_entry klog_today
         | isRunning klog_today && work_mode /= Working =
             Just $ barWarning "Timetracking ohne Arbeitsmodus!"
-        | not (isRunning klog_today) && work_mode == Working = Just $ mkWarning Count "Arbeitsmodus ohne Timetracking!"
+        | not (isRunning klog_today) && work_mode == Working = Just $ mkWarning Count ["Arbeitsmodus ohne Timetracking!"]
         | isWorkday klog_today && isRunning klog_today = Just msg
         | otherwise = Nothing
        where
@@ -140,12 +161,12 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
   pure (toList today_entry <> missing <> sums)
 
 barWarning :: Text -> Warning
-barWarning t = mkWarning (Text t) t
+barWarning t = mkWarning (Text t) mempty
 
-mkWarning :: BarDisplay -> Text -> Warning
+mkWarning :: BarDisplay -> [Text] -> Warning
 mkWarning warn desc =
   MkWarning
-    { description = [desc]
+    { description = desc
     , heading = "Überstunden"
     , barDisplay = warn
     , group = toEnum 0xeebf -- nf-fa-business_time
