@@ -104,6 +104,9 @@ warnings env mode = do
       Normal -> id
       Sort -> id
 
+klogError :: [Text] -> Warning
+klogError = mkWarning (Text "Klogfehler")
+
 getRecords :: WorkMode -> IO [Warning]
 getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
   (exit_code, entries_bs) <-
@@ -114,11 +117,11 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
   entries <- case Aeson.eitherDecode' @KlogLog entries_bs of
     Right (MkKlogLog{errors = Just errs}) ->
       returnEarly r $
-        mkWarning Count
-          <$> toList (errs <&> \e -> ["Klog-Fehler: " <> e.title, " line: " <> show e.line, e.details, "file: " <> e.file])
+        klogError
+          <$> toList (errs <&> \e -> ["Klogfehler: " <> e.title, " line: " <> show e.line, e.details, "file: " <> e.file])
     Right (MkKlogLog{records = Just recs}) -> pure $ toMapOf (folded % ito (\x -> (x.date, x))) recs
-    Left err | exit_code == 0 -> returnEarly r [mkWarning Count ["Fehler beim Parsen der Klog-Daten:", toText err]]
-    _ -> returnEarly r [mkWarning Count ("Fehler beim Abrufen der Klog-Daten:" : Text.lines (decodeUtf8 entries_bs))]
+    Left err | exit_code == 0 -> returnEarly r [klogError ["Klogparsefehler:", toText err]]
+    _ -> returnEarly r [klogError ("Klogfehler:" : Text.lines (decodeUtf8 entries_bs))]
 
   local_now <- zonedTimeToLocalTime <$> effIO io getZonedTime
   let today = localDay local_now
