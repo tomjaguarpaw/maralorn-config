@@ -6,7 +6,6 @@ import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString.Char8 qualified as Bytestring
 import Data.Map.Strict qualified as M
 import Data.String.Interpolate (i)
-import Data.Text qualified as Text
 import Data.Time (NominalDiffTime, UTCTime, diffUTCTime, formatTime, getCurrentTime, nominalDay)
 import Data.Time.Clock (addUTCTime)
 import Data.Time.Format (defaultTimeLocale)
@@ -120,7 +119,7 @@ runToWarning time (wfRun, wfJobs) = case status of
     Just
       ( MkWarning
           { description =
-              [ wfRun.workflowRunHeadBranch
+              ( wfRun.workflowRunHeadBranch
                   <> " "
                   <> (if isNothing subgroup then status <> " " else "")
                   <> printDuration
@@ -128,8 +127,8 @@ runToWarning time (wfRun, wfJobs) = case status of
                         (if isJust wfRun.workflowRunConclusion then wfRun.workflowRunUpdatedAt else time)
                         wfRun.workflowRunStartedAt
                     )
-                  <> (if null step_msgs then "" else " (" <> Text.intercalate ", " step_msgs <> ")")
-              ]
+              )
+                : (("  " <>) <$> step_msgs)
           , heading = "GitHub Actions"
           , barDisplay = if status == "failure" && diffUTCTime time wfRun.workflowRunUpdatedAt < 3600 then Count else None
           , group = toEnum 0xeaff -- nf-cod-github_action
