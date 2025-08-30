@@ -36,13 +36,11 @@
         flake = pkgs.flake-inputs.nixos-unstable;
       };
     };
-    optimise = {
-      dates = [ ];
-      automatic = true;
-    };
+    optimise.automatic = lib.mkDefault true;
     distributedBuilds = lib.mkDefault true;
     gc = {
-      options = "-d";
+      automatic = lib.mkDefault true;
+      options = lib.mkDefault "--delete-older-than 30d";
       persistent = true;
       dates = "weekly";
       randomizedDelaySec = "2h";

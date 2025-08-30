@@ -76,6 +76,13 @@ in
       };
     }) backupJobNames
   );
+  nix = {
+    optimise.automatic = false; # Triggered manually above
+    gc = {
+      automatic = false; # Triggered manually above
+      options = "-d";
+    };
+  };
   services = {
     postgresql = {
       enable = true;
