@@ -53,4 +53,4 @@ jobs:
           echo "builders = @$HOME/machines" > ~/.config/nix/nix.conf
       - name: Running nix build
         run: nix-build $(jq -r '."${{ matrix.job }}"' <<< '${{ needs.nix-eval.outputs.jobs }}')
-      - run: archive-nix-path
+      - run: archive-nix-path "config-${{ matrix.job }}"

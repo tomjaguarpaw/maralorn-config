@@ -29,35 +29,20 @@ let
             pkgs.lix
             pkgs.openssh
           ];
-          imports = [
-            "Data.Time qualified as Time"
-            "Data.List qualified as List"
-          ];
         }
         ''
           main = do
-            links <- getArgs <&> \case
-               [] -> ["./result"]
+            [name,path] <- getArgs <&> \case
+               [name] -> [name,"./result"]
                x -> x
+            store_path :: String <- nix "path-info" path |> captureLines >>= \case
+              [store_path] -> pure $ decodeUtf8 store_path
+              x -> say [i|Found no single path to upload: #{x}|] >> exitFailure
             ${get_hostname}
-            say "Collecting paths to upload"
-            paths :: [String] <- fmap decodeUtf8 <$> (nix "path-info" links |> captureLines)
-            when (null paths) do
-              say "Found no paths to upload."
-              exitFailure
-            when (hostname /= "athene") do
-              say [i|Uploading the following paths to athene:\n  #{List.intercalate "\n  " paths}|]
-              nix "copy" "--to" "ssh://athene" paths --derivation
-              nix "copy" "--to" "ssh://athene" paths
-            now <- Time.getZonedTime
-            let timestamp =  Time.formatTime Time.defaultTimeLocale "%F-%T" now
-            paths & mapM_ \path -> do
-              let name = drop 44 path
-                  gc_root_full = [i|/disk/volatile/nix-gc-roots/#{timestamp}-#{name}|] :: String
-                  gc_root = [i|/disk/volatile/nix-gc-roots/#{name}|] :: String
-              say [i|Setting gc-roots #{gc_root} and #{gc_root_full}|]
-              ssh "athene" "nix" "build" "-o" gc_root_full path
-              ssh "athene" "nix" "build" "-o" gc_root path
+            say [i|Saving to profile #{name} on athene: #{store_path}|]
+            when (hostname /= "athene") $ nix "copy" "--to" "ssh://athene" store_path
+            ssh "athene"
+              "nix-env" "--set" store_path "--profile" ([i|/nix/var/nix/profiles/per-user/archive/#{name}|] :: String)
         '';
     updateSystem =
       pkgs.writeHaskellScript
@@ -81,12 +66,13 @@ let
             say [i|Building configuration for #{host} …|]
             ${get_builders}
             path <- decodeUtf8 @String <$> (nom ["build", "--builders", [i|@#{builders}|], "--print-out-paths", "--no-link", [i|${configPath}\#nixosConfigurations.#{host}.config.system.build.toplevel|]] |> captureTrim)
-            archive_nix_path path
+            archive_nix_path ([i|config-nixos-#{host}|] :: String) path -- Matching name from CI job
             on_target <- is_remote & \case
               True -> do
                 let cmd = ssh ([i|root@#{host}|] :: String)
-                say [i|Uploading configuration to #{host} …|]
-                cmd ["nom","build",path]
+                when (host /= "athene") do
+                  say [i|Uploading configuration to #{host} …|]
+                  cmd ["nom","build",path]
                 pure cmd
               False -> pure (exe "/run/wrappers/bin/sudo")
             on_target ["nix-env", "-p", "/nix/var/nix/profiles/system", "--set", path]
@@ -100,8 +86,7 @@ let
 
           main = getArgs >>= \case
             [] -> deploy Nothing
-            hosts -> (if hosts == ["all"] then ["hephaistos", "zeus", "athene", "hera"] else hosts)
-              & filterM is_reachable
+            hosts -> (if hosts == ["all"] then filterM is_reachable ["hephaistos", "zeus", "athene", "hera"] else pure hosts)
               >>= mapM_ (deploy . Just)
         '';
   };
