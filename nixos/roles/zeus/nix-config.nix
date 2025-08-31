@@ -1,1 +1,0 @@
-{ nix.optimise.dates = [ "daily" ]; }
