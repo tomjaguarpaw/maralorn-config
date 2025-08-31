@@ -156,7 +156,6 @@ let
           i = webCmd "GitHub" "!gh";
           w = webCmd "Wikipedia" "!wen";
           d = webCmd "German Wikipedia" "!wde";
-          a = webCmd "Epoch" "!time";
           m = webCmd "Maps" "!m";
           x = webCmd "Man Pages" "!man";
           e = webCmd "News" "!n";
