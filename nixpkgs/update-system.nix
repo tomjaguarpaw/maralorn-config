@@ -40,7 +40,9 @@ let
               x -> say [i|Found no single path to upload: #{x}|] >> exitFailure
             ${get_hostname}
             say [i|Saving to profile #{name} on athene: #{store_path}|]
-            when (hostname /= "athene") $ nix "copy" "--to" "ssh://athene" store_path
+            when (hostname /= "athene") $ do
+              nix "copy" "--to" "ssh://athene" store_path
+              nix "copy" "--derivation" "--to" "ssh://athene" store_path
             ssh "athene"
               "nix-env" "--set" store_path "--profile" ([i|/nix/var/nix/profiles/per-user/archive/#{name}|] :: String)
         '';
