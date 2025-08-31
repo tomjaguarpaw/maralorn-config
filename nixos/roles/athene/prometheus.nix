@@ -13,6 +13,11 @@ let
       inherit flaky;
     }
     {
+      name = "${name} versions";
+      host = "${name}:9077";
+      inherit flaky;
+    }
+    {
       name = "${name} user services";
       host = "${name}:9558";
       inherit flaky;

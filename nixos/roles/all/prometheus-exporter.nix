@@ -22,20 +22,19 @@ in
     path = [
       pkgs.lix
       pkgs.git
+      pkgs.openssh
     ];
     wantedBy = [ "multi-user.target" ];
-    script = ''
-      mkdir -p ${textfilesDir}
-      ${
-        pkgs.writers.writeHaskell "version-metrics"
-          {
-            libraries = builtins.attrValues pkgs.myHaskellScriptPackages;
-          }
-          (
-            builtins.replaceStrings [ "OS_RELEASE" ] [ config.system.nixos.version ] (
-              builtins.readFile ./metrics.hs
-            )
+    script =
+      (pkgs.writers.writeHaskell "version-metrics"
+        {
+          libraries = builtins.attrValues pkgs.myHaskellScriptPackages;
+        }
+        (
+          builtins.replaceStrings [ "OS_RELEASE" ] [ config.system.nixos.version ] (
+            builtins.readFile ./metrics.hs
           )
-      } ${textfilesDir}/version.prom'';
+        )
+      ).outPath;
   };
 }

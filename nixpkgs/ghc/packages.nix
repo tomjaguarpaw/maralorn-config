@@ -1,21 +1,23 @@
 {
   makeHaskellScriptPackages = p: {
     inherit (p)
+      HTTP
       aeson
-      tidal
-      shh
-      string-interpolate
+      async
+      bluefin
+      fdo-notify
+      fsnotify
+      megaparsec
+      postgresql-simple
+      prometheus
       relude
       replace-megaparsec
-      async
       say
-      megaparsec
-      fdo-notify
+      shh
+      string-interpolate
       these
-      fsnotify
+      tidal
       witch
-      postgresql-simple
-      HTTP
       ;
   };
 }
