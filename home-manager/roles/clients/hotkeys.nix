@@ -17,6 +17,7 @@ let
     inherit desc cmd;
   };
   hotkeys = {
+    font = "B612 Mono 16";
     color = "#4c4f69";
     background = "#eff1f5";
     border = "#1e66f5";
@@ -139,13 +140,45 @@ let
         };
       };
 
-      w = submenu "Web" {
-        b = cmd "Browser" "firefox";
-        p = cmd "Private Browser" "firefox --private-window";
-        c = cmd "Chromium" "chromium";
-        n = cmd "News" (term "news");
-        w = cmd "Watchfeeds" (term "watchfeeds");
-      };
+      w = submenu "Web" (
+        let
+          webCmd = prompt: prepend: cmd prompt "web-launcher '${prompt}' '${prepend}'";
+        in
+        {
+          b = webCmd "Web" "";
+          p = cmd "Private Browser" "firefox --private-window";
+          c = cmd "Chromium" "chromium";
+          v = cmd "Watchfeeds" (term "watchfeeds");
+          o = webCmd "Open (Feeling Lucky)" "!";
+          q = webCmd "Quick assistant" "!q";
+          t = webCmd "Thorough assistant" "!th";
+          y = webCmd "YouTube" "!yt";
+          i = webCmd "GitHub" "!gh";
+          w = webCmd "Wikipedia" "!wen";
+          d = webCmd "German Wikipedia" "!wde";
+          a = webCmd "Epoch" "!time";
+          m = webCmd "Maps" "!m";
+          x = webCmd "Man Pages" "!man";
+          e = webCmd "News" "!n";
+          l = webCmd "Translate" "!dpl";
+          g = webCmd "Geizhals" "!ghde";
+
+          n = submenu "Nix" {
+            p = webCmd "NixOS Packages" "!nixpkgs";
+            o = webCmd "NixOS Options" "!nixopt";
+            m = webCmd "Nix manual" "!nixman";
+            n = webCmd "Noogle" "!noogle";
+            r = webCmd "nixpkgs repo" "!nr";
+          };
+
+          h = submenu "Haskell" {
+            k = webCmd "Hackage" "!hkg";
+            h = webCmd "Hoogle" "!h";
+            l = webCmd "Local Hoogle" "!hl";
+            s = webCmd "Heilmann Software Hoogle" "!hs";
+          };
+        }
+      );
 
       e = submenu "Passmenu" (
         let
@@ -197,11 +230,30 @@ let
       };
 
       i = cmd "Emoji" (lib.getExe pkgs.emote);
+
+      l = cmd "Launch" "fuzzel --prompt='cmd ' --list-executables-in-path";
     };
   };
 
   my-hotkeys = pkgs.writeShellScriptBin "my-hotkeys" "${lib.getExe pkgs.wlr-which-key} ${pkgs.writeText "hotkeys.yaml" (builtins.toJSON hotkeys)}";
+
+  web-launcher = pkgs.writeShellScriptBin "web-launcher" ''
+    prompt="$1"
+    prepend="$2"
+    input="$(fuzzel -l0 --dmenu --prompt="$prompt ")" || exit $?
+    query="$prepend''${prepend:+''${input:+ }}$input"
+    if [ -z "$query" ]; then
+        firefox
+    elif [[ "$query" =~ ^https?:// ]] || [[ "$query" =~ ^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/.*)?$ ]]; then
+        firefox "$query"
+    else
+        firefox --search "$query"
+    fi
+  '';
 in
 {
-  home.packages = [ my-hotkeys ];
+  home.packages = [
+    my-hotkeys
+    web-launcher
+  ];
 }
