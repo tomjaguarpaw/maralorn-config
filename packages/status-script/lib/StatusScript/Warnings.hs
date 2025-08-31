@@ -2,6 +2,7 @@ module StatusScript.Warnings (Warning (..), BarDisplay (..), warningSections, wa
 
 import Data.Aeson qualified as Aeson
 import Data.List.NonEmpty qualified as NonEmpty
+import Data.Text qualified as Text
 import GHC.Generics (Generically (..))
 import Optics
 import Relude
@@ -22,6 +23,7 @@ data Warning = MkWarning
 
 data WarningGroup = MkWarningGroup
   { name :: Char
+  , msg :: Maybe Text
   , count :: Int
   }
   deriving stock (Eq, Generic)
@@ -34,14 +36,16 @@ warningSections =
 
 warningGroups :: [Warning] -> [WarningGroup]
 warningGroups =
-  filter (has (#barDisplay % #_Count))
-    >>> fmap (.group)
-    >>> sort
-    >>> NonEmpty.group
+  filter (has (#barDisplay % (#_Count `failing` #_Text % to (const ()))))
+    >>> sortOn (.group)
+    >>> NonEmpty.groupWith (.group)
     >>> fmap
       ( \group' ->
           MkWarningGroup
-            { name = head group'
+            { name = (head group').group
             , count = length group'
+            , msg =
+                let msgs = group' ^.. (folded % #barDisplay % #_Text)
+                 in if null msgs then Nothing else Just $ Text.intercalate " | " msgs
             }
       )
