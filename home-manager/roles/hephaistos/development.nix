@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 let
   language-config = {
     language = [
@@ -59,29 +59,26 @@ in
     pkgs.awscli2
     pkgs.klog-time-tracker
     (pkgs.writeShellScriptBin "unpack" ''
-      ob --no-handoff thunk unpack "$1"
+      ${lib.getExe pkgs.haskellPackages.nix-thunk} unpack "$1"
       cd "$1"
-      git config user.name "Malte Ott"
-      git config user.email "mott@heilmannsoftware.de"
+      configure-hs-repo
     '')
     (pkgs.writeShellScriptBin "pack" ''
-      ob --no-handoff thunk pack "$1"
+      rm -rf "$1/.jj"
+      ${lib.getExe pkgs.haskellPackages.nix-thunk} pack "$1"
     '')
     pkgs.remmina
     pkgs.mdbtools
-    (pkgs.writeShellScriptBin "configure-connect-repo" ''
+    (pkgs.writeShellScriptBin "configure-hs-repo" ''
       set -e
       git config user.name "Malte Ott"
       git config user.email "mott@heilmannsoftware.de"
+      if [ ! -d .jj ]; then jj git init --colocate .; fi
       mkdir -p .helix
       mkdir -p .jj/repo
-      nom build ${(toToml "languages.toml" language-config).outPath} -o .helix/languages.toml
-      echo "Overriding .jj/repo/config.toml, which currently is:"
-      cat .jj/repo/config.toml || echo "(does not exist)"
+      nix build ${(toToml "languages.toml" language-config).outPath} -o .helix/languages.toml
       rm .jj/repo/config.toml
-      nom build ${(toToml "config.toml" jj-config).outPath} -o .jj/repo/config.toml
-      echo "use nix" > .envrc
-      direnv allow
+      nix build ${(toToml "config.toml" jj-config).outPath} -o .jj/repo/config.toml
     '')
   ];
 }
