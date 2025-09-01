@@ -71,6 +71,8 @@ in
     pkgs.mdbtools
     (pkgs.writeShellScriptBin "configure-connect-repo" ''
       set -e
+      git config user.name "Malte Ott"
+      git config user.email "mott@heilmannsoftware.de"
       mkdir -p .helix
       mkdir -p .jj/repo
       nom build ${(toToml "languages.toml" language-config).outPath} -o .helix/languages.toml
