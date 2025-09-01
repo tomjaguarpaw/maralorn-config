@@ -8,6 +8,7 @@ let
   format_nix = [
     "nix-output-monitor"
     "config"
+    "nixpkgs"
   ];
   format_haskell = [
     "nix-output-monitor"
