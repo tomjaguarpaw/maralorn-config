@@ -244,9 +244,9 @@ let
     if [ -z "$query" ]; then
         firefox
     elif [[ "$query" =~ ^https?:// ]] || [[ "$query" =~ ^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/.*)?$ ]]; then
-        firefox "$query"
+        firefox --new-tab "$query"
     else
-        firefox --search "$query"
+        firefox --new-tab "https://kagi.com/search?q=$query"
     fi
   '';
 in
