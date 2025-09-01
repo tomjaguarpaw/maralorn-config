@@ -4,6 +4,7 @@ import Control.Exception.Safe (throwIO)
 import Data.Aeson (Value (..), eitherDecode, object, toJSON, withObject, (.:), (.:?), (.=))
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString.Char8 qualified as Bytestring
+import Data.List.Extra (nubSort)
 import Data.Map.Strict qualified as M
 import Data.String.Interpolate (i)
 import Data.Time (NominalDiffTime, UTCTime, diffUTCTime, formatTime, getCurrentTime, nominalDay)
@@ -128,7 +129,7 @@ runToWarning time (wfRun, wfJobs) = case status of
                         wfRun.workflowRunStartedAt
                     )
               )
-                : (("  " <>) <$> step_msgs)
+                : step_msgs
           , heading = "GitHub Actions"
           , barDisplay = if status == "failure" && diffUTCTime time wfRun.workflowRunUpdatedAt < 3600 then Count else None
           , group = toEnum 0xeaff -- nf-cod-github_action
@@ -150,7 +151,7 @@ runToWarning time (wfRun, wfJobs) = case status of
   failedSteps =
     filter (\s -> s.jobStepConclusion == Just "failure") steps <&> \step ->
       (untagName step.jobStepName <> " failed")
-  step_msgs = failedSteps <> runningSteps
+  step_msgs = nubSort (failedSteps <> runningSteps)
   status = fromMaybe wfRun.workflowRunStatus wfRun.workflowRunConclusion
   subgroup = case status of
     "in_progress" -> Just (toEnum 0xf051f) -- nf-md-timer_send
