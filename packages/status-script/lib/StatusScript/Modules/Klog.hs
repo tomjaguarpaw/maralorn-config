@@ -133,10 +133,9 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
           Just e | e.should_total /= "0m!" && e.total_mins == 0 -> Just $ mkWarning Count [[i|Keine Zeiteinträge für #{day}|]]
           _ -> Nothing
       sums =
-        ffor (intervals today) $
-          mkWarning None
-            . one
-            . Text.intercalate " "
+        fforMaybe (intervals today) $
+          fmap (mkWarning None . one . Text.intercalate " " . toList)
+            . nonEmpty
             . fmap (\(c, name) -> [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}|])
             . filter ((/= 0) . fst)
             . fmap \(f, t, name) -> (sum $ (.diff_mins) <$> Map.filter (\e -> f <= e.date.un && t >= e.date.un) entries, name)
@@ -178,7 +177,8 @@ mkWarning warn desc =
 
 intervals :: Day -> [[(Day, Day, Text)]]
 intervals today =
-  [ ( reverse
+  [ [(toEnum 0, today, "Gesamt")]
+  , ( reverse
         [ sunday
         .. today
         ]
