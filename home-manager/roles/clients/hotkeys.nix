@@ -36,7 +36,7 @@ let
           s = mode "Sort";
         }
       );
-
+      k = cmd "Search" "firefox --new-tab https://kagi.com";
       o = submenu "Orga" {
         t = cmd "Tasks" (link "https://todo.darmstadt.ccc.de/projects/33/kanban");
         c = cmd "Checklisten" (link "https://todo.darmstadt.ccc.de/projects/-4/list");
@@ -148,44 +148,12 @@ let
         };
       };
 
-      w = submenu "Web" (
-        let
-          webCmd = prompt: prepend: cmd prompt "web-launcher '${prompt}' '${prepend}'";
-        in
-        {
-          b = webCmd "Web" "";
-          p = cmd "Private Browser" "firefox --private-window";
-          c = cmd "Chromium" "chromium";
-          v = cmd "Watchfeeds" (term "watchfeeds");
-          o = webCmd "Open (Feeling Lucky)" "!";
-          q = webCmd "Quick assistant" "!q";
-          t = webCmd "Thorough assistant" "!th";
-          y = webCmd "YouTube" "!yt";
-          i = webCmd "GitHub" "!gh";
-          w = webCmd "Wikipedia" "!wen";
-          d = webCmd "German Wikipedia" "!wde";
-          m = webCmd "Maps" "!m";
-          x = webCmd "Man Pages" "!man";
-          e = webCmd "News" "!n";
-          l = webCmd "Translate" "!dpl";
-          g = webCmd "Geizhals" "!ghde";
-
-          n = submenu "Nix" {
-            p = webCmd "NixOS Packages" "!nixpkgs";
-            o = webCmd "NixOS Options" "!nixopt";
-            m = webCmd "Nix manual" "!nixman";
-            n = webCmd "Noogle" "!noogle";
-            r = webCmd "nixpkgs repo" "!nr";
-          };
-
-          h = submenu "Haskell" {
-            k = webCmd "Hackage" "!hkg";
-            h = webCmd "Hoogle" "!h";
-            l = webCmd "Local Hoogle" "!hl";
-            s = webCmd "Heilmann Software Hoogle" "!hs";
-          };
-        }
-      );
+      w = submenu "Web" {
+        b = cmd "Firefox" "firefox";
+        p = cmd "Private Browser" "firefox --private-window";
+        c = cmd "Chromium" "chromium";
+        v = cmd "Watchfeeds" (term "watchfeeds");
+      };
 
       e = submenu "Passmenu" (
         let
@@ -244,23 +212,9 @@ let
 
   my-hotkeys = pkgs.writeShellScriptBin "my-hotkeys" "${lib.getExe pkgs.wlr-which-key} ${pkgs.writeText "hotkeys.yaml" (builtins.toJSON hotkeys)}";
 
-  web-launcher = pkgs.writeShellScriptBin "web-launcher" ''
-    prompt="$1"
-    prepend="$2"
-    input="$(fuzzel -l0 --dmenu --prompt="$prompt ")" || exit $?
-    query="$prepend''${prepend:+''${input:+ }}$input"
-    if [ -z "$query" ]; then
-        firefox
-    elif [[ "$query" =~ ^https?:// ]] || [[ "$query" =~ ^[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}(/.*)?$ ]]; then
-        firefox --new-tab "$query"
-    else
-        firefox --new-tab "https://kagi.com/search?q=$query"
-    fi
-  '';
 in
 {
   home.packages = [
     my-hotkeys
-    web-launcher
   ];
 }
