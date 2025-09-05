@@ -111,19 +111,19 @@
   },
   {
     "enabled": true,
-    "installDate": 1756477753878,
-    "name": "todo.darmstadt.ccc.de",
+    "installDate": 1756478327003,
+    "name": "Vikunja",
     "sections": [
       {
-        "code": ".kanban .bucket {\n  width: 175px;\n  margin: 0;\n}\n.kanban .bucket .task-item {\n  padding: 0.1rem;\n}\nbody {\n    transform: scale(0.80);\n    transform-origin: top left;\n    width: 125%;\n    min-height: 125vh;\n}\n.kanban .bucket.is-collapsed {\n    margin-right: calc((140px - 1rem)*-1);\n}\n.dropdown-menu {\n  min-width: 2rem !important;\n}\n.dropdown-item {\n  padding: 0.375rem 0.5rem !important;\n}",
+        "code": ".kanban .bucket {\n  width: 175px;\n  margin: 0;\n}\n.kanban .bucket .task-item {\n  padding: 0.1rem;\n}\nhtml {\n    transform: scale(0.80);\n    transform-origin: top left;\n    width: 125%;\n    min-height: 125vh;\n}\nbody {\n    min-height: 125vh;\n}\n.kanban .bucket.is-collapsed {\n    margin-right: calc((140px - 1rem)*-1);\n}\n.kanban {\n    height: calc(125vh - 8.5rem - 11px);\n}\n.dropdown-menu {\n  min-width: 2rem !important;\n}\n.dropdown-item {\n  padding: 0.375rem 0.5rem !important;\n}",
         "domains": [
           "todo.darmstadt.ccc.de"
         ]
       }
     ],
-    "updateDate": 1756517053359,
-    "_id": "89e7e557-6340-457e-9957-b356841cc7d8",
-    "_rev": 1756517053359,
+    "updateDate": 1756935784491,
+    "_id": "d5d8676d-5042-47a1-a034-dfcf218a6ff9",
+    "_rev": 1756935784491,
     "id": 1
   },
   {
@@ -140,7 +140,7 @@
     ],
     "updateDate": 1756898714724,
     "_id": "565433ff-84de-4116-b5d6-dfe72ffb25cb",
-    "_rev": 1756898714724,
+    "_rev": 1756935567501,
     "id": 2
   }
 ]
