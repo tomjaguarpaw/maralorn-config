@@ -49,11 +49,14 @@
   };
   xdg.configFile."jjui/config.toml".source = (pkgs.formats.toml { }).generate "config.toml" {
     preview = {
-      default_position = "bottom";
+      show_at_bottom = true;
       show_at_start = true;
     };
     keys.leader = [ "," ];
-    ui.tracer.enabled = true;
+    ui = {
+      auto_refresh_interval = 5;
+      tracer.enabled = true;
+    };
     graph.batch_size = 80; # My monitor is really big.
     leader = {
       p = {
