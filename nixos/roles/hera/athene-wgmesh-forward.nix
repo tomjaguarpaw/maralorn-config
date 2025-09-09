@@ -16,7 +16,7 @@ in
         description = "Forward IPv4 UDP traffic on port ${toString port} to IPv6 ${host}:${toString port} (socat)";
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
-        script = "exec ${lib.getExe pkgs.socat} UDP4-LISTEN:${toString port},fork,reuseaddr UDP6:[${host}]:${toString port}";
+        script = "exec ${lib.getExe pkgs.socat} UDP4-LISTEN:${toString port},fork,reuseaddr UDP6:${host}:${toString port}";
         serviceConfig.DynamicUser = true;
         wantedBy = [ "multi-user.target" ];
       };
