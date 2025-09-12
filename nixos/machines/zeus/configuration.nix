@@ -2,7 +2,6 @@ flake-inputs:
 {
   config,
   pkgs,
-  lib,
   mylib,
   ...
 }:
