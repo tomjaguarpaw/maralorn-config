@@ -19,6 +19,11 @@ let
     ];
   };
   jj-config = {
+    user = {
+      name = "Malte Ott";
+      email = "mott@heilmannsoftware.de";
+    };
+    template-aliases."format_short_signature(signature)" = "signature.email().local()";
     fix.tools = {
       hlint = {
         command = [
