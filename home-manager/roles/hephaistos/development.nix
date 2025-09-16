@@ -62,6 +62,7 @@ in
     #  sha256 = "sha256-hOSKhJVL/OHxwUO6KqPUMb8llKEz+R/pipzmwg730QE=";
     #}) { system = "x86_64-linux"; }).command
     pkgs.awscli2
+    pkgs.haskellPackages.nix-thunk
     pkgs.klog-time-tracker
     (pkgs.writeShellScriptBin "unpack" ''
       ${lib.getExe pkgs.haskellPackages.nix-thunk} unpack "$1"
