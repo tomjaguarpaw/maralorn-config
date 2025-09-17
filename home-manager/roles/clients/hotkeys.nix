@@ -197,6 +197,8 @@ let
 
       d = cmd "Dismiss last notification" "makoctl dismiss";
 
+      r = cmd "Record Screen" (lib.getExe toggle-screen-recording);
+
       t = submenu "Timers" {
         s = cmd "Start Pomodoro" (shell "set-timer Pause; set-timer Pomodoro 25minutes");
         p = cmd "Pause Pomodoro" (shell "set-timer Pomodoro; set-timer Pause 5minutes");
@@ -214,9 +216,19 @@ let
 
   my-hotkeys = pkgs.writeShellScriptBin "my-hotkeys" "${lib.getExe pkgs.wlr-which-key} ${pkgs.writeText "hotkeys.yaml" (builtins.toJSON hotkeys)}";
 
+  toggle-screen-recording = pkgs.writeShellScriptBin "toggle-screen-recording" ''
+    if pgrep -x wf-recorder > /dev/null; then
+      pkill -SIGTERM wf-recorder
+    else
+      OUTPUT_FILE="$HOME/recording-$(date +%Y%m%d-%H%M%S).mp4"
+      wf-recorder -g "$(slurp)" -f "$OUTPUT_FILE"
+    fi
+  '';
+
 in
 {
   home.packages = [
     my-hotkeys
+    toggle-screen-recording
   ];
 }

@@ -12,6 +12,7 @@
       wlrctl
       wlr-layout-ui
       wlr-which-key
+      wf-recorder
       ;
     toggle-overlay = pkgs.writeShellScriptBin "toggle-overlay" ''
       if [[ "$(wlr-randr --json | jq 'map(select(.enabled)) | length')" == "2" ]]; then
