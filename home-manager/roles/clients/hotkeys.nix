@@ -6,13 +6,15 @@
 }:
 let
   link = url: "firefox ${url}";
-  term = cmd: "${config.home.sessionVariables.TERMINAL} ${cmd}";
-  edit_dir = dir: term (shell "cd ${dir}; hx ${dir}");
+  term = app_id: cmd: "${config.home.sessionVariables.TERMINAL} --app-id ${app_id} ${cmd}";
+  edit_dir = dir: term "hx" (shell "cd ${dir}; hx ${dir}");
   shell = cmd: "sh -c '${cmd}'";
   with-mic-check = cmd: shell "${config.home.sessionVariables.TERMINAL} mic-check; ${cmd}";
   submenu = desc: submenu: {
     inherit desc submenu;
   };
+  run-or-raise = app_id: cmd: "run-or-raise ${app_id} ${cmd}";
+  run-or-raise-term = app_id: cmd: run-or-raise app_id (term app_id cmd);
   cmd = desc: cmd: {
     inherit desc cmd;
   };
@@ -40,12 +42,12 @@ let
       o = submenu "Orga" {
         t = cmd "Tasks" (link "https://todo.darmstadt.ccc.de/projects/33/kanban");
         c = cmd "Checklisten" (link "https://todo.darmstadt.ccc.de/projects/-4/list");
-        k = cmd "Kalendar" (term "ikhal");
+        k = cmd "Kalendar" (run-or-raise-term "ikhal" "ikhal");
         n = cmd "Notes" (link "https://notes.maralorn.de/doc/scratchpad-VEtvbVwIAT");
       };
 
       h = submenu "Heilmann" {
-        k = cmd "Klog" (shell "EDITOR='hx' kitty klog edit");
+        k = cmd "Klog" (run-or-raise-term "klog" (shell "EDITOR='hx' klog"));
         c = cmd "Chat" (link "https://3.basecamp.com/3601168/projects");
         i = cmd "Issueboard" (
           link "https://github.com/orgs/heilmannsoftware/projects/17/views/5?groupedBy%5BcolumnId%5D=126215311\\&filterQuery=assignee%3A%40me+-status%3ADone"
@@ -78,7 +80,7 @@ let
 
       s = submenu "SSH" (
         let
-          ssh = host: term "kitten ssh ${host}";
+          ssh = host: term "ssh-${host}" "kitten ssh ${host}";
         in
         {
           h = cmd "hera via vpn" (ssh "hera.vpn.maralorn.de");
@@ -108,7 +110,8 @@ let
         i = cmd "Toggle Input Mute" "${pkgs.pulseaudio}/bin/pactl set-source-mute @DEFAULT_SOURCE@ toggle";
         m =
           let
-            mpdclient = host: shell "switch-mpd ${host}; kitty ncmpcpp -h ${host}";
+            mpdclient =
+              host: shell "switch-mpd ${host}; ${run-or-raise-term "ncmpcpp-${host}" "ncmpcpp -h ${host}"}";
           in
           submenu "MPD" {
             l = cmd "Lokal" (mpdclient "::");
@@ -151,8 +154,8 @@ let
       w = submenu "Web" {
         b = cmd "Firefox" "firefox";
         p = cmd "Private Browser" "firefox --private-window";
-        c = cmd "Chromium" "chromium";
-        v = cmd "Watchfeeds" (term "watchfeeds");
+        c = cmd "Chromium" (run-or-raise "chromium-browser" "chromium");
+        v = cmd "Watchfeeds" (run-or-raise-term "watchfeeds" "watchfeeds");
       };
 
       e = submenu "Passmenu" (
@@ -161,36 +164,35 @@ let
         in
         {
           u = cmd "Unlock" (copy-password "rbw get bitwarden");
-          p = cmd "Password" (term (copy-password "rbw-fzf"));
-          o = cmd "OTP" (term (copy-password "rbw-totp-fzf"));
+          p = cmd "Password" (term "copy-password" (copy-password "rbw-fzf"));
+          o = cmd "OTP" (term "copy-password" (copy-password "rbw-totp-fzf"));
         }
       );
 
       c = submenu "Communication" {
         m = cmd "Matrix" "element-desktop";
-        a = cmd "Mail" (term "mail");
+        a = cmd "Mail" (run-or-raise-term "mail" "mail");
         u = submenu "Mumble" {
           c = cmd "CDA" (with-mic-check "mumble mumble://maralorn@mumble.hax404.de");
           n = cmd "Nixos" (with-mic-check "mumble mumble://maralorn@lassul.us/nixos");
           d = cmd "CCC" (with-mic-check "mumble mumble://maralorn@mumble.c3pb.de");
         };
-        w = cmd "Weechat" (term "weechat");
-        s = cmd "Signal" "signal-desktop";
+        w = cmd "Weechat" (run-or-raise-term "weechat" "weechat");
+        s = cmd "Signal" (run-or-raise "signal-desktop" "signal-desktop");
         z = cmd "Zoom" (with-mic-check "zoom");
-        t = cmd "Telegram" "telegram-desktop";
+        t = cmd "Telegram" (run-or-raise "org.telegram.desktop" "telegram-desktop");
         r = cmd "Rocket" "rocketchat-desktop";
         d = cmd "Discord" (with-mic-check "Discord");
-        x = cmd "Tmate" (term "tmate");
       };
 
-      n = cmd "Monitor" (term "htop");
+      n = cmd "Monitor" (run-or-raise-term "htop" "htop");
 
       "1" = submenu "W17" {
         s = cmd "Strichliste" (link "https://strichliste.cccda.de/#!/user/56");
         h = cmd "Hub" (link "https://hub.cccda.de");
-        u = cmd "Summer" (term "ssh door@burbon.cccda.de buzzer");
-        o = cmd "Open" (term "ssh door@burbon.cccda.de open");
-        c = cmd "Close" (term "ssh door@burbon.cccda.de close");
+        u = cmd "Summer" (term "ssh-door" "ssh door@burbon.cccda.de buzzer");
+        o = cmd "Open" (term "ssh-door" "ssh door@burbon.cccda.de open");
+        c = cmd "Close" (term "ssh-door" "ssh door@burbon.cccda.de close");
       };
 
       d = cmd "Dismiss last notification" "makoctl dismiss";
