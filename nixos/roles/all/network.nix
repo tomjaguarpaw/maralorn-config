@@ -79,6 +79,7 @@ in
           ];
           athene = [
             "5e"
+            "ai"
             "alerts"
             "athene.id"
             "cache"
