@@ -218,8 +218,10 @@ let
 
   toggle-screen-recording = pkgs.writeShellScriptBin "toggle-screen-recording" ''
     if pgrep -x wf-recorder > /dev/null; then
+      set-timer Recording
       pkill -SIGTERM wf-recorder
     else
+      set-timer Recording now
       OUTPUT_FILE="$HOME/recording-$(date +%Y%m%d-%H%M%S).mp4"
       wf-recorder -g "$(slurp)" -f "$OUTPUT_FILE"
     fi
