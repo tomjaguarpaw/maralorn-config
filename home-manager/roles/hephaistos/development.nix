@@ -70,7 +70,7 @@ in
       configure-hs-repo
     '')
     (pkgs.writeShellScriptBin "pack" ''
-      rm -rf "$1/.jj"
+      rm -rf "$1/.jj" "$1/.helix"
       ${lib.getExe pkgs.haskellPackages.nix-thunk} pack "$1"
     '')
     pkgs.remmina
