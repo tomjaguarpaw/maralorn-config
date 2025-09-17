@@ -221,9 +221,10 @@ let
       set-timer Recording
       pkill -SIGTERM wf-recorder
     else
-      set-timer Recording now
+      AREA=$(slurp)
       OUTPUT_FILE="$HOME/recording-$(date +%Y%m%d-%H%M%S).mp4"
-      wf-recorder -g "$(slurp)" -f "$OUTPUT_FILE"
+      set-timer Recording now
+      wf-recorder -g "$AREA" -f "$OUTPUT_FILE"
     fi
   '';
 
