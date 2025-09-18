@@ -42,12 +42,8 @@
       WINDOW_ID=$(niri msg -j windows | jq -r ".[] | select(.app_id == \"$APP_ID\") | .id" | head -n1)
 
       if [ -n "$WINDOW_ID" ]; then
-          # Focus existing window using its ID
-          echo "Focusing existing window with ID: $WINDOW_ID"
           niri msg action focus-window --id "$WINDOW_ID"
       else
-          # Spawn new instance
-          echo "Spawning new instance: $COMMAND"
           niri msg action spawn -- $COMMAND
       fi
     '';

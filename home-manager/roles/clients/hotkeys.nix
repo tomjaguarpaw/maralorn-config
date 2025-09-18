@@ -47,7 +47,7 @@ let
       };
 
       h = submenu "Heilmann" {
-        k = cmd "Klog" (run-or-raise-term "klog" (shell "EDITOR='hx' klog"));
+        k = cmd "Klog" (run-or-raise-term "klog" "klog edit");
         c = cmd "Chat" (link "https://3.basecamp.com/3601168/projects");
         i = cmd "Issueboard" (
           link "https://github.com/orgs/heilmannsoftware/projects/17/views/5?groupedBy%5BcolumnId%5D=126215311\\&filterQuery=assignee%3A%40me+-status%3ADone"
