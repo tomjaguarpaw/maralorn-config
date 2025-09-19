@@ -4,9 +4,10 @@ import Control.Exception.Safe (throwIO)
 import Data.Aeson (Value (..), eitherDecode, object, toJSON, withObject, (.:), (.:?), (.=))
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString.Char8 qualified as Bytestring
-import Data.List.Extra (nubSort)
+import Data.List.Extra (notNull, nubSort)
 import Data.Map.Strict qualified as M
 import Data.String.Interpolate (i)
+import Data.Text qualified as Text
 import Data.Time (NominalDiffTime, UTCTime, diffUTCTime, formatTime, getCurrentTime, nominalDay)
 import Data.Time.Clock (addUTCTime)
 import Data.Time.Format (defaultTimeLocale)
@@ -116,6 +117,7 @@ mkRunWarnings time =
 runToWarning :: UTCTime -> (WorkflowRun, [Job]) -> Maybe (Warning, Maybe IsActive)
 runToWarning time (wfRun, wfJobs) = case status of
   "success" | diffUTCTime time wfRun.workflowRunUpdatedAt > 600 -> Nothing
+  _ | notNull failedSteps && all (Text.isPrefixOf "Asserting that branch didn’t change") failedSteps -> Nothing
   _ ->
     Just
       ( MkWarning
