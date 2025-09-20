@@ -8,6 +8,9 @@
       parallel
       texliveMedium
       nix-diff
+      nixpkgs-review
+      delta # for nixpkgs-review
+      glow # for nixpkgs-review
       ;
   };
 }
