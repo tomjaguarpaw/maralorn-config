@@ -53,11 +53,13 @@ layout {
     }
 }
 
-// TODO: this will be builtin in next niri version
-spawn-at-startup "xwayland-satellite"
 environment {
     DISPLAY ":0" // For x server
 }
+
+spawn-at-startup "signal-desktop"
+spawn-at-startup "element-desktop"
+spawn-at-startup "telegram-desktop"
 
 screenshot-path "~/media/images/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 
