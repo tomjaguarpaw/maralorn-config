@@ -17,7 +17,7 @@ let
 
     linkfile=".$(echo "$link" | ${lib.getExe pkgs.sd} "[^a-zA-Z0-9]" "").json"
 
-    if [[ ! -f "$linkfile" ]]; then
+    if [[ ! -s "$linkfile" ]]; then
       ${dl_cmd} -j $link | ${lib.getExe pkgs.jq} '{filename, format_id, title, original_url, state: "pending"}'> $linkfile
     fi
 
