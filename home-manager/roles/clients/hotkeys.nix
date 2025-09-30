@@ -127,8 +127,8 @@ let
         l = cmd "Lautstärke" "pavucontrol";
         h = submenu "Headset" {
           e = submenu "Earplugs" {
-            c = cmd "connect" "bluetoothctl connect 00:00:AB:BD:7D:68";
-            d = cmd "disconnect" "bluetoothctl disconnect 00:00:AB:BD:7D:68";
+            c = cmd "connect" "bluetoothctl connect B0:38:E2:FD:A3:74";
+            d = cmd "disconnect" "bluetoothctl disconnect B0:38:E2:FD:A3:74";
           };
           o = submenu "Overears" {
             c = cmd "connect" "bluetoothctl connect E8:EE:CC:25:66:C3";
