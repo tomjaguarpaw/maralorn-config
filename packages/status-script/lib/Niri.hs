@@ -5,6 +5,7 @@ module Niri
     Workspace (..)
   , Window (..)
   , KeyboardLayouts (..)
+  , WindowLayout (..)
   , Event (..)
   , NiriState (..)
 
@@ -20,6 +21,7 @@ import Data.Aeson (FromJSON (..), Options (..), defaultOptions, genericParseJSON
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Types (GFromJSON, Zero, camelTo2)
 import Data.ByteString qualified as ByteString
+import Data.Map.Strict qualified as Map
 import GHC.Generics (Rep)
 import Network.Socket qualified as Network
 import Network.Socket.ByteString qualified as Network
@@ -82,6 +84,8 @@ data Window = Window
   -- ^ @is_floating@
   , isUrgent :: Bool
   -- ^ @is_urgent@
+  , layout :: WindowLayout
+  -- ^ @layout@
   }
   deriving stock (Eq, Show, Generic)
   deriving FromJSON via (SnakeCaseJSON Window)
@@ -95,6 +99,61 @@ data KeyboardLayouts = KeyboardLayouts
   }
   deriving stock (Eq, Show, Generic)
   deriving FromJSON via (SnakeCaseJSON KeyboardLayouts)
+
+{- | Position- and size-related properties of a Window.
+
+Optional properties will be unset for some windows, do not rely on them being present.
+Whether some optional properties are present or absent for certain window types may
+change across niri releases.
+
+All sizes and positions are in logical pixels unless stated otherwise. Logical sizes
+may be fractional. For example, at 1.25 monitor scale, a 2-physical-pixel-wide window
+border is 1.6 logical pixels wide.
+
+This struct contains positions and sizes both for full tiles ('tileSize', 'tilePosInWorkspaceView')
+and the window geometry ('windowSize', 'windowOffsetInTile'). For visual displays, use the
+tile properties, as they correspond to what the user visually considers "window". The window
+properties on the other hand are mainly useful when you need to know the underlying Wayland
+window sizes, e.g. for application debugging.
+-}
+data WindowLayout = WindowLayout
+  { posInScrollingLayout :: Maybe (Word, Word)
+  -- ^ Location of a tiled window within a workspace: (column index, tile index in column).
+  --
+  -- The indices are 1-based, i.e. the leftmost column is at index 1 and the topmost tile
+  -- in a column is at index 1. This is consistent with Action::FocusColumn and Action::FocusWindowInColumn.
+  --
+  -- @pos_in_scrolling_layout@
+  , tileSize :: (Double, Double)
+  -- ^ Size of the tile this window is in, including decorations like borders.
+  --
+  -- @tile_size@
+  , windowSize :: (Int32, Int32)
+  -- ^ Size of the window's visual geometry itself.
+  --
+  -- Does not include niri decorations like borders.
+  --
+  -- Currently, Wayland toplevel windows can only be integer-sized in logical pixels,
+  -- even though it doesn't necessarily align to physical pixels.
+  --
+  -- @window_size@
+  , tilePosInWorkspaceView :: Maybe (Double, Double)
+  -- ^ Tile position within the current view of the workspace.
+  --
+  -- This is the same "workspace view" as in gradients' relative-to in the niri config.
+  --
+  -- @tile_pos_in_workspace_view@
+  , windowOffsetInTile :: (Double, Double)
+  -- ^ Location of the window's visual geometry within its tile.
+  --
+  -- This includes things like border sizes. For fullscreened fixed-size windows this
+  -- includes the distance from the corner of the black backdrop to the corner of the
+  -- (centered) window contents.
+  --
+  -- @window_offset_in_tile@
+  }
+  deriving stock (Eq, Show, Generic)
+  deriving FromJSON via (SnakeCaseJSON WindowLayout)
 
 -- | Event (custom JSON handling)
 data Event
@@ -155,6 +214,11 @@ data Event
       , urgent :: Bool
       -- ^ The new urgency state of the window
       }
+  | -- | The layout of one or more windows has changed.
+    WindowLayoutsChanged
+      { changes :: [(Word64, WindowLayout)]
+      -- ^ Pairs consisting of a window id and new layout information for the window.
+      }
   | -- | The configured keyboard layouts have changed.
     KeyboardLayoutsChanged {keyboardLayouts :: KeyboardLayouts}
   | -- | The keyboard layout switched.
@@ -166,6 +230,16 @@ data Event
     OverviewOpenedOrClosed
       { isOpen :: Bool
       -- ^ The new state of the overview
+      }
+  | -- | The configuration was reloaded.
+    --
+    -- You will always receive this event when connecting to the event stream,
+    -- indicating the last config load attempt.
+    ConfigLoaded
+      { failed :: Bool
+      -- ^ Whether the loading failed.
+      --
+      -- For example, the config file couldn't be parsed.
       }
   deriving (Eq, Show, Generic)
 
@@ -186,9 +260,11 @@ instance FromJSON Event where
         , tryParse "WindowClosed" $ \v -> WindowClosed <$> v .: "id"
         , tryParse "WindowFocusChanged" $ \v -> WindowFocusChanged <$> v .: "id"
         , tryParse "WindowUrgencyChanged" $ \v -> WindowUrgencyChanged <$> v .: "id" <*> v .: "urgent"
+        , tryParse "WindowLayoutsChanged" $ \v -> WindowLayoutsChanged <$> v .: "changes"
         , tryParse "KeyboardLayoutsChanged" $ \v -> KeyboardLayoutsChanged <$> v .: "keyboard_layouts"
         , tryParse "KeyboardLayoutSwitched" $ \v -> KeyboardLayoutSwitched <$> v .: "idx"
         , tryParse "OverviewOpenedOrClosed" $ \v -> OverviewOpenedOrClosed <$> v .: "is_open"
+        , tryParse "ConfigLoaded" $ \v -> ConfigLoaded <$> v .: "failed"
         ]
 
 -- TODO: Refactor this to use three streams. One for the buffer, one for the lines and one for the events
@@ -232,65 +308,63 @@ niriEvents callback = do
              in (line : nextLines, remaining)
 
 data NiriState = NiriState
-  { workspaces :: [Workspace]
-  , windows :: [Window]
+  { workspaces :: Map.Map Word64 Workspace
+  , windows :: Map.Map Word64 Window
   , keyboardLayouts :: KeyboardLayouts
   , overviewOpen :: Bool
+  , configLoaded :: Bool
   }
   deriving stock (Eq, Show, Generic)
 
 initialNiriState :: NiriState
 initialNiriState =
   NiriState
-    { workspaces = []
-    , windows = []
+    { workspaces = Map.empty
+    , windows = Map.empty
     , keyboardLayouts =
         KeyboardLayouts
           { names = []
           , currentIdx = 0
           }
     , overviewOpen = False
+    , configLoaded = False
     }
 
 updateNiriState :: Event -> NiriState -> NiriState
 updateNiriState = \case
-  WorkspacesChanged newWorkspaces -> #workspaces .~ newWorkspaces
-  WorkspaceUrgencyChanged workspaceId urgent -> #workspaces % traversed %~ update_workspace_urgency
-   where
-    update_workspace_urgency ws
-      | ws.id == workspaceId = ws & #isUrgent .~ urgent
-      | otherwise = ws
+  WorkspacesChanged newWorkspaces -> #workspaces .~ Map.fromList (fmap (\ws -> (ws.id, ws)) newWorkspaces)
+  WorkspaceUrgencyChanged workspaceId urgent -> #workspaces % ix workspaceId % #isUrgent .~ urgent
   WorkspaceActivated workspaceId focused -> \st ->
-    let activatedOutput = headOf (#workspaces % traversed % filtered (\ws -> ws ^. #id == workspaceId) % #output % _Just) st
-        update_workspace_focus ws
-          | ws.id == workspaceId = ws & #isActive .~ True & #isFocused .~ focused
+    let activatedOutput = st ^? #workspaces % ix workspaceId % #output % _Just
+        update_workspace_focus wsId ws
+          | wsId == workspaceId = ws & #isActive .~ True & #isFocused .~ focused
           | Just outputName <- ws.output
           , Just activatedOutputName <- activatedOutput
           , outputName == activatedOutputName =
               ws & #isActive .~ False & #isFocused .~ False
           | focused = ws & #isFocused .~ False
           | otherwise = ws
-     in st & #workspaces % traversed %~ update_workspace_focus
-  WorkspaceActiveWindowChanged workspaceId activeWindowId -> #workspaces % traversed %~ update_workspace_active_window
-   where
-    update_workspace_active_window ws
-      | ws.id == workspaceId = ws & #activeWindowId .~ activeWindowId
-      | otherwise = ws
-  WindowsChanged newWindows -> #windows .~ newWindows
-  WindowOpenedOrChanged window -> #windows %~ update_windows
-   where
-    update_windows ws =
-      let windowExists = any (\w -> w.id == window.id) ws
-       in if windowExists then map (\w -> if w.id == window.id then window else w) ws else window : ws
-  WindowClosed windowId -> #windows %~ filter (\w -> w.id /= windowId)
-  WindowFocusChanged focusWindowId -> #windows % traversed %~ update_window_focus
-   where
-    update_window_focus w = w & #isFocused .~ (Just w.id == focusWindowId)
-  WindowUrgencyChanged windowId urgent -> #windows % traversed %~ update_window_urgency
-   where
-    update_window_urgency w
-      | w.id == windowId = w & #isUrgent .~ urgent
-      | otherwise = w
+     in st & #workspaces %~ Map.mapWithKey update_workspace_focus
+  WorkspaceActiveWindowChanged workspaceId activeWindowId -> #workspaces % ix workspaceId % #activeWindowId .~ activeWindowId
+  WindowsChanged newWindows -> #windows .~ Map.fromList ((\w -> (w.id, w)) <$> newWindows)
+  WindowOpenedOrChanged window
+    | window.isFocused ->
+        (#windows % at window.id ?~ window) . set (#windows % itraversed % #isFocused) False
+    | otherwise -> #windows % at window.id ?~ window
+  WindowClosed windowId -> #windows % at windowId .~ Nothing
+  WindowFocusChanged focusWindowId ->
+    iover
+      (#windows % itraversed % #isFocused)
+      (\windowId _ -> Just windowId == focusWindowId)
+  WindowUrgencyChanged windowId urgent -> #windows % ix windowId % #isUrgent .~ urgent
+  WindowLayoutsChanged changes ->
+    repeatedly
+      (\(windowId, newLayout) -> #windows % ix windowId % #layout .~ newLayout)
+      changes
   KeyboardLayoutsChanged layouts -> #keyboardLayouts .~ layouts
   KeyboardLayoutSwitched idx -> #keyboardLayouts % #currentIdx .~ idx
   OverviewOpenedOrClosed isOpen -> #overviewOpen .~ isOpen
+  ConfigLoaded failed -> #configLoaded .~ not failed
+
+repeatedly :: Foldable f => (a -> c -> c) -> f a -> c -> c
+repeatedly = flip . foldl' . flip

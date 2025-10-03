@@ -4,7 +4,7 @@ import Data.Aeson (ToJSON)
 import Data.Map.Strict qualified as Map
 import Data.Sequence qualified as Seq
 import GHC.Generics (Generically (..))
-import Niri (NiriState, Workspace (..), initialNiriState, updateNiriState)
+import Niri (NiriState, Window (..), Workspace (..), initialNiriState, updateNiriState)
 import Niri qualified
 import Optics
 import Reflex
@@ -28,14 +28,19 @@ data Monitor = MkMonitor
   deriving stock (Show, Generic)
   deriving ToJSON via Generically Monitor
 
-data SimpleWorkspace = MkWorkspace
-  { windows :: Int
-  , focused :: Bool
-  , active :: Bool
-  , urgent :: Bool
+data SimpleWorkspace = MkSimpleWorkspace
+  { columns :: Seq (Seq WindowState)
+  , floatingWindows :: Seq WindowState
   }
   deriving stock (Show, Generic)
   deriving ToJSON via Generically SimpleWorkspace
+
+data WindowState
+  = Focused
+  | Urgent
+  | Normal
+  deriving stock (Show, Generic, Eq, Ord)
+  deriving ToJSON via Generically WindowState
 
 -- Returns a dynamic containing a map of monitors to their workspaces
 niriWorkspaces
@@ -62,21 +67,47 @@ extractLayoutWarning niriState =
 extractInfo :: NiriState -> Seq Monitor
 extractInfo niriState =
   niriState.workspaces
+    & Map.elems
     & mapMaybe toOutputWorkspaces
     & Map.fromListWith (<>)
-    & fmap (Seq.filter (\ws -> ws.windows > 0 || ws.focused || ws.active) . fmap simplify . Seq.sortOn (.idx))
+    & fmap (mapMaybe shouldShowWorkspace . Seq.sortOn (.idx))
     & Map.toList
     & fmap (\(output, ws) -> MkMonitor{icon = outputIcon output, workspaces = ws})
     & Seq.fromList
  where
-  simplify :: Niri.Workspace -> SimpleWorkspace
-  simplify ws =
-    MkWorkspace
-      { windows = lengthOf (folded % filtered (\win -> win.workspaceId == Just ws.id)) niriState.windows
-      , focused = ws.isFocused
-      , active = ws.isActive
-      , urgent = ws.isUrgent
-      }
+  shouldShowWorkspace :: Niri.Workspace -> Maybe SimpleWorkspace
+  shouldShowWorkspace ws
+    | not (null columns && null floatingWindows) || ws.isFocused || ws.isActive =
+        Just MkSimpleWorkspace{columns = columns, floatingWindows = floatingWindows}
+    | otherwise = Nothing
+   where
+    columns =
+      tiledWindows
+        & fmap swap
+        & Map.fromList
+        & nestMap
+        & fmap (mapElemsSeq . fmap toWindowState)
+        & mapElemsSeq
+    floatingWindows = Seq.fromList $ toWindowState <$> floatingWindowsList
+    (floatingWindowsList, tiledWindows) =
+      niriState.windows
+        & Map.filter (\win -> win.workspaceId == Just ws.id)
+        & fmap (\win -> maybe (Left win) (Right . (win,)) win.layout.posInScrollingLayout)
+        & Map.elems
+        & partitionEithers
+
+-- Helper functions
+mapElemsSeq :: Map.Map k v -> Seq v
+mapElemsSeq = Seq.fromList . Map.elems
+
+nestMap :: (Ord k1, Ord k2) => Map.Map (k1, k2) v -> Map.Map k1 (Map.Map k2 v)
+nestMap = Map.fromListWith Map.union . fmap (\((k1, k2), v) -> (k1, Map.singleton k2 v)) . Map.toList
+
+toWindowState :: Window -> WindowState
+toWindowState win
+  | win.isFocused = Focused
+  | win.isUrgent = Urgent
+  | otherwise = Normal
 
 outputIcon :: Text -> Char
 outputIcon = \case

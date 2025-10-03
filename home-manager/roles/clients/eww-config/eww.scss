@@ -16,22 +16,38 @@ $accent: #1e66f5;
 
 .workspace {
   border-radius: 1px;
-  border: 1px solid $background;
-  color: $foreground;
-  padding: 2px;
-  padding-bottom: 1px;
-  padding-top: 1px;
+  padding: 1px 0px 0px 1px;
   margin: 1px;
+  min-width: 8px;
+  background: $accent;
+}
+
+.window {
+  border-radius: 1px;
+  margin: 0px 1px 1px 0px;
+  min-width: 8px;
+  background: $background;
+}
+
+.window-Focused {
   background: $background-variant;
 }
 
-.active-workspace {
-  background: $background;
+.window-Urgent {
+  background: #d20f39;
+}
+
+.floating-windows {
+  padding-left: 1px;
+  border-left: 1px solid $background-variant;
+}
+
+.floating-window {
+  border-radius: 50%;
 }
 
 .monitor {
   border-radius: 1px;
-  background: $background-variant;
   min-width: 6px;
   margin: 1px 5px;
 }

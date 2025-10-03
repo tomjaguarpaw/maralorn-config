@@ -16,9 +16,28 @@
     (for monitor in monitors
       (box :class "monitor" :space-evenly false
         (icon {monitor.icon})
-        (box :space-evenly false (for workspace in {monitor.workspaces}
-            (box :class "workspace ${workspace.active ? "active-workspace" : ""}" :halign "start" :hexpand true
-              (label :text {workspace.windows})
+        (box :space-evenly false
+          (for workspace in {monitor.workspaces}
+            (box :class "workspace"
+              :orientation "horizontal" :space-evenly false
+              ; Render columns
+              (box :orientation "horizontal"
+                (for column in {workspace.columns}
+                  (box :orientation "vertical"
+                    (for window in column
+                      (box :class "window window-${window}")
+                    )
+                  )
+                )
+              )
+              ; Render floating windows if any exist
+              (when :if {workspace.floatingWindows != []}
+                (box :class "floating-windows" :orientation "horizontal"
+                  (for window in {workspace.floatingWindows}
+                    (box :class "window floating-window window-${window}")
+                  )
+                )
+              )
             )
           )
         )
