@@ -17,15 +17,15 @@ $accent: #1e66f5;
 .workspace {
   border-radius: 1px;
   padding: 1px 0px 0px 1px;
-  margin: 1px;
-  min-width: 8px;
-  background: $accent;
+  margin-right: 2px;
+  min-width: 5px;
+  background: $foreground;
 }
 
 .window {
   border-radius: 1px;
   margin: 0px 1px 1px 0px;
-  min-width: 8px;
+  min-width: 6px;
   background: $background;
 }
 
@@ -48,7 +48,6 @@ $accent: #1e66f5;
 
 .monitor {
   border-radius: 1px;
-  min-width: 6px;
   margin: 1px 5px;
 }
 
