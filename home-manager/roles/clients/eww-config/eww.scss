@@ -2,6 +2,7 @@ $background: #eff1f5;
 $background-variant: #ccced7;
 $foreground: #4c4f69;
 $accent: #1e66f5;
+$alert: #82184f;
 
 * {
   all: unset;
@@ -34,7 +35,7 @@ $accent: #1e66f5;
 }
 
 .window-Urgent {
-  background: #d20f39;
+  background: $alert;
 }
 
 .floating-windows {
@@ -98,7 +99,7 @@ progressbar>trough {
   }
 
   50% {
-    background-color: #82184f;
+    background-color: $alert;
   }
 
   100% {
