@@ -88,7 +88,7 @@
         zbar
         pdfpc
         nautilus
-        zoom
+        zoom-us
 
         # media
         deluge
