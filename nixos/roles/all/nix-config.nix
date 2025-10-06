@@ -42,7 +42,7 @@
       automatic = lib.mkDefault true;
       options = lib.mkDefault "--delete-older-than 30d";
       persistent = true;
-      dates = "weekly";
+      dates = "Friday 03:00";
       randomizedDelaySec = "2h";
     };
   };
