@@ -40,8 +40,8 @@ let
         unstable-pkgs.haskell.lib.compose.appendPatch
 
           (unstable-pkgs.fetchpatch {
-            url = "https://github.com/haskell-github/github/commit/d4225755fc986a4185747fd06648fdf3683773c1.patch";
-            hash = "sha256-Ljh+bDjNpTc8WXVg3DTfra9nyautUkweGXePUUG5Vpk=";
+            url = "https://github.com/haskell-github/github/commit/2179a701d0372bac687f9dd3fd52a0429082b55d.patch";
+            hash = "sha256-yq4Y8hwtLWYXwjfPzJgOyV+mM+v4DdWhNpYWl0A3/AA=";
           })
           prev.github;
     }
