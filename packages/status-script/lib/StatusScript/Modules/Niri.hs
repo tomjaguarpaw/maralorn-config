@@ -54,12 +54,12 @@ niriWorkspaces env = do
 extractLayoutWarning :: NiriState -> [Warning]
 extractLayoutWarning niriState =
   [ MkWarning
-    { description = []
-    , heading = "Current keyboard layout"
-    , barDisplay = Text layout
-    , group = toEnum 0xf0313 -- nf-md-keyboard_variant
-    , subgroup = Nothing
-    }
+      { description = []
+      , heading = "Current keyboard layout"
+      , barDisplay = Text layout
+      , group = toEnum 0xf0313 -- nf-md-keyboard_variant
+      , subgroup = Nothing
+      }
   | niriState.keyboardLayouts.currentIdx /= 0
   , layout <- niriState.keyboardLayouts.names ^.. ix (fromEnum niriState.keyboardLayouts.currentIdx)
   ]

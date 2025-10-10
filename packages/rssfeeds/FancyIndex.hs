@@ -39,7 +39,7 @@ isDateTag :: Tag -> Bool
 isDateTag = \tag ->
   TagSoup.isTagOpenName "td" tag
     && "date"
-    == TagSoup.fromAttrib "class" tag
+      == TagSoup.fromAttrib "class" tag
 
 extractFolderFromTableRow :: [Tag] -> Maybe (Text, Text)
 extractFolderFromTableRow =

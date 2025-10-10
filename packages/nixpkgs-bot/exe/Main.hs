@@ -655,8 +655,7 @@ resultHandler syncResult@Matrix.SyncResult{Matrix.srNextBatch, Matrix.srRooms} =
                     SQL.delete $ do
                       author_sub <- SQL.from $ SQL.table @AuthorSubscription
                       SQL.where_
-                        ( author_sub ^. AuthorSubscriptionUser ==. SQL.val author &&. author_sub ^. AuthorSubscriptionGithubLogin ==. SQL.val user
-                        )
+                        (author_sub ^. AuthorSubscriptionUser ==. SQL.val author &&. author_sub ^. AuthorSubscriptionGithubLogin ==. SQL.val user)
                     pure $ m $ "I will not subscribe you automatically to new pull requests by user " <> user <> " anymore."
       MkCommand{command, author, args} | Text.isPrefixOf command "subscribe" ->
         case parsePRNumber args of
@@ -710,9 +709,9 @@ resultHandler syncResult@Matrix.SyncResult{Matrix.srNextBatch, Matrix.srRooms} =
                 ( m ("I am currently watching the following " <> show (length existingSubscriptions) <> " pull requests for you:")
                     : prMsgs
                       <> [ m
-                            ( "Also I am subscribing you to new pull requests by the users: "
-                                <> Text.intercalate ", " (fmap (authorSubscriptionGithubLogin . Persist.entityVal) existingAuthorSubscriptions)
-                            )
+                             ( "Also I am subscribing you to new pull requests by the users: "
+                                 <> Text.intercalate ", " (fmap (authorSubscriptionGithubLogin . Persist.entityVal) existingAuthorSubscriptions)
+                             )
                          ]
                 )
       MkCommand{command} | Text.isPrefixOf command "help" -> helpMessage

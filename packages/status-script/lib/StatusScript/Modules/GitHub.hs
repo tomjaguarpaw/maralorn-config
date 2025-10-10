@@ -255,11 +255,11 @@ loadGraphQLQuery :: Value
 loadGraphQLQuery =
   let queryText =
         $( do
-            loc <- qLocation
-            let sourceDir = takeDirectory (loc_filename loc)
-                queryFile = sourceDir </> "github-query.graphql"
-            content <- runIO (readFileBS queryFile)
-            stringE (toString (decodeUtf8 @Text content))
+             loc <- qLocation
+             let sourceDir = takeDirectory (loc_filename loc)
+                 queryFile = sourceDir </> "github-query.graphql"
+             content <- runIO (readFileBS queryFile)
+             stringE (toString (decodeUtf8 @Text content))
          )
    in object ["query" .= queryText]
 

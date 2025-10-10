@@ -208,8 +208,7 @@ processMessage msg = do
       textPart <-
         tryJust [i|No text or html part in message|] $
           firstOf
-            ( MIME.entities . filtered isHtml <> MIME.entities . filtered isTextPlain
-            )
+            (MIME.entities . filtered isHtml <> MIME.entities . filtered isTextPlain)
             parseResult
       (if isHtml textPart then HTMLBody else TextBody)
         <$> tryRight (mapLeft ("Could not decode message " <>) $ decode textPart)

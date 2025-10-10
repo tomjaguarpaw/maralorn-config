@@ -33,7 +33,7 @@ idleState = \env -> do
               line | "Started" `BS.isInfixOf` line -> Just True
               _ -> Nothing
           )
-      )
+    )
       >>= holdDyn True
   file_dyn <-
     FileWatch.watchFileContents env env.homeDir ".idle_state"
