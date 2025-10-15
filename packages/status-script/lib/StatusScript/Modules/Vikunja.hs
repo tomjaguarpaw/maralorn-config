@@ -64,8 +64,10 @@ getTasks (mode, work_mode) issues = do
     fold
       [ sortmode
       , fallback
-          ( only_first_bar
-              . (if work_mode == Working then (inProgressWarnings <>) else (<> inProgressWarnings))
+          ( ( if work_mode == Working
+                then (only_first_bar inProgressWarnings <>) . only_first_bar
+                else only_first_bar . (<> inProgressWarnings)
+            )
               <$> (running <> checklist)
           )
           nextup
