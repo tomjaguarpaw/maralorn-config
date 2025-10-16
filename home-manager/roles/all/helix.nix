@@ -108,7 +108,10 @@ in
     };
     languages = {
       language-server = {
-        haskell-language-server.config.formattingProvider = "fourmolu";
+        haskell-language-server.config = {
+          formattingProvider = "fourmolu";
+          sessionLoading = "multipleComponents";
+        };
         gpt.command = "helix-gpt";
       };
       language = [
