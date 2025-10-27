@@ -10,5 +10,7 @@ final: prev: {
     jjui
     vscode
     vscode-extensions
+    esptool # insecure on stable
+    esphome # insecure on stable
     ;
 }
