@@ -32,7 +32,6 @@ in
 {
 
   home = {
-    packages = [ pkgs.helix-gpt ];
     activation.configureHelixProjects = lib.concatStringsSep "\n" (
       lib.mapAttrsToList (name: value: ''
         if [ -d "${config.home.homeDirectory}/git/${name}" ]; then
@@ -112,21 +111,18 @@ in
           formattingProvider = "fourmolu";
           sessionLoading = "multipleComponents";
         };
-        gpt.command = "helix-gpt";
       };
       language = [
         {
           name = "haskell";
           language-servers = [
             "haskell-language-server"
-            "gpt"
           ];
         }
         {
           name = "nix";
           language-servers = [
             "nil"
-            "gpt"
           ];
           formatter.command = "nixfmt";
         }
