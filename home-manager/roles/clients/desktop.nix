@@ -89,6 +89,7 @@
         pdfpc
         nautilus
         zoom-us
+        filezilla
 
         # media
         deluge
@@ -111,6 +112,11 @@
 
   gtk = {
     enable = true;
-    gtk3.bookmarks = [ "ftp://home.local.maralorn.de" ];
+    gtk3.bookmarks = [
+      "file:///home/maralorn/2025"
+      "file:///home/maralorn/2026"
+      "file:///home/maralorn/documents"
+      "ftp://athene"
+    ];
   };
 }
