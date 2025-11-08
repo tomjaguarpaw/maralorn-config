@@ -46,9 +46,16 @@ in
       };
     };
     nginx.virtualHosts.${virtualHosts."code"} = {
-      locations."/".proxyPass = "http://localhost:${
-        toString (config.services.forgejo.settings.server.HTTP_PORT - 200)
-      }";
+      locations."/" = {
+        proxyPass = "http://localhost:${
+          toString (config.services.forgejo.settings.server.HTTP_PORT - 200)
+        }";
+        extraConfig = ''
+          if ( $remote_addr ~ ^10\.0\.77 ) {
+            proxy_pass http://localhost:${toString config.services.forgejo.settings.server.HTTP_PORT} ;
+          }
+        '';
+      };
       extraConfig = ''
         client_max_body_size 0;
         proxy_set_header Host $host;
