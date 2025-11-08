@@ -378,11 +378,11 @@
         "nixpkgs": "nixpkgs_3"
       },
       "locked": {
-        "lastModified": 1761887009,
-        "narHash": "sha256-f1hHDe59CbmAwnE8I4uL1XF9v1ALnVdiJUbkIS5A+Eg=",
+        "lastModified": 1762632637,
+        "narHash": "sha256-vQK6ig6p4zSOpYqkXme6BC3WQd7zq/kqgc2GtBkLvX0=",
         "ref": "refs/heads/main",
-        "rev": "07169b3894ab7cb1ee01d766145ab03bf2dc7a69",
-        "revCount": 572,
+        "rev": "3d9bf2f5bce386a38f479e22620df262313d33e2",
+        "revCount": 587,
         "type": "git",
         "url": "https://code.maralorn.de/maralorn/nix-output-monitor.git"
       },
