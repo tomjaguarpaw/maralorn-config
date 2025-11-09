@@ -65,7 +65,7 @@
         ".cache/nix"
         ".cache/hie-bios"
         ".cache/ghcide"
-        ".cache/nix-output-monitor"
+        ".local/state/nix-output-monitor"
         ".local/state/wireplumber" # For volume levels
         ".config/chromium" # Save state for connect app
       ];
