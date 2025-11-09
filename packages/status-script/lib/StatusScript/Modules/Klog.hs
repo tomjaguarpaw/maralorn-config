@@ -188,7 +188,7 @@ intervals today =
     [ (sunday, today, "Diese Woche")
     , (addDays (-7) sunday, pred sunday, "Letzte Woche")
     ]
-  , [0 .. 11] <&> \d ->
+  , [0 .. 5] <&> \d ->
       ( MonthDay (addMonths (-d) mnth) 1
       , min today (pred $ MonthDay (addMonths (1 - d) mnth) 1)
       , toText $ formatTime defaultTimeLocale "%b" (MonthDay (addMonths (-d) mnth) 1)
