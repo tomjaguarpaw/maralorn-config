@@ -136,9 +136,11 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
         fforMaybe (intervals today) $
           fmap (mkWarning None . one . Text.intercalate " " . toList)
             . nonEmpty
-            . fmap (\(c, name) -> [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}|])
-            . filter ((/= 0) . fst)
-            . fmap \(f, t, name) -> (sum $ (.diff_mins) <$> Map.filter (\e -> f <= e.date.un && t >= e.date.un) entries, name)
+            . fmap \(f, t, name) ->
+              let
+                c = sum $ (.diff_mins) <$> Map.filter (\e -> f <= e.date.un && t >= e.date.un) entries
+               in
+                [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}|]
 
       isWorkday d = d.should_total /= "0m!"
       isRunning =
