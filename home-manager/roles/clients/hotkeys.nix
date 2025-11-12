@@ -95,7 +95,7 @@ let
           p = cmd "hera via public v4" (ssh "hera-v4");
           s = submenu "Heilmann Software" {
             c = cmd "console" (ssh "console.heilmannsoftware.net");
-            i = cmd "ci-builder" (ssh "nixcache.heilmannsoftware.net");
+            i = cmd "ci-builder" (ssh "build.heilmannsoftware.net");
             b = cmd "beta-server" (ssh "beta.connect.production.heilmannsoftware.net");
             p = cmd "production-server" (ssh "app.connect.production.heilmannsoftware.net");
             t = cmd "test-server" (ssh "app.connect.staging.heilmannsoftware.net");
