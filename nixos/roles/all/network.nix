@@ -108,9 +108,9 @@ in
       resolvconf.dnsExtensionMechanism = false; # this breaks dnssec but is necessary for certain bad-behaved hotspots
       firewall = {
         enable = true; # It’s the default, but better make sure.
-        allowPing = true;
+        allowPing = true; # It’s the default, but better make sure.
       };
-      nftables.enable = true; # Uses firewall variables since 23.05
+      nftables.enable = true;
       useNetworkd = true;
       useDHCP = false; # enabled per interface
       hosts =
