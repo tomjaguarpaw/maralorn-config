@@ -5,6 +5,8 @@
       starship
       graphviz
       typst
+      typstyle
+      tinymist
       parallel
       texliveMedium
       nix-diff

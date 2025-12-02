@@ -111,8 +111,25 @@ in
           formattingProvider = "fourmolu";
           sessionLoading = "multipleComponents";
         };
+        tinymist = {
+          command = "tinymist";
+          config = {
+            preview.background = {
+              enabled = true;
+              args = [
+                "--data-plane-host=127.0.0.1:0"
+                "--invert-colors=never"
+                "--open"
+              ];
+            };
+          };
+        };
       };
       language = [
+        {
+          name = "typst";
+          language-servers = [ "tinymist" ];
+        }
         {
           name = "haskell";
           language-servers = [
