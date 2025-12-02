@@ -20,8 +20,8 @@
       hledger-ui
       hledger-web
       ;
+    haskell-language-server = pkgs.haskell.lib.compose.disableCabalFlag "hlint" pkgs.unstableHaskellPackages.haskell-language-server;
     inherit (pkgs.unstableHaskellPackages)
-      haskell-language-server
       ghc-debug-client
       eventlog2html
       fourmolu
