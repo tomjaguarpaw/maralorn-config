@@ -111,6 +111,38 @@ let
       }
       // remoteConfig.${type} credentials readOnly;
     };
+  mkCopy =
+    from: to:
+    pkgs.writeShellScript "copy-calendar" ''
+      set -ex
+      cd ~/.calendars
+      temp_source=$(mktemp -d)
+      ${lib.getExe pkgs.rsync} -a ${lib.concatMapStringsSep " " (x: "'${x}/'") from} "$temp_source"/
+      ${lib.getExe pkgs.rsync} -a --delete "$temp_source"/ '${to}/'
+      rm -rf "$temp_source"
+    '';
+  sync = pkgs.writeShellScript "vdirsync" ''
+    set -ex
+    ${lib.getExe pkgs.vdirsyncer} sync
+    ${mkCopy [
+      "chorcloud/Mathechor"
+      "konzertmeister/Konzertmeister"
+      "feiertage/Feiertage"
+      "ferien/Ferien"
+      "bundescloud/Kreisverband"
+      "bundescloud/SR"
+      "google/HS"
+      "geschwisterschaft/Geschwisterschaft"
+    ] "nextcloud/Externe Termine"}
+    ${mkCopy [
+      "konzertmeister/Konzertmeister"
+      "feiertage/Feiertage"
+      "ferien/Ferien"
+      "cccda_intern/CCCDA Intern"
+      "cccda_public/CCCDA Public"
+    ] "nextcloud/Importierte Termine"}
+    ${lib.getExe pkgs.vdirsyncer} sync
+  '';
 in
 {
   xdg.configFile."vdirsyncer/config".source = mkConfig (
@@ -124,11 +156,16 @@ in
     services.watch-vdir = {
       Unit.Description = "Watch vdir data for changes";
       Service = {
-        Environment = "PATH=${lib.makeBinPath [ config.programs.rbw.package ]}";
+        Environment = "PATH=${
+          lib.makeBinPath [
+            config.programs.rbw.package
+            pkgs.coreutils
+          ]
+        }";
         ExecStart = toString (
           pkgs.writeShellScript "watch-vdir" ''
             while ${pkgs.coreutils}/bin/sleep 1s; do
-              ${pkgs.vdirsyncer}/bin/vdirsyncer sync
+              ${sync}
               ${pkgs.inotify-tools}/bin/inotifywait -e move,create,delete,modify -r ${config.home.homeDirectory}/.contacts ${config.home.homeDirectory}/.calendars
             done
           ''
@@ -140,8 +177,13 @@ in
       Unit.Description = "vdirsyncer sync";
       Service = {
         Type = "oneshot";
-        Environment = "PATH=${lib.makeBinPath [ config.programs.rbw.package ]}";
-        ExecStart = "${pkgs.vdirsyncer}/bin/vdirsyncer sync";
+        Environment = "PATH=${
+          lib.makeBinPath [
+            config.programs.rbw.package
+            pkgs.coreutils
+          ]
+        }";
+        ExecStart = sync;
         Restart = "on-failure";
         RestartSec = "1min";
       };
