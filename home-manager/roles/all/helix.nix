@@ -139,7 +139,7 @@ in
         {
           name = "nix";
           language-servers = [
-            "nixd"
+            "nil"
           ];
           formatter.command = "nixfmt";
         }

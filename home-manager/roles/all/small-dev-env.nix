@@ -2,7 +2,7 @@
 {
   home.packages = builtins.attrValues {
     inherit (pkgs)
-      nixd # nix language server
+      nil # nix language server
       gh
       nix-top
       nixfmt-rfc-style
