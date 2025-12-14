@@ -44,7 +44,7 @@
       psmisc
       pwgen
       python3
-      ranger
+      yazi
       broot
       nnn
       rename
