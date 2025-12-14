@@ -17,6 +17,7 @@
       bold_font JetBrainsMono NF ExtraBold
       italic_font JetBrainsMono NF SemiBold Italic
       bold_italic_font JetBrainsMono NF ExtraBold Italic
+      cursor_trail 1
     '';
   };
 }
