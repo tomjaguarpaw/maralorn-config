@@ -141,7 +141,7 @@ let
       "cccda_intern/CCCDA Intern"
       "cccda_public/CCCDA Public"
     ] "nextcloud/Importierte Termine"}
-    ${lib.getExe pkgs.vdirsyncer} sync
+    ${lib.getExe pkgs.vdirsyncer} sync "nextcloud_calendar/importierte-termine" "nextcloud_calendar/externe-termine"
   '';
 in
 {
