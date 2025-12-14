@@ -42,7 +42,11 @@ let
       o = submenu "Orga" {
         t = cmd "Tasks" (link "https://todo.darmstadt.ccc.de/projects/33/kanban");
         c = cmd "Checklisten" (link "https://todo.darmstadt.ccc.de/projects/-4/list");
-        k = cmd "Kalendar" (run-or-raise-term "ikhal" "ikhal");
+        k = cmd "Kalendar" (
+          run-or-raise-term "ikhal" (
+            pkgs.writeShellScript "ikhal-filtered" "ikhal -d 'Importierte Termine' -d 'Externe Termine'"
+          )
+        );
         n = cmd "Notes" (link "https://notes.maralorn.de/doc/scratchpad-VEtvbVwIAT");
       };
 
