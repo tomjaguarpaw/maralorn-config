@@ -65,18 +65,32 @@ in
     pkgs.haskellPackages.nix-thunk
     pkgs.klog-time-tracker
     (pkgs.writeShellScriptBin "unpack" ''
+      set -ex
       ${lib.getExe pkgs.haskellPackages.nix-thunk} unpack "$1"
       cd "$1"
       configure-hs-repo
     '')
     (pkgs.writeShellScriptBin "pack" ''
+      set -ex
+      pushd "$1"
+      if [[ $(jj bookmark list -T 'name ++ "\n"' | wc -l) == "1" ]]; then
+        BM=$(jj bookmark list -T 'name ++ "\n"')
+        jj git push -r "$BM"
+        jj new "$BM"
+        git checkout "$BM"
+        git branch --set-upstream-to=origin/"$BM" "$BM"
+        git pull
+      else
+        exit 1
+      fi
+      popd
       rm -rf "$1/.jj" "$1/.helix"
       ${lib.getExe pkgs.haskellPackages.nix-thunk} pack "$1"
     '')
     pkgs.remmina
     pkgs.mdbtools
     (pkgs.writeShellScriptBin "configure-hs-repo" ''
-      set -e
+      set -ex
       git config user.name "Malte Ott"
       git config user.email "mott@heilmannsoftware.de"
       if [ ! -d .jj ]; then jj git init --colocate .; fi
