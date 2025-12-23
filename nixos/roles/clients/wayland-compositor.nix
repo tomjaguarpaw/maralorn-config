@@ -17,7 +17,6 @@
     };
     greetd = {
       enable = true;
-      vt = 2;
       settings =
         let
           command = "niri-session";
@@ -27,7 +26,7 @@
             user = "maralorn";
             inherit command;
           };
-          default_session.command = "${lib.getExe pkgs.greetd.tuigreet} --time --cmd ${command} --user-menu";
+          default_session.command = "${lib.getExe pkgs.tuigreet} --time --cmd ${command} --user-menu";
         };
     };
   };

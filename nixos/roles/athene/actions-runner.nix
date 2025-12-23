@@ -16,7 +16,7 @@
   '';
   nix.settings.trusted-users = [ "gitea-runner" ];
   services.gitea-actions-runner = {
-    package = pkgs.forgejo-actions-runner;
+    package = pkgs.forgejo-runner;
     instances."athene" = {
       enable = true;
       name = "athene";

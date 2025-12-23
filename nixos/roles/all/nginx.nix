@@ -51,7 +51,7 @@ in
             RestartSec = lib.mkForce "2m"; # Upstream sets 900s but does not change StartLimit
           };
           unitConfig = {
-            StartLimitIntervalSec = "10m";
+            StartLimitIntervalSec = lib.mkForce "10m";
             StartLimitBurst = 3;
           };
         };

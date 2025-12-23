@@ -116,5 +116,6 @@ in
     #  HELO_Whitelist = hosteurope.de
     #  skip_addresses = 127.0.0.0/8,::ffff:127.0.0.0/104,::1,130.83.0.0/16
     #'';
+    stateVersion = 3;
   };
 }

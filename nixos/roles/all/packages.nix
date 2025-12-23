@@ -25,7 +25,7 @@
       nix-fast-build
       home-manager
       htop
-      inotifyTools
+      inotify-tools
       jq
       yj
       libargon2

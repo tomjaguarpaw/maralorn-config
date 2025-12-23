@@ -44,7 +44,7 @@
   home = {
     packages = builtins.attrValues {
       inherit (pkgs)
-        mpc_cli
+        mpc
         ncmpcpp
         magic-wormhole
         upterm

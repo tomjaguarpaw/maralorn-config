@@ -73,7 +73,7 @@ in
     email = "bitwarden@maralorn.de";
     base_url = "https://bitwarden.darmstadt.ccc.de";
     lock_timeout = 86400; # One day
-    pinentry = lib.getExe pkgs.pinentry;
+    pinentry = lib.getExe pkgs.pinentry-gtk2;
   };
   systemd.user.services.rbw-agent = {
     Service = {
@@ -82,7 +82,7 @@ in
       Environment = "PATH=${
         lib.makeBinPath [
           config.programs.rbw.package
-          pkgs.pinentry
+          pkgs.pinentry-gtk2
           pkgs.coreutils
           pkgs.psmisc
           pkgs.openssh

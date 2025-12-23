@@ -4,7 +4,7 @@
     inherit (pkgs)
       discord
       signal-desktop
-      tdesktop
+      telegram-desktop
       element-desktop
       rocketchat-desktop
       ;
