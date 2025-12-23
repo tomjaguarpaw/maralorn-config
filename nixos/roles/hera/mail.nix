@@ -69,15 +69,16 @@ in
       };
     };
     postfix = {
-      networks = [
-        "[::1]/128"
-        "127.0.0.1/32"
-        "[${config.myOptions.global.prefix}::]/64"
-        "10.0.0.0/24"
-      ];
       virtual = lib.mkForce (pkgs.privateValue "" "mail/virtual-regex");
       virtualMapType = "regexp";
-      config = {
+      settings.main = {
+        mynetworks = [
+          "[::1]/128"
+          "127.0.0.1/32"
+          "[${config.myOptions.global.prefix}::]/64"
+          "10.0.0.0/24"
+        ];
+
         # Allow TLSv1 because we need to be able to receive mail from legacy servers.
         smtpd_tls_protocols = lib.mkForce "TLSv1.3, TLSv1.2, TLSv1.1, TLSv1, !SSLv2, !SSLv3";
         virtual_mailbox_domains = lib.mkForce (

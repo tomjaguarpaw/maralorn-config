@@ -53,12 +53,12 @@ in
       };
     };
     postfix = {
-      relayDomains = [ "hash:/var/lib/mailman/data/postfix_domains" ];
-      config =
+      settings.main =
         let
           lmtp = [ "hash:/var/lib/mailman/data/postfix_lmtp" ];
         in
         {
+          relay_domains = [ "hash:/var/lib/mailman/data/postfix_domains" ];
           transport_maps = lmtp;
           local_recipient_maps = lmtp;
         };

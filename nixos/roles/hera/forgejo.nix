@@ -38,6 +38,7 @@ in
     anubis = {
       defaultOptions.settings = {
         BIND_NETWORK = "tcp";
+        METRICS_BIND_NETWORK = "tcp";
         SERVE_ROBOTS_TXT = true;
       };
       instances.forgejo.settings = {

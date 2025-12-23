@@ -1,8 +1,11 @@
 {
   programs.ssh = {
     enable = true;
-    controlMaster = "auto";
-    controlPersist = "10m";
     matchBlocks."console.heilmannsoftware.net".forwardAgent = true;
+    matchBlocks."*" = {
+      controlMaster = "auto";
+      controlPersist = "10m";
+    };
+    enableDefaultConfig = false;
   };
 }

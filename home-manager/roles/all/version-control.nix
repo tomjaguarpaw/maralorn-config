@@ -169,18 +169,6 @@
       };
     };
     git = {
-      aliases = {
-        sync = "!git pull -r && git push";
-        cpr = "!f() { git fetch origin refs/pull/$1/head && git checkout FETCH_HEAD; }; f";
-      };
-
-      extraConfig = {
-        merge.conflictStyle = "diff3";
-        pull.ff = "only";
-        core.editor = "hx";
-        init.defaultBranch = "main";
-        push.autoSetupRemote = true;
-      };
       enable = true;
       ignores = [
         ".direnv"
@@ -210,8 +198,23 @@
         ".nix-gc-roots"
         "result"
       ];
-      userEmail = "mail@maralorn.de";
-      userName = "maralorn";
+      settings = {
+        alias = {
+          sync = "!git pull -r && git push";
+          cpr = "!f() { git fetch origin refs/pull/$1/head && git checkout FETCH_HEAD; }; f";
+        };
+
+        merge.conflictStyle = "diff3";
+        pull.ff = "only";
+        core.editor = "hx";
+        init.defaultBranch = "main";
+        push.autoSetupRemote = true;
+        user = {
+
+          email = "mail@maralorn.de";
+          name = "maralorn";
+        };
+      };
     };
   };
 }

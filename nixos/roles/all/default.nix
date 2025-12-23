@@ -42,7 +42,7 @@
   systemd.oomd.enableRootSlice = true;
 
   services = {
-    logind.killUserProcesses = false;
+    logind.settings.Login.KillUserProcesses = false;
     journald.extraConfig = "SystemMaxUse=5G";
   };
 
