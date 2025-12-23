@@ -1,13 +1,11 @@
 {
-  config,
   pkgs,
   lib,
   ...
 }:
 {
   environment.persistence.snapshoted.files = [
-    "/var/lib/private/gitea-runner/athene/.labels"
-    "/var/lib/private/gitea-runner/athene/.runner"
+    "/var/lib/private/gitea-runner/athene"
     "/var/lib/private/gitea-runner/forgejo-runner-key"
   ];
   programs.ssh.extraConfig = lib.mkBefore ''
@@ -19,9 +17,9 @@
   nix.settings.trusted-users = [ "gitea-runner" ];
   services.gitea-actions-runner = {
     package = pkgs.forgejo-actions-runner;
-    instances.${config.networking.hostName} = {
+    instances."athene" = {
       enable = true;
-      name = config.networking.hostName;
+      name = "athene";
       url = "https://code.maralorn.de";
       token = "";
       labels = [ "nix:host" ];
