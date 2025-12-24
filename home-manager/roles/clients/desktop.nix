@@ -29,7 +29,7 @@
       enable = true;
       defaultApplications = {
         "x-scheme-handler/mailto" = [ "neomutt.desktop" ];
-        "application/pdf" = [ "org.gnome.Evince.desktop" ];
+        "application/pdf" = [ "org.gnome.Papers.desktop" ];
         "x-scheme-handler/http" = [ "firefox.desktop" ];
         "x-scheme-handler/https" = [ "firefox.desktop" ];
         "x-scheme-handler/chrome" = [ "firefox.desktop" ];
@@ -83,7 +83,7 @@
         xournalpp
         musescore
         handbrake
-        evince
+        papers
         abcde
         zbar
         pdfpc
