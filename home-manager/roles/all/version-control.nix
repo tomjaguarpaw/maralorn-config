@@ -60,13 +60,22 @@
     custom_commands = {
       "pull request" = {
         desc = "pull request";
+        key_sequence = [
+          ","
+          "p"
+        ];
         args = [
           "pr"
           "$change_id"
         ];
+        show = "interactive";
       };
       "resolve with mergiraf" = {
         desc = "resolve with mergiraf";
+        key_sequence = [
+          ","
+          "m"
+        ];
         args = [
           "resolve"
           "-r"
@@ -76,26 +85,22 @@
         ];
       };
       "resolve with meld" = {
+        key_sequence = [
+          ","
+          "r"
+        ];
         desc = "resolve with meld";
         args = [
           "resolve"
           "-r"
           "$change_id"
         ];
-        show = "interactive";
-      };
-      "resolve with vscode" = {
-        desc = "resolve with vscode";
-        args = [
-          "resolve"
-          "-r"
-          "$change_id"
-          "--tool"
-          "vscode"
-        ];
-        show = "interactive";
       };
       "simplify parents" = {
+        key_sequence = [
+          ","
+          "s"
+        ];
         desc = "simplify parents";
         args = [
           "simplify-parents"
@@ -104,6 +109,10 @@
         ];
       };
       "fix" = {
+        key_sequence = [
+          ","
+          "f"
+        ];
         desc = "fix";
         args = [
           "fix"
