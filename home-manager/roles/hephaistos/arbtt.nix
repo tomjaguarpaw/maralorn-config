@@ -53,15 +53,10 @@ in
 
       arbtt-graph = {
         Service = {
-          Environment = "PATH=${
-            lib.makeBinPath [
-              pkgs.python3
-              package
-            ]
-          }";
+          Environment = "PATH=${lib.makeBinPath [ package ]}";
           ExecStart = pkgs.writeShellScript "serve-arbtt-graph" ''
-            cd ~/git/arbtt-graph
-            python3 arbtt-serve.py
+            cd ~/git/arbtt-graph/render
+            ${lib.getExe pkgs.simple-http-server} -p 9999
           '';
         };
         Install.WantedBy = [ "default.target" ];
