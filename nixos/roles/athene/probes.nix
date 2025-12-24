@@ -61,10 +61,10 @@ in
       ])
       (makeProbe "tls_connect" [
         "hera.maralorn.de:993"
+        "hera.maralorn.de:465"
         "bach.vocalensemble-darmstadt.de:993"
       ])
       (makeProbe "smtp_starttls" [
-        "hera.maralorn.de:587"
         "bach.vocalensemble-darmstadt.de:587"
         "hera.maralorn.de:25"
       ])
