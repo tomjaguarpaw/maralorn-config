@@ -52,69 +52,63 @@
       show_at_bottom = true;
       show_at_start = true;
     };
-    keys.leader = [ "," ];
     ui = {
       auto_refresh_interval = 5;
       tracer.enabled = true;
     };
     graph.batch_size = 80; # My monitor is really big.
-    leader = {
-      p = {
-        context = [ "$change_id" ];
-        help = "pull request";
-        send = [
-          ":"
-          "pr $change_id"
-          "enter"
+    custom_commands = {
+      "pull request" = {
+        desc = "pull request";
+        args = [
+          "pr"
+          "$change_id"
         ];
       };
-      r = {
-        context = [ "$change_id" ];
-        help = "resolve";
-      };
-      rg = {
-        context = [ "$change_id" ];
-        help = "with mergiraf";
-        send = [
-          ":"
-          "resolve -r $change_id --tool mergiraf"
-          "enter"
+      "resolve with mergiraf" = {
+        desc = "resolve with mergiraf";
+        args = [
+          "resolve"
+          "-r"
+          "$change_id"
+          "--tool"
+          "mergiraf"
         ];
       };
-      rm = {
-        context = [ "$change_id" ];
-        help = "with meld";
-        send = [
-          ":"
-          "resolve -r $change_id"
-          "enter"
+      "resolve with meld" = {
+        desc = "resolve with meld";
+        args = [
+          "resolve"
+          "-r"
+          "$change_id"
+        ];
+        show = "interactive";
+      };
+      "resolve with vscode" = {
+        desc = "resolve with vscode";
+        args = [
+          "resolve"
+          "-r"
+          "$change_id"
+          "--tool"
+          "vscode"
+        ];
+        show = "interactive";
+      };
+      "simplify parents" = {
+        desc = "simplify parents";
+        args = [
+          "simplify-parents"
+          "-r"
+          "$change_id"
         ];
       };
-      rv = {
-        context = [ "$change_id" ];
-        help = "with vscode";
-        send = [
-          ":"
-          "resolve -r $change_id --tool vscode"
-          "enter"
-        ];
-      };
-      s = {
-        context = [ "$change_id" ];
-        help = "simplify parents";
-        send = [
-          ":"
-          "simplify-parents -r $change_id"
-          "enter"
-        ];
-      };
-      f = {
-        context = [ "$change_id" ];
-        help = "fix";
-        send = [
-          ":"
-          "fix -s $change_id"
-          "enter"
+      "fix" = {
+        desc = "fix";
+        args = [
+          "fix"
+          "-s"
+          "$change_id"
         ];
       };
     };
