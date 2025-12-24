@@ -43,6 +43,7 @@ in
       };
       instances.forgejo.settings = {
         BIND = ":${toString (config.services.forgejo.settings.server.HTTP_PORT - 200)}";
+        METRICS_BIND = ":9787";
         TARGET = "http://localhost:${toString config.services.forgejo.settings.server.HTTP_PORT}";
       };
     };
