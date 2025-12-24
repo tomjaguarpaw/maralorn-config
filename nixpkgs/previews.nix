@@ -1,6 +1,6 @@
 final: prev: {
   unstable = import prev.flake-inputs.nixos-unstable {
-    inherit (final) system;
+    inherit (final.stdenv.hostPlatform) system;
     inherit (prev) config;
   };
   unstableHaskellPackages = final.unstable.haskellPackages;
