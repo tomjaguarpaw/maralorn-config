@@ -136,8 +136,24 @@
           "--"
           "jpr"
         ];
-        ui.default-command = "log"; # suppresses warning
+        ui = {
+          default-command = "log"; # suppresses warning
+          show-cryptographic-signatures = true;
+        };
+        git.private_commits = "description(glob:'local:*')";
         revsets.log = "present(@) | ancestors(immutable_heads().., 2) | trackedtrunks()";
+        snapshot.auto-update-stale = true;
+        templates = {
+          log = "builtin_log_oneline";
+
+          draft_commit_description = ''
+            concat(
+              builtin_draft_commit_description,
+              "\nJJ: ignore-rest\n",
+              diff.git(),
+            )
+          '';
+        };
         revset-aliases =
           let
             trunkcandidates = [
@@ -168,7 +184,10 @@
             );
             "immutable_heads()" = "builtin_immutable_heads() | trunks()";
           };
-        template-aliases."format_short_change_id(id)" = "id.shortest()";
+        template-aliases = {
+          "format_short_id(id)" = "id.shortest()";
+          "format_timestamp(timestamp)" = "timestamp.ago()";
+        };
       };
     };
     git = {
@@ -213,7 +232,6 @@
         init.defaultBranch = "main";
         push.autoSetupRemote = true;
         user = {
-
           email = "mail@maralorn.de";
           name = "maralorn";
         };
