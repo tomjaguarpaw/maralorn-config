@@ -138,7 +138,7 @@
         ];
         ui = {
           default-command = "log"; # suppresses warning
-          show-cryptographic-signatures = true;
+          #show-cryptographic-signatures = true;
         };
         git.private_commits = "description(glob:'local:*')";
         revsets.log = "present(@) | ancestors(immutable_heads().., 2) | trackedtrunks()";
