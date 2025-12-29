@@ -85,6 +85,7 @@
           pkgs = inputs'.nixos-unstable.legacyPackages;
           check.enable = true;
           settings = {
+            default_stages = [ "pre-push" ];
             tools = {
               fourmolu = lib.mkForce (lib.getBin pkgs.unstableHaskellPackages.fourmolu);
               cabal-gild = lib.mkForce (lib.getBin pkgs.unstableHaskellPackages.cabal-gild);

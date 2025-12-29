@@ -25,7 +25,8 @@
         jj bookmark set "$branch" -r "$rev" --quiet
       fi
 
-      jj-pre-push push -r "$rev" --allow-new
+      jj bookmark track "$branch@origin"
+      jj-pre-push push -r "$rev"
 
       if gh repo view 2> /dev/null > /dev/null; then
         reviewer=""
