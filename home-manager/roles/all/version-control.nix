@@ -1,7 +1,7 @@
 { pkgs, lib, ... }:
 {
   home.packages = builtins.attrValues {
-    inherit (pkgs) jjui;
+    inherit (pkgs) jjui jj-pre-push;
     jpr = pkgs.writeShellScriptBin "jpr" ''
       set -ex -o pipefail
       shopt -s extglob
@@ -25,7 +25,7 @@
         jj bookmark set "$branch" -r "$rev" --quiet
       fi
 
-      jj git push -r "$rev" --allow-new
+      jj-pre-push push -r "$rev" --allow-new
 
       if gh repo view 2> /dev/null > /dev/null; then
         reviewer=""
@@ -58,11 +58,32 @@
     };
     graph.batch_size = 80; # My monitor is really big.
     custom_commands = {
+      "jj push" = {
+        key_sequence = [
+          ","
+          "p"
+          "a"
+        ];
+        args = [ "push" ];
+      };
+      "jj push selected bookmark(s)" = {
+        key_sequence = [
+          ","
+          "p"
+          "b"
+        ];
+        args = [
+          "push"
+          "-r"
+          "$change_id"
+        ];
+      };
       "pull request" = {
         desc = "pull request";
         key_sequence = [
           ","
           "p"
+          "r"
         ];
         args = [
           "pr"
@@ -130,12 +151,21 @@
           name = "maralorn";
           email = "mail@maralorn.de";
         };
-        aliases.pr = [
-          "util"
-          "exec"
-          "--"
-          "jpr"
-        ];
+        aliases = {
+          pr = [
+            "util"
+            "exec"
+            "--"
+            "jpr"
+          ];
+          push = [
+            "util"
+            "exec"
+            "--"
+            "jj-pre-push"
+            "push"
+          ];
+        };
         ui = {
           default-command = "log"; # suppresses warning
           #show-cryptographic-signatures = true;
