@@ -5,8 +5,10 @@
 }:
 {
   environment.persistence.snapshoted.files = [
-    "/var/lib/private/gitea-runner/athene"
     "/var/lib/private/gitea-runner/forgejo-runner-key"
+  ];
+  environment.persistence.snapshoted.directories = [
+    "/var/lib/private/gitea-runner/athene"
   ];
   programs.ssh.extraConfig = lib.mkBefore ''
     Match localuser gitea-runner
