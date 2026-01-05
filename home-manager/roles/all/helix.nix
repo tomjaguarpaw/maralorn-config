@@ -91,7 +91,10 @@ in
           100
           120
         ];
-        lsp.display-messages = true;
+        lsp = {
+          display-progress-messages = true;
+          display-inlay-hints = true;
+        };
         indent-guides.render = true;
         cursorline = true;
         cursorcolumn = true;
