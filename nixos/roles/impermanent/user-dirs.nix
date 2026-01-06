@@ -11,6 +11,7 @@
         ".config/Element" # Save user login
         ".config/Mumble" # Save known servers
         ".config/Signal" # Save user login
+        ".config/Nextcloud" # Save user login
         ".config/discord" # Save user login
         ".config/gh" # Save user login
         ".config/glab-cli" # Save user login
