@@ -184,7 +184,7 @@ let
         w = cmd "Weechat" (run-or-raise-term "weechat" "weechat");
         s = cmd "Signal" (run-or-raise "signal-desktop" "signal-desktop");
         z = cmd "Zoom" (with-mic-check "zoom");
-        t = cmd "Telegram" (run-or-raise "org.telegram.desktop" "telegram-desktop");
+        t = cmd "Telegram" (run-or-raise "org.telegram.desktop" "Telegram");
         r = cmd "Rocket" "rocketchat-desktop";
         d = cmd "Discord" (with-mic-check "Discord");
       };
