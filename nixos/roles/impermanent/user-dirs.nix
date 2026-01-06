@@ -5,21 +5,23 @@
         ".aqbanking" # Save user login
         ".arbtt"
         ".aws" # Save user login
+        ".cabal/store" # Save user login
         ".cache/rbw" # Save user login
         ".calendars" # Cache synced calendars
-        ".cabal/store" # Save user login
+        ".config/.copilot" # GitHub Copilot CLI configuration
+        ".config/Code" # VS Code user data directory
         ".config/Element" # Save user login
         ".config/Mumble" # Save known servers
-        ".config/Signal" # Save user login
         ".config/Nextcloud" # Save user login
+        ".config/Signal" # Save user login
         ".config/discord" # Save user login
         ".config/gh" # Save user login
         ".config/glab-cli" # Save user login
         ".config/heroic" # Save user login
         ".config/klog"
+        ".config/remmina" # RDP Client
         ".config/tea" # Save user login
         ".config/teamviewer" # Save user login
-        ".config/remmina" # RDP Client
         ".contacts" # Cache synced addressbook
         ".factorio" # Factorio save games and login
         ".gnupg"
@@ -34,6 +36,7 @@
         ".local/share/mpd"
         ".local/share/newsboat"
         ".local/share/remmina" # RDP Client
+        ".local/state/.copilot" # GitHub Copilot CLI state
         ".local/state/mpv" # To save watch later
         ".minecraft"
         ".mozilla/firefox"
@@ -41,11 +44,10 @@
         ".steam"
         ".task"
         ".vdirsyncer"
+        ".vscode"
         ".weechat"
         ".zoom"
         ".zotero/zotero"
-        ".vscode"
-        ".config/Code" # VS Code user data directory
         "Games"
         "Maildir"
         "git"
