@@ -10,5 +10,7 @@ final: prev: {
     jjui
     vscode
     vscode-extensions
+    github-copilot-cli
+    copilot-language-server
     ;
 }

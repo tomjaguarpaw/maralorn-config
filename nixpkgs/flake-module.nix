@@ -22,6 +22,8 @@
               "vscode-extension-github-copilot"
               "vscode-extension-github-copilot-chat"
               "vscode-extension-visualjj-visualjj"
+              "copilot-language-server"
+              "github-copilot-cli"
             ];
           permittedInsecurePackages = [ "olm-3.2.16" ];
         };

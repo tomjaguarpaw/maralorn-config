@@ -2,17 +2,19 @@
 {
   home.packages = builtins.attrValues {
     inherit (pkgs)
-      starship
+      copilot-language-server
+      delta # for nixpkgs-review
+      github-copilot-cli
+      glow # for nixpkgs-review
       graphviz
-      typst
-      typstyle
-      tinymist
-      parallel
-      texliveMedium
       nix-diff
       nixpkgs-review
-      delta # for nixpkgs-review
-      glow # for nixpkgs-review
+      parallel
+      starship
+      texliveMedium
+      tinymist
+      typst
+      typstyle
       ;
   };
 }
