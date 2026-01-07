@@ -127,11 +127,16 @@ in
             };
           };
         };
+        mpls.command = lib.getExe pkgs.mpls;
       };
       language = [
         {
           name = "typst";
           language-servers = [ "tinymist" ];
+        }
+        {
+          name = "markdown";
+          language-servers = [ "mpls" ];
         }
         {
           name = "haskell";
