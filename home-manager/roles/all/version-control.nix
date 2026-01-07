@@ -18,19 +18,36 @@
         desc="$(jj log -T 'self.description()' -r "$rev" --no-graph | head -n1)"
       fi
 
+      is_heilmannsoftware=$(gh repo view 2> /dev/null > /dev/null && [[ "$(gh repo view --json owner --jq .owner.login)" == "heilmannsoftware" ]] && echo true || echo false)
+
+      has_forgejo_remote=$(git remote -v | grep -q 'code\.maralorn\.de' && echo true || echo false)
+
+      remote="origin"
+      maralorn_remote=$(git remote -v | grep 'github\.com[:/]maralorn/' | head -n1 | awk '{print $1}' || true)
+      if [[ "$maralorn_remote" != "" && "$maralorn_remote" != "origin" ]]; then
+        remote="$maralorn_remote"
+      fi
+
       branch=$(jj log -T 'self.bookmarks()' -r "$rev" --no-graph | sd "\*" "")
 
       if [[ "$branch" == "" ]]; then
         branch=$(echo "''${desc//+([^[:alnum:]])/-}" | tr '[:upper:]' '[:lower:]')
+        if [[ "$is_heilmannsoftware" == "true" ]]; then
+          branch="mott/$branch"
+        else
+          branch="maralorn/$branch"
+        fi
         jj bookmark set "$branch" -r "$rev" --quiet
       fi
 
-      jj bookmark track "$branch@origin"
-      jj-pre-push push -r "$rev"
+      jj bookmark track "$branch@$remote"
+      jj-pre-push push -r "$rev" --remote "$remote"
 
-      if gh repo view 2> /dev/null > /dev/null; then
+      if [[ "$has_forgejo_remote" == "true" ]]; then
+        tea pr create --assignees marabot --head "$branch" --title "$desc"
+      elif gh repo view 2> /dev/null > /dev/null; then
         reviewer=""
-        if [[ "$(gh repo view --json owner --jq .owner.login)" == "heilmannsoftware" ]]; then
+        if [[ "$is_heilmannsoftware" == "true" ]]; then
           read -p "Review by: default: tobi, any input: slobi> " other
           if [[ "$other" == "" ]]; then
             reviewer="--reviewer TobiasPleyer"
@@ -39,8 +56,6 @@
           fi
         fi
         gh pr create $reviewer --head "$branch" --title "$desc" --fill
-      else
-        tea pr create --assignees marabot --head "$branch" --title "$desc"
       fi
 
       if [[ "$rev" == "@" ]]; then
