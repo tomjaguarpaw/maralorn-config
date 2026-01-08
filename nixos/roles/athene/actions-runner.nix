@@ -16,7 +16,6 @@
     Match localuser gitea-runner host athene
       User ci-upload-user
   '';
-  nix.settings.trusted-users = [ "gitea-runner" ];
   services.gitea-actions-runner = {
     package = pkgs.forgejo-runner;
     instances."athene" = {

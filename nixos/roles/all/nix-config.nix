@@ -24,7 +24,6 @@
       keep-derivations = true;
       keep-outputs = true;
       warn-dirty = false;
-      trusted-users = [ "maralorn" ];
     };
 
     registry = {

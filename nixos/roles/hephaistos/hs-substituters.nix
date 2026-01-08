@@ -1,6 +1,6 @@
 {
   nix.settings = {
-    substituters = [
+    trusted-substituters = [
       "https://nixcache.reflex-frp.org"
       "http://nixcache.heilmannsoftware.net"
     ];
