@@ -11,6 +11,8 @@
         lean # lean language server
         yaml-language-server
         ltex-ls # languagetool support for markdown
+        lua-language-server
+        stylua
         go
         gdb
         shfmt

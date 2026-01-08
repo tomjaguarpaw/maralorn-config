@@ -10,6 +10,7 @@
       else
         rev="$1"
       fi
+      base="$(jj log -n 1 -r "(ancestors($rev) & remote_bookmarks()) ~ $rev" --no-graph -T bookmarks | awk '{print $1}')"
 
       desc="$(jj log -T 'self.description()' -r "$rev" --no-graph | head -n1)"
 
@@ -55,7 +56,11 @@
             reviewer="--reviewer bidigo"
           fi
         fi
-        gh pr create $reviewer --head "$branch" --title "$desc" --fill
+        if [[ -n "$base" ]]; then
+          gh pr create $reviewer --head "$branch" --base "$base" --title "$desc" --fill
+        else
+          gh pr create $reviewer --head "$branch" --title "$desc" --fill
+        fi
       fi
 
       if [[ "$rev" == "@" ]]; then
