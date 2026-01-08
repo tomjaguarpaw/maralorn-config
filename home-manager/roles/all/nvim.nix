@@ -39,7 +39,6 @@ let
         nui-nvim
         nvim-lint
         nvim-lspconfig
-        nvim-treesitter
         nvim-treesitter-textobjects
         nvim-ts-autotag
         persistence-nvim
@@ -50,11 +49,14 @@ let
         todo-comments-nvim
         tokyonight-nvim
         trouble-nvim
+        auto-save-nvim
         ts-comments-nvim
         typst-preview-nvim
         venv-selector-nvim
         bufferline-nvim
         which-key-nvim
+        nvim-treesitter
+        rainbow-delimiters-nvim
         ;
     }
     ++ [
@@ -91,4 +93,12 @@ in
       ${builtins.readFile ./nvim.lua}
     '';
   };
+  xdg.configFile."nvim/parser".source =
+    let
+      parsers = pkgs.symlinkJoin {
+        name = "treesitter-parsers";
+        paths = pkgs.vimPlugins.nvim-treesitter.withAllGrammars.dependencies;
+      };
+    in
+    "${parsers}/parser";
 }

@@ -15,6 +15,7 @@
         stylua
         go
         gdb
+        statix
         shfmt
         astyle
         nodejs

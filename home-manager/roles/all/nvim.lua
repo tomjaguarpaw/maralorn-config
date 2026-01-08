@@ -1,12 +1,8 @@
 -- Bootstrap LazyVim
+-- TODO:
+-- * get Copilot (Chat) to work
 require("lazy").setup({
 	-- Only use packages installed via Nix.
-	-- TODO:
-	-- * configure autoformat for various projects
-	-- * configure formattingProviders for various projects
-	-- * ensure hls is working
-	-- * ensure nil is working
-	-- * get Copilot (Chat) to work
 	dev = {
 		path = lazyPath, -- This var is set by Nix.
 		patterns = { "" },
@@ -42,15 +38,14 @@ require("lazy").setup({
 			name = "catppuccin",
 			opts = { flavour = "latte" },
 		},
+		{ "folke/tokyonight.nvim", enabled = false },
 		-- disable mason.nvim, use programs.neovim.extraPackages
-		{
-			"mason-org/mason-lspconfig.nvim",
-			enabled = false,
-		},
-		{
-			"mason-org/mason.nvim",
-			enabled = false,
-		},
+		{ "mason-org/mason-lspconfig.nvim", enabled = false },
+		{ "mason-org/mason.nvim", enabled = false },
+		{ "nvim-treesitter/nvim-treesitter", config = function(_, _) end }, -- This is ridiculous, but it surpresses a warning
+		{ "nvim-treesitter/nvim-treesitter-textobjects", enabled = false }, -- This also surpresses a warning.
+		{ "hiphish/rainbow-delimiters.nvim" },
+		{ "okuuva/auto-save.nvim", opts = {} }, -- These empty opts seem to be required for the plugin to be active
 	},
 })
 
