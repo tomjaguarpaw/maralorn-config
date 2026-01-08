@@ -50,6 +50,7 @@
         upterm
         ledger
         aqbanking
+        lynx
         ;
       mytmux = pkgs.writeShellScriptBin "mytmux" ''
         session=$(${pkgs.tmux}/bin/tmux ls | grep -v attached | head -1 | cut -f1 -d:)
