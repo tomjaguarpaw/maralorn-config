@@ -57,12 +57,9 @@
       files = [ ".chpwd-recent-dirs" ];
     };
     unsnapshoted.users = {
-      root = {
-        home = "/root";
-        directories = [
-          ".cache/nix"
-        ];
-      };
+      root.directories = [
+        ".cache/nix"
+      ];
       maralorn.directories = [
         "Videos"
         ".wine"
@@ -74,7 +71,5 @@
         ".config/chromium" # Save state for connect app
       ];
     };
-
   };
-
 }
