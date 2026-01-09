@@ -24,6 +24,7 @@
               "vscode-extension-visualjj-visualjj"
               "copilot-language-server"
               "github-copilot-cli"
+              "minecraft-server"
             ];
           permittedInsecurePackages = [ "olm-3.2.16" ];
         };
