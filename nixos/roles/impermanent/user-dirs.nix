@@ -35,6 +35,7 @@
         ".local/share/khal"
         ".local/share/mpd"
         ".local/share/newsboat"
+        ".local/share/nvim"
         ".local/share/remmina" # RDP Client
         ".local/state/.copilot" # GitHub Copilot CLI state
         ".local/state/mpv" # To save watch later
