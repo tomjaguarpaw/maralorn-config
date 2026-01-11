@@ -1,3 +1,6 @@
+{ config, ... }:
 {
-  nix.settings.secret-key-files = [ "/run/secrets/hephaistos-nix-signing-private-key" ];
+  nix.settings.secret-key-files = [
+    config.age.secrets.hephaistos-nix-signing-private-key.path
+  ];
 }

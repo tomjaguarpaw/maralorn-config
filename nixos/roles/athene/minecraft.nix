@@ -1,3 +1,4 @@
+{ config, ... }:
 {
   services.minecraft-server = {
     enable = true;
@@ -17,4 +18,6 @@
     };
     jvmOpts = "-Xms2048M -Xmx4096M";
   };
+  environment.persistence.snapshoted.directories = [ config.services.minecraft-server.dataDir ];
+
 }
