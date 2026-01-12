@@ -26,8 +26,6 @@ require("lazy").setup({
 		{ import = "lazyvim.plugins.extras.lang.typst" },
 		{ import = "lazyvim.plugins.extras.lang.toml" },
 		{ import = "lazyvim.plugins.extras.lang.yaml" },
-		{ import = "lazyvim.plugins.extras.ai.copilot" },
-		{ import = "lazyvim.plugins.extras.ai.copilot-chat" },
 		{ import = "lazyvim.plugins.extras.coding.yanky" },
 		{ import = "lazyvim.plugins.extras.editor.dial" },
 		{ import = "lazyvim.plugins.extras.editor.inc-rename" },
@@ -47,7 +45,6 @@ require("lazy").setup({
 		{ "nvim-treesitter/nvim-treesitter-textobjects", enabled = false }, -- This also surpresses a warning.
 		{ "hiphish/rainbow-delimiters.nvim" },
 		{ "okuuva/auto-save.nvim", opts = {} }, -- These empty opts seem to be required for the plugin to be active
-		{ "CopilotC-Nvim/CopilotChat.nvim", opts = { model = "claude-sonnet-4.5" } },
 	},
 })
 

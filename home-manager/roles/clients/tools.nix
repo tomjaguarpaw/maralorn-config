@@ -15,6 +15,7 @@
       tinymist
       typst
       typstyle
+      poppler-utils
       ;
   };
 }
