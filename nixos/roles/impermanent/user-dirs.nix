@@ -9,7 +9,7 @@
         ".cache/rbw" # Save user login
         ".calendars" # Cache synced calendars
         ".config/.copilot" # GitHub Copilot CLI configuration
-        ".config/Codium"
+        ".config/Code"
         ".config/Element" # Save user login
         ".config/Mumble" # Save known servers
         ".config/Nextcloud" # Save user login
@@ -45,7 +45,7 @@
         ".steam"
         ".task"
         ".vdirsyncer"
-        ".vscode-oss"
+        ".vscode"
         ".weechat"
         ".zoom"
         ".zotero/zotero"

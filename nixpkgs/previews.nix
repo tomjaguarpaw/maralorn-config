@@ -8,7 +8,7 @@ final: prev: {
   inherit (final.unstable)
     jujutsu
     jjui
-    vscodium
+    vscode
     vscode-extensions
     github-copilot-cli
     copilot-language-server

@@ -15,7 +15,6 @@ in
 {
   programs.vscode = {
     enable = true;
-    package = pkgs.vscodium;
     profiles.default = {
       enableExtensionUpdateCheck = false;
       enableUpdateCheck = false;
@@ -56,7 +55,17 @@ in
         "nix.serverPath" = "nil";
         "nix.serverSettings".nil.formatting.command = [ "nixfmt" ];
 
-        # GitHub Copilot settings
+        "vim.handleKeys" = {
+          "<C-j>" = false;
+          "<C-b>" = false;
+          "<C-p>" = false;
+        };
+        "vim.useSystemClipboard" = true;
+        "vim.overrideCopy" = true;
+
+        "workbench.startupEditor" = "none";
+        "extensions.experimental.affinity"."vscodevim.vim" = 1;
+
         "github.copilot.nextEditSuggestions.enabled" = true;
         "github.copilot.chat.codesearch.enabled" = true;
         "chat.disableAIFeatures" = false;
