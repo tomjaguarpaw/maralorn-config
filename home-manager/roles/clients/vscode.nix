@@ -1,7 +1,21 @@
 { pkgs, ... }:
+let
+  stripComments =
+    str:
+    (builtins.concatStringsSep "\n" (
+      builtins.filter (x: builtins.typeOf x == "string") (builtins.split "//[^\n]*\n" str)
+    ));
+  fromJSONC = str: builtins.fromJSON (stripComments str);
+  VSpaceCode = builtins.fetchGit {
+    url = "https://github.com/VSpaceCode/VSpaceCode";
+    ref = "master";
+    rev = "90be4cd9c0d90dfdcb4ffce7724c1321f08778ea";
+  };
+in
 {
   programs.vscode = {
     enable = true;
+    package = pkgs.vscodium;
     profiles.default = {
       enableExtensionUpdateCheck = false;
       enableUpdateCheck = false;
@@ -15,23 +29,22 @@
             vscode-pull-request-github
             vscode-github-actions
             ;
-          inherit (exts.haskell) haskell;
-          inherit (exts.justusadam) language-haskell;
           #inherit (exts.catppuccin) catppuccin-vsc catppuccin-vsc-icons; (Needs to be installed manually, because it wants to write to themselves)
+          inherit (exts.davidanson) vscode-markdownlint;
+          inherit (exts.eamodio) gitlens;
+          inherit (exts.haskell) haskell;
+          inherit (exts.jnoortheen) nix-ide;
+          inherit (exts.justusadam) language-haskell;
+          inherit (exts.kamikillerto) vscode-colorize;
           inherit (exts.myriad-dreamin) tinymist;
           inherit (exts.prettier) prettier-vscode;
-          inherit (exts.yzhang) markdown-all-in-one;
-          inherit (exts.davidanson) vscode-markdownlint;
           inherit (exts.shd101wyy) markdown-preview-enhanced;
-          inherit (exts.jnoortheen) nix-ide;
-          inherit (exts.eamodio) gitlens;
           inherit (exts.usernamehw) errorlens;
-          inherit (exts.asvetliakov) vscode-neovim;
-          inherit (exts.kilocode) kilo-code;
-          #inherit (exts.julianiaquinandi) nvim-ui-modifier;
-          inherit (exts.kamikillerto) vscode-colorize;
-          inherit (exts.visualjj) visualjj;
+          inherit (exts.vscodevim) vim;
+          inherit (exts.vspacecode) vspacecode whichkey;
+          inherit (exts.yzhang) markdown-all-in-one;
         };
+      keybindings = fromJSONC (builtins.readFile "${VSpaceCode}/src/configuration/keybindings.jsonc");
       userSettings = {
         # Haskell settings
         "haskell.formattingProvider" = "fourmolu";
@@ -46,6 +59,7 @@
         # GitHub Copilot settings
         "github.copilot.nextEditSuggestions.enabled" = true;
         "github.copilot.chat.codesearch.enabled" = true;
+        "chat.disableAIFeatures" = false;
 
         # Editor settings
         "editor.fontLigatures" = true;
@@ -61,9 +75,9 @@
         # Terminal settings
         "terminal.integrated.fontLigatures.enabled" = true;
         "terminal.integrated.fontSize" = 12;
-        "extensions.experimental.affinity" = {
-          "asvetliakov.vscode-neovim" = 1;
-        };
+        #"extensions.experimental.affinity" = {
+        #  "asvetliakov.vscode-neovim" = 1;
+        #};
         "window.menuBarVisibility" = "toggle";
         "workbench.activityBar.location" = "hidden";
         "workbench.layoutControl.enabled" = false;
@@ -71,7 +85,9 @@
         "chat.commandCenter.enabled" = false;
 
         "workbench.navigationControl.enabled" = false;
-      };
+      }
+      // fromJSONC (builtins.readFile "${VSpaceCode}/src/configuration/settings.jsonc");
+
     };
   };
 }
