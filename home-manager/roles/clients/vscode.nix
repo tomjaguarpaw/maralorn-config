@@ -47,7 +47,6 @@ in
       userSettings = {
         # Haskell settings
         "haskell.formattingProvider" = "fourmolu";
-
         "haskell.manageHLS" = "PATH";
 
         # Nix settings
@@ -74,7 +73,12 @@ in
         "editor.fontLigatures" = true;
         "editor.fontSize" = 12;
         "editor.tabSize" = 3;
+        "editor.rulers" = [
+          80
+          120
+        ];
         "files.autoSave" = "onFocusChange";
+        "editor.formatOnType" = true;
 
         # Theme settings
         "workbench.colorTheme" = "Catppuccin Latte";
