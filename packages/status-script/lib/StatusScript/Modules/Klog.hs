@@ -173,7 +173,7 @@ mkWarning warn desc =
     { description = desc
     , heading = "Überstunden"
     , barDisplay = warn
-    , group = toEnum 0xeebf -- nf-fa-business_time
+    , group = toEnum 0xf4ed -- nf-oct-log
     , subgroup = Nothing
     }
 
