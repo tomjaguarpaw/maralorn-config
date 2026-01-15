@@ -16,6 +16,7 @@
       typst
       typstyle
       poppler-utils
+      pdftk
       ;
   };
 }
