@@ -43,7 +43,12 @@ in
           inherit (exts.vspacecode) vspacecode whichkey;
           inherit (exts.yzhang) markdown-all-in-one;
         };
-      keybindings = fromJSONC (builtins.readFile "${VSpaceCode}/src/configuration/keybindings.jsonc");
+      keybindings = fromJSONC (builtins.readFile "${VSpaceCode}/src/configuration/keybindings.jsonc") ++ [
+        {
+          key = "ctrl+n";
+          command = "vspacecode.space";
+        }
+      ];
       userSettings = {
         # Haskell settings
         "haskell.formattingProvider" = "fourmolu";
@@ -55,9 +60,7 @@ in
         "nix.serverSettings".nil.formatting.command = [ "nixfmt" ];
 
         "vim.handleKeys" = {
-          "<C-j>" = false;
-          "<C-b>" = false;
-          "<C-p>" = false;
+          "<C-n>" = false;
         };
         "vim.useSystemClipboard" = true;
         "vim.overrideCopy" = true;
