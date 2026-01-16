@@ -41,7 +41,7 @@
         jj bookmark set "$branch" -r "$rev" --quiet
       fi
 
-      jj bookmark track "$branch@$remote"
+      jj bookmark track "$branch" --remote="$remote"
       jj-pre-push push -r "$rev" --remote "$remote"
 
       if [[ "$has_forgejo_remote" == "true" ]]; then
