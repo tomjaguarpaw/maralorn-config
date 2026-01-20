@@ -4,6 +4,7 @@
     systemPackages = [
       pkgs.ddcutil
       pkgs.catppuccin-cursors.latteBlue
+      pkgs.keyd
     ];
     extraSetup = "rm -r $out/etc/xdg/autostart";
   };
@@ -13,7 +14,10 @@
     gnome.gnome-keyring.enable = false;
     keyd = {
       enable = true;
-      keyboards.default.settings.main.alt = "overload(alt, macro(leftalt+/))";
+      keyboards.default.settings.main = {
+        alt = "overload(alt, macro(leftalt+/))";
+        rightalt = "102nd";
+      };
     };
     greetd = {
       enable = true;

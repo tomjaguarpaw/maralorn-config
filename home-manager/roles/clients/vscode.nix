@@ -34,6 +34,7 @@ in
           inherit (exts.haskell) haskell;
           inherit (exts.jnoortheen) nix-ide;
           inherit (exts.justusadam) language-haskell;
+          inherit (exts.kahole) magit;
           inherit (exts.kamikillerto) vscode-colorize;
           inherit (exts.myriad-dreamin) tinymist;
           inherit (exts.prettier) prettier-vscode;
@@ -68,6 +69,15 @@ in
         "workbench.startupEditor" = "none";
         "extensions.experimental.affinity"."vscodevim.vim" = 1;
 
+        "vspacecode.bindingOverrides" = [
+          {
+            keys = "f.f";
+            name = "Go to file";
+            type = "command";
+            command = "workbench.action.quickOpen";
+          }
+        ];
+
         "github.copilot.nextEditSuggestions.enabled" = true;
         "github.copilot.chat.codesearch.enabled" = true;
         "chat.disableAIFeatures" = false;
@@ -91,9 +101,6 @@ in
         # Terminal settings
         "terminal.integrated.fontLigatures.enabled" = true;
         "terminal.integrated.fontSize" = 12;
-        #"extensions.experimental.affinity" = {
-        #  "asvetliakov.vscode-neovim" = 1;
-        #};
         "window.menuBarVisibility" = "toggle";
         "workbench.activityBar.location" = "hidden";
         "workbench.layoutControl.enabled" = false;
