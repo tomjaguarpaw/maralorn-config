@@ -69,15 +69,6 @@ in
         "workbench.startupEditor" = "none";
         "extensions.experimental.affinity"."vscodevim.vim" = 1;
 
-        "vspacecode.bindingOverrides" = [
-          {
-            keys = "f.f";
-            name = "Go to file";
-            type = "command";
-            command = "workbench.action.quickOpen";
-          }
-        ];
-
         "github.copilot.nextEditSuggestions.enabled" = true;
         "github.copilot.chat.codesearch.enabled" = true;
         "chat.disableAIFeatures" = false;
