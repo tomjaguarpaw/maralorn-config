@@ -21,13 +21,6 @@
         showBranchCommitHash = true;
       };
       git.autoFetch = false; # No unsupervised ssh usage please.
-      os = {
-        edit = "hx {{filename}}";
-        editAtLine = "hx {{filename}}:{{line}}";
-        editAtLineAndWait = "hx {{filename}}:{{line}}";
-        editInTerminal = true;
-        openDirInEditor = "hx {{dir}}";
-      };
       customCommands = [
         {
           key = "s";

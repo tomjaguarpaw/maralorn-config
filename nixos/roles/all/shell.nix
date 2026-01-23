@@ -230,7 +230,6 @@
         j = "set_terminal_title jjui $(pwd); jjui";
         u = "systemctl --user";
         m = "man";
-        h = ''f() { if [[ "$1" == "" ]]; then set_terminal_title hx $(pwd); hx .; else set_terminal_title hx $(pwd) $@; hx "$@"; fi}; f'';
         r = "NIX_AUTO_RUN=1";
         git-nosign = "git commit.gpgsign=false";
       };

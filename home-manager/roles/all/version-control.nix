@@ -279,7 +279,7 @@
 
         merge.conflictStyle = "diff3";
         pull.ff = "only";
-        core.editor = "hx";
+        core.editor = "vim";
         init.defaultBranch = "main";
         push.autoSetupRemote = true;
         user = {

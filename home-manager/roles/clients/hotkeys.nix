@@ -7,7 +7,7 @@
 let
   link = url: "firefox ${url}";
   term = app_id: cmd: "${config.home.sessionVariables.TERMINAL} --app-id ${app_id} ${cmd}";
-  edit_dir = dir: term "hx" (shell "cd ${dir}; hx ${dir}");
+  edit_dir = dir: term "yazi" (shell "cd ${dir}; yazi ${dir}");
   shell = cmd: "sh -c '${cmd}'";
   with-mic-check = cmd: shell "${config.home.sessionVariables.TERMINAL} mic-check; ${cmd}";
   submenu = desc: submenu: {
