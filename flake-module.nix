@@ -93,7 +93,7 @@
             excludes = [ "\\.zsh$" ] ++ generated_nix_files;
             hooks = {
               hlint.enable = true;
-              nixfmt-rfc-style.enable = true;
+              nixfmt.enable = true;
               cabal2nix.enable = true;
               nil.enable = true;
               deadnix.enable = true;
