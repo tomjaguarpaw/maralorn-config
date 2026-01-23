@@ -2,7 +2,7 @@
 {
 
   environment.systemPackages = [
-    pkgs.helix
+    #pkgs.helix
     pkgs.fd
     pkgs.htop
     pkgs.tree

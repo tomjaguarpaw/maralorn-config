@@ -193,7 +193,7 @@
         bindkey '^S' fzf-directory-search
 
         fzf-helix-search() {
-         LBUFFER=$( fd -t f | fzf |  sed -E 's/\\/\\\\/g;s/^/hx /')
+         LBUFFER=$( fd -t f | fzf |  sed -E 's/\\/\\\\/g;s/^/vim /')
          zle redisplay
         }
         zle -N fzf-helix-search

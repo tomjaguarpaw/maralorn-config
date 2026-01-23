@@ -20,7 +20,7 @@
       fzf
       gnumake
       gnupg
-      helix
+      #helix
       nix-eval-jobs
       nix-fast-build
       home-manager

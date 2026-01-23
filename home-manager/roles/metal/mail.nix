@@ -176,7 +176,7 @@ in
       in
       {
         ".neomuttrc".text = ''
-          set editor = "hx"
+          set editor = "$EDITOR"
           set auto_tag = yes
           alternative_order text/html text/plain
           auto_view text/*

@@ -94,9 +94,9 @@ in
       git config user.name "Malte Ott"
       git config user.email "mott@heilmannsoftware.de"
       if [ ! -d .jj ]; then jj git init --colocate .; fi
-      mkdir -p .helix
+      #mkdir -p .helix
       mkdir -p .jj/repo
-      nix build ${(toToml "languages.toml" language-config).outPath} -o .helix/languages.toml
+      #nix build ${(toToml "languages.toml" language-config).outPath} -o .helix/languages.toml
       rm .jj/repo/config.toml
       nix build ${(toToml "config.toml" jj-config).outPath} -o .jj/repo/config.toml
     '')
