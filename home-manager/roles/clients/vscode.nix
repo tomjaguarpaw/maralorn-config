@@ -60,6 +60,9 @@ in
         "nix.serverPath" = "nil";
         "nix.serverSettings".nil.formatting.command = [ "nixfmt" ];
 
+        "nix.hiddenLanguageServerErrors" = [
+          "textDocument/formatting"
+        ];
         "vim.handleKeys" = {
           "<C-n>" = false;
         };
