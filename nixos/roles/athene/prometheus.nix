@@ -126,7 +126,7 @@ in
             (builtins.map (entity: {
               alert = builtins.replaceStrings [ "." ] [ "_" ] "hass_${entity}_unavailable";
               expr = "hass_entity_available{entity=\"${entity}\"} == 0";
-              for = "1h";
+              for = if entity == "binary_sensor.schlafzimmerfenster" then "48h" else "1h";
               labels.severity = "critical";
               annotations.description = "{{ $labels.friendly_name }} is unavailable.";
             }) entities)
