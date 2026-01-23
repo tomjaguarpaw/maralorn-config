@@ -6,6 +6,7 @@ let
       builtins.filter (x: builtins.typeOf x == "string") (builtins.split "//[^\n]*\n" str)
     ));
   fromJSONC = str: builtins.fromJSON (stripComments str);
+  majorMode = builtins.fromJSON (builtins.readFile ./vspacecode-haskell.json);
   VSpaceCode = builtins.fetchGit {
     url = "https://github.com/VSpaceCode/VSpaceCode";
     ref = "master";
@@ -29,6 +30,7 @@ in
             vscode-github-actions
             ;
           #inherit (exts.catppuccin) catppuccin-vsc catppuccin-vsc-icons; (Needs to be installed manually, because it wants to write to themselves)
+          inherit (exts.bodil) file-browser;
           inherit (exts.davidanson) vscode-markdownlint;
           inherit (exts.eamodio) gitlens;
           inherit (exts.haskell) haskell;
@@ -51,6 +53,27 @@ in
         }
       ];
       userSettings = {
+        "vspacecode.bindingOverrides" = [
+          {
+            keys = [
+              "m"
+              "languageId:haskell"
+            ];
+            name = "Haskell";
+            type = "bindings";
+            bindings = majorMode;
+          }
+          {
+            keys = [
+              "m"
+              "languageId:nix"
+            ];
+            name = "Nix";
+            type = "bindings";
+            bindings = majorMode;
+          }
+        ];
+
         # Haskell settings
         "haskell.formattingProvider" = "fourmolu";
         "haskell.manageHLS" = "PATH";
