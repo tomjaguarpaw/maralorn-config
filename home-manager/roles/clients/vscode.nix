@@ -109,6 +109,7 @@ in
         ];
         "files.autoSave" = "onFocusChange";
         "editor.formatOnType" = true;
+        "editor.renderWhitespace" = "trailing";
 
         # Theme settings
         "workbench.colorTheme" = "Catppuccin Latte";
