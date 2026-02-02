@@ -1,4 +1,9 @@
-{ pkgs, lib, ... }:
+{
+  pkgs,
+  lib,
+  config,
+  ...
+}:
 {
   home.packages = builtins.attrValues {
     inherit (pkgs) jjui jj-pre-push;
@@ -189,8 +194,18 @@
         };
         ui = {
           default-command = "log"; # suppresses warning
+          diff-formatter = lib.mkForce "delta";
           #show-cryptographic-signatures = true;
         };
+        merge-tools.delta = {
+          program = "${lib.getExe config.programs.delta.package}";
+          diff-args = [
+            "--light"
+            "$left"
+            "$right"
+          ];
+        };
+
         git.private_commits = "description(glob:'local:*')";
         revsets.log = "present(@) | ancestors(immutable_heads().., 2) | trackedtrunks()";
         snapshot.auto-update-stale = true;
@@ -287,6 +302,13 @@
           name = "maralorn";
         };
       };
+    };
+
+    delta = {
+      enable = true;
+      enableGitIntegration = true;
+      enableJujutsuIntegration = true;
+      options.delta.light = true;
     };
   };
 }
