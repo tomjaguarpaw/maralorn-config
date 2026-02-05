@@ -15,7 +15,7 @@
       else
         rev="$1"
       fi
-      base="$(jj log -n 1 -r "(ancestors($rev) & remote_bookmarks()) ~ $rev" --no-graph -T bookmarks | awk '{print $1}')"
+      base="$(jj log -n 1 -r "(ancestors($rev) & remote_bookmarks()) ~ $rev" --no-graph -T local_bookmarks | awk '{print $1}')"
 
       desc="$(jj log -T 'self.description()' -r "$rev" --no-graph | head -n1)"
 
