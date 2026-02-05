@@ -9,7 +9,6 @@
     inherit (pkgs)
       jjui
       jj-pre-push
-      wlr-which-key
       ;
     jpr = pkgs.writeShellScriptBin "jpr" ''
       set -ex -o pipefail
@@ -61,7 +60,7 @@
         if [[ "$is_heilmannsoftware" == "true" ]]; then
           export CHOICE_FILE=$(mktemp)
           ${lib.getExe pkgs.wlr-which-key} ${
-            pkgs.writeText "jpr-menu.json" (
+            pkgs.writeText "jpr-menu.yaml" (
               builtins.toJSON {
                 font = "B612 Mono 16";
                 color = "#4c4f69";
