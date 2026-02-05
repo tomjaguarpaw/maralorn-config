@@ -6,7 +6,11 @@
 }:
 {
   home.packages = builtins.attrValues {
-    inherit (pkgs) jjui jj-pre-push;
+    inherit (pkgs)
+      jjui
+      jj-pre-push
+      wlr-which-key
+      ;
     jpr = pkgs.writeShellScriptBin "jpr" ''
       set -ex -o pipefail
       shopt -s extglob
@@ -53,18 +57,59 @@
         tea pr create --assignees marabot --head "$branch" --title "$desc"
       elif gh repo view 2> /dev/null > /dev/null; then
         reviewer=""
+        draft=""
         if [[ "$is_heilmannsoftware" == "true" ]]; then
-          read -p "Review by: default: tobi, any input: slobi> " other
-          if [[ "$other" == "" ]]; then
-            reviewer="--reviewer TobiasPleyer"
-          else
-            reviewer="--reviewer bidigo"
-          fi
+          export CHOICE_FILE=$(mktemp)
+          ${lib.getExe pkgs.wlr-which-key} ${
+            pkgs.writeText "jpr-menu.json" (
+              builtins.toJSON {
+                font = "B612 Mono 16";
+                color = "#4c4f69";
+                background = "#eff1f5";
+                border = "#1e66f5";
+                border_width = 2;
+                corner_r = 0;
+                padding = 10;
+                separator = "  ";
+                menu = {
+                  t = {
+                    desc = "tobi";
+                    cmd = "echo t > \"$CHOICE_FILE\"";
+                  };
+                  s = {
+                    desc = "slobi";
+                    cmd = "echo s > \"$CHOICE_FILE\"";
+                  };
+                  d = {
+                    desc = "draft";
+                    cmd = "echo d > \"$CHOICE_FILE\"";
+                  };
+                };
+              }
+            )
+          }
+          choice=$(cat "$CHOICE_FILE")
+          rm "$CHOICE_FILE"
+          case "$choice" in
+            t)
+              reviewer="--reviewer TobiasPleyer"
+              ;;
+            s)
+              reviewer="--reviewer bidigo"
+              ;;
+            d)
+              draft="--draft"
+              ;;
+            *)
+              echo "No valid choice made via wlr-which-key."
+              exit 1
+              ;;
+          esac
         fi
         if [[ -n "$base" ]]; then
-          gh pr create $reviewer --head "$branch" --base "$base" --title "$desc" --fill
+          gh pr create $reviewer $draft --head "$branch" --base "$base" --title "$desc" --fill
         else
-          gh pr create $reviewer --head "$branch" --title "$desc" --fill
+          gh pr create $reviewer $draft --head "$branch" --title "$desc" --fill
         fi
       fi
 
