@@ -43,6 +43,7 @@ import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import System.FilePath (takeDirectory, takeFileName)
 import System.Which (which)
+import Text.Printf (printf)
 
 data KlogLog = MkKlogLog
   { records :: Maybe (Seq KlogDay)
@@ -139,8 +140,10 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
             . fmap \(f, t, name) ->
               let
                 c = sum $ (.diff_mins) <$> Map.filter (\e -> f <= e.date.un && t >= e.date.un) entries
+                goal_week_h = calculateWeekGoal today entries
+                goal_str = if name == "Gesamt" then [i| Wochenarbeitsziel: #{formatGoal goal_week_h}|] else ""
                in
-                [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}|]
+                [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}#{goal_str}|]
 
       isWorkday d = d.should_total /= "0m!"
       isRunning =
@@ -153,16 +156,53 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
         | isWorkday klog_today && isRunning klog_today = Just msg
         | otherwise = Nothing
        where
+        goal_week_h = calculateWeekGoal today entries
+        goal_today_h = calculateGoalToday today goal_week_h entries
+        goal_mins = round (goal_today_h * 60)
+        total_mins_today = toInteger klog_today.total_mins
         msg =
           barWarning $
-            if klog_today.diff_mins >= -60
+            if total_mins_today >= goal_mins
               then "Feierabend!"
               else
                 toText $
                   formatTime defaultTimeLocale "Feierabend: %H:%02M" $
-                    timeOfDayToTime local_now.localTimeOfDay - secondsToDiffTime (60 * (toInteger klog_today.diff_mins + 60))
+                    timeOfDayToTime local_now.localTimeOfDay + secondsToDiffTime (60 * (goal_mins - total_mins_today))
       today_entry = Map.lookup (MkDate today) entries >>= mk_today_entry
   pure (toList today_entry <> missing <> sums)
+
+formatGoal :: Double -> String
+formatGoal g = printf "%.1fh" g
+
+calculateWeekGoal :: Day -> Map Date KlogDay -> Double
+calculateWeekGoal today entries =
+  let
+    sunday = weekFirstDay Sunday today
+    all_entries = Map.toList entries
+    overtimeBeforeThisWeek = sum [intToDouble entry.diff_mins / 60 | (MkDate date, entry) <- all_entries, date < sunday]
+    differenceTo20 = 20 - overtimeBeforeThisWeek
+   in
+    min 45 (max 35 (40 + 0.5 * differenceTo20))
+
+calculateGoalToday :: Day -> Double -> Map Date KlogDay -> Double
+calculateGoalToday today weeklyGoalHours entries =
+  let
+    sunday = weekFirstDay Sunday today
+    all_entries = Map.toList entries
+
+    workedThisWeekBeforeToday =
+      sum
+        [intToDouble (fromIntegral entry.total_mins) / 60 | (MkDate date, entry) <- all_entries, date >= sunday && date < today]
+
+    isWorkdayDay d = dayOfWeek d `notElem` [Saturday, Sunday]
+    numRemaining = length [() | d <- [today .. addDays 6 sunday], isWorkdayDay d]
+
+    goalTodayHours =
+      if numRemaining <= 0
+        then weeklyGoalHours - workedThisWeekBeforeToday
+        else min 10 ((weeklyGoalHours - workedThisWeekBeforeToday) / fromIntegral numRemaining)
+   in
+    goalTodayHours
 
 barWarning :: Text -> Warning
 barWarning t = mkWarning (Text t) mempty
