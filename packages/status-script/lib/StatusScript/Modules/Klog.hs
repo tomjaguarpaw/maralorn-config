@@ -133,6 +133,10 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
           Just e | not (Text.isSuffixOf "!" e.should_total) -> Just $ mkWarning Count [[i|Keine Zielzeit für #{day}|]]
           Just e | e.should_total /= "0m!" && e.total_mins == 0 -> Just $ mkWarning Count [[i|Keine Zeiteinträge für #{day}|]]
           _ -> Nothing
+
+      goal_week_h = calculateWeekGoal today entries
+      goal_today_h = calculateGoalToday today goal_week_h entries
+
       sums =
         fforMaybe (intervals today) $
           fmap (mkWarning None . one . Text.intercalate " " . toList)
@@ -140,10 +144,8 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
             . fmap \(f, t, name) ->
               let
                 c = sum $ (.diff_mins) <$> Map.filter (\e -> f <= e.date.un && t >= e.date.un) entries
-                goal_week_h = calculateWeekGoal today entries
-                goal_str = if name == "Gesamt" then [i| Wochenarbeitsziel: #{formatGoal goal_week_h}|] else ""
                in
-                [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}#{goal_str}|]
+                [i|#{name}: #{intToDouble ((c * 10) `div` 60) / 10}|]
 
       isWorkday d = d.should_total /= "0m!"
       isRunning =
@@ -156,8 +158,6 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
         | isWorkday klog_today && isRunning klog_today = Just msg
         | otherwise = Nothing
        where
-        goal_week_h = calculateWeekGoal today entries
-        goal_today_h = calculateGoalToday today goal_week_h entries
         goal_mins = round (goal_today_h * 60)
         total_mins_today = toInteger klog_today.total_mins
         msg =
@@ -169,7 +169,8 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
                   formatTime defaultTimeLocale "Feierabend: %H:%02M" $
                     timeOfDayToTime local_now.localTimeOfDay + secondsToDiffTime (60 * (goal_mins - total_mins_today))
       today_entry = Map.lookup (MkDate today) entries >>= mk_today_entry
-  pure (toList today_entry <> missing <> sums)
+      planEntry = [mkWarning None [[i|Wochenziel: #{formatGoal goal_week_h}, Tagesziel: #{formatGoal goal_today_h}|]]]
+  pure (toList today_entry <> missing <> planEntry <> sums)
 
 formatGoal :: Double -> String
 formatGoal g = printf "%.1fh" g
@@ -219,7 +220,7 @@ mkWarning warn desc =
 
 intervals :: Day -> [[(Day, Day, Text)]]
 intervals today =
-  [ [(toEnum 0, today, "Gesamt")]
+  [ [(toEnum 0, pred sunday, "Gesamt vor dieser Woche")]
   , ( reverse
         [ sunday
         .. today
@@ -230,7 +231,7 @@ intervals today =
     [ (sunday, today, "Diese Woche")
     , (addDays (-7) sunday, pred sunday, "Letzte Woche")
     ]
-  , [0 .. 5] <&> \d ->
+  , [0 .. 3] <&> \d ->
       ( MonthDay (addMonths (-d) mnth) 1
       , min today (pred $ MonthDay (addMonths (1 - d) mnth) 1)
       , toText $ formatTime defaultTimeLocale "%b" (MonthDay (addMonths (-d) mnth) 1)
