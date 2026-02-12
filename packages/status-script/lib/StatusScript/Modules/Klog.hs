@@ -145,7 +145,7 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
                 c = sum $ (.diff_mins) <$> Map.filter (\e -> f <= e.date.un && t >= e.date.un) entries
                in
                 [i|#{name}: #{roundMinutes c}|]
-      isWorkday d = d.should_total /= "0m!"
+      isWorkday d = klogShould d /= 0
       isRunning =
         any (\x -> x.end == Just (toText $ formatTime defaultTimeLocale "%02H:%02M" local_now))
           . (.entries)
@@ -168,7 +168,7 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
               toText $
                 formatTime defaultTimeLocale "Feierabend: %H:%02M" $
                   timeOfDayToTime local_now.localTimeOfDay + secondsToDiffTime (fromIntegral $ 60 * (goal_today - total_mins_today))
-      klog_today = fromMaybe (MkKlogDay (MkDate today) 0 0 "0h!" []) $ Map.lookup (MkDate today) entries
+      klog_today = fromMaybe (MkKlogDay (MkDate today) 0 0 "0m!" []) $ Map.lookup (MkDate today) entries
       planEntry =
         [ mkWarning
             None
@@ -180,15 +180,28 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
 roundMinutes :: Int -> Double
 roundMinutes c = intToDouble ((c * 10) `div` 60) / 10
 
+klogShould :: KlogDay -> Int
+klogShould entry = fromIntegral entry.total_mins - entry.diff_mins
+
 calculateWeekGoal :: Day -> Map Date KlogDay -> Int
 calculateWeekGoal today entries =
   let
     sunday = weekFirstDay Sunday today
     all_entries = Map.toList entries
     overtimeBeforeThisWeek = sum [entry.diff_mins | (MkDate date, entry) <- all_entries, date < sunday]
-    differenceTo20 = 20 - intToDouble overtimeBeforeThisWeek / 60
+    workThisWeek = minutesToHours $ sum $ shouldDate entries <$> [sunday .. addDays 6 sunday]
+    differenceTo20 = targetLead - minutesToHours overtimeBeforeThisWeek
    in
-    round (min 45 (max 35 (40 + 0.5 * differenceTo20)) * 60)
+    hoursToMinutes (workThisWeek + min (workThisWeek / 5) (max (-(workThisWeek / 5)) (0.5 * differenceTo20)))
+
+targetLead :: Double
+targetLead = 30
+
+minutesToHours :: Int -> Double
+minutesToHours = (/ 60) . intToDouble
+
+hoursToMinutes :: Double -> Int
+hoursToMinutes = round . (* 60)
 
 calculateGoalToday :: Day -> Int -> Map Date KlogDay -> Int
 calculateGoalToday today weeklyGoal entries =
@@ -200,12 +213,24 @@ calculateGoalToday today weeklyGoal entries =
       sum
         [fromIntegral entry.total_mins | (MkDate date, entry) <- all_entries, date >= sunday && date < today]
 
-    isWorkdayDay d = dayOfWeek d `notElem` [Saturday, Sunday]
-    numRemaining = length [() | d <- [today .. addDays 6 sunday], isWorkdayDay d]
+    numRemaining =
+      length
+        [ ()
+        | d <- [today .. addDays 6 sunday]
+        , shouldDate entries d /= 0
+        ]
    in
-    if numRemaining <= 0
-      then weeklyGoal - workedThisWeekBeforeToday
-      else min 600 ((weeklyGoal - workedThisWeekBeforeToday) `div` fromIntegral numRemaining)
+    if shouldDate entries today > 0
+      then min 600 ((weeklyGoal - workedThisWeekBeforeToday) `div` fromIntegral numRemaining)
+      else 0
+
+shouldDate :: Map Date KlogDay -> Day -> Int
+shouldDate entries d =
+  maybe (if isWorkDate d then 8 else 0) klogShould $
+    Map.lookup (MkDate d) entries
+
+isWorkDate :: Day -> Bool
+isWorkDate d = dayOfWeek d `notElem` [Saturday, Sunday]
 
 barWarning :: Text -> Warning
 barWarning t = mkWarning (Text t) mempty
