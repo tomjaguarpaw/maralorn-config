@@ -97,8 +97,8 @@ in
       #mkdir -p .helix
       mkdir -p .jj/repo
       #nix build ${(toToml "languages.toml" language-config).outPath} -o .helix/languages.toml
-      rm .jj/repo/config.toml
-      nix build ${(toToml "config.toml" jj-config).outPath} -o .jj/repo/config.toml
+      rm -f ~/.config/jj/repos/$(cat .jj/repo/config-id)/config.toml
+      nix build ${(toToml "config.toml" jj-config).outPath} -o ~/.config/jj/repos/$(cat .jj/repo/config-id)/config.toml
     '')
   ];
 }
