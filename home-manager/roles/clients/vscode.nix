@@ -77,6 +77,11 @@ in
         # Haskell settings
         "haskell.formattingProvider" = "fourmolu";
         "haskell.manageHLS" = "PATH";
+        "haskell.sessionLoading" = "multipleComponents";
+        "haskell.plugin.ormolu.config.external" = true;
+        "haskell.plugin.fourmolu.config.external" = true;
+        "haskell.plugin.rename.config.crossModule" = true;
+        "haskell.plugin.semanticTokens.globalOn" = true;
 
         # Nix settings
         "nix.enableLanguageServer" = true;
