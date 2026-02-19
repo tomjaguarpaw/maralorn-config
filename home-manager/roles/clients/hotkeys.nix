@@ -60,7 +60,7 @@ let
           link "https://github.com/orgs/heilmannsoftware/projects/17/views/38?sliceBy%5Bvalue%5D=maralorn"
         );
         a = cmd "Actions" (
-          link "https://github.com/heilmannsoftware/connect/actions?query=actor%3Amaralorn"
+          link "https://github.com/heilmannsoftware/connect/actions/workflows/build-connect.yml?query=actor%3Amaralorn"
         );
         p = cmd "Pull Requests" (
           link "https://github.com/pulls?q=is%3Aopen+is%3Apr+author%3Amaralorn+archived%3Afalse+user%3Aheilmannsoftware"
