@@ -21,6 +21,7 @@
         ".config/klog"
         ".config/remmina" # RDP Client
         ".config/tea" # Save user login
+        ".config/jj/repos" # Save repo states
         ".config/teamviewer" # Save user login
         ".contacts" # Cache synced addressbook
         ".factorio" # Factorio save games and login
