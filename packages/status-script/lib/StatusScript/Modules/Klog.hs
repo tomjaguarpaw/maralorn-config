@@ -195,7 +195,7 @@ calculateWeekGoal today entries =
     hoursToMinutes (workThisWeek + min (workThisWeek / 5) (max (-(workThisWeek / 5)) (0.5 * differenceTo20)))
 
 targetLead :: Double
-targetLead = 30
+targetLead = 40
 
 minutesToHours :: Int -> Double
 minutesToHours = (/ 60) . intToDouble
