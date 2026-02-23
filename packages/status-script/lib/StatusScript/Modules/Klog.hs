@@ -190,9 +190,9 @@ calculateWeekGoal today entries =
     all_entries = Map.toList entries
     overtimeBeforeThisWeek = sum [entry.diff_mins | (MkDate date, entry) <- all_entries, date < sunday]
     workThisWeek = minutesToHours $ sum $ shouldDate entries <$> [sunday .. addDays 6 sunday]
-    differenceTo20 = targetLead - minutesToHours overtimeBeforeThisWeek
+    differenceToTarget = targetLead - minutesToHours overtimeBeforeThisWeek
    in
-    hoursToMinutes (workThisWeek + min (workThisWeek / 5) (max (-(workThisWeek / 5)) (0.5 * differenceTo20)))
+    hoursToMinutes (workThisWeek + min (workThisWeek / 5) (max (-(workThisWeek / 5)) (0.5 * differenceToTarget)))
 
 targetLead :: Double
 targetLead = 40
@@ -226,7 +226,7 @@ calculateGoalToday today weeklyGoal entries =
 
 shouldDate :: Map Date KlogDay -> Day -> Int
 shouldDate entries d =
-  maybe (if isWorkDate d then 8 else 0) klogShould $
+  maybe (if isWorkDate d then hoursToMinutes 8 else 0) klogShould $
     Map.lookup (MkDate d) entries
 
 isWorkDate :: Day -> Bool
