@@ -70,8 +70,8 @@
     }:
     {
       devShells.default = pkgs.mkShell {
-        packages = [ pkgs.pre-commit ];
-        shellHook = config.pre-commit.installationScript;
+        packages = config.pre-commit.settings.enabledPackages;
+        inherit (config.pre-commit) shellHook;
       };
 
       pre-commit =
