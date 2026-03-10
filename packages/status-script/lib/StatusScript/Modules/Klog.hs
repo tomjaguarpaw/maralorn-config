@@ -147,7 +147,7 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
                 [i|#{name}: #{roundMinutes c}|]
       isWorkday d = klogShould d /= 0
       isRunning =
-        any (\x -> x.end == Just (toText $ formatTime defaultTimeLocale "%02H:%02M" local_now))
+        any (\x -> x.end == Just (toText $ formatTime defaultTimeLocale "%H:%02M" local_now))
           . (.entries)
       today_entry
         | isRunning klog_today && work_mode /= Working =
