@@ -147,7 +147,7 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
                 [i|#{name}: #{roundMinutes c}|]
       isWorkday d = klogShould d /= 0
       isRunning =
-        any (\x -> x.end == Just (toText $ formatTime defaultTimeLocale "%-H:%M" local_now))
+        any (\x -> x.end == Just (toText $ formatTime defaultTimeLocale "%-H:%02M" local_now))
           . (.entries)
       today_entry
         | isRunning klog_today && work_mode /= Working =
@@ -166,7 +166,7 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
             then "Feierabend!"
             else
               toText $
-                formatTime defaultTimeLocale "Feierabend: %-H:%M" $
+                formatTime defaultTimeLocale "Feierabend: %-H:%02M" $
                   timeOfDayToTime local_now.localTimeOfDay + secondsToDiffTime (fromIntegral $ 60 * (goal_today - total_mins_today))
       klog_today = fromMaybe (MkKlogDay (MkDate today) 0 0 "0m!" []) $ Map.lookup (MkDate today) entries
       planEntry =
@@ -192,7 +192,7 @@ calculateWeekGoal today entries =
     workThisWeek = minutesToHours $ sum $ shouldDate entries <$> [sunday .. addDays 6 sunday]
     differenceToTarget = targetLead - minutesToHours overtimeBeforeThisWeek
    in
-    hoursToMinutes (workThisWeek + min (workThisWeek / 5) (max (-(workThisWeek / 5)) (0.5 * differenceToTarget)))
+    hoursToMinutes (workThisWeek + min (workThisWeek / 8) (max (-(workThisWeek / 8)) (differenceToTarget / 3)))
 
 targetLead :: Double
 targetLead = 40
