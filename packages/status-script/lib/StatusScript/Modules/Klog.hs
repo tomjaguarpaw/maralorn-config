@@ -28,7 +28,7 @@ import Data.Time
   , zonedTimeToLocalTime
   )
 import Data.Time.Calendar.Month (addMonths, pattern MonthDay)
-import Data.Time.Format (formatTime)
+import Data.Time.Format qualified as Time
 import GHC.Generics (Generically (..))
 import Numeric.Extra (intToDouble)
 import Optics hiding ((|>))
@@ -144,10 +144,10 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
               let
                 c = sum $ (.diff_mins) <$> Map.filter (\e -> f <= e.date.un && t >= e.date.un) entries
                in
-                [i|#{name}: #{roundMinutes c}|]
+                [i|#{name}: #{formatDifference (roundMinutes c)}|]
       isWorkday d = klogShould d /= 0
       isRunning =
-        any (\x -> x.end == Just (toText $ formatTime defaultTimeLocale "%-H:%02M" local_now))
+        any (\x -> x.end == Just (formatTime "%-H:%02M" local_now))
           . (.entries)
       today_entry
         | isRunning klog_today && work_mode /= Working =
@@ -165,9 +165,8 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
           if total_mins_today >= goal_today
             then "Feierabend!"
             else
-              toText $
-                formatTime defaultTimeLocale "Feierabend: %-H:%02M" $
-                  timeOfDayToTime local_now.localTimeOfDay + secondsToDiffTime (fromIntegral $ 60 * (goal_today - total_mins_today))
+              formatTime "Feierabend: %-H:%02M" $
+                timeOfDayToTime local_now.localTimeOfDay + secondsToDiffTime (fromIntegral $ 60 * (goal_today - total_mins_today))
       klog_today = fromMaybe (MkKlogDay (MkDate today) 0 0 "0m!" []) $ Map.lookup (MkDate today) entries
       planEntry =
         [ mkWarning
@@ -179,6 +178,9 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
 
 roundMinutes :: Int -> Double
 roundMinutes c = intToDouble ((c * 10) `div` 60) / 10
+
+formatDifference :: Double -> Text
+formatDifference c = if c > 0 then [i|+#{c}|] else show c
 
 klogShould :: KlogDay -> Int
 klogShould entry = fromIntegral entry.total_mins - entry.diff_mins
@@ -248,17 +250,19 @@ mkWarning warn desc =
 intervals :: Day -> [[(Day, Day, Text)]]
 intervals today =
   [ [(toEnum 0, pred sunday, "Gesamt vor dieser Woche")]
-  , ( reverse
-        [sunday .. pred today]
-        <&> \x -> (x, x, toText $ formatTime defaultTimeLocale "%a" (dayOfWeek x))
+  , ( reverse [sunday .. today]
+        <&> \x -> (x, x, formatTime "%a" (dayOfWeek x))
     )
-  , [(addDays (-7) sunday, pred sunday, "Letzte Woche")]
+  , [(sunday, today, "Diese Woche"), (addDays (-7) sunday, pred sunday, "Letzte Woche")]
   , [0 .. 3] <&> \d ->
       ( MonthDay (addMonths (-d) mnth) 1
       , min today (pred $ MonthDay (addMonths (1 - d) mnth) 1)
-      , toText $ formatTime defaultTimeLocale "%b" (MonthDay (addMonths (-d) mnth) 1)
+      , formatTime "%b" (MonthDay (addMonths (-d) mnth) 1)
       )
   ]
  where
   MonthDay mnth _ = today
   sunday = weekFirstDay Sunday today
+
+formatTime :: Time.FormatTime t => String -> t -> Text
+formatTime f t = toText $ Time.formatTime defaultTimeLocale f t
