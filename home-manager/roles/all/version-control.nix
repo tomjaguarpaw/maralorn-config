@@ -117,102 +117,123 @@
       fi
     '';
   };
-  xdg.configFile."jjui/config.toml".source = (pkgs.formats.toml { }).generate "config.toml" {
-    preview = {
-      show_at_bottom = true;
-      show_at_start = true;
+  xdg.configFile."jjui/config.toml".source =
+    let
+      mkCommand =
+        {
+          name,
+          lua,
+          seq,
+          desc,
+        }:
+        {
+          action = { inherit name lua; };
+          binding = {
+            action = name;
+            scope = "revisions";
+            inherit seq desc;
+          };
+        };
+      commands = [
+        (mkCommand {
+          name = "jj-push";
+          lua = ''
+            jj_async("push")
+            revisions.refresh()
+          '';
+          seq = [
+            ","
+            "p"
+            "a"
+          ];
+          desc = "jj push";
+        })
+        (mkCommand {
+          name = "jj-push-bookmark";
+          lua = ''
+            jj_async("push", "-r", context.change_id())
+            revisions.refresh()
+          '';
+          seq = [
+            ","
+            "p"
+            "b"
+          ];
+          desc = "jj push selected bookmark(s)";
+        })
+        (mkCommand {
+          name = "pull-request";
+          lua = ''jj_interactive("pr", context.change_id())'';
+          seq = [
+            ","
+            "p"
+            "r"
+          ];
+          desc = "pull request";
+        })
+        (mkCommand {
+          name = "resolve-mergiraf";
+          lua = ''
+            jj_async("resolve", "-r", context.change_id(), "--tool", "mergiraf")
+            revisions.refresh()
+          '';
+          seq = [
+            ","
+            "m"
+          ];
+          desc = "resolve with mergiraf";
+        })
+        (mkCommand {
+          name = "resolve-meld";
+          lua = ''
+            jj_async("resolve", "-r", context.change_id())
+            revisions.refresh()
+          '';
+          seq = [
+            ","
+            "r"
+          ];
+          desc = "resolve with meld";
+        })
+        (mkCommand {
+          name = "simplify-parents";
+          lua = ''
+            jj_async("simplify-parents", "-r", context.change_id())
+            revisions.refresh()
+          '';
+          seq = [
+            ","
+            "s"
+          ];
+          desc = "simplify parents";
+        })
+        (mkCommand {
+          name = "fix";
+          lua = ''
+            jj_async("fix", "-s", context.change_id())
+            revisions.refresh()
+          '';
+          seq = [
+            ","
+            "f"
+          ];
+          desc = "fix";
+        })
+      ];
+    in
+    (pkgs.formats.toml { }).generate "config.toml" {
+      preview = {
+        show_at_bottom = true;
+        show_at_start = true;
+      };
+      ui = {
+        auto_refresh_interval = 5;
+        tracer.enabled = true;
+      };
+      graph.batch_size = 80; # My monitor is really big.
+      actions = map (c: c.action) commands;
+      bindings = map (c: c.binding) commands;
     };
-    ui = {
-      auto_refresh_interval = 5;
-      tracer.enabled = true;
-    };
-    graph.batch_size = 80; # My monitor is really big.
-    custom_commands = {
-      "jj push" = {
-        key_sequence = [
-          ","
-          "p"
-          "a"
-        ];
-        args = [ "push" ];
-      };
-      "jj push selected bookmark(s)" = {
-        key_sequence = [
-          ","
-          "p"
-          "b"
-        ];
-        args = [
-          "push"
-          "-r"
-          "$change_id"
-        ];
-      };
-      "pull request" = {
-        desc = "pull request";
-        key_sequence = [
-          ","
-          "p"
-          "r"
-        ];
-        args = [
-          "pr"
-          "$change_id"
-        ];
-        show = "interactive";
-      };
-      "resolve with mergiraf" = {
-        desc = "resolve with mergiraf";
-        key_sequence = [
-          ","
-          "m"
-        ];
-        args = [
-          "resolve"
-          "-r"
-          "$change_id"
-          "--tool"
-          "mergiraf"
-        ];
-      };
-      "resolve with meld" = {
-        key_sequence = [
-          ","
-          "r"
-        ];
-        desc = "resolve with meld";
-        args = [
-          "resolve"
-          "-r"
-          "$change_id"
-        ];
-      };
-      "simplify parents" = {
-        key_sequence = [
-          ","
-          "s"
-        ];
-        desc = "simplify parents";
-        args = [
-          "simplify-parents"
-          "-r"
-          "$change_id"
-        ];
-      };
-      "fix" = {
-        key_sequence = [
-          ","
-          "f"
-        ];
-        desc = "fix";
-        args = [
-          "fix"
-          "-s"
-          "$change_id"
-        ];
-      };
-    };
-  };
   programs = {
     jujutsu = {
       enable = true;
