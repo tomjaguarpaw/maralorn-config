@@ -215,15 +215,16 @@ calculateGoalToday today weeklyGoal entries =
       sum
         [fromIntegral entry.total_mins | (MkDate date, entry) <- all_entries, date >= sunday && date < today]
 
-    numRemaining =
-      length
-        [ ()
-        | d <- [today .. addDays 6 sunday]
-        , shouldDate entries d /= 0
-        ]
+    shouldRemaining = [shouldDate entries d | d <- [today .. addDays 6 sunday]]
    in
     if shouldDate entries today > 0
-      then min 600 ((weeklyGoal - workedThisWeekBeforeToday) `div` fromIntegral numRemaining)
+      then
+        min
+          600
+          ( shouldDate entries today
+              + (weeklyGoal - workedThisWeekBeforeToday - sum shouldRemaining)
+              `div` fromIntegral (length $ filter (> 0) shouldRemaining)
+          )
       else 0
 
 shouldDate :: Map Date KlogDay -> Day -> Int
