@@ -103,6 +103,12 @@ in
         "github.copilot.nextEditSuggestions.enabled" = true;
         "github.copilot.chat.codesearch.enabled" = true;
         "chat.disableAIFeatures" = false;
+        "chat.tools.urls.autoApprove" = {
+          "http://hoogle.heilmannsoftware.net" = {
+            "approveRequest" = true;
+            "approveResponse" = true;
+          };
+        };
 
         # Editor settings
         "editor.fontLigatures" = true;
@@ -131,6 +137,7 @@ in
         "chat.commandCenter.enabled" = false;
 
         "workbench.navigationControl.enabled" = false;
+
       }
       // fromJSONC (builtins.readFile "${VSpaceCode}/src/configuration/settings.jsonc");
 
