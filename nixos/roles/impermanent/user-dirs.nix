@@ -38,6 +38,7 @@
         ".local/share/newsboat"
         ".local/share/nvim"
         ".local/share/remmina" # RDP Client
+        ".local/share/opencode" # Save user login and session state for OpenCode
         ".local/state/.copilot" # GitHub Copilot CLI state
         ".local/state/mpv" # To save watch later
         ".minecraft"
