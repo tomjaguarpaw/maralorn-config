@@ -14,10 +14,6 @@ let
   };
 in
 {
-  programs.opencode = {
-    enable = true;
-    settings.theme = "catppuccin";
-  };
   programs.vscode = {
     enable = true;
     profiles.default = {
