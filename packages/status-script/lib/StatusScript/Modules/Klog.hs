@@ -1,5 +1,3 @@
-{-# LANGUAGE PatternSynonyms #-}
-
 module StatusScript.Modules.Klog (warnings) where
 
 import Bluefin.EarlyReturn (returnEarly, withEarlyReturn)

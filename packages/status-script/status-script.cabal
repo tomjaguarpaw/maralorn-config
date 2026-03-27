@@ -23,6 +23,7 @@ common common-config
     OverloadedRecordDot
     OverloadedStrings
     PartialTypeSignatures
+    PatternSynonyms
     QuasiQuotes
     RecordWildCards
     RecursiveDo
