@@ -35,6 +35,32 @@ require("lazy").setup({
 		{ import = "lazyvim.plugins.extras.ai.copilot" },
 		{ import = "lazyvim.plugins.extras.ai.sidekick" },
 		{
+			"folke/sidekick.nvim",
+			opts = {
+				cli = {
+					win = {
+						keys = {
+							prompt = false, -- disable <c-p> (used by opencode itself)
+						},
+					},
+				},
+			},
+			keys = {
+				-- Override toggle to always use opencode
+				{
+					"<c-.>",
+					function() require("sidekick.cli").toggle({ name = "opencode" }) end,
+					desc = "Sidekick Toggle (opencode)",
+					mode = { "n", "t", "i", "x" },
+				},
+				{
+					"<leader>aa",
+					function() require("sidekick.cli").toggle({ name = "opencode" }) end,
+					desc = "Sidekick Toggle CLI (opencode)",
+				},
+			},
+		},
+		{
 			"catppucin/nvim",
 			name = "catppuccin",
 			opts = { flavour = "latte" },
