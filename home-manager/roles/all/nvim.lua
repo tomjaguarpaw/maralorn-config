@@ -32,17 +32,30 @@ require("lazy").setup({
 		{ import = "lazyvim.plugins.extras.editor.snacks_explorer" },
 		{ import = "lazyvim.plugins.extras.editor.snacks_picker" },
 		{ import = "lazyvim.plugins.extras.util.gh" },
+		{ import = "lazyvim.plugins.extras.ai.copilot" },
+		{ import = "lazyvim.plugins.extras.ai.sidekick" },
 		{
 			"catppucin/nvim",
 			name = "catppuccin",
 			opts = { flavour = "latte" },
 		},
 		{ "folke/tokyonight.nvim", enabled = false },
-		-- disable mason.nvim, use programs.neovim.extraPackages
+		-- disable mason.nvim
 		{ "mason-org/mason-lspconfig.nvim", enabled = false },
 		{ "mason-org/mason.nvim", enabled = false },
-		{ "nvim-treesitter/nvim-treesitter", config = function(_, _) end }, -- This is ridiculous, but it surpresses a warning
-		{ "nvim-treesitter/nvim-treesitter-textobjects", enabled = false }, -- This also surpresses a warning.
+		{
+			"nvim-treesitter/nvim-treesitter",
+			opts = function(_, opts)
+				-- Parsers are installed via Nix; disable auto-install and clear ensure_installed
+				opts.auto_install = false
+				opts.ensure_installed = {}
+				return opts
+			end,
+			config = function(_, opts) -- This config override surpresses the warning that treesitter is not installed.
+				require("nvim-treesitter.configs").setup(opts)
+			end,
+		},
+		{ "nvim-treesitter/nvim-treesitter-textobjects", config = function() end }, -- Override LazyVim's config which errors when setup() is absent (Nix installs don't have it)
 		{ "hiphish/rainbow-delimiters.nvim" },
 		{ "okuuva/auto-save.nvim", opts = {} }, -- These empty opts seem to be required for the plugin to be active
 	},

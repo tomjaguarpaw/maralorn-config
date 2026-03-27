@@ -11,7 +11,7 @@ let
 
         haskell-tools-nvim
         copilot-lua
-        CopilotChat-nvim
+        sidekick-nvim
         yanky-nvim
         blink-cmp
         blink-copilot
