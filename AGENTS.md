@@ -3,7 +3,7 @@ This is my nixos config repository. It configures multiple machines. The hostnam
 A config can be tested by running:
 
 ```
-nom build .\#nixosConfigurations.<hostname>.config.system.build.toplevel
+nix build .\#nixosConfigurations.<hostname>.config.system.build.toplevel
 ```
 
 Agents should ask for clarification/ask which of multiple options to choose
