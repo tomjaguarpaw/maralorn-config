@@ -11,6 +11,8 @@ require("lazy").setup({
 	},
 	spec = {
 		-- LazyVim config
+		-- We try to use the various presets from LazyVim.
+		-- Some plugins need manual overrides. All plugins need to be installed via the plugin list in nvim.nix.
 		{
 			"LazyVim/LazyVim",
 			opts = { colorscheme = "catppuccin" },
@@ -51,17 +53,22 @@ require("lazy").setup({
 				-- Override toggle to always use opencode
 				{
 					"<c-.>",
-					function() require("sidekick.cli").toggle({ name = "opencode" }) end,
+					function()
+						require("sidekick.cli").toggle({ name = "opencode" })
+					end,
 					desc = "Sidekick Toggle (opencode)",
 					mode = { "n", "t", "i", "x" },
 				},
 				{
 					"<leader>aa",
-					function() require("sidekick.cli").toggle({ name = "opencode" }) end,
+					function()
+						require("sidekick.cli").toggle({ name = "opencode" })
+					end,
 					desc = "Sidekick Toggle CLI (opencode)",
 				},
 			},
 		},
+		-- Color theme
 		{
 			"catppucin/nvim",
 			name = "catppuccin",
@@ -84,6 +91,7 @@ require("lazy").setup({
 			end,
 		},
 		{ "nvim-treesitter/nvim-treesitter-textobjects", config = function() end }, -- Override LazyVim's config which errors when setup() is absent (Nix installs don't have it)
+		-- Plugins without LazyVim presets
 		{ "hiphish/rainbow-delimiters.nvim" },
 		{ "okuuva/auto-save.nvim", opts = {} }, -- These empty opts seem to be required for the plugin to be active
 	},
