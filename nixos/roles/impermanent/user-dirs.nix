@@ -16,13 +16,13 @@
         ".config/Signal" # Save user login
         ".config/discord" # Save user login
         ".config/gh" # Save user login
-        ".config/glab-cli" # Save user login
         ".config/heroic" # Save user login
         ".config/klog"
         ".config/remmina" # RDP Client
         ".config/tea" # Save user login
         ".config/jj/repos" # Save repo states
         ".config/teamviewer" # Save user login
+        ".config/github-copilot" # Save login state for copilot-language-server
         ".contacts" # Cache synced addressbook
         ".factorio" # Factorio save games and login
         ".gnupg"
@@ -39,6 +39,7 @@
         ".local/share/nvim"
         ".local/share/remmina" # RDP Client
         ".local/share/opencode" # Save user login and session state for OpenCode
+        ".local/state/opencode" # Save model selection state for OpenCode
         ".local/state/.copilot" # GitHub Copilot CLI state
         ".local/state/mpv" # To save watch later
         ".minecraft"
