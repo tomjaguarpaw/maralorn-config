@@ -83,6 +83,12 @@ let
   lazyPath = pkgs.linkFarm "lazy-plugins" (builtins.map mkEntryFromDrv plugins);
 in
 {
+  home.packages = [
+    pkgs.markdownlint-cli2
+    (pkgs.writeShellScriptBin "vim-ai" ''
+      exec env NVIM_AI=1 nvim "$@"
+    '')
+  ];
   programs.neovim = {
     enable = true;
     viAlias = true;

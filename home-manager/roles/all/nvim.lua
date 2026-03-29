@@ -1,6 +1,7 @@
 -- Bootstrap LazyVim
 -- TODO:
 -- * get Copilot (Chat) to work
+local ai_enabled = vim.env.NVIM_AI == "1"
 require("lazy").setup({
 	-- Only use packages installed via Nix.
 	dev = {
@@ -32,10 +33,11 @@ require("lazy").setup({
 		{ import = "lazyvim.plugins.extras.editor.snacks_explorer" },
 		{ import = "lazyvim.plugins.extras.editor.snacks_picker" },
 		{ import = "lazyvim.plugins.extras.util.gh" },
-		{ import = "lazyvim.plugins.extras.ai.copilot" },
-		{ import = "lazyvim.plugins.extras.ai.sidekick" },
+		{ import = "lazyvim.plugins.extras.ai.copilot", enabled = ai_enabled },
+		{ import = "lazyvim.plugins.extras.ai.sidekick", enabled = ai_enabled },
 		{
 			"folke/sidekick.nvim",
+			enabled = ai_enabled,
 			opts = {
 				cli = {
 					win = {
