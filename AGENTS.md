@@ -26,5 +26,3 @@ Avoid `with pkgs;` by using the `inherit` syntax with `builtins.attrValues`:
 home.packages = builtins.attrValues { inherit (pkgs) meld diffedit3 kdiff3; };
 ```
 This provides better error messages and LSP support compared to `with` expressions.
-
-
