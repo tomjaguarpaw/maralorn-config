@@ -11,13 +11,10 @@
   hardware.i2c.enable = true;
   programs.niri.enable = true;
   services = {
+    gvfs.enable = true; # needed for FTP (and other network) browsing in Nautilus
     gnome = {
       gnome-keyring.enable = true;
       gcr-ssh-agent.enable = false;
-      # Maybe one of this can fix ftp in nautilus?
-      # evolution-data-server.enable = true;
-      # requires `XDG_CURRENT_DESKTOP=GNOME gnome-control-center` to configure.
-      # gnome-online-accounts.enable = true;
     };
     keyd = {
       enable = true;
