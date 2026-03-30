@@ -349,6 +349,7 @@
         "__pycache__"
         ".hledger-web_client_session_key.aes"
         ".nix-gc-roots"
+        "hls.json"
         "result"
       ];
       settings = {
