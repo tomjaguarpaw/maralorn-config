@@ -19,6 +19,15 @@ require("lazy").setup({
 			import = "lazyvim.plugins",
 		},
 		{ import = "lazyvim.plugins.extras.lang.haskell" },
+		-- Disable conform.nvim for Haskell; HLS handles formatting via formattingProvider
+		{
+			"stevearc/conform.nvim",
+			opts = {
+				formatters_by_ft = {
+					haskell = {},
+				},
+			},
+		},
 		{ import = "lazyvim.plugins.extras.lang.json" },
 		{ import = "lazyvim.plugins.extras.lang.markdown" },
 		{ import = "lazyvim.plugins.extras.lang.nix" },
@@ -100,9 +109,16 @@ require("lazy").setup({
 -- Haskell tools setup
 vim.g.haskell_tools = {
 	hls = {
-		settings = {
+		-- Global default settings. Used when no per-project hls.json is found.
+		default_settings = {
 			haskell = {
 				formattingProvider = "fourmolu",
+				sessionLoading = "multipleComponents",
+				plugin = {
+					ormolu = { config = { external = true } },
+					fourmolu = { config = { external = true } },
+					semanticTokens = { globalOn = true },
+				},
 			},
 		},
 	},

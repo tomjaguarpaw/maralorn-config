@@ -1,23 +1,5 @@
 { pkgs, lib, ... }:
 let
-  language-config = {
-    language = [
-      {
-        name = "haskell";
-        formatter = {
-          command = "ormolu";
-          args = [
-            "--stdin-input-file"
-            "/home/maralorn/git/connect/common/src/Common/Api.hs"
-          ];
-        };
-      }
-      {
-        name = "haskell";
-        auto-format = true;
-      }
-    ];
-  };
   jj-config = {
     user = {
       name = "Malte Ott";
@@ -48,6 +30,13 @@ let
     };
   };
   toToml = (pkgs.formats.toml { }).generate;
+  toJson = (pkgs.formats.json { }).generate;
+  hls-settings = {
+    haskell = {
+      formattingProvider = "ormolu";
+      plugin.ormolu.config.external = true;
+    };
+  };
 in
 {
   status-script.env = [
@@ -84,7 +73,7 @@ in
         exit 1
       fi
       popd
-      rm -rf "$1/.jj" "$1/.helix"
+      rm -rf "$1/.jj" "$1/hls.json"
       ${lib.getExe pkgs.haskellPackages.nix-thunk} pack "$1"
     '')
     pkgs.remmina
@@ -94,9 +83,8 @@ in
       git config user.name "Malte Ott"
       git config user.email "mott@heilmannsoftware.de"
       if [ ! -d .jj ]; then jj git init --colocate .; fi
-      #mkdir -p .helix
       mkdir -p .jj/repo
-      #nix build ${(toToml "languages.toml" language-config).outPath} -o .helix/languages.toml
+      nix build ${(toJson "hls.json" hls-settings).outPath} -o hls.json
       rm -f ~/.config/jj/repos/$(cat .jj/repo/config-id)/config.toml
       nix build ${(toToml "config.toml" jj-config).outPath} -o ~/.config/jj/repos/$(cat .jj/repo/config-id)/config.toml
     '')
