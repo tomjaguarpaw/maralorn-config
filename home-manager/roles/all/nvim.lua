@@ -106,6 +106,9 @@ require("lazy").setup({
 	},
 })
 
+-- Show a line at column 120 to indicate long lines
+vim.opt.colorcolumn = "120"
+
 -- Haskell tools setup
 vim.g.haskell_tools = {
 	hls = {
