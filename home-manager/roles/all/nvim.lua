@@ -5,6 +5,7 @@ local ai_enabled = vim.env.NVIM_AI == "1"
 require("lazy").setup({
 	-- Only use packages installed via Nix.
 	dev = {
+		---@diagnostic disable-next-line: undefined-global
 		path = lazyPath, -- This var is set by Nix.
 		patterns = { "" },
 		fallback = false,
@@ -108,6 +109,7 @@ require("lazy").setup({
 
 -- Show a line at column 120 to indicate long lines
 vim.opt.colorcolumn = "120"
+vim.opt.relativenumber = false
 
 -- Haskell tools setup
 vim.g.haskell_tools = {
