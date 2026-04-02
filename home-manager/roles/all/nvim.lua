@@ -108,6 +108,7 @@ require("lazy").setup({
 		-- Plugins without LazyVim presets
 		{ "hiphish/rainbow-delimiters.nvim" },
 		{ "okuuva/auto-save.nvim", opts = {} }, -- These empty opts seem to be required for the plugin to be active
+		{ "nmac427/guess-indent.nvim", opts = {} },
 	},
 })
 

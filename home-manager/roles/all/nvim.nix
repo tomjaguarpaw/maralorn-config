@@ -27,6 +27,7 @@ let
         gh-nvim
         gitsigns-nvim
         grug-far-nvim
+        guess-indent-nvim
         haskell-snippets-nvim
         haskell-tools-nvim
         inc-rename-nvim
