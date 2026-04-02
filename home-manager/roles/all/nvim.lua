@@ -1,6 +1,4 @@
 -- Bootstrap LazyVim
--- TODO:
--- * get Copilot (Chat) to work
 local ai_enabled = vim.env.NVIM_AI == "1"
 require("lazy").setup({
 	-- Only use packages installed via Nix.
@@ -92,6 +90,7 @@ require("lazy").setup({
 		-- disable mason.nvim
 		{ "mason-org/mason-lspconfig.nvim", enabled = false },
 		{ "mason-org/mason.nvim", enabled = false },
+		-- Fix treesitter start
 		{
 			"nvim-treesitter/nvim-treesitter",
 			opts = function(_, opts)
