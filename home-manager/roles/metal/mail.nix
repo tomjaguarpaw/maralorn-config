@@ -113,6 +113,7 @@ in
   programs = {
     msmtp.enable = true;
     mbsync.enable = true;
+    neomutt.enable = true;
     notmuch = {
       enable = true;
       hooks.postInsert = ''
