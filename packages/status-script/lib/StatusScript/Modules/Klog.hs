@@ -150,7 +150,7 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
       today_entry
         | isRunning klog_today && work_mode /= Working =
             Just $ barWarning "Timetracking ohne Arbeitsmodus!"
-        | not (isRunning klog_today) && work_mode == Working = Just $ mkWarning Count ["Arbeitsmodus ohne Timetracking!"]
+        | not (isRunning klog_today) && work_mode == Working = Just $ barWarning "Arbeitsmodus ohne Timetracking!"
         | isWorkday klog_today && isRunning klog_today = Just msg
         | otherwise = Nothing
       sunday = weekFirstDay Sunday today
