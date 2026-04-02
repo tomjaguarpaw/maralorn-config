@@ -36,15 +36,19 @@ require("lazy").setup({
 		{ import = "lazyvim.plugins.extras.lang.python" },
 		{ import = "lazyvim.plugins.extras.lang.lean" },
 		{ import = "lazyvim.plugins.extras.lang.tailwind" },
+		{ import = "lazyvim.plugins.extras.lang.tex" },
+		{ import = "lazyvim.plugins.extras.lang.typescript" },
 		{ import = "lazyvim.plugins.extras.lang.typst" },
 		{ import = "lazyvim.plugins.extras.lang.toml" },
 		{ import = "lazyvim.plugins.extras.lang.yaml" },
 		{ import = "lazyvim.plugins.extras.coding.yanky" },
+		{ import = "lazyvim.plugins.extras.coding.mini-surround" },
 		{ import = "lazyvim.plugins.extras.editor.dial" },
 		{ import = "lazyvim.plugins.extras.editor.inc-rename" },
-		{ import = "lazyvim.plugins.extras.editor.snacks_explorer" },
 		{ import = "lazyvim.plugins.extras.editor.snacks_picker" },
+		{ import = "lazyvim.plugins.extras.editor.mini-files" },
 		{ import = "lazyvim.plugins.extras.util.gh" },
+		{ import = "lazyvim.plugins.extras.util.mini-hipatterns" },
 		{ import = "lazyvim.plugins.extras.ai.copilot", enabled = ai_enabled },
 		{ import = "lazyvim.plugins.extras.ai.sidekick", enabled = ai_enabled },
 		{
@@ -109,6 +113,7 @@ require("lazy").setup({
 
 -- Show a line at column 120 to indicate long lines
 vim.opt.colorcolumn = "120"
+vim.opt.number = false
 vim.opt.relativenumber = false
 
 -- Haskell tools setup

@@ -9,13 +9,17 @@ let
       inherit (pkgs.vimPlugins)
         LazyVim
 
-        haskell-tools-nvim
-        copilot-lua
-        sidekick-nvim
-        yanky-nvim
+        # These plugins are all required by one of
+        #   * LazyVim defaults
+        #   * LazyVim extras enabled in nvim.lua
+        #   * manually enabled in nvim.lua
+        SchemaStore-nvim
+        auto-save-nvim
         blink-cmp
         blink-copilot
+        bufferline-nvim
         conform-nvim
+        copilot-lua
         dial-nvim
         flash-nvim
         friendly-snippets
@@ -24,6 +28,7 @@ let
         gitsigns-nvim
         grug-far-nvim
         haskell-snippets-nvim
+        haskell-tools-nvim
         inc-rename-nvim
         lazydev-nvim
         lean-nvim
@@ -32,31 +37,34 @@ let
         luasnip
         markdown-preview-nvim
         mini-ai
+        mini-files
+        mini-hipatterns
         mini-icons
         mini-pairs
+        mini-surround
         neo-tree-nvim
         noice-nvim
         nui-nvim
         nvim-lint
         nvim-lspconfig
+        nvim-treesitter
         nvim-treesitter-textobjects
         nvim-ts-autotag
         persistence-nvim
         plenary-nvim
+        rainbow-delimiters-nvim
         render-markdown-nvim
-        SchemaStore-nvim
+        sidekick-nvim
         snacks-nvim
         todo-comments-nvim
         tokyonight-nvim
         trouble-nvim
-        auto-save-nvim
         ts-comments-nvim
         typst-preview-nvim
         venv-selector-nvim
-        bufferline-nvim
+        vimtex
         which-key-nvim
-        nvim-treesitter
-        rainbow-delimiters-nvim
+        yanky-nvim
         ;
     }
     ++ [
