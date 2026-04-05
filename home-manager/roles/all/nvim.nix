@@ -50,6 +50,7 @@ let
         nvim-lspconfig
         nvim-treesitter
         nvim-treesitter-textobjects
+        nvim-treesitter-context
         nvim-ts-autotag
         persistence-nvim
         plenary-nvim

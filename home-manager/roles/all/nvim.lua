@@ -47,6 +47,7 @@ require("lazy").setup({
 		{ import = "lazyvim.plugins.extras.editor.mini-files" },
 		{ import = "lazyvim.plugins.extras.util.gh" },
 		{ import = "lazyvim.plugins.extras.util.mini-hipatterns" },
+		{ import = "lazyvim.plugins.extras.ui.treesitter-context" },
 		{ import = "lazyvim.plugins.extras.ai.copilot", enabled = ai_enabled },
 		{ import = "lazyvim.plugins.extras.ai.sidekick", enabled = ai_enabled },
 		{
@@ -87,9 +88,11 @@ require("lazy").setup({
 			opts = { flavour = "latte" },
 		},
 		{ "folke/tokyonight.nvim", enabled = false },
-		-- disable mason.nvim
+		-- disable mason.nvim, since we install dependencies via nix
 		{ "mason-org/mason-lspconfig.nvim", enabled = false },
 		{ "mason-org/mason.nvim", enabled = false },
+		-- As recommended by LVfAD
+		{ "akinsho/bufferline.nvim", enabled = false },
 		-- Fix treesitter start
 		{
 			"nvim-treesitter/nvim-treesitter",
@@ -113,8 +116,6 @@ require("lazy").setup({
 
 -- Show a line at column 120 to indicate long lines
 vim.opt.colorcolumn = "120"
-vim.opt.number = false
-vim.opt.relativenumber = false
 
 -- Haskell tools setup
 vim.g.haskell_tools = {
