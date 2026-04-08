@@ -107,6 +107,21 @@ require("lazy").setup({
 			end,
 		},
 		{ "nvim-treesitter/nvim-treesitter-textobjects", config = function() end }, -- Override LazyVim's config which errors when setup() is absent (Nix installs don't have it)
+		-- jjui overlay
+		-- TODO: try Snacks.terminal.focus instead of toggle once snacks-nvim is updated past 2025-11-18
+		{
+			"folke/snacks.nvim",
+			keys = {
+				{
+					"<c-j>",
+					function()
+						Snacks.terminal.toggle("jjui", { cwd = vim.fn.getcwd(0) })
+					end,
+					desc = "jjui (cwd)",
+					mode = { "n", "t", "i", "x" },
+				},
+			},
+		},
 		-- Plugins without LazyVim presets
 		{ "hiphish/rainbow-delimiters.nvim" },
 		{ "okuuva/auto-save.nvim", opts = {} }, -- These empty opts seem to be required for the plugin to be active
