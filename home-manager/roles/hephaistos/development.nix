@@ -34,7 +34,11 @@ let
   hls-settings = {
     haskell = {
       formattingProvider = "ormolu";
-      plugin.ormolu.config.external = true;
+      plugin = {
+        ormolu.config.external = true;
+        semanticTokens.globalOn = true;
+      };
+      sessionLoading = "multipleComponents";
     };
   };
 in
