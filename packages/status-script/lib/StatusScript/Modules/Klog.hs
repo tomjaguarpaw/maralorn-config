@@ -15,6 +15,7 @@ import Data.Time
   , DayOfWeek (..)
   , LocalTime (..)
   , addDays
+  , addLocalTime
   , dayOfWeek
   , defaultTimeLocale
   , getZonedTime
@@ -70,8 +71,9 @@ data KlogDay = MkKlogDay
   deriving stock Generic
   deriving FromJSON via (Generically KlogDay)
 
-newtype KlogEntry = MkKlogEntry
+data KlogEntry = MkKlogEntry
   { end :: Maybe Text
+  , start :: Maybe Text
   }
   deriving stock Generic
   deriving FromJSON via (Generically KlogEntry)
@@ -144,8 +146,13 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
                in
                 [i|#{name}: #{formatDifference (roundMinutes c)}|]
       isWorkday d = klogShould d /= 0
+      timePred prd timeStr = maybe False prd (parseTimeM True defaultTimeLocale "%H:%M" . toString =<< timeStr)
       isRunning =
-        any (\x -> x.end == Just (formatTime "%-H:%02M" local_now))
+        any
+          ( \x ->
+              timePred (>= localTimeOfDay (addLocalTime (-60) local_now)) x.end
+                && timePred (<= localTimeOfDay local_now) x.start
+          )
           . (.entries)
       today_entry
         | isRunning klog_today && work_mode /= Working =
