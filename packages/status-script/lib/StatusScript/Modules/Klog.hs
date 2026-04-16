@@ -128,9 +128,9 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
       last_7_days = MkDate . flip addDays today <$> [-6 .. 0]
       missing =
         last_7_days & mapMaybe \day -> case Map.lookup day entries of
-          Nothing -> Just $ mkWarning Count [[i|Kein Eintrag für #{day}|]]
           Just e | not (Text.isSuffixOf "!" e.should_total) -> Just $ mkWarning Count [[i|Keine Zielzeit für #{day}|]]
           Just e | e.should_total /= "0m!" && e.total_mins == 0 -> Just $ mkWarning Count [[i|Keine Zeiteinträge für #{day}|]]
+          Nothing | isWorkDate day.un -> Just $ mkWarning Count [[i|Kein Eintrag für #{day}|]]
           _ -> Nothing
 
       goal_week = calculateWeekGoal today entries
