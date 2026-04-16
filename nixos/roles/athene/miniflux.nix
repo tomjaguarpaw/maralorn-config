@@ -43,6 +43,7 @@ in
         OAUTH2_OIDC_PROVIDER_NAME = "id.maralorn.de";
         OAUTH2_USER_CREATION = 1;
         DISABLE_LOCAL_AUTH = 1;
+        FETCHER_ALLOW_PRIVATE_NETWORKS = "1";
       };
     };
     nginx.virtualHosts = {
