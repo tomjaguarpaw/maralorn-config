@@ -146,7 +146,7 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
                in
                 [i|#{name}: #{formatDifference (roundMinutes c)}|]
       isWorkday d = klogShould d /= 0
-      timePred prd timeStr = maybe False prd (parseTimeM True defaultTimeLocale "%H:%M" . toString =<< timeStr)
+      timePred prd timeStr = maybe False prd (parseTimeM True defaultTimeLocale "%-H:%M" . toString =<< timeStr)
       isRunning =
         any
           ( \x ->
