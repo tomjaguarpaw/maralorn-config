@@ -12,5 +12,6 @@ final: prev: {
     vscode-extensions
     github-copilot-cli
     copilot-language-server
+    claude-code
     ;
 }

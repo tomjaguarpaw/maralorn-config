@@ -25,6 +25,7 @@
               "copilot-language-server"
               "github-copilot-cli"
               "minecraft-server"
+              "claude-code"
             ];
           permittedInsecurePackages = [ "olm-3.2.16" ];
         };
