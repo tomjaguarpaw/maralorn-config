@@ -135,6 +135,7 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
 
       goal_week = calculateWeekGoal today entries
       goal_today = calculateGoalToday today goal_week entries
+      goal_tomorrow = calculateGoalToday (addDays 1 today) goal_week entries
 
       sums =
         fforMaybe (intervals today) $
@@ -176,7 +177,7 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
       planEntry =
         [ mkWarning
             None
-            [ [i|Woche: #{roundMinutes workedThisWeek}/#{roundMinutes goal_week}, Heute: #{roundMinutes total_mins_today}/#{roundMinutes goal_today}|]
+            [ [i|Woche: #{roundMinutes workedThisWeek}/#{roundMinutes goal_week}, Heute: #{roundMinutes total_mins_today}/#{roundMinutes goal_today}, Morgen: 0/#{roundMinutes goal_tomorrow}|]
             ]
         ]
   pure (toList today_entry <> missing <> planEntry <> sums)
