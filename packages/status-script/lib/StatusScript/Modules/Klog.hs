@@ -99,10 +99,11 @@ warnings env mode = do
  where
   work_mode = snd <$> mode
   mode_filter =
-    fst >>> \case
-      DND -> const []
-      Normal -> id
-      Sort -> id
+    \case
+      (_, Holiday) -> const []
+      (DND, _) -> const []
+      (Normal, _) -> id
+      (Sort, _) -> id
 
 klogError :: [Text] -> Warning
 klogError = mkWarning (Text "Klogfehler")
