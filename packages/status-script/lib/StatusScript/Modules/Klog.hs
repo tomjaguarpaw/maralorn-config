@@ -177,7 +177,7 @@ getRecords work_mode = runEff_ $ \io -> withEarlyReturn $ \r -> do
       planEntry =
         [ mkWarning
             None
-            [ [i|Woche: #{roundMinutes workedThisWeek}/#{roundMinutes goal_week}, Heute: #{roundMinutes total_mins_today}/#{roundMinutes goal_today}, Morgen: 0/#{roundMinutes goal_tomorrow}|]
+            [ [i|Woche: #{roundMinutes workedThisWeek}/#{roundMinutes goal_week}, Heute: #{roundMinutes total_mins_today}/#{roundMinutes goal_today}, Morgen: 0.0/#{roundMinutes goal_tomorrow}|]
             ]
         ]
   pure (toList today_entry <> missing <> planEntry <> sums)
