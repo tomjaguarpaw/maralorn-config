@@ -27,6 +27,16 @@ require("lazy").setup({
 				},
 			},
 		},
+		-- Disable nvim-lint hlint for Haskell; HLS already surfaces hlint diagnostics,
+		-- running it again via nvim-lint causes duplicate warnings bypassing HLS settings.
+		{
+			"mfussenegger/nvim-lint",
+			opts = {
+				linters_by_ft = {
+					haskell = {},
+				},
+			},
+		},
 		{ import = "lazyvim.plugins.extras.lang.json" },
 		{ import = "lazyvim.plugins.extras.lang.markdown" },
 		{ import = "lazyvim.plugins.extras.lang.nix" },
