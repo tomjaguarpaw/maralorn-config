@@ -15,27 +15,27 @@ import Witherable (catMaybes)
 
 Shh.load Shh.Absolute ["journalctl"]
 
-missingExecutables :: IO [FilePath]
+missingExecutables ∷ IO [FilePath]
 
 data IdleState = Off | Active | Idle Int
   deriving stock (Generic, Eq)
   deriving Aeson.FromJSON via (Generically IdleState)
   deriving Aeson.ToJSON via (Generically IdleState)
 
-idleState :: MonadHeadlessApp t m => Env -> m (Dynamic t IdleState)
-idleState = \env -> do
+idleState ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t IdleState)
+idleState = \env → do
   CommandUtil.reportMissing missingExecutables
-  service_running_dyn <-
+  service_running_dyn ←
     ( ReflexUtil.processLines env (journalctl "--user" "-n1" "-fu" "swayidle.service")
         <&> mapMaybe
           ( \case
-              line | "Stopped" `BS.isInfixOf` line -> Just False
-              line | "Started" `BS.isInfixOf` line -> Just True
-              _ -> Nothing
+              line | "Stopped" `BS.isInfixOf` line → Just False
+              line | "Started" `BS.isInfixOf` line → Just True
+              _ → Nothing
           )
     )
       >>= holdDyn True
-  file_dyn <-
+  file_dyn ←
     FileWatch.watchFileContents env env.homeDir ".idle_state"
       <&> ( updated
               >>> catMaybes
@@ -45,6 +45,6 @@ idleState = \env -> do
       >>= holdDyn Active
   holdUniqDyn (liftA2 combine service_running_dyn file_dyn)
 
-combine :: Bool -> IdleState -> IdleState
+combine ∷ Bool → IdleState → IdleState
 combine True x = x
 combine False _ = Off

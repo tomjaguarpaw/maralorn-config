@@ -17,6 +17,7 @@ executable builders-configurator
     QuasiQuotes
     TemplateHaskell
     TypeFamilies
+    UnicodeSyntax
 
   build-depends:
     base,

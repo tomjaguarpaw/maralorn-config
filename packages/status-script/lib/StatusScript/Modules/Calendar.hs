@@ -18,21 +18,21 @@ import StatusScript.ReflexUtil qualified as ReflexUtil
 
 Shh.load Shh.Absolute ["khal"]
 
-missingExecutables :: IO [FilePath]
+missingExecutables ∷ IO [FilePath]
 
 data Appointment = MkAppointment
-  { start_date :: Text
-  , start_time :: Text
-  , end :: Text
-  , title :: Text
-  , description :: Text
-  , location :: Text
-  , calendar :: Text
+  { start_date ∷ Text
+  , start_time ∷ Text
+  , end ∷ Text
+  , title ∷ Text
+  , description ∷ Text
+  , location ∷ Text
+  , calendar ∷ Text
   }
   deriving stock (Eq, Generic)
   deriving Aeson.ToJSON via (Generically Appointment)
 
-calendars :: [String]
+calendars ∷ [String]
 calendars =
   [ "Standard"
   , "Planung"
@@ -42,7 +42,7 @@ calendars =
   , "Konzertmeister"
   ]
 
-params :: [String]
+params ∷ [String]
 params =
   [ "list"
   , "-o"
@@ -55,21 +55,21 @@ params =
   ]
     <> ("-a" : List.intersperse "-a" calendars)
 
-calendar :: MonadHeadlessApp t m => Env -> m (Event t [Appointment])
-calendar = \env -> do
+calendar ∷ MonadHeadlessApp t m ⇒ Env → m (Event t [Appointment])
+calendar = \env → do
   CommandUtil.reportMissing missingExecutables
-  tick <- ReflexUtil.tickEvent (5 * 60)
-  pb_ev <- getPostBuild
+  tick ← ReflexUtil.tickEvent (5 * 60)
+  pb_ev ← getPostBuild
   ReflexUtil.performEventThreaded env (pb_ev <> tick) $ const do
-    tdy <- toText . Time.formatTime Time.defaultTimeLocale "%F " <$> getCurrentTime
-    appointments <- decodeUtf8 <$> retryIndefinite 10 (khal params |> Shh.captureTrim)
+    tdy ← toText . Time.formatTime Time.defaultTimeLocale "%F " <$> getCurrentTime
+    appointments ← decodeUtf8 <$> retryIndefinite 10 (khal params |> Shh.captureTrim)
     pure $
       Text.splitOn "@=@" appointments
         & mapMaybe
           ( Text.splitOn "@@@"
               >>> fmap cleanString
               >>> \case
-                [start_date, start_time, end, title, description, location, calendar'] ->
+                [start_date, start_time, end, title, description, location, calendar'] →
                   Just $
                     MkAppointment
                       { start_time
@@ -80,8 +80,8 @@ calendar = \env -> do
                       , location
                       , calendar = calendar'
                       }
-                _ -> Nothing
+                _ → Nothing
           )
 
-cleanString :: Text -> Text
+cleanString ∷ Text → Text
 cleanString = Text.replace "\"" "" . Text.intercalate "\\n" . Text.lines . Text.strip

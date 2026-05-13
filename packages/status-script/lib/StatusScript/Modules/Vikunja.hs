@@ -17,29 +17,29 @@ import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import Vikunja
 
-todayBucket, doingBucket, checklistBucket, checklistProject, checklistView :: Int
+todayBucket, doingBucket, checklistBucket, checklistProject, checklistView ∷ Int
 todayBucket = 49
 doingBucket = 50
 checklistBucket = 57
 checklistProject = 40
 checklistView = 132
 
-bucketOpts :: Int -> Options -> Options
+bucketOpts ∷ Int → Options → Options
 bucketOpts bucket = (set (lensVL (param "filter")) ["bucket_id=" <> show bucket])
 
 data Level = Active | Upcoming | Listing
 
-getTasks :: Modes -> [GraphQLIssue] -> IO (Seq Warning)
+getTasks ∷ Modes → [GraphQLIssue] → IO (Seq Warning)
 getTasks (mode, work_mode) issues = do
-  opts <- defaultOptions
+  opts ← defaultOptions
   let
     -- Partition GitHub issues by status
-    (todoIssues, inProgressIssues) = List.partition (\issue -> issue.status == ToDo) issues
+    (todoIssues, inProgressIssues) = List.partition (\issue → issue.status == ToDo) issues
     todoWarnings = Seq.fromList $ fmap mkGraphQLIssueWarning todoIssues
     inProgressWarnings = Seq.fromList $ fmap mkGraphQLIssueWarning inProgressIssues
 
     sortmode =
-      on_mode (\case Sort -> True; _ -> False) $
+      on_mode (\case Sort → True; _ → False) $
         (taskWarnings "Inbox" inboxChar Listing <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
           <> (taskWarnings "Unsortiert" unsortedChar Listing <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
     nextup =
@@ -74,17 +74,17 @@ getTasks (mode, work_mode) issues = do
       ]
  where
   on_mode f x = if f mode then x else pure mempty
-  only_first_bar :: Traversable f => f Warning -> f Warning
+  only_first_bar ∷ Traversable f ⇒ f Warning → f Warning
   only_first_bar =
-    flip evalState False . traverse \x -> do
-      found <- get
+    flip evalState False . traverse \x → do
+      found ← get
       put $ found || has #_Text x.barDisplay
       pure $ x & if found then #barDisplay .~ None else id
   fallback x y = do
-    a <- x
+    a ← x
     if null a then y else pure a
 
-checklistChar, taskChar, unsortedChar, inboxChar, missingChar, activeChar :: Char
+checklistChar, taskChar, unsortedChar, inboxChar, missingChar, activeChar ∷ Char
 checklistChar = toEnum 0xf10d5 -- nf-md-clipboard_list_outline
 taskChar = toEnum 0xe640 -- nf-seti-checkbox_unchecked
 inboxChar = toEnum 0xf1272 -- nf-md-inbox_full
@@ -92,27 +92,27 @@ unsortedChar = toEnum 0xebba -- nf-cod-type_hierarchy_sub
 missingChar = toEnum 0xf12ed -- nf-md-checkbox_blank_off_outline
 activeChar = toEnum 0xf070e -- nf-md-run
 
-taskWarnings :: Text -> Char -> Level -> Seq (a, Task) -> Seq Warning
+taskWarnings ∷ Text → Char → Level → Seq (a, Task) → Seq Warning
 taskWarnings t c d = fmap (taskWarning t c d . snd) . Seq.sortOn (view (_2 % #position))
 
-taskWarning :: Text -> Char -> Level -> Task -> Warning
+taskWarning ∷ Text → Char → Level → Task → Warning
 taskWarning heading group' level t =
   MkWarning
-    { description = t.title : ffor subtasks (\s -> [i|#{taskChar}  #{s}|])
+    { description = t.title : ffor subtasks (\s → [i|#{taskChar}  #{s}|])
     , heading
     , barDisplay = case level of
-        Listing -> Count
-        Active -> Text case subtasks of
-          [] -> t.title
-          s : _ -> s
-        Upcoming -> None
+        Listing → Count
+        Active → Text case subtasks of
+          [] → t.title
+          s : _ → s
+        Upcoming → None
     , group = group'
     , subgroup = Nothing
     }
  where
   subtasks = truncateSubTask <$> parseChecklist t.description
 
-nothingThere :: Warning
+nothingThere ∷ Warning
 nothingThere =
   MkWarning
     { description = []
@@ -122,18 +122,18 @@ nothingThere =
     , subgroup = Nothing
     }
 
-truncateSubTask :: Text -> Text
+truncateSubTask ∷ Text → Text
 truncateSubTask t = [i|#{Text.take 30 t}#{if Text.length t > 30 then "…" else ""}|]
 
-parseChecklist :: Text -> [Text]
+parseChecklist ∷ Text → [Text]
 parseChecklist =
   fmap (fst . Text.breakOn "</p>" . Text.drop 3 . snd . Text.breakOn "<p>")
     . drop 1
     . Text.splitOn "<li data-checked=\"false\""
 
-tasks :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> Dynamic t [GraphQLIssue] -> m (Dynamic t [Warning])
+tasks ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → Dynamic t [GraphQLIssue] → m (Dynamic t [Warning])
 tasks env mode issues = do
-  tick <- taggedAndUpdated mode <$> tickEvent 60
+  tick ← taggedAndUpdated mode <$> tickEvent 60
   let combinedDyn = (,) <$> mode <*> issues
-  ev <- performEventThreaded env (tagPromptlyDyn combinedDyn tick) (uncurry getTasks)
+  ev ← performEventThreaded env (tagPromptlyDyn combinedDyn tick) (uncurry getTasks)
   holdDyn mempty (toList <$> ev)

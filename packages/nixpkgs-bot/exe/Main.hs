@@ -31,25 +31,25 @@ import System.Process.Typed qualified as Process
 import System.Random qualified as Random
 
 data Repo = MkRepo
-  { localPath :: FilePath
-  , owner :: Text
-  , name :: Text
+  { localPath ∷ FilePath
+  , owner ∷ Text
+  , name ∷ Text
   }
   deriving stock Generic
   deriving anyclass FromJSON
 
 data Config = MkConfig
-  { server :: Text
-  , database :: Text
-  , repo :: Repo
-  , branches :: Map Text [Text]
+  { server ∷ Text
+  , database ∷ Text
+  , repo ∷ Repo
+  , branches ∷ Map Text [Text]
   }
   deriving stock Generic
   deriving anyclass FromJSON
 
-loadCredential :: String -> IO Text
+loadCredential ∷ String → IO Text
 loadCredential name = do
-  credentials_directory <- System.getEnv "CREDENTIALS_DIRECTORY"
+  credentials_directory ← System.getEnv "CREDENTIALS_DIRECTORY"
   Text.strip . decodeUtf8 <$> readFileBS (credentials_directory <> "/" <> name)
 
 Persist.share
@@ -104,66 +104,66 @@ Persist.share
   |]
 
 data Commit = Commit
-  { commitId :: Text
-  , commitTitle :: Text
+  { commitId ∷ Text
+  , commitTitle ∷ Text
   }
   deriving stock (Show, Eq)
 
-getEnv :: (Environment -> a) -> App a
+getEnv ∷ (Environment → a) → App a
 getEnv getter = lift $ lift $ lift $ asks getter
 
 instance Exception Matrix.MatrixError
 
 instance Exception Text
 
-unwrapMatrixErrorT :: (MonadMask m, MonadIO m) => Matrix.MatrixM m a -> m a
+unwrapMatrixErrorT ∷ (MonadMask m, MonadIO m) ⇒ Matrix.MatrixM m a → m a
 unwrapMatrixErrorT action = do
-  message_response <- Matrix.retry action
+  message_response ← Matrix.retry action
   case message_response of
-    Left matrix_error -> do
+    Left matrix_error → do
       liftIO $ Exception.throwIO matrix_error
-    Right response -> pure response
+    Right response → pure response
 
-unwrapMatrixError :: MonadIO m => Matrix.MatrixIO a -> m a
+unwrapMatrixError ∷ MonadIO m ⇒ Matrix.MatrixIO a → m a
 unwrapMatrixError = liftIO . unwrapMatrixErrorT
 
-git :: Config -> [String] -> Process.ProcessConfig () () ()
+git ∷ Config → [String] → Process.ProcessConfig () () ()
 git config command = Process.proc "git" ("-C" : localPath (repo config) : command)
 
-gitShow :: [String] -> App [Commit]
+gitShow ∷ [String] → App [Commit]
 gitShow reference = do
-  conf <- getEnv config
-  raw_commits <- Process.readProcessStdout_ $ git conf $ "show" : "-s" : "--format=format:%H %s" : reference
+  conf ← getEnv config
+  raw_commits ← Process.readProcessStdout_ $ git conf $ "show" : "-s" : "--format=format:%H %s" : reference
   pure $ uncurry Commit . second (Text.drop 1) . Text.breakOn " " <$> lines (decodeUtf8 raw_commits)
 
-originBranch :: Text -> String
+originBranch ∷ Text → String
 originBranch = ("origin/" <>) . toString
 
-baseUrl :: App Text
+baseUrl ∷ App Text
 baseUrl = do
-  owner_ <- getEnv (owner . repo . config)
-  name_ <- getEnv (name . repo . config)
+  owner_ ← getEnv (owner . repo . config)
+  name_ ← getEnv (name . repo . config)
   pure $ "https://github.com/" <> owner_ <> "/" <> name_ <> "/"
 
-commitHTML :: Commit -> App MessageText
+commitHTML ∷ Commit → App MessageText
 commitHTML Commit{commitId, commitTitle} = repoLink ("commit/" <> commitId) (Text.take 7 commitId <> " " <> commitTitle)
 
-link :: Text -> Text -> MessageText
+link ∷ Text → Text → MessageText
 link url label = (label, "<a href=\"" <> url <> "\">" <> label <> "</a>")
 
-repoLink :: Text -> Text -> App MessageText
+repoLink ∷ Text → Text → App MessageText
 repoLink url label = do
-  prefix <- baseUrl
+  prefix ← baseUrl
   pure $ link (prefix <> url) label
 
-branchHTML :: Text -> App MessageText
+branchHTML ∷ Text → App MessageText
 branchHTML branch = repoLink ("tree/" <> branch) branch
 
-prHTML :: PRInfo -> App MessageText
+prHTML ∷ PRInfo → App MessageText
 prHTML
   (PullRequest{pullRequestNumber, pullRequestTitle}, branches) = do
-    branch_info <- forM branches \(arrived, branch) -> (m (if arrived then "✅ " else "⏳") <>) <$> branchHTML branch
-    link_ <-
+    branch_info ← forM branches \(arrived, branch) → (m (if arrived then "✅ " else "⏳") <>) <$> branchHTML branch
+    link_ ←
       repoLink
         ("pull/" <> show pullRequestNumber)
         ("#" <> show pullRequestNumber <> " " <> pullRequestTitle)
@@ -171,66 +171,66 @@ prHTML
 
 type MessageText = (Text, Text)
 
-intercalateMsg :: Text -> Text -> [MessageText] -> MessageText
+intercalateMsg ∷ Text → Text → [MessageText] → MessageText
 intercalateMsg plain html msgs = (Text.intercalate plain (fmap fst msgs), Text.intercalate html (fmap snd msgs))
 
-intercalateMsgPlain :: Text -> [MessageText] -> MessageText
+intercalateMsgPlain ∷ Text → [MessageText] → MessageText
 intercalateMsgPlain x = intercalateMsg x x
 
-unlinesMsg :: [MessageText] -> MessageText
+unlinesMsg ∷ [MessageText] → MessageText
 unlinesMsg = intercalateMsg "\n" "<br>"
 
-m :: Text -> MessageText
+m ∷ Text → MessageText
 m x = (x, x)
 
-mention :: Text -> MessageText
+mention ∷ Text → MessageText
 mention user = link ("https://matrix.to/#/" <> user) user
 
 data Environment = MkEnvironment
-  { config :: Config
-  , matrixSession :: Matrix.ClientSession
-  , githubToken :: Text
-  , lastWatch :: IORef Clock.TimeSpec
-  , lastMaintenance :: IORef Clock.TimeSpec
+  { config ∷ Config
+  , matrixSession ∷ Matrix.ClientSession
+  , githubToken ∷ Text
+  , lastWatch ∷ IORef Clock.TimeSpec
+  , lastMaintenance ∷ IORef Clock.TimeSpec
   }
 
 type App = ReaderT Persist.Sqlite.SqlBackend (MonadLogger.NoLoggingT (ResourceT.ResourceT (ReaderT Environment IO)))
 
 type PRInfo = (PullRequest, [(Bool, Text)])
 
-reachedBranches :: PullRequest -> App [(Bool, Text)]
+reachedBranches ∷ PullRequest → App [(Bool, Text)]
 reachedBranches pr = hasArrived (pullRequestBase pr)
  where
-  hasArrived :: Text -> App [(Bool, Text)]
+  hasArrived ∷ Text → App [(Bool, Text)]
   hasArrived branch = do
-    arrived <- isJust <$> Persist.get (ArrivalKey (PullRequestKey (pullRequestNumber pr)) (BranchKey branch))
-    nextBranches <- fromMaybe [] <$> getEnv (Map.lookup branch . branches . config)
+    arrived ← isJust <$> Persist.get (ArrivalKey (PullRequestKey (pullRequestNumber pr)) (BranchKey branch))
+    nextBranches ← fromMaybe [] <$> getEnv (Map.lookup branch . branches . config)
     ((arrived, branch) :) . join <$> mapM hasArrived nextBranches
 
-discoverReachedBranches :: PullRequest -> Merge -> App ()
+discoverReachedBranches ∷ PullRequest → Merge → App ()
 discoverReachedBranches pr merge = do
   set_arrived (pullRequestBase pr)
   check_arrived_in_next (pullRequestBase pr)
  where
   set_arrived branch = void $ Persist.insertUnique_ (Arrival (PullRequestKey (pullRequestNumber pr)) (BranchKey branch))
-  check_arrived_in_next :: Text -> App ()
+  check_arrived_in_next ∷ Text → App ()
   check_arrived_in_next branch = do
-    next_branches <- fromMaybe [] <$> getEnv (Map.lookup branch . branches . config)
+    next_branches ← fromMaybe [] <$> getEnv (Map.lookup branch . branches . config)
     forM_ next_branches check_arrived
-  check_arrived :: Text -> App ()
+  check_arrived ∷ Text → App ()
   check_arrived branch = do
-    commits_without <- gitShow [toString (mergeCommit merge), "--not", originBranch branch, "-1"]
+    commits_without ← gitShow [toString (mergeCommit merge), "--not", originBranch branch, "-1"]
     when (null commits_without) do
       set_arrived branch
       check_arrived_in_next branch
 
-queryGraphQL :: GraphQL.GraphQLQuery a => a -> App (GraphQL.Object (GraphQL.ResultSchema a))
+queryGraphQL ∷ GraphQL.GraphQLQuery a ⇒ a → App (GraphQL.Object (GraphQL.ResultSchema a))
 queryGraphQL query = do
-  github_token <- getEnv githubToken
+  github_token ← getEnv githubToken
   GraphQL.runGraphQLQueryT
     GraphQL.defaultGraphQLSettings
       { GraphQL.url = "https://api.github.com/graphql"
-      , GraphQL.modifyReq = \r ->
+      , GraphQL.modifyReq = \r →
           r
             { HTTP.requestHeaders =
                 HTTP.requestHeaders r
@@ -245,17 +245,17 @@ type PRSchema = [GraphQL.unwrap| (GraphQL.API.PullRequestSchema).repository!.pul
 
 type RateLimitSchema = [GraphQL.unwrap| (GraphQL.API.PullRequestSchema).rateLimit! |]
 
-extractPR :: PRSchema -> App (PullRequest, Maybe Merge, Text)
+extractPR ∷ PRSchema → App (PullRequest, Maybe Merge, Text)
 extractPR pr = do
   when (isNothing [get|pr.mergeCommit|] && [get|pr.merged|]) $
-    MonadCatch.throwM ("PR is merged but has no merge commit:" <> show pr :: Text)
+    MonadCatch.throwM ("PR is merged but has no merge commit:" <> show pr ∷ Text)
   pure
     ( PullRequest
         { pullRequestNumber = [get|pr.number|]
         , pullRequestTitle = [get|pr.title|]
         , pullRequestBase = [get|pr.baseRefName|]
         }
-    , [get|pr.mergeCommit|] <&> \commit ->
+    , [get|pr.mergeCommit|] <&> \commit →
         Merge
           { mergeNumber = PullRequestKey [get|pr.number|]
           , mergeCommit = [get|commit.oid|]
@@ -263,14 +263,14 @@ extractPR pr = do
     , [get|pr.author!.login|]
     )
 
-getMissingAuthorSubscriptions :: Persist.Key PullRequest -> Text -> App [Text]
+getMissingAuthorSubscriptions ∷ Persist.Key PullRequest → Text → App [Text]
 getMissingAuthorSubscriptions pr_key author = do
   let users_subscribed_to_this_pr = do
-        sub <- SQL.from $ SQL.table @Subscription
+        sub ← SQL.from $ SQL.table @Subscription
         SQL.where_ (sub ^. SubscriptionPullRequest ==. SQL.val pr_key)
         pure (sub ^. SubscriptionUser)
-  author_subs <- SQL.select $ do
-    author_sub <- SQL.from $ SQL.table @AuthorSubscription
+  author_subs ← SQL.select $ do
+    author_sub ← SQL.from $ SQL.table @AuthorSubscription
     SQL.where_
       ( author_sub
           ^. AuthorSubscriptionGithubLogin
@@ -282,50 +282,50 @@ getMissingAuthorSubscriptions pr_key author = do
     pure author_sub
   pure $ fmap (authorSubscriptionUser . Persist.entityVal) author_subs
 
-checkRateLimit :: RateLimitSchema -> App ()
+checkRateLimit ∷ RateLimitSchema → App ()
 checkRateLimit rateLimit = when ([get|rateLimit.remaining|] < warn_threshold) $ putTextLn $ show rateLimit
  where
   -- Currently github grants 5000 queries per hour
   -- The threshold should probably be lower, but for debugging purposes, I currently want to see everytime a graphql Query happens.
   warn_threshold = 5000
 
-queryPR :: Persist.Key PullRequest -> App (PullRequest, Maybe Merge, Text)
+queryPR ∷ Persist.Key PullRequest → App (PullRequest, Maybe Merge, Text)
 queryPR (PullRequestKey number) = do
-  owner <- getEnv (owner . repo . config)
-  name <- getEnv (name . repo . config)
-  result <- queryGraphQL GraphQL.API.PullRequestQuery{GraphQL.API._number = number, _owner = owner, _name = name}
+  owner ← getEnv (owner . repo . config)
+  name ← getEnv (name . repo . config)
+  result ← queryGraphQL GraphQL.API.PullRequestQuery{GraphQL.API._number = number, _owner = owner, _name = name}
   putText $ "PRQuery: " <> show number <> " "
   checkRateLimit [get|result.rateLimit!|]
   extractPR [get|result.repository!.pullRequest!|]
 
-getPRInfo :: Persist.Key PullRequest -> App (Maybe PRInfo)
+getPRInfo ∷ Persist.Key PullRequest → App (Maybe PRInfo)
 getPRInfo pr_key = do
-  savedPRInfoMaybe <- Persist.get pr_key
+  savedPRInfoMaybe ← Persist.get pr_key
   case savedPRInfoMaybe of
-    Just savedPRInfo -> do
-      branches <- reachedBranches savedPRInfo
+    Just savedPRInfo → do
+      branches ← reachedBranches savedPRInfo
       pure $ Just (savedPRInfo, branches)
-    Nothing -> do
-      prInfo <- catchAll $ queryPR pr_key
-      forM prInfo \(pull_request, pull_request_merge, author) -> do
+    Nothing → do
+      prInfo ← catchAll $ queryPR pr_key
+      forM prInfo \(pull_request, pull_request_merge, author) → do
         Persist.insert_ pull_request
         ensureSubscriptions pr_key author =<< getMissingAuthorSubscriptions pr_key author
         case pull_request_merge of
-          Just merge_info -> do
+          Just merge_info → do
             Persist.insert_ merge_info
             discoverReachedBranches pull_request merge_info
-          Nothing -> pass
-        branches <- reachedBranches pull_request
+          Nothing → pass
+        branches ← reachedBranches pull_request
         pure
           ( pull_request
           , branches
           )
 
-ensureSubscriptions :: Persist.Key PullRequest -> Text -> [Text] -> App ()
+ensureSubscriptions ∷ Persist.Key PullRequest → Text → [Text] → App ()
 ensureSubscriptions pr_key author missing_subscriptions = do
-  forM_ missing_subscriptions \user -> void $ Persist.insertUnique_ (Subscription user pr_key)
-  pr_msg <- mapM prHTML =<< getPRInfo pr_key
-  forM_ pr_msg \msg -> forM_ missing_subscriptions \user ->
+  forM_ missing_subscriptions \user → void $ Persist.insertUnique_ (Subscription user pr_key)
+  pr_msg ← mapM prHTML =<< getPRInfo pr_key
+  forM_ pr_msg \msg → forM_ missing_subscriptions \user →
     sendMessageToUser user $
       m ("Because you are following user " <> author <> " I subscribed you to the pull request ")
         <> msg
@@ -336,15 +336,15 @@ ensureSubscriptions pr_key author missing_subscriptions = do
  | 3. Asks github, if we are currently looking for unmerged PRs and the commit doesn‘t seem to belong to any known PRs, then it marks as arrived, if known
  | 4. If any of the before happened for a subscribed PR, return the subscriptions.
 -}
-findSubscribedPRsInCommitList :: Text -> [Commit] -> [Commit] -> App [Persist.Key PullRequest]
+findSubscribedPRsInCommitList ∷ Text → [Commit] → [Commit] → App [Persist.Key PullRequest]
 findSubscribedPRsInCommitList branch possible_new_merge_commits =
-  fmap join . mapM \change ->
+  fmap join . mapM \change →
     either id id <$> runExceptT do
-      found_by_merge_commit <-
+      found_by_merge_commit ←
         lift $
           fmap (unMergeKey . Persist.entityKey)
             <$> SQL.select do
-              merge <- SQL.from $ SQL.table @Merge
+              merge ← SQL.from $ SQL.table @Merge
               SQL.where_ (merge ^. MergeCommit ==. SQL.val (commitId change))
               pure merge
       unless (null found_by_merge_commit) (Except.throwError found_by_merge_commit)
@@ -352,20 +352,20 @@ findSubscribedPRsInCommitList branch possible_new_merge_commits =
       when (Text.isPrefixOf "nix" branch) $ Except.throwError []
       unless (change `elem` possible_new_merge_commits) $ Except.throwError []
       lift do
-        owner <- getEnv (owner . repo . config)
-        name <- getEnv (name . repo . config)
-        result <-
+        owner ← getEnv (owner . repo . config)
+        name ← getEnv (name . repo . config)
+        result ←
           queryGraphQL
             GraphQL.API.MergingPullRequestQuery{GraphQL.API._commit = commitId change, _m_owner = owner, _m_name = name}
         putText $ "MergingQuery: " <> show change <> " "
         checkRateLimit [get|result.rateLimit!|]
-        prs <- mapM extractPR $ catMaybes [get|result.repository!.object!.__fragment!.associatedPullRequests!.nodes!|]
-        flip mapMaybeM prs \(pr, merge, author) ->
+        prs ← mapM extractPR $ catMaybes [get|result.repository!.object!.__fragment!.associatedPullRequests!.nodes!|]
+        flip mapMaybeM prs \(pr, merge, author) →
           case merge of
-            Just mergeProof | mergeCommit mergeProof == commitId change -> do
+            Just mergeProof | mergeCommit mergeProof == commitId change → do
               let pr_key = mergeNumber mergeProof
-              missing_subs <- getMissingAuthorSubscriptions pr_key author
-              pr_is_watched <- isJust <$> Persist.get (mergeNumber mergeProof)
+              missing_subs ← getMissingAuthorSubscriptions pr_key author
+              pr_is_watched ← isJust <$> Persist.get (mergeNumber mergeProof)
               if pr_is_watched || not (null missing_subs)
                 then do
                   Persist.repsert pr_key pr
@@ -373,39 +373,39 @@ findSubscribedPRsInCommitList branch possible_new_merge_commits =
                   ensureSubscriptions pr_key author missing_subs
                   pure $ Just pr_key
                 else pure Nothing
-            _ -> pure Nothing
+            _ → pure Nothing
 
-notifySubscribers :: Text -> [Persist.Key PullRequest] -> App [Subscription]
+notifySubscribers ∷ Text → [Persist.Key PullRequest] → App [Subscription]
 notifySubscribers branch =
-  fmap join . mapM \pr -> do
-    subscriptions <-
+  fmap join . mapM \pr → do
+    subscriptions ←
       fmap Persist.entityVal <$> SQL.select do
-        sub <- SQL.from $ SQL.table @Subscription
+        sub ← SQL.from $ SQL.table @Subscription
         SQL.where_ (sub ^. SubscriptionPullRequest ==. SQL.val pr)
         pure sub
     unless (null subscriptions) $ void $ Persist.insertUnique_ (Arrival pr (BranchKey branch))
     pure subscriptions
 
-watchRepo :: App ()
+watchRepo ∷ App ()
 watchRepo = do
-  conf <- getEnv config
+  conf ← getEnv config
   Process.runProcess_ (git conf $ "fetch" : "-q" : "origin" : fmap toString (Map.keys $ branches conf))
-  messages <-
+  messages ←
     catMaybes <$> do
-      forM (Map.toList $ branches conf) \(branch, next) -> do
-        [new_commit] <- gitShow [originBranch branch]
+      forM (Map.toList $ branches conf) \(branch, next) → do
+        [new_commit] ← gitShow [originBranch branch]
         let key = BranchKey branch
-        old_branch_state :: Maybe Branch <- Persist.get key
+        old_branch_state ∷ Maybe Branch ← Persist.get key
         Persist.repsert key $ Branch branch (commitId new_commit)
         case old_branch_state of
-          Just (Branch{branchCommit = old_commit}) -> do
+          Just (Branch{branchCommit = old_commit}) → do
             let diffQuery = [toString $ old_commit <> "..." <> commitId new_commit, "--not"] <> fmap originBranch next
             -- This is number of new commits the github UI will show and the user will expect to see.
-            changes <- gitShow diffQuery
+            changes ← gitShow diffQuery
             -- These are the commits, that are actually direct successors of
             -- the previous branch head and therefor the only ones that can be merge commits.
-            possible_new_merge_requests <- gitShow $ "--ancestry-path" : diffQuery
-            prs <- notifySubscribers branch =<< findSubscribedPRsInCommitList branch possible_new_merge_requests changes
+            possible_new_merge_requests ← gitShow $ "--ancestry-path" : diffQuery
+            prs ← notifySubscribers branch =<< findSubscribedPRsInCommitList branch possible_new_merge_requests changes
             if null changes
               then pure Nothing
               else
@@ -419,13 +419,13 @@ watchRepo = do
                     , pure $ m " to "
                     , commitHTML new_commit
                     ]
-          Nothing -> do
+          Nothing → do
             putTextLn . (("Initiated database for branch " <> branch <> " at ") <>) . fst =<< commitHTML new_commit
             pure Nothing
-  forM_ messages $ \(msg, subscriptions) -> forM_ (NonEmpty.groupAllWith subscriptionUser subscriptions) \subscriptionsByUser -> do
+  forM_ messages $ \(msg, subscriptions) → forM_ (NonEmpty.groupAllWith subscriptionUser subscriptions) \subscriptionsByUser → do
     let author = subscriptionUser $ head subscriptionsByUser
         prs = toList $ subscriptionPullRequest <$> subscriptionsByUser
-    prMsgs <- sequence =<< mapMaybeM (fmap (fmap prHTML) . getPRInfo) prs
+    prMsgs ← sequence =<< mapMaybeM (fmap (fmap prHTML) . getPRInfo) prs
     sendMessageToUser author $
       unlinesMsg $
         msg
@@ -435,77 +435,77 @@ watchRepo = do
   -- Run some maintenance daily
   whenTimeIsUp lastMaintenance (60 * 60 * 24) maintenance
 
-maintenance :: App ()
+maintenance ∷ App ()
 maintenance = do
   dropUnsubscribedPRs
   dropOldBranches
   deleteUnusedQueries
   leaveEmptyRooms
 
-dropOldBranches :: App ()
+dropOldBranches ∷ App ()
 dropOldBranches = do
-  branches <- getEnv (Map.keys . branches . config)
+  branches ← getEnv (Map.keys . branches . config)
   SQL.delete do
-    branch <- SQL.from $ SQL.table @Branch
+    branch ← SQL.from $ SQL.table @Branch
     SQL.where_ (branch ^. BranchName `notIn` SQL.valList branches)
 
-dropUnsubscribedPRs :: App ()
+dropUnsubscribedPRs ∷ App ()
 dropUnsubscribedPRs = do
   SQL.delete do
-    pr <- SQL.from $ SQL.table @PullRequest
+    pr ← SQL.from $ SQL.table @PullRequest
     SQL.where_ $
       (pr ^. PullRequestId)
         `notIn` SQL.subList_select do
-          sub <- SQL.from $ SQL.table @Subscription
+          sub ← SQL.from $ SQL.table @Subscription
           pure (sub ^. SubscriptionPullRequest)
 
-unsubscribeFromFinishedPRs :: App ()
+unsubscribeFromFinishedPRs ∷ App ()
 unsubscribeFromFinishedPRs = do
-  prs <- SQL.select $ SQL.from $ SQL.table @PullRequest
-  forM_ prs $ \pr -> do
-    all_reached <- all fst <$> reachedBranches (SQL.entityVal pr)
+  prs ← SQL.select $ SQL.from $ SQL.table @PullRequest
+  forM_ prs $ \pr → do
+    all_reached ← all fst <$> reachedBranches (SQL.entityVal pr)
     when all_reached do
-      subs <- SQL.select do
-        sub <- SQL.from $ SQL.table @Subscription
+      subs ← SQL.select do
+        sub ← SQL.from $ SQL.table @Subscription
         SQL.where_ (sub ^. SubscriptionPullRequest ==. SQL.val (SQL.entityKey pr))
         pure sub
-      forM_ subs \sub -> do
-        pr_html <- prHTML (SQL.entityVal pr, [])
+      forM_ subs \sub → do
+        pr_html ← prHTML (SQL.entityVal pr, [])
         sendMessageToUser (subscriptionUser (Persist.entityVal sub)) $
           m "Your subscription of pr "
             <> pr_html
             <> m " has ended, because it reached all relevant branches."
       SQL.delete do
-        pr_ <- SQL.from $ SQL.table @PullRequest
+        pr_ ← SQL.from $ SQL.table @PullRequest
         SQL.where_ (pr_ ^. PullRequestId ==. SQL.val (SQL.entityKey pr))
 
-deleteUnusedQueries :: App ()
+deleteUnusedQueries ∷ App ()
 deleteUnusedQueries = SQL.delete do
-  query <- SQL.from $ SQL.table @Query
+  query ← SQL.from $ SQL.table @Query
   SQL.where_ $
     (query ^. QueryUser)
       `notIn` SQL.subList_select do
-        sub <- SQL.from $ SQL.table @Subscription
+        sub ← SQL.from $ SQL.table @Subscription
         pure (sub ^. SubscriptionUser)
       &&. (query ^. QueryUser)
         `notIn` SQL.subList_select do
-          sub <- SQL.from $ SQL.table @AuthorSubscription
+          sub ← SQL.from $ SQL.table @AuthorSubscription
           pure (sub ^. AuthorSubscriptionUser)
 
-leaveEmptyRooms :: App ()
+leaveEmptyRooms ∷ App ()
 leaveEmptyRooms = do
-  session <- getEnv matrixSession
-  rooms <- unwrapMatrixError (Matrix.getJoinedRooms session)
-  forM_ rooms \room ->
+  session ← getEnv matrixSession
+  rooms ← unwrapMatrixError (Matrix.getJoinedRooms session)
+  forM_ rooms \room →
     whenM ((== 1) . length <$> unwrapMatrixError (Matrix.getRoomMembers session room)) $
       unwrapMatrixError $
         Matrix.leaveRoomById session room
 
-sendMessage :: Matrix.RoomID -> MessageText -> App ()
+sendMessage ∷ Matrix.RoomID → MessageText → App ()
 sendMessage roomId@(Matrix.RoomID roomIdText) message = do
   putTextLn $ "in room" <> roomIdText <> ":\n" <> fst message
-  txnId <- Matrix.TxnID . show <$> Random.randomRIO (1000000 :: Int, 9999999)
-  session <- getEnv matrixSession
+  txnId ← Matrix.TxnID . show <$> Random.randomRIO (1000000 ∷ Int, 9999999)
+  session ← getEnv matrixSession
   void $
     unwrapMatrixError $
       Matrix.sendMessage
@@ -517,30 +517,30 @@ sendMessage roomId@(Matrix.RoomID roomIdText) message = do
         )
         txnId
 
-sendMessageToUser :: Text -> MessageText -> App ()
+sendMessageToUser ∷ Text → MessageText → App ()
 sendMessageToUser user message = do
-  userQuery <- Persist.get (QueryKey user)
+  userQuery ← Persist.get (QueryKey user)
   case userQuery of
-    Just queryPair -> do
+    Just queryPair → do
       putText $ "To user " <> user <> " "
       void $ catchAll $ sendMessage (Matrix.RoomID $ queryRoom queryPair) message
-    Nothing -> putTextLn $ "Not finding a query for " <> user <> " can‘t send message: " <> fst message
+    Nothing → putTextLn $ "Not finding a query for " <> user <> " can‘t send message: " <> fst message
 
 data Command = MkCommand
-  { roomId :: Matrix.RoomID
-  , command :: Text
-  , args :: Text
-  , author :: Text
-  , isQuery :: Bool
+  { roomId ∷ Matrix.RoomID
+  , command ∷ Text
+  , args ∷ Text
+  , author ∷ Text
+  , isQuery ∷ Bool
   }
 
-getCommands :: Matrix.RoomID -> NonEmpty Matrix.RoomEvent -> App [Command]
+getCommands ∷ Matrix.RoomID → NonEmpty Matrix.RoomEvent → App [Command]
 getCommands roomId events = do
-  maybe [] toList <$> forM (nonEmpty $ mapMaybe getCommand $ toList events) \messages -> do
-    session <- getEnv matrixSession
-    members <- unwrapMatrixError $ Matrix.getRoomMembers session roomId
+  maybe [] toList <$> forM (nonEmpty $ mapMaybe getCommand $ toList events) \messages → do
+    session ← getEnv matrixSession
+    members ← unwrapMatrixError $ Matrix.getRoomMembers session roomId
     let isQuery = Map.size members <= 2
-    join <$> forM (toList messages) \(author, message) -> forM (Text.lines message) \line -> do
+    join <$> forM (toList messages) \(author, message) → forM (Text.lines message) \line → do
       let (cmd, args) = second (Text.drop 1) $ Text.breakOn " " $ Text.strip line
       pure $ MkCommand{command = Text.toLower cmd, args, author, isQuery, roomId}
  where
@@ -552,90 +552,90 @@ getCommands roomId events = do
       } = Just (author, mtBody)
   getCommand _ = Nothing
 
-recordInvites :: Maybe Matrix.SyncResultRoom -> App ()
+recordInvites ∷ Maybe Matrix.SyncResultRoom → App ()
 recordInvites (Just (Matrix.SyncResultRoom{Matrix.srrInvite = Just invites})) = do
-  now <- liftIO Time.getCurrentTime
-  forM_ (Map.keys invites) \room -> SQL.insert $ Invite room now 0
+  now ← liftIO Time.getCurrentTime
+  forM_ (Map.keys invites) \room → SQL.insert $ Invite room now 0
 recordInvites _ = pass
 
-joinInvites :: App ()
+joinInvites ∷ App ()
 joinInvites = do
-  session <- getEnv matrixSession
-  now <- liftIO Time.getCurrentTime
-  dueInvites <-
+  session ← getEnv matrixSession
+  now ← liftIO Time.getCurrentTime
+  dueInvites ←
     fmap SQL.entityVal <$> SQL.select do
-      invite <- SQL.from $ SQL.table @Invite
+      invite ← SQL.from $ SQL.table @Invite
       SQL.where_ (invite ^. InviteAt <. SQL.val now)
       pure invite
-  forM_ dueInvites \Invite{inviteRoom, inviteAt, inviteTries} -> do
-    joinAttempt <- liftIO $ Matrix.joinRoom session inviteRoom
+  forM_ dueInvites \Invite{inviteRoom, inviteAt, inviteTries} → do
+    joinAttempt ← liftIO $ Matrix.joinRoom session inviteRoom
     let delete = Persist.delete (InviteKey inviteRoom)
         retry_in = toEnum (2 ^ inviteTries)
         num_retries = 16
     case joinAttempt of
-      Right _ -> do
+      Right _ → do
         delete
         let roomId = Matrix.RoomID inviteRoom
-        members <- unwrapMatrixError $ Matrix.getRoomMembers session roomId
+        members ← unwrapMatrixError $ Matrix.getRoomMembers session roomId
         let isQuery = Map.size members <= 2
         when isQuery $ sendMessage roomId =<< helpMessage
       -- less than roughly a day
-      Left _ | inviteTries < num_retries -> do
+      Left _ | inviteTries < num_retries → do
         putTextLn $ "Failed to join room " <> inviteRoom <> " retrying in " <> show retry_in <> " seconds."
         Persist.repsert (InviteKey inviteRoom) (Invite inviteRoom (Time.addUTCTime retry_in inviteAt) (inviteTries + 1))
-      Left _ -> do
+      Left _ → do
         putTextLn $ "Failed to join room " <> inviteRoom <> " " <> show num_retries <> " times. Giving up."
         delete
 
-saveNextBatch :: Text -> App ()
+saveNextBatch ∷ Text → App ()
 saveNextBatch next_batch = Persist.repsert (SessionStateKey' "next_batch") (SessionState "next_batch" next_batch)
 
-setQueries :: [Command] -> App ()
+setQueries ∷ [Command] → App ()
 setQueries commands = do
-  forM_ (filter isQuery commands) \command -> do
-    current_query <- Persist.get (QueryKey (author command))
+  forM_ (filter isQuery commands) \command → do
+    current_query ← Persist.get (QueryKey (author command))
     let set_room = void $ Persist.repsert (QueryKey (author command)) (Query (author command) (coerce $ roomId command))
     case current_query of
       Just query
-        | queryRoom query == coerce (roomId command) -> pass
-        | otherwise -> do
+        | queryRoom query == coerce (roomId command) → pass
+        | otherwise → do
             set_room
             sendMessageToUser (author command) $
               m "Because you sent your most recent message to this room, I will use this room for direct messages to you from now on."
-      _ -> do
+      _ → do
         putTextLn $ "Setting Query for user " <> author command <> " to " <> coerce (roomId command)
         set_room
 
-parsePRNumber :: Text -> Maybe Int
+parsePRNumber ∷ Text → Maybe Int
 parsePRNumber = readMaybe . toString . Text.dropWhile (`notElem` ['0' .. '9'])
 
-resultHandler :: Matrix.SyncResult -> App ()
+resultHandler ∷ Matrix.SyncResult → App ()
 resultHandler syncResult@Matrix.SyncResult{Matrix.srNextBatch, Matrix.srRooms} = do
   saveNextBatch srNextBatch
   recordInvites srRooms
   joinInvites
-  commands <- join <$> mapM (uncurry getCommands) (Matrix.getTimelines syncResult)
+  commands ← join <$> mapM (uncurry getCommands) (Matrix.getTimelines syncResult)
   setQueries commands
   let hasSub author pr_key =
         null <$> SQL.select do
-          sub <- SQL.from $ SQL.table @Subscription
+          sub ← SQL.from $ SQL.table @Subscription
           SQL.where_ (sub ^. SubscriptionUser ==. SQL.val author &&. sub ^. SubscriptionPullRequest ==. SQL.val pr_key)
           pure sub
       hasAuthorSub user author =
         null <$> SQL.select do
-          sub <- SQL.from $ SQL.table @AuthorSubscription
+          sub ← SQL.from $ SQL.table @AuthorSubscription
           SQL.where_ (sub ^. AuthorSubscriptionUser ==. SQL.val user &&. sub ^. AuthorSubscriptionGithubLogin ==. SQL.val author)
           pure sub
-  responses <- forM (filter isQuery commands) \cmd ->
+  responses ← forM (filter isQuery commands) \cmd →
     (cmd,) <$> catchAll case cmd of
       MkCommand{command, author, args}
         | Text.isPrefixOf command "subscribe"
-        , split_args <- Text.words args
-        , fromMaybe False (viaNonEmpty (flip Text.isPrefixOf "user" . head) split_args) -> do
+        , split_args ← Text.words args
+        , fromMaybe False (viaNonEmpty (flip Text.isPrefixOf "user" . head) split_args) → do
             case maybeAt 1 split_args of
-              Nothing -> pure $ m "Please tell me a user to subscribe to."
-              Just user -> do
-                notSubbed <- hasAuthorSub author user
+              Nothing → pure $ m "Please tell me a user to subscribe to."
+              Just user → do
+                notSubbed ← hasAuthorSub author user
                 if notSubbed
                   then do
                     void $ Persist.insertUnique_ $ AuthorSubscription author user
@@ -643,55 +643,55 @@ resultHandler syncResult@Matrix.SyncResult{Matrix.srNextBatch, Matrix.srRooms} =
                   else pure $ m $ "Okay, but you were already subscribed to pull requests by user " <> user
       MkCommand{command, author, args}
         | Text.isPrefixOf command "unsubscribe"
-        , split_args <- Text.words args
-        , fromMaybe False (viaNonEmpty (flip Text.isPrefixOf "user" . head) split_args) -> do
+        , split_args ← Text.words args
+        , fromMaybe False (viaNonEmpty (flip Text.isPrefixOf "user" . head) split_args) → do
             case maybeAt 1 split_args of
-              Nothing -> pure $ m "Please tell me a user to unsubscribe from."
-              Just user -> do
-                notSubbed <- hasAuthorSub author user
+              Nothing → pure $ m "Please tell me a user to unsubscribe from."
+              Just user → do
+                notSubbed ← hasAuthorSub author user
                 if notSubbed
                   then pure $ m $ "I haven‘t been tracking pull requests by " <> user <> " for you."
                   else do
                     SQL.delete $ do
-                      author_sub <- SQL.from $ SQL.table @AuthorSubscription
+                      author_sub ← SQL.from $ SQL.table @AuthorSubscription
                       SQL.where_
                         (author_sub ^. AuthorSubscriptionUser ==. SQL.val author &&. author_sub ^. AuthorSubscriptionGithubLogin ==. SQL.val user)
                     pure $ m $ "I will not subscribe you automatically to new pull requests by user " <> user <> " anymore."
-      MkCommand{command, author, args} | Text.isPrefixOf command "subscribe" ->
+      MkCommand{command, author, args} | Text.isPrefixOf command "subscribe" →
         case parsePRNumber args of
-          Nothing -> pure $ m $ "I could not parse \"" <> args <> "\" as a pull request number. Have you maybe mistyped it?"
-          Just number -> do
+          Nothing → pure $ m $ "I could not parse \"" <> args <> "\" as a pull request number. Have you maybe mistyped it?"
+          Just number → do
             let pr_key = PullRequestKey number
-            pr_msg_may <- mapM prHTML =<< getPRInfo pr_key
-            notSubbed <- hasSub author pr_key
+            pr_msg_may ← mapM prHTML =<< getPRInfo pr_key
+            notSubbed ← hasSub author pr_key
             case pr_msg_may of
-              Just prMsg | notSubbed -> do
+              Just prMsg | notSubbed → do
                 void $ Persist.insertUnique_ $ Subscription author pr_key
                 pure $ m "I will now track for you the pull request " <> prMsg
-              Just prMsg -> pure $ m "Okay, but you were already subscribed to pull request " <> prMsg
-              Nothing -> pure $ m $ "Can‘t find information about a pull request with number #" <> show number <> "."
-      MkCommand{command, author, args} | Text.isPrefixOf command "unsubscribe" ->
+              Just prMsg → pure $ m "Okay, but you were already subscribed to pull request " <> prMsg
+              Nothing → pure $ m $ "Can‘t find information about a pull request with number #" <> show number <> "."
+      MkCommand{command, author, args} | Text.isPrefixOf command "unsubscribe" →
         case parsePRNumber args of
-          Nothing -> pure $ m $ "I could not parse \"" <> args <> "\" as a pull request number. Have you maybe mistyped it?"
-          Just number -> do
+          Nothing → pure $ m $ "I could not parse \"" <> args <> "\" as a pull request number. Have you maybe mistyped it?"
+          Just number → do
             let pr_key = PullRequestKey number
-            pr_msg_may <- mapM prHTML =<< getPRInfo pr_key
-            notSubbed <- hasSub author pr_key
+            pr_msg_may ← mapM prHTML =<< getPRInfo pr_key
+            notSubbed ← hasSub author pr_key
             case pr_msg_may of
               Just prMsg
-                | notSubbed ->
+                | notSubbed →
                     pure $ m "Well, you were not subscribed to pull request " <> prMsg
-              Just prMsg -> do
+              Just prMsg → do
                 Persist.delete $ SubscriptionKey author pr_key
                 pure $ m "Okay, I will not send you updates about pull request " <> prMsg
-              Nothing -> pure $ m $ "Can‘t find information about a pull request with number #" <> show number <> "."
-      MkCommand{command, author} | Text.isPrefixOf command "list" -> do
-        existingSubscriptions <- SQL.select $ do
-          sub <- SQL.from $ SQL.table @Subscription
+              Nothing → pure $ m $ "Can‘t find information about a pull request with number #" <> show number <> "."
+      MkCommand{command, author} | Text.isPrefixOf command "list" → do
+        existingSubscriptions ← SQL.select $ do
+          sub ← SQL.from $ SQL.table @Subscription
           SQL.where_ (sub ^. SubscriptionUser ==. SQL.val author)
           pure sub
-        existingAuthorSubscriptions <- SQL.select $ do
-          sub <- SQL.from $ SQL.table @AuthorSubscription
+        existingAuthorSubscriptions ← SQL.select $ do
+          sub ← SQL.from $ SQL.table @AuthorSubscription
           SQL.where_ (sub ^. AuthorSubscriptionUser ==. SQL.val author)
           pure sub
         if null existingSubscriptions && null existingAuthorSubscriptions
@@ -701,7 +701,7 @@ resultHandler syncResult@Matrix.SyncResult{Matrix.srNextBatch, Matrix.srRooms} =
                 <> codeHTML "subscribe"
                 <> m " to change that."
           else do
-            prMsgs <-
+            prMsgs ←
               sequence
                 =<< mapMaybeM (fmap (fmap prHTML) . getPRInfo . subscriptionPullRequest . Persist.entityVal) existingSubscriptions
             pure $
@@ -714,21 +714,21 @@ resultHandler syncResult@Matrix.SyncResult{Matrix.srNextBatch, Matrix.srRooms} =
                              )
                          ]
                 )
-      MkCommand{command} | Text.isPrefixOf command "help" -> helpMessage
-      MkCommand{command} ->
+      MkCommand{command} | Text.isPrefixOf command "help" → helpMessage
+      MkCommand{command} →
         pure
           ( unlinesMsg
               [ m "Sorry, I don‘t know what you want from me, when your command starts with: " <> codeHTML command
               , m "I‘ll tell you all commands I know, when you use the " <> codeHTML "help" <> m " command."
               ]
           )
-  forM_ responses $ uncurry \MkCommand{author} -> sendMessageToUser author . fromMaybe (m "Your command triggered an internal error in the bot. Sorry about that.")
+  forM_ responses $ uncurry \MkCommand{author} → sendMessageToUser author . fromMaybe (m "Your command triggered an internal error in the bot. Sorry about that.")
   whenTimeIsUp lastWatch 60 watchRepo
 
-helpMessage :: App MessageText
+helpMessage ∷ App MessageText
 helpMessage = do
-  branchList <- join $ getEnv (fmap (intercalateMsgPlain ", ") . mapM branchHTML . Map.keys . branches . config)
-  repo_link <- repoLink "" "nixpkgs git repository on github"
+  branchList ← join $ getEnv (fmap (intercalateMsgPlain ", ") . mapM branchHTML . Map.keys . branches . config)
+  repo_link ← repoLink "" "nixpkgs git repository on github"
   pure $
     unlinesMsg
       [ m
@@ -765,41 +765,41 @@ helpMessage = do
           <> m "."
       ]
 
-whenTimeIsUp :: (Environment -> IORef Clock.TimeSpec) -> Int64 -> App () -> App ()
+whenTimeIsUp ∷ (Environment → IORef Clock.TimeSpec) → Int64 → App () → App ()
 whenTimeIsUp get_ref interval action = do
-  last_run_ref <- getEnv get_ref
-  last_run <- readIORef last_run_ref
-  now <- liftIO $ Clock.getTime Clock.Monotonic
+  last_run_ref ← getEnv get_ref
+  last_run ← readIORef last_run_ref
+  now ← liftIO $ Clock.getTime Clock.Monotonic
   when (Clock.sec (Clock.diffTimeSpec now last_run) > interval) do
     writeIORef last_run_ref now
     action
 
-codeHTML :: (Semigroup b, IsString b) => b -> (b, b)
+codeHTML ∷ (Semigroup b, IsString b) ⇒ b → (b, b)
 codeHTML label = (label, "<code>" <> label <> "</code>")
 
-main :: IO ()
+main ∷ IO ()
 main = do
   hSetBuffering stdout LineBuffering
   hSetBuffering stderr LineBuffering
-  [config_path] <- getArgs
-  config <- Yaml.decodeFileThrow config_path
-  matrix_token <- loadCredential "matrix_token"
-  matrix_session <- Matrix.createSession (server config) (Matrix.MatrixToken matrix_token)
-  github_token <- loadCredential "github_token"
-  now <- liftIO $ Clock.getTime Clock.Monotonic
-  last_watch <- newIORef now
-  last_maintenance <- newIORef minBound
-  let runApp :: App a -> IO a
+  [config_path] ← getArgs
+  config ← Yaml.decodeFileThrow config_path
+  matrix_token ← loadCredential "matrix_token"
+  matrix_session ← Matrix.createSession (server config) (Matrix.MatrixToken matrix_token)
+  github_token ← loadCredential "github_token"
+  now ← liftIO $ Clock.getTime Clock.Monotonic
+  last_watch ← newIORef now
+  last_maintenance ← newIORef minBound
+  let runApp ∷ App a → IO a
       runApp =
         flip runReaderT (MkEnvironment config matrix_session github_token last_watch last_maintenance)
           . Persist.Sqlite.runSqlite (database config)
           . Persist.Sqlite.retryOnBusy
-  first_next_batch <- runApp do
+  first_next_batch ← runApp do
     Persist.Sqlite.runMigration migrateAll
     void . catchAll $ watchRepo
     fmap sessionStateValue <$> Persist.get (SessionStateKey' "next_batch")
-  userId <- unwrapMatrixError $ Matrix.getTokenOwner matrix_session
-  filterId <- unwrapMatrixError $ Matrix.createFilter matrix_session userId Matrix.messageFilter
+  userId ← unwrapMatrixError $ Matrix.getTokenOwner matrix_session
+  filterId ← unwrapMatrixError $ Matrix.createFilter matrix_session userId Matrix.messageFilter
   unwrapMatrixError $
     Matrix.syncPoll
       matrix_session
@@ -808,8 +808,8 @@ main = do
       (Just Matrix.Online)
       (void . catchAll . runApp . resultHandler)
 
-catchAll :: (MonadIO m, MonadCatch.MonadCatch m) => m a -> m (Maybe a)
+catchAll ∷ (MonadIO m, MonadCatch.MonadCatch m) ⇒ m a → m (Maybe a)
 catchAll action =
   MonadCatch.catch
     (Just <$> action)
-    (\(e :: SomeException) -> putStrLn ("### ERROR ###: " <> displayException e) >> pure Nothing)
+    (\(e ∷ SomeException) → putStrLn ("### ERROR ###: " <> displayException e) >> pure Nothing)

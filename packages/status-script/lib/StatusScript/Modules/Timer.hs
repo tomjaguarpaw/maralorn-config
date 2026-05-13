@@ -10,15 +10,15 @@ import StatusScript.FileWatch qualified as FileWatch
 import Witherable (catMaybes)
 
 data Timer = MkTimer
-  { name :: Text
-  , at :: Int
+  { name ∷ Text
+  , at ∷ Int
   }
   deriving stock Generic
   deriving Aeson.FromJSON via (Generically Timer)
   deriving Aeson.ToJSON via (Generically Timer)
 
-timers :: MonadHeadlessApp t m => Env -> m (Event t [Timer])
-timers = \env ->
+timers ∷ MonadHeadlessApp t m ⇒ Env → m (Event t [Timer])
+timers = \env →
   FileWatch.watchFileContents env env.homeDir ".timers"
     <&> ( updated
             >>> catMaybes

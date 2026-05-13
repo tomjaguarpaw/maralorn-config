@@ -38,11 +38,11 @@ import System.FSNotify qualified as Notify
 
 Shh.load Shh.Absolute ["mkdir"]
 
-missingExecutables :: IO [FilePath]
-runWithEnv :: (Env -> forall m t. MonadHeadlessApp t m => m ()) -> IO ()
-runWithEnv w = Notify.withManager \watch_manager -> do
-  homeDir <- Env.getEnv "HOME"
-  job_queue <- STM.newTQueueIO
+missingExecutables ∷ IO [FilePath]
+runWithEnv ∷ (Env → ∀ m t. MonadHeadlessApp t m ⇒ m ()) → IO ()
+runWithEnv w = Notify.withManager \watch_manager → do
+  homeDir ← Env.getEnv "HOME"
+  job_queue ← STM.newTQueueIO
   let env =
         MkEnv
           { homeDir
@@ -51,35 +51,35 @@ runWithEnv w = Notify.withManager \watch_manager -> do
           }
   runHeadlessApp $ do
     w env
-    (end_event, trigger) <- newTriggerEvent
+    (end_event, trigger) ← newTriggerEvent
     let run_job_queue = do
-          (job_name, job) <- atomically $ STM.readTQueue job_queue
+          (job_name, job) ← atomically $ STM.readTQueue job_queue
           Async.concurrently_ run_job_queue $
-            catchAny job \e -> do
+            catchAny job \e → do
               sayErr [i|In async job "#{job_name}" error: #{e}|]
               throw e
-    void $ liftIO $ Async.async $ catchAny run_job_queue \_ -> trigger ()
+    void $ liftIO $ Async.async $ catchAny run_job_queue \_ → trigger ()
     pure end_event
   sayErr "Exiting because of previous errors."
   exitFailure
 
-warnings :: MonadHeadlessApp t m => Env -> m (Dynamic t [Warning])
+warnings ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t [Warning])
 warnings env = do
-  modes <- Mode.getModes env
+  modes ← Mode.getModes env
   let mode = fst <$> modes
-  ping_dyn <- ping' env
-  mails_dyn <- Mail.mail env modes
-  notification_dyn <- notifications env mode
-  klog_dyn <- Klog.warnings env modes
+  ping_dyn ← ping' env
+  mails_dyn ← Mail.mail env modes
+  notification_dyn ← notifications env mode
+  klog_dyn ← Klog.warnings env modes
 
-  gh_runs_dyn <- GitHub.runs env modes
-  gh_reviews_dyn <- GitHub.reviews env modes
-  gh_issues_dyn <- GitHub.graphqlIssues env modes
-  prometheus_alerts_dyn <- PrometheusAlerts.prometheusAlerts env mode
-  rbw_dyn <- RBW.rbwStatus env
-  throttled_mails_dyn <- delayWarnings mode mails_dyn
-  throttled_reviews_dyn <- delayWarnings mode gh_reviews_dyn
-  task_dyn <- tasks env modes gh_issues_dyn
+  gh_runs_dyn ← GitHub.runs env modes
+  gh_reviews_dyn ← GitHub.reviews env modes
+  gh_issues_dyn ← GitHub.graphqlIssues env modes
+  prometheus_alerts_dyn ← PrometheusAlerts.prometheusAlerts env mode
+  rbw_dyn ← RBW.rbwStatus env
+  throttled_mails_dyn ← delayWarnings mode mails_dyn
+  throttled_reviews_dyn ← delayWarnings mode gh_reviews_dyn
+  task_dyn ← tasks env modes gh_issues_dyn
   pure . fmap concat . sequence $
     [ modeWarnings <$> modes
     , rbw_dyn
@@ -93,23 +93,23 @@ warnings env = do
     , klog_dyn
     ]
 
-prepareSocketsDir :: MonadIO m => m ()
+prepareSocketsDir ∷ MonadIO m ⇒ m ()
 prepareSocketsDir = do
   reportMissing missingExecutables
   liftIO $ mkdir "-p" socketsDir
 
-uptime :: (Reflex t, MonadIO m) => m (Dynamic t Int)
+uptime ∷ (Reflex t, MonadIO m) ⇒ m (Dynamic t Int)
 uptime = liftIO $ constDyn . round <$> Time.getPOSIXTime
 
-notify :: IO ()
-notify = runWithEnv \env -> notifyHomeAssistant env =<< warnings env
+notify ∷ IO ()
+notify = runWithEnv \env → notifyHomeAssistant env =<< warnings env
 
-publishSockets :: IO ()
-publishSockets = runWithEnv \env -> do
+publishSockets ∷ IO ()
+publishSockets = runWithEnv \env → do
   prepareSocketsDir
   publishJson' env "uptime" =<< uptime
-  niri_dyn <- niriWorkspaces env
-  warnings_dyn <- (<> (snd <$> niri_dyn)) <$> warnings env
+  niri_dyn ← niriWorkspaces env
+  warnings_dyn ← (<> (snd <$> niri_dyn)) <$> warnings env
   publishJson' env "warnings" (warningSections <$> warnings_dyn)
   publishJson' env "warninggroups" (warningGroups <$> warnings_dyn)
   publishJson env "players" =<< Player.playerModule env

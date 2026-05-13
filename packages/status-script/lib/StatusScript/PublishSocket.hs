@@ -12,31 +12,31 @@ import Relude
 import Say (sayErr)
 import StatusScript.Env
 
-mkSendToSocketCallback :: Env -> FilePath -> IO (ByteString -> IO ())
-mkSendToSocketCallback = \env socket_name -> do
-  server_socket <- Network.socket Network.AF_UNIX Network.Stream Network.defaultProtocol
+mkSendToSocketCallback ∷ Env → FilePath → IO (ByteString → IO ())
+mkSendToSocketCallback = \env socket_name → do
+  server_socket ← Network.socket Network.AF_UNIX Network.Stream Network.defaultProtocol
   Network.bind server_socket (Network.SockAddrUnix socket_name)
   Network.listen server_socket 5
-  client_socket_var <- newEmptyTMVarIO
-  last_message_var <- newEmptyTMVarIO
+  client_socket_var ← newEmptyTMVarIO
+  last_message_var ← newEmptyTMVarIO
   env.fork [i|Listening on socket #{socket_name}|] $ forever do
-    (client_socket, _) <- Network.accept server_socket
-    (old_socket_may, message_may) <- atomically $ (,) <$> tryTakeTMVar client_socket_var <*> tryReadTMVar last_message_var
+    (client_socket, _) ← Network.accept server_socket
+    (old_socket_may, message_may) ← atomically $ (,) <$> tryTakeTMVar client_socket_var <*> tryReadTMVar last_message_var
     whenJust old_socket_may Network.close
-    no_error <-
+    no_error ←
       message_may & \case
-        Just msg -> send client_socket msg
-        Nothing -> pure True
+        Just msg → send client_socket msg
+        Nothing → pure True
     sayErr [i|New connection on #{socket_name}.|]
     if no_error
       then atomically $ putTMVar client_socket_var client_socket
       else Network.close client_socket
-  return \msg -> do
-    client_socket <- atomically $ do
+  return \msg → do
+    client_socket ← atomically $ do
       void $ tryTakeTMVar last_message_var -- clear
       putTMVar last_message_var msg
       takeTMVar client_socket_var
-    no_error <- send client_socket msg
+    no_error ← send client_socket msg
     if no_error
       then atomically $ putTMVar client_socket_var client_socket
       else Network.close client_socket
@@ -45,41 +45,41 @@ mkSendToSocketCallback = \env socket_name -> do
     Exception.try @Exception.IOException (Network.sendAll socket (msg <> "\n")) <&> isRight
 
 publish
-  :: MonadHeadlessApp t m
-  => Env
-  -> Text
-  -> Event t ByteString
-  -> m ()
-publish = \env socket_name event -> do
+  ∷ MonadHeadlessApp t m
+  ⇒ Env
+  → Text
+  → Event t ByteString
+  → m ()
+publish = \env socket_name event → do
   -- Listen socket
-  callback <- liftIO $ mkSendToSocketCallback env [i|#{socketsDir}/#{socket_name}|]
+  callback ← liftIO $ mkSendToSocketCallback env [i|#{socketsDir}/#{socket_name}|]
   performEvent_ $ event <&> (liftIO . env.fork [i|Publishing to socket #{socket_name}|] . callback)
 
 publish'
-  :: MonadHeadlessApp t m
-  => Env
-  -> Text
-  -> Dynamic t ByteString
-  -> m ()
-publish' = \env socket_name d_val -> do
-  pb <- getPostBuild
+  ∷ MonadHeadlessApp t m
+  ⇒ Env
+  → Text
+  → Dynamic t ByteString
+  → m ()
+publish' = \env socket_name d_val → do
+  pb ← getPostBuild
   publish env socket_name $ leftmost [updated d_val, current d_val <@ pb]
 
 publishJson
-  :: (MonadHeadlessApp t m, Aeson.ToJSON a)
-  => Env
-  -> Text
-  -> Event t a
-  -> m ()
-publishJson = \env name -> publish env name . fmap (toStrict . Aeson.encode)
+  ∷ (MonadHeadlessApp t m, Aeson.ToJSON a)
+  ⇒ Env
+  → Text
+  → Event t a
+  → m ()
+publishJson = \env name → publish env name . fmap (toStrict . Aeson.encode)
 
 publishJson'
-  :: (MonadHeadlessApp t m, ToJSON a)
-  => Env
-  -> Text
-  -> Dynamic t a
-  -> m ()
-publishJson' = \env name -> publish' env name . fmap (toStrict . Aeson.encode)
+  ∷ (MonadHeadlessApp t m, ToJSON a)
+  ⇒ Env
+  → Text
+  → Dynamic t a
+  → m ()
+publishJson' = \env name → publish' env name . fmap (toStrict . Aeson.encode)
 
-socketsDir :: FilePath
+socketsDir ∷ FilePath
 socketsDir = "/run/user/1000/status"

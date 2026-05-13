@@ -31,9 +31,9 @@ result <- runQuerySafe MergingPullRequestQuery
 -----------------------------------------------------------------------------}
 
 data MergingPullRequestQuery = MergingPullRequestQuery
-  { _commit :: GitObjectID
-  , _m_owner :: Text
-  , _m_name :: Text
+  { _commit ∷ GitObjectID
+  , _m_owner ∷ Text
+  , _m_name ∷ Text
   }
   deriving Show
 
@@ -106,9 +106,9 @@ instance GraphQLQuery MergingPullRequestQuery where
 
   getArgs query =
     object
-      [ "commit" .= _commit (query :: MergingPullRequestQuery)
-      , "m_owner" .= _m_owner (query :: MergingPullRequestQuery)
-      , "m_name" .= _m_name (query :: MergingPullRequestQuery)
+      [ "commit" .= _commit (query ∷ MergingPullRequestQuery)
+      , "m_owner" .= _m_owner (query ∷ MergingPullRequestQuery)
+      , "m_name" .= _m_name (query ∷ MergingPullRequestQuery)
       ]
 
 {-----------------------------------------------------------------------------
@@ -130,9 +130,9 @@ result <- runQuerySafe PullRequestQuery
 -----------------------------------------------------------------------------}
 
 data PullRequestQuery = PullRequestQuery
-  { _number :: Int
-  , _owner :: Text
-  , _name :: Text
+  { _number ∷ Int
+  , _owner ∷ Text
+  , _name ∷ Text
   }
   deriving Show
 
@@ -191,7 +191,7 @@ instance GraphQLQuery PullRequestQuery where
 
   getArgs query =
     object
-      [ "number" .= _number (query :: PullRequestQuery)
-      , "owner" .= _owner (query :: PullRequestQuery)
-      , "name" .= _name (query :: PullRequestQuery)
+      [ "number" .= _number (query ∷ PullRequestQuery)
+      , "owner" .= _owner (query ∷ PullRequestQuery)
+      , "name" .= _name (query ∷ PullRequestQuery)
       ]

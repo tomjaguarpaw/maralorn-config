@@ -12,35 +12,35 @@ data BarDisplay = None | Count | Text Text
   deriving Aeson.ToJSON via (Generically BarDisplay)
 
 data Warning = MkWarning
-  { description :: [Text]
-  , heading :: Text
-  , barDisplay :: BarDisplay
-  , group :: Char
-  , subgroup :: Maybe Char
+  { description ∷ [Text]
+  , heading ∷ Text
+  , barDisplay ∷ BarDisplay
+  , group ∷ Char
+  , subgroup ∷ Maybe Char
   }
   deriving stock (Eq, Generic, Show)
   deriving Aeson.ToJSON via (Generically Warning)
 
 data WarningGroup = MkWarningGroup
-  { name :: Char
-  , msg :: Maybe Text
-  , count :: Int
+  { name ∷ Char
+  , msg ∷ Maybe Text
+  , count ∷ Int
   }
   deriving stock (Eq, Generic)
   deriving Aeson.ToJSON via (Generically WarningGroup)
 
-warningSections :: [Warning] -> [NonEmpty Warning]
+warningSections ∷ [Warning] → [NonEmpty Warning]
 warningSections =
   filter (has (#description % folded))
     >>> NonEmpty.groupBy (on (==) (.heading))
 
-warningGroups :: [Warning] -> [WarningGroup]
+warningGroups ∷ [Warning] → [WarningGroup]
 warningGroups =
   filter (has (#barDisplay % (#_Count `failing` #_Text % to (const ()))))
     >>> sortOn (.group)
     >>> NonEmpty.groupWith (.group)
     >>> fmap
-      ( \group' ->
+      ( \group' →
           MkWarningGroup
             { name = (head group').group
             , count = length group'

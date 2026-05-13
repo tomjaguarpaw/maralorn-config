@@ -20,17 +20,17 @@ import StatusScript.ReflexUtil qualified as ReflexUtil
 
 Shh.load Shh.Absolute ["pw-dump"]
 
-missingExecutables :: IO [FilePath]
-audioUpdateEvent :: MonadHeadlessApp t m => Env -> m (Event t [Aeson.Value])
-audioUpdateEvent = \env -> do
+missingExecutables ∷ IO [FilePath]
+audioUpdateEvent ∷ MonadHeadlessApp t m ⇒ Env → m (Event t [Aeson.Value])
+audioUpdateEvent = \env → do
   CommandUtil.reportMissing missingExecutables
-  line <- ReflexUtil.processLines env (pw_dump "-m")
+  line ← ReflexUtil.processLines env (pw_dump "-m")
   mapMaybe snd . updated <$> foldDyn foldJsonLines ([], Nothing) line
 
-foldJsonLines :: ByteString -> ([ByteString], Maybe [Aeson.Value]) -> ([ByteString], Maybe [Aeson.Value])
-foldJsonLines = \next_line -> \case
+foldJsonLines ∷ ByteString → ([ByteString], Maybe [Aeson.Value]) → ([ByteString], Maybe [Aeson.Value])
+foldJsonLines = \next_line → \case
   (unparsed_lines, _)
-    | next_line == "]" ->
+    | next_line == "]" →
         ( []
         , (next_line : unparsed_lines)
             & reverse
@@ -38,12 +38,12 @@ foldJsonLines = \next_line -> \case
             & LazyByteStringChar.unlines
             & Aeson.decode
         )
-  (unparsed_lines, _) -> (next_line : unparsed_lines, Nothing)
+  (unparsed_lines, _) → (next_line : unparsed_lines, Nothing)
 
 data AudioClient = MkAudioClient
-  { name :: Text
-  , volume :: Double
-  , mute :: Bool
+  { name ∷ Text
+  , volume ∷ Double
+  , mute ∷ Bool
   }
   deriving stock (Generic, Eq)
   deriving Aeson.ToJSON via (Generically AudioClient)
@@ -53,11 +53,11 @@ data AudioEndPointType = Source | Sink
   deriving Aeson.ToJSON via (Generically AudioEndPointType)
 
 data AudioEndPoint = MkAudioEndPoint
-  { name :: Text
-  , volume :: Double
-  , mute :: Bool
-  , icons :: [Char]
-  , clients :: [AudioClient]
+  { name ∷ Text
+  , volume ∷ Double
+  , mute ∷ Bool
+  , icons ∷ [Char]
+  , clients ∷ [AudioClient]
   }
   deriving stock (Generic, Eq)
   deriving Aeson.ToJSON via (Generically AudioEndPoint)
@@ -78,19 +78,19 @@ type PipeWireObjectDelete =
   info: Maybe Bool
 } |]
 
-fromJSON :: Aeson.FromJSON a => Value -> Maybe a
+fromJSON ∷ Aeson.FromJSON a ⇒ Value → Maybe a
 fromJSON =
   Aeson.fromJSON >>> \case
-    Aeson.Success x -> Just x
-    _ -> Nothing
+    Aeson.Success x → Just x
+    _ → Nothing
 
-extractJSON :: Aeson.FromJSON a => [Aeson.Key] -> Value -> Maybe a
-extractJSON = \path obj -> foldlM (\obj' key -> extractOneJSON key obj') obj path >>= fromJSON
+extractJSON ∷ Aeson.FromJSON a ⇒ [Aeson.Key] → Value → Maybe a
+extractJSON = \path obj → foldlM (\obj' key → extractOneJSON key obj') obj path >>= fromJSON
 
-extractOneJSON :: Aeson.Key -> Value -> Maybe Value
-extractOneJSON = \key -> fromJSON @(Aeson.Object) >=> KeyMap.lookup key
+extractOneJSON ∷ Aeson.Key → Value → Maybe Value
+extractOneJSON = \key → fromJSON @(Aeson.Object) >=> KeyMap.lookup key
 
-aliases :: [(Text, Text)]
+aliases ∷ [(Text, Text)]
 aliases =
   [ ("Q30", "Overears")
   , ("USB PnP Audio Device", "USB Mic")
@@ -108,20 +108,20 @@ aliases =
   , ("Dummy Output", "No Output")
   ]
 
-mkInfos :: IntMap (Schema.Object PipeWireObject) -> [AudioEndPoint]
-mkInfos = \objects ->
+mkInfos ∷ IntMap (Schema.Object PipeWireObject) → [AudioEndPoint]
+mkInfos = \objects →
   let
-    get_info :: Aeson.FromJSON a => Int -> [Aeson.Key] -> Maybe a
-    get_info = \id' path ->
+    get_info ∷ Aeson.FromJSON a ⇒ Int → [Aeson.Key] → Maybe a
+    get_info = \id' path →
       IntMap.lookup id' objects
         >>= extractJSON path . [get|.info|]
-    get_name :: Int -> Text
+    get_name ∷ Int → Text
     get_name id' =
       let raw = get_info id' ["props", "node.description"] & fromMaybe "unknown"
        in find (fst >>> (`Text.isInfixOf` raw)) aliases
             & maybe raw snd
-    find_volume :: Int -> Maybe Double
-    find_volume = \id' ->
+    find_volume ∷ Int → Maybe Double
+    find_volume = \id' →
       get_info id' ["params", "Props"]
         <&> mapMaybe (extractJSON ["channelVolumes"])
         >>= viaNonEmpty head
@@ -132,13 +132,13 @@ mkInfos = \objects ->
                 >>> (** (1 / 3))
                 >>> (* 100)
             )
-    find_mute :: Int -> Maybe Bool
-    find_mute = \id' -> get_info id' ["params", "Props"] <&> mapMaybe (extractJSON ["mute"]) >>= viaNonEmpty head
-    defaults :: [Text]
+    find_mute ∷ Int → Maybe Bool
+    find_mute = \id' → get_info id' ["params", "Props"] <&> mapMaybe (extractJSON ["mute"]) >>= viaNonEmpty head
+    defaults ∷ [Text]
     defaults =
       objects
         & toList
-        & filter (\obj -> [get| obj.type |] == "PipeWire:Interface:Metadata")
+        & filter (\obj → [get| obj.type |] == "PipeWire:Interface:Metadata")
         & mapMaybe [get|.metadata|]
         & join
         & filter (extractJSON ["key"] >>> (`elem` [Just "default.audio.sink", Just "default.audio.source"]))
@@ -146,20 +146,20 @@ mkInfos = \objects ->
     links =
       objects
         & toList
-        & filter (\obj -> [get| obj.type |] == "PipeWire:Interface:Link")
+        & filter (\obj → [get| obj.type |] == "PipeWire:Interface:Link")
         & mapMaybe
-          ((\info -> (,) <$> extractJSON ["input-node-id"] info <*> extractJSON ["output-node-id"] info) . [get|.info|])
+          ((\info → (,) <$> extractJSON ["input-node-id"] info <*> extractJSON ["output-node-id"] info) . [get|.info|])
         & fmap (second IntSet.singleton)
         & IntMap.fromListWith (<>)
     endpoints =
       objects
         & toList
-        & filter (\obj -> [get| obj.type |] == "PipeWire:Interface:Node")
+        & filter (\obj → [get| obj.type |] == "PipeWire:Interface:Node")
         & filter ([get|.info|] >>> extractJSON ["props", "media.class"] >>> (`elem` [Just "Audio/Sink", Just "Audio/Source"]))
         & fmap [get|.id|]
    in
     endpoints
-      <&> ( \endpoint ->
+      <&> ( \endpoint →
               let mute = fromMaybe False (find_mute endpoint)
                in MkAudioEndPoint
                     { name = get_name endpoint
@@ -168,10 +168,10 @@ mkInfos = \objects ->
                     , -- TODO: Add mute and default icons
                       icons =
                         [ case (get_info endpoint ["props", "media.class"] == Just "Audio/Source", mute) of
-                            (True, False) -> toEnum 983916 -- nf-md-microphone
-                            (True, True) -> toEnum 983917 -- nf-md-microphone_off
-                            (False, False) -> toEnum 984446 -- nf-md-volume_high
-                            (False, True) -> toEnum 984449 -- nf-md-volume_off
+                            (True, False) → toEnum 983916 -- nf-md-microphone
+                            (True, True) → toEnum 983917 -- nf-md-microphone_off
+                            (False, False) → toEnum 984446 -- nf-md-volume_high
+                            (False, True) → toEnum 984449 -- nf-md-volume_off
                         ]
                           <> [ toEnum 0xf0970 -- nf-md-headphones_bluetooth
                              | get_info endpoint ["props", "api.bluez5.profile"] == Just "headset-head-unit"
@@ -186,9 +186,9 @@ mkInfos = \objects ->
                         IntMap.lookup endpoint links
                           & maybe [] IntSet.toList
                           & mapMaybe
-                            ( \source ->
+                            ( \source →
                                 get_info source ["props", "application.name"]
-                                  <&> \source_name ->
+                                  <&> \source_name →
                                     MkAudioClient
                                       { name = source_name
                                       , volume = fromMaybe 0 (find_volume source)
@@ -197,21 +197,21 @@ mkInfos = \objects ->
                             )
                     }
           )
-      & filter \endpoint -> length endpoint.clients + length endpoint.icons > 1
+      & filter \endpoint → length endpoint.clients + length endpoint.icons > 1
 
-audioInfos :: MonadHeadlessApp t m => Event t [Aeson.Value] -> m (Event t [AudioEndPoint])
+audioInfos ∷ MonadHeadlessApp t m ⇒ Event t [Aeson.Value] → m (Event t [AudioEndPoint])
 audioInfos =
   foldDyn foldPipeWireEvents mempty
     >=> fmap updated
     . holdUniqDyn
     . fmap mkInfos
 
-foldPipeWireEvents :: [Aeson.Value] -> IntMap (Schema.Object PipeWireObject) -> IntMap (Schema.Object PipeWireObject)
-foldPipeWireEvents = \events start_objects -> foldl' (flip foldPipeWireEvent) start_objects events
+foldPipeWireEvents ∷ [Aeson.Value] → IntMap (Schema.Object PipeWireObject) → IntMap (Schema.Object PipeWireObject)
+foldPipeWireEvents = \events start_objects → foldl' (flip foldPipeWireEvent) start_objects events
 
-foldPipeWireEvent :: Aeson.Value -> IntMap (Schema.Object PipeWireObject) -> IntMap (Schema.Object PipeWireObject)
-foldPipeWireEvent = \obj objects ->
+foldPipeWireEvent ∷ Aeson.Value → IntMap (Schema.Object PipeWireObject) → IntMap (Schema.Object PipeWireObject)
+foldPipeWireEvent = \obj objects →
   case (fromJSON @(Schema.Object PipeWireObject) obj, fromJSON @(Schema.Object PipeWireObjectDelete) obj) of
-    (Just object, _) -> IntMap.insert [get| object.id |] object objects
-    (_, Just deletion) -> IntMap.delete [get| deletion.id |] objects
-    _ -> objects
+    (Just object, _) → IntMap.insert [get| object.id |] object objects
+    (_, Just deletion) → IntMap.delete [get| deletion.id |] objects
+    _ → objects

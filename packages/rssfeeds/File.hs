@@ -8,10 +8,10 @@ import Text.Atom.Feed qualified as Feed
 import Text.Atom.Feed.Export qualified as Feed
 import Witch (into)
 
-timestamp :: UTCTime -> Text
+timestamp ∷ UTCTime → Text
 timestamp = into . Time.formatTime Time.defaultTimeLocale "%Y-%m-%d %H:%M"
 
-mkEntry :: UTCTime -> (Integer, Text) -> Feed.Entry
+mkEntry ∷ UTCTime → (Integer, Text) → Feed.Entry
 mkEntry now (index, line) =
   let
     (url : rest) = Text.splitOn "," line
@@ -26,11 +26,11 @@ mkEntry now (index, line) =
       { Feed.entryLinks = [Feed.nullLink url]
       }
 
-main :: IO ()
+main ∷ IO ()
 main = do
-  [file_path] <- getArgs
-  now <- Time.getCurrentTime
-  entries <-
+  [file_path] ← getArgs
+  now ← Time.getCurrentTime
+  entries ←
     readFileBS file_path
       <&> fmap (mkEntry now)
         . zip [0 ..]

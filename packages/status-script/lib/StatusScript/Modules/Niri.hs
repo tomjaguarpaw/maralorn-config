@@ -15,22 +15,22 @@ import StatusScript.Env (Env (..))
 import StatusScript.Warnings (BarDisplay (..), Warning (..))
 
 -- Stream Niri IPC events
-niriEventStream :: MonadHeadlessApp t m => Env -> m (Event t Niri.Event)
+niriEventStream ∷ MonadHeadlessApp t m ⇒ Env → m (Event t Niri.Event)
 niriEventStream env = do
-  (event, triggerEvent) <- newTriggerEvent
+  (event, triggerEvent) ← newTriggerEvent
   liftIO $ env.fork "Niri IPC event stream" $ forever $ retryIndefinite 2 $ Niri.niriEvents triggerEvent
   pure event
 
 data Monitor = MkMonitor
-  { icon :: Char
-  , workspaces :: Seq SimpleWorkspace
+  { icon ∷ Char
+  , workspaces ∷ Seq SimpleWorkspace
   }
   deriving stock (Show, Generic)
   deriving ToJSON via Generically Monitor
 
 data SimpleWorkspace = MkSimpleWorkspace
-  { columns :: Seq (Seq WindowState)
-  , floatingWindows :: Seq WindowState
+  { columns ∷ Seq (Seq WindowState)
+  , floatingWindows ∷ Seq WindowState
   }
   deriving stock (Show, Generic)
   deriving ToJSON via Generically SimpleWorkspace
@@ -44,14 +44,14 @@ data WindowState
 
 -- Returns a dynamic containing a map of monitors to their workspaces
 niriWorkspaces
-  :: MonadHeadlessApp t m
-  => Env
-  -> m (Dynamic t (Seq Monitor, [Warning]))
+  ∷ MonadHeadlessApp t m
+  ⇒ Env
+  → m (Dynamic t (Seq Monitor, [Warning]))
 niriWorkspaces env = do
-  events <- niriEventStream env
+  events ← niriEventStream env
   fmap (extractInfo &&& extractLayoutWarning) <$> foldDyn updateNiriState initialNiriState events
 
-extractLayoutWarning :: NiriState -> [Warning]
+extractLayoutWarning ∷ NiriState → [Warning]
 extractLayoutWarning niriState =
   [ MkWarning
       { description = []
@@ -61,10 +61,10 @@ extractLayoutWarning niriState =
       , subgroup = Nothing
       }
   | niriState.keyboardLayouts.currentIdx /= 0
-  , layout <- niriState.keyboardLayouts.names ^.. ix (fromEnum niriState.keyboardLayouts.currentIdx)
+  , layout ← niriState.keyboardLayouts.names ^.. ix (fromEnum niriState.keyboardLayouts.currentIdx)
   ]
 
-extractInfo :: NiriState -> Seq Monitor
+extractInfo ∷ NiriState → Seq Monitor
 extractInfo niriState =
   niriState.workspaces
     & Map.elems
@@ -72,10 +72,10 @@ extractInfo niriState =
     & Map.fromListWith (<>)
     & fmap (mapMaybe shouldShowWorkspace . Seq.sortOn (.idx))
     & Map.toList
-    & fmap (\(output, ws) -> MkMonitor{icon = outputIcon output, workspaces = ws})
+    & fmap (\(output, ws) → MkMonitor{icon = outputIcon output, workspaces = ws})
     & Seq.fromList
  where
-  shouldShowWorkspace :: Niri.Workspace -> Maybe SimpleWorkspace
+  shouldShowWorkspace ∷ Niri.Workspace → Maybe SimpleWorkspace
   shouldShowWorkspace ws
     | not (null columns && null floatingWindows) || ws.isFocused || ws.isActive =
         Just MkSimpleWorkspace{columns = columns, floatingWindows = floatingWindows}
@@ -91,28 +91,28 @@ extractInfo niriState =
     floatingWindows = Seq.fromList $ toWindowState <$> floatingWindowsList
     (floatingWindowsList, tiledWindows) =
       niriState.windows
-        & Map.filter (\win -> win.workspaceId == Just ws.id)
-        & fmap (\win -> maybe (Left win) (Right . (win,)) win.layout.posInScrollingLayout)
+        & Map.filter (\win → win.workspaceId == Just ws.id)
+        & fmap (\win → maybe (Left win) (Right . (win,)) win.layout.posInScrollingLayout)
         & Map.elems
         & partitionEithers
 
 -- Helper functions
-mapElemsSeq :: Map.Map k v -> Seq v
+mapElemsSeq ∷ Map.Map k v → Seq v
 mapElemsSeq = Seq.fromList . Map.elems
 
-nestMap :: (Ord k1, Ord k2) => Map.Map (k1, k2) v -> Map.Map k1 (Map.Map k2 v)
-nestMap = Map.fromListWith Map.union . fmap (\((k1, k2), v) -> (k1, Map.singleton k2 v)) . Map.toList
+nestMap ∷ (Ord k1, Ord k2) ⇒ Map.Map (k1, k2) v → Map.Map k1 (Map.Map k2 v)
+nestMap = Map.fromListWith Map.union . fmap (\((k1, k2), v) → (k1, Map.singleton k2 v)) . Map.toList
 
-toWindowState :: Window -> WindowState
+toWindowState ∷ Window → WindowState
 toWindowState win
   | win.isFocused = Focused
   | win.isUrgent = Urgent
   | otherwise = Normal
 
-outputIcon :: Text -> Char
+outputIcon ∷ Text → Char
 outputIcon = \case
-  "eDP-1" -> toEnum 0xf0322 -- nf-md-laptop
-  _ -> toEnum 0xf0379 -- nf-md-monitor
+  "eDP-1" → toEnum 0xf0322 -- nf-md-laptop
+  _ → toEnum 0xf0379 -- nf-md-monitor
 
-toOutputWorkspaces :: Workspace -> Maybe (Text, Seq Workspace)
+toOutputWorkspaces ∷ Workspace → Maybe (Text, Seq Workspace)
 toOutputWorkspaces ws = (,Seq.singleton ws) <$> ws.output

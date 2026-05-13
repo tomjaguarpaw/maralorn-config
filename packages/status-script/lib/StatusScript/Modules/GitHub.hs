@@ -29,70 +29,70 @@ import System.FilePath (takeDirectory, (</>))
 
 data IsActive = IsActive deriving (Show, Eq)
 
-repos :: [(Text, Text)]
+repos ∷ [(Text, Text)]
 repos = [("heilmannsoftware", "connect")]
 
-user :: Text
+user ∷ Text
 user = "maralorn"
 
-reviews :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> m (Dynamic t [Warning])
+reviews ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
 reviews = mkFetch fetchReviewRequests
 
-runs :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> m (Dynamic t [Warning])
+runs ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
 runs = mkFetch fetchRuns
 
 -- Active when Available or Working (not on Holiday)
-available :: WorkMode -> Bool
+available ∷ WorkMode → Bool
 available = \case
-  Holiday -> False
-  Available -> True
-  Working -> True
+  Holiday → False
+  Available → True
+  Working → True
 
 mkFetch
-  :: MonadHeadlessApp t m => (Auth -> IO ([a], Maybe b)) -> Env -> Dynamic t Modes -> m (Dynamic t [a])
+  ∷ MonadHeadlessApp t m ⇒ (Auth → IO ([a], Maybe b)) → Env → Dynamic t Modes → m (Dynamic t [a])
 mkFetch fetch env mode_dyn = do
-  token <- liftIO getToken
-  active_dyn <- holdUniqDyn $ active_mode <$> mode_dyn
-  ed <- networkView $ ffor active_dyn \case
-    True -> holdDyn [] =<< flexiblePoll env (retryIndefinite 60 $ fetch token <&> mk_poll)
-    False -> pure (constDyn [])
+  token ← liftIO getToken
+  active_dyn ← holdUniqDyn $ active_mode <$> mode_dyn
+  ed ← networkView $ ffor active_dyn \case
+    True → holdDyn [] =<< flexiblePoll env (retryIndefinite 60 $ fetch token <&> mk_poll)
+    False → pure (constDyn [])
   join <$> holdDyn (constDyn []) ed
  where
-  active_mode :: Modes -> Bool
+  active_mode ∷ Modes → Bool
   active_mode = \case
-    (DND, _) -> False
-    (_, Holiday) -> False
-    _ -> True
-  mk_poll :: (a, Maybe b) -> (a, Int)
+    (DND, _) → False
+    (_, Holiday) → False
+    _ → True
+  mk_poll ∷ (a, Maybe b) → (a, Int)
   mk_poll = second (maybe 300_000_000 (const 60_000_000))
 
 mkFetchNormalOnly
-  :: MonadHeadlessApp t m => (WorkMode -> Bool) -> (Auth -> IO ([a], Maybe b)) -> Env -> Dynamic t Modes -> m (Dynamic t [a])
+  ∷ MonadHeadlessApp t m ⇒ (WorkMode → Bool) → (Auth → IO ([a], Maybe b)) → Env → Dynamic t Modes → m (Dynamic t [a])
 mkFetchNormalOnly workModeActive fetch env mode_dyn = do
-  token <- liftIO getToken
-  active_dyn <- holdUniqDyn $ uncurry active_mode <$> mode_dyn
-  ed <- networkView $ ffor active_dyn \case
-    True -> holdDyn [] =<< flexiblePoll env (retryIndefinite 60 $ fetch token <&> mk_poll)
-    False -> pure (constDyn [])
+  token ← liftIO getToken
+  active_dyn ← holdUniqDyn $ uncurry active_mode <$> mode_dyn
+  ed ← networkView $ ffor active_dyn \case
+    True → holdDyn [] =<< flexiblePoll env (retryIndefinite 60 $ fetch token <&> mk_poll)
+    False → pure (constDyn [])
   join <$> holdDyn (constDyn []) ed
  where
-  active_mode :: Mode -> WorkMode -> Bool
+  active_mode ∷ Mode → WorkMode → Bool
   active_mode = \case
-    DND -> const False
-    _ -> workModeActive
-  mk_poll :: (a, Maybe b) -> (a, Int)
+    DND → const False
+    _ → workModeActive
+  mk_poll ∷ (a, Maybe b) → (a, Int)
   mk_poll = second (maybe 300_000_000 (const 60_000_000))
 
-fetchReviewRequests :: Auth -> IO ([Warning], Maybe IsActive)
+fetchReviewRequests ∷ Auth → IO ([Warning], Maybe IsActive)
 fetchReviewRequests token = do
-  req_res <-
+  req_res ←
     unpackError =<< github token (searchIssuesR "is:pr state:open user-review-requested:@me org:heilmannsoftware" FetchAll)
   pure
     ( ffor (toList req_res.searchResultResults) mkReviewWarning
     , if req_res.searchResultTotalCount > 0 then Just IsActive else Nothing
     )
 
-mkReviewWarning :: Issue -> Warning
+mkReviewWarning ∷ Issue → Warning
 mkReviewWarning issue =
   MkWarning
     { description = [userName <> ": " <> issue.issueTitle]
@@ -104,21 +104,21 @@ mkReviewWarning issue =
  where
   userName = untagName issue.issueUser.simpleUserLogin
 
-mkRunWarnings :: UTCTime -> [(WorkflowRun, [Job])] -> ([Warning], Maybe IsActive)
+mkRunWarnings ∷ UTCTime → [(WorkflowRun, [Job])] → ([Warning], Maybe IsActive)
 mkRunWarnings time =
   toList
-    >>> fmap (\t@(r, _) -> (r.workflowRunHeadBranch, t))
-    >>> M.fromListWith (\a@(ra, _) b@(rb, _) -> if ra.workflowRunCreatedAt >= rb.workflowRunCreatedAt then a else b)
+    >>> fmap (\t@(r, _) → (r.workflowRunHeadBranch, t))
+    >>> M.fromListWith (\a@(ra, _) b@(rb, _) → if ra.workflowRunCreatedAt >= rb.workflowRunCreatedAt then a else b)
     >>> toList
     >>> fmapMaybe (runToWarning time)
     >>> unzip
     >>> second (getFirst . foldMap First)
 
-runToWarning :: UTCTime -> (WorkflowRun, [Job]) -> Maybe (Warning, Maybe IsActive)
+runToWarning ∷ UTCTime → (WorkflowRun, [Job]) → Maybe (Warning, Maybe IsActive)
 runToWarning time (wfRun, wfJobs) = case status of
-  "success" | diffUTCTime time wfRun.workflowRunUpdatedAt > 600 -> Nothing
-  _ | notNull failedSteps && all (Text.isPrefixOf "Asserting that branch didn’t change") failedSteps -> Nothing
-  _ ->
+  "success" | diffUTCTime time wfRun.workflowRunUpdatedAt > 600 → Nothing
+  _ | notNull failedSteps && all (Text.isPrefixOf "Asserting that branch didn’t change") failedSteps → Nothing
+  _ →
     Just
       ( MkWarning
           { description =
@@ -138,33 +138,33 @@ runToWarning time (wfRun, wfJobs) = case status of
           , subgroup
           }
       , case status of
-          "in_progress" -> Just IsActive
-          "queued" -> Just IsActive
-          "pending" -> Just IsActive
-          _ -> Nothing
+          "in_progress" → Just IsActive
+          "queued" → Just IsActive
+          "pending" → Just IsActive
+          _ → Nothing
       )
  where
   steps = foldMap ((.jobSteps) >>> toList) wfJobs
   runningSteps =
-    filter (\s -> s.jobStepStatus == "in_progress") steps <&> \step ->
+    filter (\s → s.jobStepStatus == "in_progress") steps <&> \step →
       untagName step.jobStepName
         <> " running"
         <> maybe "" ((" for " <>) . printDuration . diffUTCTime time) step.jobStepStartedAt
   failedSteps =
-    filter (\s -> s.jobStepConclusion == Just "failure") steps <&> \step ->
+    filter (\s → s.jobStepConclusion == Just "failure") steps <&> \step →
       (untagName step.jobStepName <> " failed")
   step_msgs = nubSort (failedSteps <> runningSteps)
   status = fromMaybe wfRun.workflowRunStatus wfRun.workflowRunConclusion
   subgroup = case status of
-    "in_progress" -> Just (toEnum 0xf051f) -- nf-md-timer_send
-    "success" -> Just (toEnum 0xf0e1e) -- nf-md-check_bold
-    "failure" -> Just (toEnum 0xe654) -- nf-seti-error
-    "queued" -> Just (toEnum 0xf1571) -- nf-md-human_queue
-    "pending" -> Just (toEnum 0xf051f) -- nf-md-timer_sand
-    "cancelled" -> Just (toEnum 0xf073a) -- nf-md-cancel
-    _ -> Nothing
+    "in_progress" → Just (toEnum 0xf051f) -- nf-md-timer_send
+    "success" → Just (toEnum 0xf0e1e) -- nf-md-check_bold
+    "failure" → Just (toEnum 0xe654) -- nf-seti-error
+    "queued" → Just (toEnum 0xf1571) -- nf-md-human_queue
+    "pending" → Just (toEnum 0xf051f) -- nf-md-timer_sand
+    "cancelled" → Just (toEnum 0xf073a) -- nf-md-cancel
+    _ → Nothing
 
-printDuration :: NominalDiffTime -> Text
+printDuration ∷ NominalDiffTime → Text
 printDuration diff
   | diff < hour = p "%Mm"
   | diff < day = p "%Hh%Mm"
@@ -172,19 +172,19 @@ printDuration diff
  where
   p x = toText $ formatTime defaultTimeLocale x diff
 
-minute, hour, day :: NominalDiffTime
+minute, hour, day ∷ NominalDiffTime
 minute = 60
 hour = 60 * minute
 day = 24 * hour
 
-getToken :: IO Auth
+getToken ∷ IO Auth
 getToken = OAuth . Bytestring.strip <$> readFileBS "/run/agenix/github-read-workflow-token"
 
-fetchRuns :: Auth -> IO ([Warning], Maybe IsActive)
+fetchRuns ∷ Auth → IO ([Warning], Maybe IsActive)
 fetchRuns token = do
-  yesterday <- addUTCTime (-nominalDay) <$> getCurrentTime
-  response <- forM repos \(owner, repo) -> retryTimeout 10 30 $ do
-    response <-
+  yesterday ← addUTCTime (-nominalDay) <$> getCurrentTime
+  response ← forM repos \(owner, repo) → retryTimeout 10 30 $ do
+    response ←
       fmap (toList . (.withTotalCountItems)) $
         unpackError
           =<< github
@@ -200,7 +200,7 @@ fetchRuns token = do
     if null response
       then pure []
       else do
-        branches <-
+        branches ←
           fmap (fmap (.branchName) . toList) $
             unpackError
               =<< github
@@ -210,7 +210,7 @@ fetchRuns token = do
                     (mkName Proxy repo)
                     FetchAll
                 )
-        forM (filter (\r -> r.workflowRunHeadBranch `elem` branches) response) $ \r ->
+        forM (filter (\r → r.workflowRunHeadBranch `elem` branches) response) $ \r →
           fmap ((r,) . toList . (.withTotalCountItems)) . unpackError
             =<< github
               token
@@ -220,10 +220,10 @@ fetchRuns token = do
                   r.workflowRunWorkflowRunId
                   FetchAll
               )
-  time <- liftIO getCurrentTime
+  time ← liftIO getCurrentTime
   pure $ mkRunWarnings time . fold . catMaybes $ response
 
-unpackError :: Either Error a -> IO a
+unpackError ∷ Either Error a → IO a
 unpackError = either throwIO pure
 
 -- Status data type for project issues
@@ -232,43 +232,43 @@ data IssueStatus = ToDo | InProgress
 
 -- Data type for GraphQL issues (customize as needed)
 data GraphQLIssue = GraphQLIssue
-  { number :: Int
-  , title :: Text
-  , repo :: Text
-  , status :: IssueStatus -- Status from project 17 (mandatory)
+  { number ∷ Int
+  , title ∷ Text
+  , repo ∷ Text
+  , status ∷ IssueStatus -- Status from project 17 (mandatory)
   }
   deriving Show
 
 -- GraphQL query function that follows the same pattern as existing functions
-fetchGraphQLIssues :: Auth -> IO ([GraphQLIssue], Maybe IsActive)
+fetchGraphQLIssues ∷ Auth → IO ([GraphQLIssue], Maybe IsActive)
 fetchGraphQLIssues token = do
   let graphqlQuery = loadGraphQLQuery
-  result <- executeGraphQLQuery token graphqlQuery
+  result ← executeGraphQLQuery token graphqlQuery
   case result of
-    Left err -> error $ toText $ "GraphQL query failed: " <> err
-    Right issues -> do
+    Left err → error $ toText $ "GraphQL query failed: " <> err
+    Right issues → do
       -- Issues are already filtered during parsing for status "ToDo" or "In Progress" in project 17
       pure (issues, if null issues then Nothing else Just IsActive)
 
 -- Load GraphQL query from external file at compile time using Template Haskell
-loadGraphQLQuery :: Value
+loadGraphQLQuery ∷ Value
 loadGraphQLQuery =
   let queryText =
         $( do
-             loc <- qLocation
+             loc ← qLocation
              let sourceDir = takeDirectory (loc_filename loc)
                  queryFile = sourceDir </> "github-query.graphql"
-             content <- runIO (readFileBS queryFile)
+             content ← runIO (readFileBS queryFile)
              stringE (toString (decodeUtf8 @Text content))
          )
    in object ["query" .= queryText]
 
 -- Execute GraphQL query using wreq (simplified version)
-executeGraphQLQuery :: Auth -> Value -> IO (Either String [GraphQLIssue])
+executeGraphQLQuery ∷ Auth → Value → IO (Either String [GraphQLIssue])
 executeGraphQLQuery auth graphqlQuery = do
   let authHeaderValue = case auth of
-        OAuth token -> encodeUtf8 "Bearer " <> token
-        _ -> error "Unsupported auth type for GraphQL query"
+        OAuth token → encodeUtf8 "Bearer " <> token
+        _ → error "Unsupported auth type for GraphQL query"
 
       opts =
         defaults
@@ -276,33 +276,33 @@ executeGraphQLQuery auth graphqlQuery = do
           & lensVL (header "User-Agent") .~ ["status-script"]
           & lensVL (header "Content-Type") .~ ["application/json"]
 
-  response <- postWith opts "https://api.github.com/graphql" (toJSON graphqlQuery)
+  response ← postWith opts "https://api.github.com/graphql" (toJSON graphqlQuery)
   case eitherDecode $ response ^. lensVL responseBody of
-    Left err -> pure $ Left $ "JSON decode error: " <> err
-    Right jsonValue -> pure $ parseGraphQLResponse jsonValue
+    Left err → pure $ Left $ "JSON decode error: " <> err
+    Right jsonValue → pure $ parseGraphQLResponse jsonValue
 
 -- Parse the GraphQL response (customize for your query structure)
-parseGraphQLResponse :: Value -> Either String [GraphQLIssue]
-parseGraphQLResponse = parseEither $ withObject "response" $ \obj -> do
-  data_ <- obj .: "data"
-  search <- data_ .: "search"
-  nodes <- search .: "nodes"
+parseGraphQLResponse ∷ Value → Either String [GraphQLIssue]
+parseGraphQLResponse = parseEither $ withObject "response" $ \obj → do
+  data_ ← obj .: "data"
+  search ← data_ .: "search"
+  nodes ← search .: "nodes"
   catMaybes <$> mapM parseGraphQLIssue nodes
 
 -- Parse individual GraphQL issue (customize as needed)
-parseGraphQLIssue :: Value -> Parser (Maybe GraphQLIssue)
-parseGraphQLIssue = withObject "issue" $ \obj -> do
-  number <- obj .: "number"
-  title <- obj .: "title"
-  repository <- obj .: "repository"
-  repoName <- repository .: "name"
-  projectItems <- obj .: "projectItems"
-  nodes <- projectItems .: "nodes"
+parseGraphQLIssue ∷ Value → Parser (Maybe GraphQLIssue)
+parseGraphQLIssue = withObject "issue" $ \obj → do
+  number ← obj .: "number"
+  title ← obj .: "title"
+  repository ← obj .: "repository"
+  repoName ← repository .: "name"
+  projectItems ← obj .: "projectItems"
+  nodes ← projectItems .: "nodes"
 
   -- Find the status from project 17
-  statusText <- findProject17Status nodes
+  statusText ← findProject17Status nodes
 
-  pure $ ffor (statusText >>= parseIssueStatus) $ \status ->
+  pure $ ffor (statusText >>= parseIssueStatus) $ \status →
     GraphQLIssue
       { number = number
       , title = title
@@ -310,39 +310,39 @@ parseGraphQLIssue = withObject "issue" $ \obj -> do
       , status = status
       }
 
-findProject17Status :: [Value] -> Parser (Maybe Text)
+findProject17Status ∷ [Value] → Parser (Maybe Text)
 findProject17Status nodes = do
   -- Look for project items where project.number == 17
-  project17Items <- filterM isProject17 nodes
+  project17Items ← filterM isProject17 nodes
   case viaNonEmpty head project17Items of
-    Nothing -> pure Nothing
-    Just item -> do
+    Nothing → pure Nothing
+    Just item → do
       -- Get the fieldValueByName from the first matching project item
       withObject
         "projectItem"
-        ( \itemObj -> do
-            fieldValue <- itemObj .:? "fieldValueByName"
+        ( \itemObj → do
+            fieldValue ← itemObj .:? "fieldValueByName"
             traverse
               (withObject "fieldValue" (.: "name"))
               fieldValue
         )
         item
 
-isProject17 :: Value -> Parser Bool
-isProject17 = withObject "projectItem" $ \itemObj -> do
-  project <- itemObj .: "project"
-  projectNumber <- project .: "number"
-  pure (projectNumber == (17 :: Int))
+isProject17 ∷ Value → Parser Bool
+isProject17 = withObject "projectItem" $ \itemObj → do
+  project ← itemObj .: "project"
+  projectNumber ← project .: "number"
+  pure (projectNumber == (17 ∷ Int))
 
 -- Parse text status into IssueStatus
-parseIssueStatus :: Text -> Maybe IssueStatus
+parseIssueStatus ∷ Text → Maybe IssueStatus
 parseIssueStatus = \case
-  "ToDo" -> Just ToDo
-  "In Progress" -> Just InProgress
-  _ -> Nothing
+  "ToDo" → Just ToDo
+  "In Progress" → Just InProgress
+  _ → Nothing
 
 -- Convert GraphQL issue to Warning (customize as needed)
-mkGraphQLIssueWarning :: GraphQLIssue -> Warning
+mkGraphQLIssueWarning ∷ GraphQLIssue → Warning
 mkGraphQLIssueWarning issue =
   MkWarning
     { description = [issue.repo <> "#" <> show issue.number <> ": " <> issue.title]
@@ -353,5 +353,5 @@ mkGraphQLIssueWarning issue =
     }
 
 -- Function to use with mkFetch (same pattern as reviews and runs)
-graphqlIssues :: MonadHeadlessApp t m => Env -> Dynamic t Modes -> m (Dynamic t [GraphQLIssue])
+graphqlIssues ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [GraphQLIssue])
 graphqlIssues = mkFetchNormalOnly available fetchGraphQLIssues

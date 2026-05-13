@@ -32,7 +32,7 @@ import System.Environment (getEnv)
 import System.IO (hPutStrLn)
 
 -- JSON parsing options: converts field names to snake_case
-snakeCaseOptions :: Options
+snakeCaseOptions ∷ Options
 snakeCaseOptions =
   defaultOptions
     { fieldLabelModifier = camelTo2 '_'
@@ -41,26 +41,26 @@ snakeCaseOptions =
 
 newtype SnakeCaseJSON a = SnakeCaseJSON a
 
-instance (Generic a, GFromJSON Zero (Rep a)) => FromJSON (SnakeCaseJSON a) where
+instance (Generic a, GFromJSON Zero (Rep a)) ⇒ FromJSON (SnakeCaseJSON a) where
   parseJSON = fmap SnakeCaseJSON . genericParseJSON snakeCaseOptions
 
 -- | Workspace
 data Workspace = Workspace
-  { id :: Word64
+  { id ∷ Word64
   -- ^ @id@
-  , idx :: Word8
+  , idx ∷ Word8
   -- ^ @idx@
-  , name :: Maybe Text
+  , name ∷ Maybe Text
   -- ^ @name@
-  , output :: Maybe Text
+  , output ∷ Maybe Text
   -- ^ @output@
-  , isUrgent :: Bool
+  , isUrgent ∷ Bool
   -- ^ @is_urgent@
-  , isActive :: Bool
+  , isActive ∷ Bool
   -- ^ @is_active@
-  , isFocused :: Bool
+  , isFocused ∷ Bool
   -- ^ @is_focused@
-  , activeWindowId :: Maybe Word64
+  , activeWindowId ∷ Maybe Word64
   -- ^ @active_window_id@
   }
   deriving stock (Eq, Show, Generic)
@@ -68,23 +68,23 @@ data Workspace = Workspace
 
 -- | Window
 data Window = Window
-  { id :: Word64
+  { id ∷ Word64
   -- ^ @id@
-  , title :: Maybe Text
+  , title ∷ Maybe Text
   -- ^ @title@
-  , appId :: Maybe Text
+  , appId ∷ Maybe Text
   -- ^ @app_id@
-  , pid :: Maybe Int32
+  , pid ∷ Maybe Int32
   -- ^ @pid@
-  , workspaceId :: Maybe Word64
+  , workspaceId ∷ Maybe Word64
   -- ^ @workspace_id@
-  , isFocused :: Bool
+  , isFocused ∷ Bool
   -- ^ @is_focused@
-  , isFloating :: Bool
+  , isFloating ∷ Bool
   -- ^ @is_floating@
-  , isUrgent :: Bool
+  , isUrgent ∷ Bool
   -- ^ @is_urgent@
-  , layout :: WindowLayout
+  , layout ∷ WindowLayout
   -- ^ @layout@
   }
   deriving stock (Eq, Show, Generic)
@@ -92,9 +92,9 @@ data Window = Window
 
 -- | KeyboardLayouts
 data KeyboardLayouts = KeyboardLayouts
-  { names :: [Text]
+  { names ∷ [Text]
   -- ^ @names@
-  , currentIdx :: Word8
+  , currentIdx ∷ Word8
   -- ^ @current_idx@
   }
   deriving stock (Eq, Show, Generic)
@@ -117,7 +117,7 @@ properties on the other hand are mainly useful when you need to know the underly
 window sizes, e.g. for application debugging.
 -}
 data WindowLayout = WindowLayout
-  { posInScrollingLayout :: Maybe (Word, Word)
+  { posInScrollingLayout ∷ Maybe (Word, Word)
   {- ^ Location of a tiled window within a workspace: (column index, tile index in column).
 
   The indices are 1-based, i.e. the leftmost column is at index 1 and the topmost tile
@@ -125,12 +125,12 @@ data WindowLayout = WindowLayout
 
   @pos_in_scrolling_layout@
   -}
-  , tileSize :: (Double, Double)
+  , tileSize ∷ (Double, Double)
   {- ^ Size of the tile this window is in, including decorations like borders.
 
   @tile_size@
   -}
-  , windowSize :: (Int32, Int32)
+  , windowSize ∷ (Int32, Int32)
   {- ^ Size of the window's visual geometry itself.
 
   Does not include niri decorations like borders.
@@ -140,14 +140,14 @@ data WindowLayout = WindowLayout
 
   @window_size@
   -}
-  , tilePosInWorkspaceView :: Maybe (Double, Double)
+  , tilePosInWorkspaceView ∷ Maybe (Double, Double)
   {- ^ Tile position within the current view of the workspace.
 
   This is the same "workspace view" as in gradients' relative-to in the niri config.
 
   @tile_pos_in_workspace_view@
   -}
-  , windowOffsetInTile :: (Double, Double)
+  , windowOffsetInTile ∷ (Double, Double)
   {- ^ Location of the window's visual geometry within its tile.
 
   This includes things like border sizes. For fullscreened fixed-size windows this
@@ -167,12 +167,12 @@ data Event
     The new workspace configuration completely replaces the previous configuration.
     If any workspaces are missing from here, then they were deleted.
     -}
-    WorkspacesChanged {workspaces :: [Workspace]}
+    WorkspacesChanged {workspaces ∷ [Workspace]}
   | -- | The workspace urgency changed.
     WorkspaceUrgencyChanged
-      { id :: Word64
+      { id ∷ Word64
       -- ^ Id of the workspace
-      , urgent :: Bool
+      , urgent ∷ Bool
       -- ^ Whether this workspace has an urgent window
       }
   | {- | A workspace was activated on an output.
@@ -181,9 +181,9 @@ data Event
     the active workspace on its output. All other workspaces on the same output become inactive.
     -}
     WorkspaceActivated
-      { id :: Word64
+      { id ∷ Word64
       -- ^ Id of the newly active workspace
-      , focused :: Bool
+      , focused ∷ Bool
       {- ^ Whether this workspace also became focused.
       If true, this is now the single focused workspace.
       All other workspaces are no longer focused, but they may remain active on their respective outputs.
@@ -191,9 +191,9 @@ data Event
       }
   | -- | An active window changed on a workspace.
     WorkspaceActiveWindowChanged
-      { workspaceId :: Word64
+      { workspaceId ∷ Word64
       -- ^ Id of the workspace on which the active window changed
-      , activeWindowId :: Maybe Word64
+      , activeWindowId ∷ Maybe Word64
       -- ^ Id of the new active window, if any
       }
   | {- | The window configuration has changed.
@@ -201,44 +201,44 @@ data Event
     The new window configuration completely replaces the previous configuration.
     If any windows are missing from here, then they were closed.
     -}
-    WindowsChanged {windows :: [Window]}
+    WindowsChanged {windows ∷ [Window]}
   | {- | A new toplevel window was opened, or an existing toplevel window changed.
 
     If the window is focused, all other windows are no longer focused.
     -}
-    WindowOpenedOrChanged {window :: Window}
+    WindowOpenedOrChanged {window ∷ Window}
   | -- | A toplevel window was closed.
     WindowClosed
-      { id :: Word64
+      { id ∷ Word64
       -- ^ Id of the removed window
       }
   | -- | Window focus changed. All other windows are no longer focused.
     WindowFocusChanged
-      { focusWindowId :: Maybe Word64
+      { focusWindowId ∷ Maybe Word64
       -- ^ Id of the newly focused window, or None if no window is now focused
       }
   | -- | Window urgency changed.
     WindowUrgencyChanged
-      { id :: Word64
+      { id ∷ Word64
       -- ^ Id of the window
-      , urgent :: Bool
+      , urgent ∷ Bool
       -- ^ The new urgency state of the window
       }
   | -- | The layout of one or more windows has changed.
     WindowLayoutsChanged
-      { changes :: [(Word64, WindowLayout)]
+      { changes ∷ [(Word64, WindowLayout)]
       -- ^ Pairs consisting of a window id and new layout information for the window.
       }
   | -- | The configured keyboard layouts have changed.
-    KeyboardLayoutsChanged {keyboardLayouts :: KeyboardLayouts}
+    KeyboardLayoutsChanged {keyboardLayouts ∷ KeyboardLayouts}
   | -- | The keyboard layout switched.
     KeyboardLayoutSwitched
-      { idx :: Word8
+      { idx ∷ Word8
       -- ^ Index of the newly active layout
       }
   | -- | The overview was opened or closed.
     OverviewOpenedOrClosed
-      { isOpen :: Bool
+      { isOpen ∷ Bool
       -- ^ The new state of the overview
       }
   | {- | The configuration was reloaded.
@@ -247,7 +247,7 @@ data Event
     indicating the last config load attempt.
     -}
     ConfigLoaded
-      { failed :: Bool
+      { failed ∷ Bool
       {- ^ Whether the loading failed.
 
       For example, the config file couldn't be parsed.
@@ -256,46 +256,46 @@ data Event
   deriving (Eq, Show, Generic)
 
 instance FromJSON Event where
-  parseJSON = withObject "Event" $ \o ->
+  parseJSON = withObject "Event" $ \o →
     let
       tryParse name parser = do
-        v <- o .: name
+        v ← o .: name
         parser v
      in
       asum
-        [ tryParse "WorkspacesChanged" $ \v -> WorkspacesChanged <$> v .: "workspaces"
-        , tryParse "WorkspaceUrgencyChanged" $ \v -> WorkspaceUrgencyChanged <$> v .: "id" <*> v .: "urgent"
-        , tryParse "WorkspaceActivated" $ \v -> WorkspaceActivated <$> v .: "id" <*> v .: "focused"
-        , tryParse "WorkspaceActiveWindowChanged" $ \v -> WorkspaceActiveWindowChanged <$> v .: "workspace_id" <*> v .: "active_window_id"
-        , tryParse "WindowsChanged" $ \v -> WindowsChanged <$> v .: "windows"
-        , tryParse "WindowOpenedOrChanged" $ \v -> WindowOpenedOrChanged <$> v .: "window"
-        , tryParse "WindowClosed" $ \v -> WindowClosed <$> v .: "id"
-        , tryParse "WindowFocusChanged" $ \v -> WindowFocusChanged <$> v .: "id"
-        , tryParse "WindowUrgencyChanged" $ \v -> WindowUrgencyChanged <$> v .: "id" <*> v .: "urgent"
-        , tryParse "WindowLayoutsChanged" $ \v -> WindowLayoutsChanged <$> v .: "changes"
-        , tryParse "KeyboardLayoutsChanged" $ \v -> KeyboardLayoutsChanged <$> v .: "keyboard_layouts"
-        , tryParse "KeyboardLayoutSwitched" $ \v -> KeyboardLayoutSwitched <$> v .: "idx"
-        , tryParse "OverviewOpenedOrClosed" $ \v -> OverviewOpenedOrClosed <$> v .: "is_open"
-        , tryParse "ConfigLoaded" $ \v -> ConfigLoaded <$> v .: "failed"
+        [ tryParse "WorkspacesChanged" $ \v → WorkspacesChanged <$> v .: "workspaces"
+        , tryParse "WorkspaceUrgencyChanged" $ \v → WorkspaceUrgencyChanged <$> v .: "id" <*> v .: "urgent"
+        , tryParse "WorkspaceActivated" $ \v → WorkspaceActivated <$> v .: "id" <*> v .: "focused"
+        , tryParse "WorkspaceActiveWindowChanged" $ \v → WorkspaceActiveWindowChanged <$> v .: "workspace_id" <*> v .: "active_window_id"
+        , tryParse "WindowsChanged" $ \v → WindowsChanged <$> v .: "windows"
+        , tryParse "WindowOpenedOrChanged" $ \v → WindowOpenedOrChanged <$> v .: "window"
+        , tryParse "WindowClosed" $ \v → WindowClosed <$> v .: "id"
+        , tryParse "WindowFocusChanged" $ \v → WindowFocusChanged <$> v .: "id"
+        , tryParse "WindowUrgencyChanged" $ \v → WindowUrgencyChanged <$> v .: "id" <*> v .: "urgent"
+        , tryParse "WindowLayoutsChanged" $ \v → WindowLayoutsChanged <$> v .: "changes"
+        , tryParse "KeyboardLayoutsChanged" $ \v → KeyboardLayoutsChanged <$> v .: "keyboard_layouts"
+        , tryParse "KeyboardLayoutSwitched" $ \v → KeyboardLayoutSwitched <$> v .: "idx"
+        , tryParse "OverviewOpenedOrClosed" $ \v → OverviewOpenedOrClosed <$> v .: "is_open"
+        , tryParse "ConfigLoaded" $ \v → ConfigLoaded <$> v .: "failed"
         ]
 
 -- TODO: Refactor this to use three streams. One for the buffer, one for the lines and one for the events
-niriEvents :: MonadIO m => (Event -> m ()) -> m ()
+niriEvents ∷ MonadIO m ⇒ (Event → m ()) → m ()
 niriEvents callback = do
-  socket <- liftIO $ Network.socket Network.AF_UNIX Network.Stream Network.defaultProtocol
+  socket ← liftIO $ Network.socket Network.AF_UNIX Network.Stream Network.defaultProtocol
   liftIO $ loadSystemdEnv socketEnvVar
-  socket_name <- liftIO $ getEnv (toString socketEnvVar)
+  socket_name ← liftIO $ getEnv (toString socketEnvVar)
   liftIO $ Network.connect socket (Network.SockAddrUnix socket_name)
-  buffer <- liftIO $ newIORef ByteString.empty
+  buffer ← liftIO $ newIORef ByteString.empty
 
   liftIO $ Network.sendAll socket "\"EventStream\"\n"
   untilJustM do
-    chunk <- liftIO $ Network.recv socket 4096
+    chunk ← liftIO $ Network.recv socket 4096
     if ByteString.null chunk
       then pure $ Just () -- Connection closed
       else do
         -- Append new chunk to existing buffer
-        currentBuffer <- liftIO $ readIORef buffer
+        currentBuffer ← liftIO $ readIORef buffer
         let newBuffer = currentBuffer <> chunk
         -- Split buffer into lines
         let (jsonLines, remainingBuffer) = splitLines newBuffer
@@ -303,14 +303,14 @@ niriEvents callback = do
         liftIO $ writeIORef buffer remainingBuffer
         -- Process each complete line
         forM_ (jsonLines <&> Aeson.eitherDecodeStrict) $ \case
-          Right event -> callback event
-          Left errorMsg -> liftIO $ hPutStrLn stderr $ "Error parsing Niri message: " <> errorMsg
+          Right event → callback event
+          Left errorMsg → liftIO $ hPutStrLn stderr $ "Error parsing Niri message: " <> errorMsg
         pure Nothing
  where
-  socketEnvVar = "NIRI_SOCKET" :: Text
+  socketEnvVar = "NIRI_SOCKET" ∷ Text
 
   -- Split ByteString into complete lines and remaining buffer
-  splitLines :: ByteString -> ([ByteString], ByteString)
+  splitLines ∷ ByteString → ([ByteString], ByteString)
   splitLines bs =
     let (line, rest) = ByteString.break (== 10) bs -- 10 is ASCII for '\n'
      in if ByteString.null rest
@@ -320,15 +320,15 @@ niriEvents callback = do
              in (line : nextLines, remaining)
 
 data NiriState = NiriState
-  { workspaces :: Map.Map Word64 Workspace
-  , windows :: Map.Map Word64 Window
-  , keyboardLayouts :: KeyboardLayouts
-  , overviewOpen :: Bool
-  , configLoaded :: Bool
+  { workspaces ∷ Map.Map Word64 Workspace
+  , windows ∷ Map.Map Word64 Window
+  , keyboardLayouts ∷ KeyboardLayouts
+  , overviewOpen ∷ Bool
+  , configLoaded ∷ Bool
   }
   deriving stock (Eq, Show, Generic)
 
-initialNiriState :: NiriState
+initialNiriState ∷ NiriState
 initialNiriState =
   NiriState
     { workspaces = Map.empty
@@ -342,41 +342,41 @@ initialNiriState =
     , configLoaded = False
     }
 
-updateNiriState :: Event -> NiriState -> NiriState
+updateNiriState ∷ Event → NiriState → NiriState
 updateNiriState = \case
-  WorkspacesChanged newWorkspaces -> #workspaces .~ Map.fromList (fmap (\ws -> (ws.id, ws)) newWorkspaces)
-  WorkspaceUrgencyChanged workspaceId urgent -> #workspaces % ix workspaceId % #isUrgent .~ urgent
-  WorkspaceActivated workspaceId focused -> \st ->
+  WorkspacesChanged newWorkspaces → #workspaces .~ Map.fromList (fmap (\ws → (ws.id, ws)) newWorkspaces)
+  WorkspaceUrgencyChanged workspaceId urgent → #workspaces % ix workspaceId % #isUrgent .~ urgent
+  WorkspaceActivated workspaceId focused → \st →
     let activatedOutput = st ^? #workspaces % ix workspaceId % #output % _Just
         update_workspace_focus wsId ws
           | wsId == workspaceId = ws & #isActive .~ True & #isFocused .~ focused
-          | Just outputName <- ws.output
-          , Just activatedOutputName <- activatedOutput
+          | Just outputName ← ws.output
+          , Just activatedOutputName ← activatedOutput
           , outputName == activatedOutputName =
               ws & #isActive .~ False & #isFocused .~ False
           | focused = ws & #isFocused .~ False
           | otherwise = ws
      in st & #workspaces %~ Map.mapWithKey update_workspace_focus
-  WorkspaceActiveWindowChanged workspaceId activeWindowId -> #workspaces % ix workspaceId % #activeWindowId .~ activeWindowId
-  WindowsChanged newWindows -> #windows .~ Map.fromList ((\w -> (w.id, w)) <$> newWindows)
+  WorkspaceActiveWindowChanged workspaceId activeWindowId → #workspaces % ix workspaceId % #activeWindowId .~ activeWindowId
+  WindowsChanged newWindows → #windows .~ Map.fromList ((\w → (w.id, w)) <$> newWindows)
   WindowOpenedOrChanged window
-    | window.isFocused ->
+    | window.isFocused →
         (#windows % at window.id ?~ window) . set (#windows % itraversed % #isFocused) False
-    | otherwise -> #windows % at window.id ?~ window
-  WindowClosed windowId -> #windows % at windowId .~ Nothing
-  WindowFocusChanged focusWindowId ->
+    | otherwise → #windows % at window.id ?~ window
+  WindowClosed windowId → #windows % at windowId .~ Nothing
+  WindowFocusChanged focusWindowId →
     iover
       (#windows % itraversed % #isFocused)
-      (\windowId _ -> Just windowId == focusWindowId)
-  WindowUrgencyChanged windowId urgent -> #windows % ix windowId % #isUrgent .~ urgent
-  WindowLayoutsChanged changes ->
+      (\windowId _ → Just windowId == focusWindowId)
+  WindowUrgencyChanged windowId urgent → #windows % ix windowId % #isUrgent .~ urgent
+  WindowLayoutsChanged changes →
     repeatedly
-      (\(windowId, newLayout) -> #windows % ix windowId % #layout .~ newLayout)
+      (\(windowId, newLayout) → #windows % ix windowId % #layout .~ newLayout)
       changes
-  KeyboardLayoutsChanged layouts -> #keyboardLayouts .~ layouts
-  KeyboardLayoutSwitched idx -> #keyboardLayouts % #currentIdx .~ idx
-  OverviewOpenedOrClosed isOpen -> #overviewOpen .~ isOpen
-  ConfigLoaded failed -> #configLoaded .~ not failed
+  KeyboardLayoutsChanged layouts → #keyboardLayouts .~ layouts
+  KeyboardLayoutSwitched idx → #keyboardLayouts % #currentIdx .~ idx
+  OverviewOpenedOrClosed isOpen → #overviewOpen .~ isOpen
+  ConfigLoaded failed → #configLoaded .~ not failed
 
-repeatedly :: Foldable f => (a -> c -> c) -> f a -> c -> c
+repeatedly ∷ Foldable f ⇒ (a → c → c) → f a → c → c
 repeatedly = flip . foldl' . flip

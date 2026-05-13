@@ -20,14 +20,14 @@ import Text.HTML.TagSoup qualified as TagSoup
 import Witch (into)
 
 data Entry = MkEntry
-  { link :: Text
-  , title :: Text
-  , time :: UTCTime
+  { link ∷ Text
+  , title ∷ Text
+  , time ∷ UTCTime
   }
 
 type Tag = TagSoup.Tag Text
 
-extractTimeFromTableRow :: [Tag] -> Maybe UTCTime
+extractTimeFromTableRow ∷ [Tag] → Maybe UTCTime
 extractTimeFromTableRow =
   ( dropWhile (not . isDateTag)
       <&> find TagSoup.isTagText
@@ -35,41 +35,41 @@ extractTimeFromTableRow =
     >=> TagSoup.maybeTagText
     >=> parseTime "%Y-%b-%d %H:%M"
 
-isDateTag :: Tag -> Bool
-isDateTag = \tag ->
+isDateTag ∷ Tag → Bool
+isDateTag = \tag →
   TagSoup.isTagOpenName "td" tag
     && "date"
       == TagSoup.fromAttrib "class" tag
 
-extractFolderFromTableRow :: [Tag] -> Maybe (Text, Text)
+extractFolderFromTableRow ∷ [Tag] → Maybe (Text, Text)
 extractFolderFromTableRow =
   filter (TagSoup.isTagOpenName "a")
     <&> List.firstJust extractFolderFromATag
 
-extractFolderFromATag :: Tag -> Maybe (Text, Text)
-extractFolderFromATag = \tag ->
+extractFolderFromATag ∷ Tag → Maybe (Text, Text)
+extractFolderFromATag = \tag →
   let title = TagSoup.fromAttrib "title" tag
       href = TagSoup.fromAttrib "href" tag
    in if Text.null title || Text.null href
         then Nothing
         else Just (href, title)
 
-parseTime :: Text -> Text -> Maybe UTCTime
-parseTime = \format time_text ->
+parseTime ∷ Text → Text → Maybe UTCTime
+parseTime = \format time_text →
   Time.parseTimeM
     True
     Time.defaultTimeLocale
     (toString format)
     (toString time_text)
 
-extractEntryFromTableRow :: [Tag] -> Maybe Entry
-extractEntryFromTableRow = \row ->
-  (\(link, title) time -> MkEntry{..})
+extractEntryFromTableRow ∷ [Tag] → Maybe Entry
+extractEntryFromTableRow = \row →
+  (\(link, title) time → MkEntry{..})
     <$> (extractFolderFromTableRow row)
     <*> (extractTimeFromTableRow row)
 
-fetchIndex :: Text -> IO [Entry]
-fetchIndex = \url -> do
+fetchIndex ∷ Text → IO [Entry]
+fetchIndex = \url → do
   putTextLn [i|fetching #{url} …|]
   Concurrent.threadDelay 100_000 -- Microseconds
   either
@@ -83,24 +83,24 @@ fetchIndex = \url -> do
     )
     <$> try @SomeException (Wreq.getWith opts (toString url))
 
-opts :: Wreq.Options
+opts ∷ Wreq.Options
 opts =
   Wreq.defaults
     & Wreq.manager
       . _Left
-      %~ (\x -> x{Http.managerResponseTimeout = Http.responseTimeoutMicro 5_000_000})
+      %~ (\x → x{Http.managerResponseTimeout = Http.responseTimeoutMicro 5_000_000})
 
-getExtension :: Text -> Text
+getExtension ∷ Text → Text
 getExtension =
   toText
     . FilePath.takeExtension
     . toString
     . Text.dropAround (== '.')
 
-collectEntries :: Text -> Entry -> IO [(Feed.Entry, UTCTime)]
+collectEntries ∷ Text → Entry → IO [(Feed.Entry, UTCTime)]
 collectEntries url entry
   | Text.isSuffixOf "/" entry.link = do
-      entries <- fetchIndex path
+      entries ← fetchIndex path
       join <$> forM entries (collectEntries path)
   | ext `notElem` hiddenTypes = pure [(feedEntry, entry.time)]
   | otherwise = pure []
@@ -116,28 +116,28 @@ collectEntries url entry
       { Feed.entryLinks = [Feed.nullLink path]
       }
 
-hiddenTypes :: [Text]
+hiddenTypes ∷ [Text]
 hiddenTypes = ["txt", "srt", "sub", "idx"]
 
 data FeedInfo = MkFeedInfo
-  { path :: Text
-  , title :: Text
-  , size :: Int
-  , time :: UTCTime
+  { path ∷ Text
+  , title ∷ Text
+  , size ∷ Int
+  , time ∷ UTCTime
   }
 
 {- | Scrape an nginx fancy index.
 | Create one RSS feed for every subfolder of the given folder.
 -}
-main :: IO ()
+main ∷ IO ()
 main = do
   hSetBuffering stdout LineBuffering
-  [root_dir_str] <- getArgs
+  [root_dir_str] ← getArgs
   let root_dir = [i|#{root_dir_str}/|]
-  folders <- fetchIndex root_dir
-  feeds <- forM folders \entry -> do
+  folders ← fetchIndex root_dir
+  feeds ← forM folders \entry → do
     let path = Text.dropAround (== '/') entry.link
-    entries <- collectEntries root_dir entry
+    entries ← collectEntries root_dir entry
 
     -- The Timestamp reported from nginx fancy index does not report changes in subsubfolders.
     -- So we calculate it ourselves.
@@ -164,8 +164,8 @@ main = do
         }
   writeFileText [i|index.html|] (mkFeedIndex feeds)
 
-mkFeedIndex :: [FeedInfo] -> Text
-mkFeedIndex = \feeds ->
+mkFeedIndex ∷ [FeedInfo] → Text
+mkFeedIndex = \feeds →
   Text.unlines $
     [ "<!DOCTYPE html>"
     , "<html>"
@@ -184,7 +184,7 @@ mkFeedIndex = \feeds ->
     , "<ul>"
     ]
       ++ concatMap
-        ( \feedInfo ->
+        ( \feedInfo →
             [ "<li>"
             , makeFeedLink feedInfo
             , "</li>"
@@ -196,9 +196,9 @@ mkFeedIndex = \feeds ->
          , "</html>"
          ]
 
-makeFeedLink :: FeedInfo -> Text
-makeFeedLink = \MkFeedInfo{..} ->
+makeFeedLink ∷ FeedInfo → Text
+makeFeedLink = \MkFeedInfo{..} →
   [i|<a href="#{path}">#{title}</a> Entries: #{size} Newest: #{timestamp time}|]
 
-timestamp :: UTCTime -> Text
+timestamp ∷ UTCTime → Text
 timestamp = into . Time.formatTime Time.defaultTimeLocale "%Y-%m-%d %H:%M"

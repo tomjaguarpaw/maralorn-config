@@ -27,6 +27,7 @@ common common-options
     RecordWildCards
     ScopedTypeVariables
     TupleSections
+    UnicodeSyntax
     ViewPatterns
 
 executable weechat2rss

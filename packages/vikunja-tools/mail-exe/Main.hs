@@ -14,39 +14,39 @@ import System.Process.Typed (byteStringInput, proc, readProcessStdout_, runProce
 import System.Which (staticWhich)
 import Vikunja
 
-lockFile, mailDir, outBox, inBox :: OsPath
+lockFile, mailDir, outBox, inBox ∷ OsPath
 lockFile = [osp|/home/maralorn/Maildir/.vikunja-lock|]
 mailDir = [osp|/home/maralorn/Maildir/hera|]
 inBox = mailDir </> [osp|Move/todo|]
 outBox = mailDir </> [osp|Archiv/unsortiert|]
 
-unsafeToString :: OsPath -> FilePath
+unsafeToString ∷ OsPath → FilePath
 unsafeToString = fromJust . decodeUtf
 
 data NewTask = MkNewTask
-  { title :: Text
-  , description :: Text
+  { title ∷ Text
+  , description ∷ Text
   }
   deriving stock Generic
   deriving anyclass ToJSON
 
-mshow :: [String] -> IO Text
+mshow ∷ [String] → IO Text
 mshow args = fmap (Text.strip . toStrict . decodeUtf8) . readProcessStdout_ $ proc $(staticWhich "mshow") args
 
-main :: IO ()
-main = withFileLock (unsafeToString lockFile) Exclusive \_ -> do
+main ∷ IO ()
+main = withFileLock (unsafeToString lockFile) Exclusive \_ → do
   let dirPath = inBox </> [osp|cur|]
-  opts <- defaultOptions
-  files <- listDirectory dirPath
-  forM_ files \filename -> do
+  opts ← defaultOptions
+  files ← listDirectory dirPath
+  forM_ files \filename → do
     let filepath = unsafeToString $ dirPath </> filename
-    header <- lines <$> mshow ["-h", "from:subject", "-q", filepath]
+    header ← lines <$> mshow ["-h", "from:subject", "-q", filepath]
     let from = maybe "" (Text.strip . Text.takeWhile (/= '<')) (stripPrefix "From: " =<< viaNonEmpty head header)
         subject = fromMaybe "" $ stripPrefix "Subject: " =<< viaNonEmpty head (drop 1 header)
-        title = [i|Mail: #{from}: #{subject}|] :: Text
-    msg <- mshow ["-h", "from:subject:to:cc:date", "-A", "text/html:text/plain", "-N", filepath]
+        title = [i|Mail: #{from}: #{subject}|] ∷ Text
+    msg ← mshow ["-h", "from:subject:to:cc:date", "-A", "text/html:text/plain", "-N", filepath]
     putTextLn [i|Creating task #{title}|]
-    _ <-
+    _ ←
       putWith
         opts
         [i|#{url}/projects/#{defaultProject}/tasks|]

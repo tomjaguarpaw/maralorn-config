@@ -19,17 +19,17 @@ import Witherable (Filterable (..))
 
 Shh.load Shh.Absolute ["playerctl"]
 
-missingExecutables :: IO [FilePath]
-playerCTLFormat :: String
+missingExecutables ∷ IO [FilePath]
+playerCTLFormat ∷ String
 playerCTLFormat = [i|{{playerName}}@@@{{status}}@@@{{title}} | {{album}} | {{artist}}|]
 
-playerModule :: MonadHeadlessApp t m => Env -> m (Event t [PlayerState])
-playerModule = \env -> do
+playerModule ∷ MonadHeadlessApp t m ⇒ Env → m (Event t [PlayerState])
+playerModule = \env → do
   let home = env.homeDir
   CommandUtil.reportMissing missingExecutables
-  player_event <- throttle 0.2 =<< processLines env (playerctl "metadata" "-F" "-f" playerCTLFormat)
-  fmap catMaybes . performEventThreaded env player_event $ \_ -> do
-    mpd_host <-
+  player_event ← throttle 0.2 =<< processLines env (playerctl "metadata" "-F" "-f" playerCTLFormat)
+  fmap catMaybes . performEventThreaded env player_event $ \_ → do
+    mpd_host ←
       [i|#{home}/.config/mpDris2/mpDris2.conf|]
         & ( readFileBS
               >>> Exception.try @Exception.IOException
@@ -44,28 +44,28 @@ playerModule = \env -> do
                 )
           )
     retryTimeout 5 15 (playerctl "metadata" "-a" "-f" playerCTLFormat |> Shh.captureTrim)
-      <&> fmap \player_states ->
+      <&> fmap \player_states →
         player_states
           & ( decodeUtf8
                 >>> Text.lines
                 >>> fmap (Text.splitOn "@@@")
                 >>> mapMaybe \case
-                  [name, status, title] ->
+                  [name, status, title] →
                     Just $
                       MkPlayerState
                         { name = if name == "mpd" then name <> mpd_host else name
                         , title = cleanTitle title
                         , status = status
                         , icon = case status of
-                            "Playing" -> toEnum 0xf040a -- nf-md-player
-                            "Paused" -> toEnum 0xf03e4 -- nf-md-pause
-                            "Stopped" -> toEnum 0xf04db -- nf-md-stop
-                            _ -> '?'
+                            "Playing" → toEnum 0xf040a -- nf-md-player
+                            "Paused" → toEnum 0xf03e4 -- nf-md-pause
+                            "Stopped" → toEnum 0xf04db -- nf-md-stop
+                            _ → '?'
                         }
-                  _ -> Nothing
+                  _ → Nothing
             )
 
-cleanList :: [Text]
+cleanList ∷ [Text]
 cleanList =
   [ "\""
   , "("
@@ -86,7 +86,7 @@ cleanList =
   , "OST"
   ]
 
-cleanTitle :: Text -> Text
+cleanTitle ∷ Text → Text
 cleanTitle =
   foldl' (.) id (map (`Text.replace` "") cleanList)
     >>> Text.replace "Season " "S"
@@ -101,10 +101,10 @@ cleanTitle =
     >>> Text.intercalate " | "
 
 data PlayerState = MkPlayerState
-  { name :: Text
-  , status :: Text
-  , title :: Text
-  , icon :: Char
+  { name ∷ Text
+  , status ∷ Text
+  , title ∷ Text
+  , icon ∷ Char
   }
   deriving stock Generic
   deriving Aeson.ToJSON via (Generically PlayerState)

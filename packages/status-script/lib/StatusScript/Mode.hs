@@ -27,19 +27,19 @@ data WorkMode = Holiday | Available | Working
 
 type Modes = (Mode, WorkMode)
 
-getMode :: MonadHeadlessApp t m => Env -> m (Dynamic t Mode)
+getMode ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t Mode)
 getMode env =
   watchFileContents env env.homeDir ".mode" <&> fmap \case
-    Nothing -> Normal
-    Just name ->
-      find (\mode -> strip (toLower name) == toLower (show mode)) modes
+    Nothing → Normal
+    Just name →
+      find (\mode → strip (toLower name) == toLower (show mode)) modes
         & fromMaybe (error [i|Unknown mode #{name}|])
 
-modeWarnings :: Modes -> [Warning]
+modeWarnings ∷ Modes → [Warning]
 modeWarnings (mode, work_mode) = catMaybes [mkWarning modeIcon mode, mkWarning workModeIcon work_mode]
  where
   mkWarning f m =
-    f m <&> \g ->
+    f m <&> \g →
       MkWarning
         { group = g
         , description = [show m]
@@ -48,52 +48,52 @@ modeWarnings (mode, work_mode) = catMaybes [mkWarning modeIcon mode, mkWarning w
         , heading = "Mode"
         }
 
-getModes :: MonadHeadlessApp t m => Env -> m (Dynamic t Modes)
+getModes ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t Modes)
 getModes env = holdUniqDyn =<< liftA2 (liftA2 (,)) (getMode env) (getWorkMode env)
 
-getWorkMode :: MonadHeadlessApp t m => Env -> m (Dynamic t WorkMode)
+getWorkMode ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t WorkMode)
 getWorkMode env = do
-  ev <- flexiblePoll env $ retryIndefinite 60 fetchWorkMode
+  ev ← flexiblePoll env $ retryIndefinite 60 fetchWorkMode
   holdDyn Available ev
 
-getToken :: IO Text
+getToken ∷ IO Text
 getToken = Text.strip . decodeUtf8 <$> readFileBS "/run/agenix/home-assistant-token"
 
-wreqOptions :: IO Wreq.Options
+wreqOptions ∷ IO Wreq.Options
 wreqOptions = do
-  token <- getToken
+  token ← getToken
   pure $ defaults & lensVL (header "Authorization") .~ [[i|Bearer #{token}|]]
 
-fetchWorkMode :: IO (WorkMode, Int)
+fetchWorkMode ∷ IO (WorkMode, Int)
 fetchWorkMode = do
-  opts <- wreqOptions
-  response <- getWith opts "https://home.maralorn.de/api/states/input_select.working"
+  opts ← wreqOptions
+  response ← getWith opts "https://home.maralorn.de/api/states/input_select.working"
   case parseEither parseWorkMode =<< eitherDecode' (response ^. lensVL responseBody) of
-    Left err -> do
+    Left err → do
       putStrLn $ "Failed to parse work mode: " <> show err
       pure (Available, 30_000_000) -- 30 seconds fallback
-    Right workMode -> pure (workMode, 30_000_000) -- 30 seconds
+    Right workMode → pure (workMode, 30_000_000) -- 30 seconds
 
-parseWorkMode :: Value -> Parser WorkMode
-parseWorkMode = withObject "WorkMode" $ \obj -> do
-  workState <- obj .: "state"
+parseWorkMode ∷ Value → Parser WorkMode
+parseWorkMode = withObject "WorkMode" $ \obj → do
+  workState ← obj .: "state"
   case workState of
-    "Urlaub" -> pure Holiday
-    "Verfügbar" -> pure Available
-    "Arbeitend" -> pure Working
-    other -> fail $ "Unknown work mode state: " <> show other
+    "Urlaub" → pure Holiday
+    "Verfügbar" → pure Available
+    "Arbeitend" → pure Working
+    other → fail $ "Unknown work mode state: " <> show other
 
-modeIcon :: Mode -> Maybe Char
+modeIcon ∷ Mode → Maybe Char
 modeIcon = \case
-  DND -> Just $ toEnum 0xf15e2 -- nf-md-comment_off_outline
-  Normal -> Nothing
-  Sort -> Just $ toEnum 0xf1386 -- nf-md-sort_bool_ascending_variant
+  DND → Just $ toEnum 0xf15e2 -- nf-md-comment_off_outline
+  Normal → Nothing
+  Sort → Just $ toEnum 0xf1386 -- nf-md-sort_bool_ascending_variant
 
-workModeIcon :: WorkMode -> Maybe Char
+workModeIcon ∷ WorkMode → Maybe Char
 workModeIcon = \case
-  Holiday -> Just $ toEnum 0xf1055 -- nf-md-palm_tree
-  Available -> Nothing
-  Working -> Just $ toEnum 0xf0519 -- nf-md-tie
+  Holiday → Just $ toEnum 0xf1055 -- nf-md-palm_tree
+  Available → Nothing
+  Working → Just $ toEnum 0xf0519 -- nf-md-tie
 
-modes :: [Mode]
+modes ∷ [Mode]
 modes = enumFrom DND
