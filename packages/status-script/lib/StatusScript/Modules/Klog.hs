@@ -85,6 +85,12 @@ instance FromJSON Date where
 
 warnings ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
 warnings env mode = do
+  let work_mode = snd <$> mode
+  let mode_filter = \case
+        (_, Holiday) → const []
+        (DND, _) → const []
+        (Normal, _) → id
+        (Sort, _) → id
   tick ←
     liftIO (which "klog") >>= \case
       Nothing → pure never
@@ -96,14 +102,6 @@ warnings env mode = do
         pure $ taggedAndUpdated work_mode $ leftmost [update, hourly, pb]
   ev ← performEventThreaded env tick getRecords
   holdDyn Empty ev <&> zipDynWith mode_filter mode
- where
-  work_mode = snd <$> mode
-  mode_filter =
-    \case
-      (_, Holiday) → const []
-      (DND, _) → const []
-      (Normal, _) → id
-      (Sort, _) → id
 
 klogError ∷ [Text] → Warning
 klogError = mkWarning (Text "Klogfehler")
@@ -121,61 +119,59 @@ getRecords work_mode = runEff_ $ \io → withEarlyReturn $ \r → do
         klogError
           <$> toList (errs <&> \e → ["Klogfehler: " <> e.title, " line: " <> show e.line, e.details, "file: " <> e.file])
     Right (MkKlogLog{records = Just recs}) → pure $ toMapOf (folded % ito (\x → (x.date, x))) recs
-    Left err | exit_code == 0 → returnEarly r [klogError ["Klogparsefehler:", toText err]]
+    Left err | 0 ← exit_code → returnEarly r [klogError ["Klogparsefehler:", toText err]]
     _ → returnEarly r [klogError ("Klogfehler:" : Text.lines (decodeUtf8 entries_bs))]
 
   local_now ← zonedTimeToLocalTime <$> effIO io getZonedTime
   let today = localDay local_now
-      last_7_days = MkDate . flip addDays today <$> [-6 .. 0]
-      missing =
+  let last_7_days = MkDate . flip addDays today <$> [-6 .. 0]
+  let missing =
         last_7_days & mapMaybe \day → case Map.lookup day entries of
           Just e | not (Text.isSuffixOf "!" e.should_total) → Just $ mkWarning Count [[i|Keine Zielzeit für #{day}|]]
           Just e | e.should_total /= "0m!" && e.total_mins == 0 → Just $ mkWarning Count [[i|Keine Zeiteinträge für #{day}|]]
           Nothing | isWorkDate day.un → Just $ mkWarning Count [[i|Kein Eintrag für #{day}|]]
           _ → Nothing
 
-      goal_week = calculateWeekGoal today entries
-      goal_today = calculateGoalToday today goal_week entries
-      goal_tomorrow = calculateGoalToday (addDays 1 today) goal_week entries
+  let goal_week = calculateWeekGoal today entries
+  let goal_today = calculateGoalToday today goal_week entries
+  let goal_tomorrow = calculateGoalToday (addDays 1 today) goal_week entries
 
-      sums =
+  let sums =
         fforMaybe (intervals today) $
           fmap (mkWarning None . one . Text.intercalate " " . toList)
             . nonEmpty
-            . fmap \(f, t, name) →
-              let
-                c = sum $ (.diff_mins) <$> Map.filter (\e → f <= e.date.un && t >= e.date.un) entries
-               in
-                [i|#{name}: #{formatDifference (roundMinutes c)}|]
-      isWorkday d = klogShould d /= 0
-      timePred prd timeStr = maybe False prd (parseTimeM True defaultTimeLocale "%-H:%M" . toString =<< timeStr)
-      isRunning =
+            . fmap \(f, t, name) → do
+              let c = sum $ (.diff_mins) <$> Map.filter (\e → f <= e.date.un && t >= e.date.un) entries
+              [i|#{name}: #{formatDifference (roundMinutes c)}|]
+  let isWorkday d = klogShould d /= 0
+  let timePred prd timeStr = maybe False prd (parseTimeM True defaultTimeLocale "%-H:%M" . toString =<< timeStr)
+  let isRunning =
         any
           ( \x →
               timePred (>= localTimeOfDay (addLocalTime (-60) local_now)) x.end
                 && timePred (<= localTimeOfDay local_now) x.start
           )
           . (.entries)
-      today_entry
-        | isRunning klog_today && work_mode /= Working =
-            Just $ barWarning "Timetracking ohne Arbeitsmodus!"
-        | not (isRunning klog_today) && work_mode == Working = Just $ barWarning "Arbeitsmodus ohne Timetracking!"
-        | isWorkday klog_today && isRunning klog_today = Just msg
-        | otherwise = Nothing
-      sunday = weekFirstDay Sunday today
-      workedThisWeek =
-        sum
-          [fromIntegral entry.total_mins | (MkDate date, entry) ← Map.toList entries, date >= sunday && date <= today]
-      total_mins_today = fromIntegral klog_today.total_mins
-      msg =
+  let klog_today = fromMaybe (MkKlogDay (MkDate today) 0 0 "0m!" []) $ Map.lookup (MkDate today) entries
+  let total_mins_today = fromIntegral klog_today.total_mins
+  let msg =
         barWarning $
           if total_mins_today >= goal_today
             then "Feierabend!"
             else
               formatTime "Feierabend: %-H:%02M" $
                 timeOfDayToTime local_now.localTimeOfDay + secondsToDiffTime (fromIntegral $ 60 * (goal_today - total_mins_today))
-      klog_today = fromMaybe (MkKlogDay (MkDate today) 0 0 "0m!" []) $ Map.lookup (MkDate today) entries
-      planEntry =
+  let today_entry
+        | isRunning klog_today && work_mode /= Working =
+            Just $ barWarning "Timetracking ohne Arbeitsmodus!"
+        | not (isRunning klog_today), Working ← work_mode = Just $ barWarning "Arbeitsmodus ohne Timetracking!"
+        | isWorkday klog_today && isRunning klog_today = Just msg
+        | otherwise = Nothing
+  let sunday = weekFirstDay Sunday today
+  let workedThisWeek =
+        sum
+          [fromIntegral entry.total_mins | (MkDate date, entry) ← Map.toList entries, date >= sunday && date <= today]
+  let planEntry =
         [ mkWarning
             None
             [ [i|Woche: #{roundMinutes workedThisWeek}/#{roundMinutes goal_week}, Heute: #{roundMinutes total_mins_today}/#{roundMinutes goal_today}, Morgen: 0.0/#{roundMinutes goal_tomorrow}|]
@@ -193,15 +189,13 @@ klogShould ∷ KlogDay → Int
 klogShould entry = fromIntegral entry.total_mins - entry.diff_mins
 
 calculateWeekGoal ∷ Day → Map Date KlogDay → Int
-calculateWeekGoal today entries =
-  let
-    sunday = weekFirstDay Sunday today
-    all_entries = Map.toList entries
-    overtimeBeforeThisWeek = sum [entry.diff_mins | (MkDate date, entry) ← all_entries, date < sunday]
-    workThisWeek = minutesToHours $ sum $ shouldDate entries <$> [sunday .. addDays 6 sunday]
-    differenceToTarget = targetLead - minutesToHours overtimeBeforeThisWeek
-   in
-    hoursToMinutes (workThisWeek + min (workThisWeek / 8) (max (-(workThisWeek / 8)) (differenceToTarget / 3)))
+calculateWeekGoal = \today entries → do
+  let sunday = weekFirstDay Sunday today
+  let all_entries = Map.toList entries
+  let overtimeBeforeThisWeek = sum [entry.diff_mins | (MkDate date, entry) ← all_entries, date < sunday]
+  let workThisWeek = minutesToHours $ sum $ shouldDate entries <$> [sunday .. addDays 6 sunday]
+  let differenceToTarget = targetLead - minutesToHours overtimeBeforeThisWeek
+  hoursToMinutes (workThisWeek + min (workThisWeek / 8) (max (-(workThisWeek / 8)) (differenceToTarget / 3)))
 
 targetLead ∷ Double
 targetLead = 40
@@ -213,26 +207,19 @@ hoursToMinutes ∷ Double → Int
 hoursToMinutes = round . (* 60)
 
 calculateGoalToday ∷ Day → Int → Map Date KlogDay → Int
-calculateGoalToday today weeklyGoal entries =
-  let
-    sunday = weekFirstDay Sunday today
-    all_entries = Map.toList entries
-
-    workedThisWeekBeforeToday =
-      sum
-        [fromIntegral entry.total_mins | (MkDate date, entry) ← all_entries, date >= sunday && date < today]
-
-    shouldRemaining = [shouldDate entries d | d ← [today .. addDays 6 sunday]]
-   in
-    if shouldDate entries today > 0
-      then
-        min
-          600
-          ( shouldDate entries today
-              + (weeklyGoal - workedThisWeekBeforeToday - sum shouldRemaining)
-              `div` fromIntegral (length $ filter (> 0) shouldRemaining)
-          )
-      else 0
+calculateGoalToday today weeklyGoal entries = do
+  let sunday = weekFirstDay Sunday today
+  let all_entries = Map.toList entries
+  let workedThisWeekBeforeToday =
+        sum
+          [fromIntegral entry.total_mins | (MkDate date, entry) ← all_entries, date >= sunday && date < today]
+  let shouldRemaining = shouldDate entries <$> [today .. addDays 6 sunday]
+  let raw_expected =
+        shouldDate entries today
+          + (weeklyGoal - workedThisWeekBeforeToday - sum shouldRemaining)
+          `div` fromIntegral (length $ filter (> 0) shouldRemaining)
+  let is_work_day = shouldDate entries today > 0
+  if is_work_day then min 600 raw_expected else 0
 
 shouldDate ∷ Map Date KlogDay → Day → Int
 shouldDate entries d =
@@ -256,21 +243,20 @@ mkWarning warn desc =
     }
 
 intervals ∷ Day → [[(Day, Day, Text)]]
-intervals today =
+intervals today = do
+  let MonthDay mnth _ = today
+  let sunday = weekFirstDay Sunday today
   [ [(toEnum 0, pred sunday, "Gesamt vor dieser Woche")]
-  , ( reverse [sunday .. today]
-        <&> \x → (x, x, formatTime "%a" (dayOfWeek x))
-    )
-  , [(sunday, today, "Diese Woche"), (addDays (-7) sunday, pred sunday, "Letzte Woche")]
-  , [0 .. 3] <&> \d →
-      ( MonthDay (addMonths (-d) mnth) 1
-      , min today (pred $ MonthDay (addMonths (1 - d) mnth) 1)
-      , formatTime "%b" (MonthDay (addMonths (-d) mnth) 1)
+    , ( reverse [sunday .. today]
+          <&> \x → (x, x, formatTime "%a" (dayOfWeek x))
       )
-  ]
- where
-  MonthDay mnth _ = today
-  sunday = weekFirstDay Sunday today
+    , [(sunday, today, "Diese Woche"), (addDays (-7) sunday, pred sunday, "Letzte Woche")]
+    , [0 .. 3] <&> \d →
+        ( MonthDay (addMonths (-d) mnth) 1
+        , min today (pred $ MonthDay (addMonths (1 - d) mnth) 1)
+        , formatTime "%b" (MonthDay (addMonths (-d) mnth) 1)
+        )
+    ]
 
 formatTime ∷ Time.FormatTime t ⇒ String → t → Text
 formatTime f t = toText $ Time.formatTime defaultTimeLocale f t
