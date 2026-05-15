@@ -15,7 +15,12 @@ in
       myPkgs.makeHaskellScriptPackages p
       // selectHaskellPackages p
       // {
-        inherit (p) ghc-debug-client doctest;
+        inherit (p)
+          ghc-debug-client
+          doctest
+          reflex-dom-core
+          jsaddle-warp
+          ;
       }
     )
   );
