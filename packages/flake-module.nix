@@ -36,6 +36,16 @@ let
   haskellPackagesOverlay =
     final: prev:
     {
+      bluefin = final.callHackageDirect {
+        pkg = "bluefin";
+        ver = "0.6.0.0";
+        sha256 = "sha256-qRi8+HodM7MmpVRGW0ocR98pRywE0392vnWWAcPUobc=";
+      } { };
+      bluefin-internal = final.callHackageDirect {
+        pkg = "bluefin-internal";
+        ver = "0.6.0.0";
+        sha256 = "sha256-Eon7vMQ7YiuoRqRga7V7mKb/LXZI9HmykTOvISVIkN0=";
+      } { };
       github =
         unstable-pkgs.haskell.lib.compose.appendPatch
 
