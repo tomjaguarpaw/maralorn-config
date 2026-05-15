@@ -13,6 +13,7 @@ common common
     DataKinds
     DeriveAnyClass
     DerivingStrategies
+    DerivingVia
     DuplicateRecordFields
     GADTs
     LambdaCase

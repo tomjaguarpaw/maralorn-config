@@ -13,7 +13,7 @@ data Element t a where
   BreakElement :: Element t ()
 
 render :: e :> es => Reflex Dialog t e -> Element t a -> Eff es a
-render = \d e -> case d.payload of DialogHandle run -> useImpl $ run e
+render = (.payload) >>> \(DialogHandle run) -> useImpl . run
 
 newtype Dialog t e = DialogHandle (forall a. Element t a -> Eff e a)
 

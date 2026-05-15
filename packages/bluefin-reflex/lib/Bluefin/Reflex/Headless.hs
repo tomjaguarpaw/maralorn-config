@@ -66,9 +66,11 @@ inHeadlessApp network = do
   pure ret
 
 data Headless t es = Headless
+  deriving stock Generic
+  deriving Handle via OneWayCoercibleHandle (Headless t)
 
-instance Handle (Headless t) where
-  mapHandle = const Headless
+instance e <: es => OneWayCoercible (Headless t e) (Headless t es) where
+  oneWayCoercibleImpl = gOneWayCoercible
 
 --- Everything below this point is basically copied from Reflex.Host.Headless
 

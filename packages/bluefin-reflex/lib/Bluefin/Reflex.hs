@@ -36,8 +36,6 @@ import Reflex.Requester.Base.Internal (RequesterState)
 import Reflex.Spider.Internal (HasSpiderTimeline, SpiderHostFrame, runSpiderHostFrame, unEventM)
 import Relude hiding (Handle, State, get, put)
 
-deriving newtype instance MonadFix (Eff es)
-
 -- | Reflex Effect Handle
 data Reflex a t (es :: Effects) where
   ReflexHandle
@@ -50,6 +48,16 @@ data Reflex a t (es :: Effects) where
            -> Eff (e :& es) (r, Event t b)
        }
     -> Reflex a t es
+  deriving Handle via OneWayCoercibleHandle (Reflex a t)
+
+instance (Handle (a t), e <: es) => OneWayCoercible (Reflex a t e) (Reflex a t es) where
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \ReflexHandle{spiderData, payload, runWithReplaceImpl} ->
+    ReflexHandle
+      { spiderData = mapHandle spiderData
+      , payload = mapHandle payload
+      , runWithReplaceImpl = \initial ev ->
+          useImplUnder $ runWithReplaceImpl initial ev
+      }
 
 newtype ReflexAction h t e b = ReflexAction (forall ei. Reflex h t ei -> Eff (ei :& e) b)
 
@@ -86,23 +94,15 @@ data SpiderData t (es :: Effects) where
        , requesterSelector :: EventSelectorInt (SpiderTimeline x) GHC.Any
        }
     -> SpiderData (SpiderTimeline x) es
+  deriving Handle via OneWayCoercibleHandle (SpiderData t)
 
-instance Handle (SpiderData t) where
-  mapHandle = \MkSpiderData{triggerChan = t, postBuild = p, requesterStateHandle = rsh, requesterSelector = rs} ->
+instance e <: es => OneWayCoercible (SpiderData t e) (SpiderData t es) where
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkSpiderData{triggerChan = t, postBuild = p, requesterStateHandle = rsh, requesterSelector = rs} ->
     MkSpiderData
       { triggerChan = t
       , postBuild = p
       , requesterStateHandle = mapHandle rsh
       , requesterSelector = rs
-      }
-
-instance Handle (a t) => Handle (Reflex a t) where
-  mapHandle = \ReflexHandle{spiderData, payload, runWithReplaceImpl} ->
-    ReflexHandle
-      { spiderData = mapHandle spiderData
-      , payload = mapHandle payload
-      , runWithReplaceImpl = \initial ev ->
-          useImplUnder $ runWithReplaceImpl initial ev
       }
 
 withReflex :: Reflex h t es -> (Reflex.Reflex t => a) -> a

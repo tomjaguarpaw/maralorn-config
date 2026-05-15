@@ -19,7 +19,7 @@ import Reflex.Dom.Core hiding (Reflex, el, elAttr, elClass)
 import Reflex.Dom.Core qualified as Dom
 import Reflex.Requester.Base.Internal (RequesterState)
 import Reflex.Spider.Internal (SpiderHostFrame)
-import Relude hiding (State, get, put, runState)
+import Relude hiding (Handle, State, get, put, runState)
 import Relude.Monad.Reexport qualified as MTL
 import Say (say)
 import Unsafe.Coerce (unsafeCoerce)
@@ -32,9 +32,10 @@ data Dom t (es :: Effects) where
        , requesterSelector :: EventSelectorInt DomTimeline GHC.Any
        }
     -> Dom (SpiderTimeline Global) es
+  deriving Handle via OneWayCoercibleHandle (Dom t)
 
-instance Bluefin.Compound.Handle (Dom t) where
-  mapHandle DomHandle{env, jsContext, jsmRequesterState, requesterSelector} =
+instance e <: es => OneWayCoercible (Dom t e) (Dom t es) where
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \DomHandle{env, jsContext, jsmRequesterState, requesterSelector} ->
     DomHandle{env, jsContext, jsmRequesterState = mapHandle jsmRequesterState, requesterSelector}
 
 type BFWidget es a = forall t e. Reflex.Reflex t => Reflex Dom t e -> Eff (e :& es) a
@@ -101,7 +102,6 @@ inWidget = \act -> do
   ((a, jsmRequesterPost), requesterPost) <- liftIO $ Internal.unsafeUnEff @es do
     runState requesterPre \requesterStateHandle -> runState jsmRequesterPre \jsmRequesterState ->
       let
-        r :: _
         r =
           ReflexHandle
             { spiderData =

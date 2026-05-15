@@ -19,7 +19,6 @@ import Optics
 import Reflex hiding (Reflex)
 import Reflex qualified
 import Relude hiding (Handle, State, execState, get, put, runState)
-import Relude.Unsafe qualified as Unsafe
 import Say (say)
 import System.Console.ANSI
   ( Color (..)
@@ -136,6 +135,7 @@ runPage = \io page -> forever do
 color :: Color -> String
 color c = setSGRCode [SetColor Foreground Vivid c]
 
+underline :: String
 underline = setSGRCode [SetUnderlining SingleUnderline]
 
 resetColor :: String
@@ -177,7 +177,8 @@ execState s act = snd <$> runState s act
 
 chooseHotkey :: Set Text -> Text -> Text
 chooseHotkey used label =
-  Unsafe.head
+  fromMaybe (error "No hotkeys available")
+    . viaNonEmpty head
     . filter (\x -> not $ any (`Text.isPrefixOf` x) used)
     . at_least_two
     $ candidate_keys
