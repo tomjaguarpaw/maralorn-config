@@ -41,27 +41,25 @@ inHeadlessApp network = do
   postBuild <- getPostBuild
   initialRequesterState <- lift . lift . PerformEventT . RequesterT $ MTL.get
   requesterSelector <- lift . lift . PerformEventT . RequesterT . lift $ ask
-  (ret, finalState) <- liftIO . Internal.unsafeUnEff $ runModify initialRequesterState \requesterStateHandle ->
-    let
-      spiderData =
-        MkSpiderData
-          { triggerChan
-          , postBuild
-          , requesterStateHandle
-          , requesterSelector
-          }
-      r =
-        ReflexHandle
-          { spiderData
-          , payload = Headless
-          , runWithReplaceImpl = \(ReflexAction initial) ev ->
-              reflexRunSpiderData spiderData $
-                runWithReplace
-                  (liftIO . Internal.unsafeUnEff $ initial r)
-                  (ev <&> \(ReflexAction a) -> inHeadlessApp a)
-          }
-     in
-      network r
+  (ret, finalState) <- liftIO . Internal.unsafeUnEff $ runModify initialRequesterState \requesterStateHandle -> do
+    let spiderData =
+          MkSpiderData
+            { triggerChan
+            , postBuild
+            , requesterStateHandle
+            , requesterSelector
+            }
+    let r =
+          ReflexHandle
+            { spiderData
+            , payload = Headless
+            , runWithReplaceImpl = \(ReflexAction initial) ev ->
+                reflexRunSpiderData spiderData $
+                  runWithReplace
+                    (liftIO . Internal.unsafeUnEff $ initial r)
+                    (ev <&> \(ReflexAction a) -> inHeadlessApp a)
+            }
+    network r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState
   pure ret
 
