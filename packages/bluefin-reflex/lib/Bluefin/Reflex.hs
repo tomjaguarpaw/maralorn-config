@@ -40,6 +40,7 @@ import Relude hiding (Handle, State, get, put)
 data Reflex a t (es :: Effects) where
   ReflexHandle
     :: { spiderData :: SpiderData t es
+       , io :: IOE es
        , payload :: a t es
        , runWithReplaceImpl
            :: forall e r b
@@ -51,9 +52,10 @@ data Reflex a t (es :: Effects) where
   deriving Handle via OneWayCoercibleHandle (Reflex a t)
 
 instance (Handle (a t), e <: es) => OneWayCoercible (Reflex a t e) (Reflex a t es) where
-  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \ReflexHandle{spiderData, payload, runWithReplaceImpl} ->
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \ReflexHandle{spiderData, io, payload, runWithReplaceImpl} ->
     ReflexHandle
       { spiderData = mapHandle spiderData
+      , io = mapHandle io
       , payload = mapHandle payload
       , runWithReplaceImpl = \initial ev ->
           useImplUnder $ runWithReplaceImpl initial ev
@@ -146,7 +148,7 @@ type MonadReflex t m =
   )
 
 performEffEvent :: er :> es => Reflex s t er -> Event t (Eff es a) -> Eff es (Event t a)
-performEffEvent r ev = reflexRunSpiderData r.spiderData $ performEvent (liftIO . Internal.unsafeUnEff <$> ev)
+performEffEvent r ev = reflexRunSpiderData r.spiderData r.io $ \_ -> performEvent (liftIO . Internal.unsafeUnEff <$> ev)
 
 reflex
   :: forall a t e es r
@@ -154,7 +156,7 @@ reflex
   => Reflex a t e
   -> (forall m. MonadReflex t m => m r)
   -> Eff es r
-reflex r a = reflexRunSpiderData r.spiderData a
+reflex r a = reflexRunSpiderData r.spiderData r.io (\_ -> a)
 
 reflexIO
   :: (er :> es, eio :> es)
@@ -162,13 +164,15 @@ reflexIO
   -> Reflex a t er
   -> (forall m. MonadReflexIO t m => m r)
   -> Eff es r
-reflexIO _ r a = reflexRunSpiderData r.spiderData a
+reflexIO _ r a = reflexRunSpiderData r.spiderData r.io (\_ -> a)
 
 -- | Reflex Actions
 reflexRunSpiderData
   :: e :> es
   => SpiderData t e
-  -> ( forall x
+  -> IOE e
+  -> ( (Eff es a -> IO a)
+       -> forall x
         . (SpiderTimeline x ~ t, HasSpiderTimeline x)
        => TriggerEventT
             (SpiderTimeline x)
@@ -179,14 +183,14 @@ reflexRunSpiderData
             r
      )
   -> Eff es r
-reflexRunSpiderData d@MkSpiderData{} act = do
+reflexRunSpiderData = \d@MkSpiderData{} io act -> do
   preState <- get d.requesterStateHandle
   (ret, postState) <-
-    Internal.UnsafeMkEff
-      . runPerformEventT d.requesterSelector preState
-      . flip runPostBuildT d.postBuild
-      . flip runTriggerEventT d.triggerChan
-      $ act
+    withEffToIO_ io $ \toIO ->
+      runPerformEventT d.requesterSelector preState
+        . flip runPostBuildT d.postBuild
+        . flip runTriggerEventT d.triggerChan
+        $ act toIO
   put d.requesterStateHandle postState
   pure ret
 
