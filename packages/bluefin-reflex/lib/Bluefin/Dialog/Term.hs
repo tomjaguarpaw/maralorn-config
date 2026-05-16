@@ -1,12 +1,12 @@
 module Bluefin.Dialog.Term (runTermDialog) where
 
+import Bluefin.Capability.Modify (Modify, get, put, runModify)
+import Bluefin.Capability.Yield (Yield, yield, yieldToList)
 import Bluefin.Compound
 import Bluefin.Dialog
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex
-import Bluefin.State
-import Bluefin.Stream
 import Bluefin.Utils
 import Control.Concurrent.Async qualified as Async
 import Data.Char qualified as Char
@@ -42,7 +42,7 @@ runTermDialog
   -> Eff es a
 runTermDialog = \io r act -> do
   let inner
-        :: Stream (Dynamic t (Seq (ElementData t))) e3
+        :: Yield (Dynamic t (Seq (ElementData t))) e3
         -> Eff (e3 :& es) a
       inner = \stream ->
         useImplIn
@@ -52,7 +52,7 @@ runTermDialog = \io r act -> do
     yieldToList inner
   pageUpdate <- dynToEv r (distributeListOverDynWith fold elms)
 
-  _ <- runState Nothing $ \thread ->
+  _ <- runModify Nothing $ \thread ->
     performEffEvent r $
       pageUpdate
         <&> \page -> do
@@ -61,13 +61,13 @@ runTermDialog = \io r act -> do
   pure a
 
 toDialogHandle
-  :: (Reflex.Reflex t, Handle (h t)) => Stream (Dynamic t (Seq (ElementData t))) e -> Reflex h t e -> Reflex Dialog t e
+  :: (Reflex.Reflex t, Handle (h t)) => Yield (Dynamic t (Seq (ElementData t))) e -> Reflex h t e -> Reflex Dialog t e
 toDialogHandle = go
  where
   go
     :: forall h t e
      . (Reflex.Reflex t, Handle (h t))
-    => Stream (Dynamic t (Seq (ElementData t))) e
+    => Yield (Dynamic t (Seq (ElementData t))) e
     -> Reflex h t e
     -> Reflex Dialog t e
   go = \collector r@ReflexHandle{runWithReplaceImpl} ->
@@ -145,7 +145,7 @@ data Hook = SimpleHook (IO ()) | PromptHook Text Text (Text -> IO ())
 
 renderPage :: e :> es => IOE e -> Seq (ElementData t) -> Eff es (Map Text Hook)
 renderPage = \io page -> do
-  execState mempty $ \(st :: State (Map Text Hook) st) -> do
+  execModify mempty $ \(st :: Modify (Map Text Hook) st) -> do
     let
       mkBind :: st :> es => Text -> Hook -> Eff es Text
       mkBind label update = do
@@ -172,8 +172,8 @@ printLabel key label
   | otherwise =
       [i|#{underline}#{color Blue}#{label}#{color Magenta}#{Text.toUpper key}#{resetColor}|]
 
-execState :: s -> (forall (st :: Effects). State s st -> Eff (st :& es) a) -> Eff es s
-execState s act = snd <$> runState s act
+execModify :: s -> (forall (st :: Effects). Modify s st -> Eff (st :& es) a) -> Eff es s
+execModify s act = snd <$> runModify s act
 
 chooseHotkey :: Set Text -> Text -> Text
 chooseHotkey used label =

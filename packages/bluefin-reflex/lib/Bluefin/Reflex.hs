@@ -21,11 +21,11 @@ module Bluefin.Reflex
   )
 where
 
+import Bluefin.Capability.Modify (Modify, get, put)
 import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Internal qualified as Internal
-import Bluefin.State
 import Control.Concurrent (Chan)
 import Control.Monad.Fix (MonadFix)
 import Data.Dependent.Sum (DSum)
@@ -90,7 +90,7 @@ data SpiderData t (es :: Effects) where
     :: HasSpiderTimeline x
     => { triggerChan :: Chan [DSum (EventTriggerRef (SpiderTimeline x)) TriggerInvocation]
        , postBuild :: Event (SpiderTimeline x) ()
-       , requesterStateHandle :: State (RequesterState (SpiderTimeline x) (SpiderHostFrame x)) es
+       , requesterStateHandle :: Modify (RequesterState (SpiderTimeline x) (SpiderHostFrame x)) es
        , requesterSelector :: EventSelectorInt (SpiderTimeline x) GHC.Any
        }
     -> SpiderData (SpiderTimeline x) es

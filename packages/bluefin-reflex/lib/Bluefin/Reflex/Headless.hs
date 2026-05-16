@@ -3,11 +3,11 @@
 {-# HLINT ignore #-}
 module Bluefin.Reflex.Headless (runReflexHeadless) where
 
+import Bluefin.Capability.Modify (runModify)
 import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.Internal qualified as Internal
 import Bluefin.Reflex
-import Bluefin.State
 import Control.Concurrent.Chan (newChan, readChan)
 import Control.Monad.Ref (readRef)
 import Data.Dependent.Sum (DSum (..), (==>))
@@ -41,7 +41,7 @@ inHeadlessApp network = do
   postBuild <- getPostBuild
   initialRequesterState <- lift . lift . PerformEventT . RequesterT $ MTL.get
   requesterSelector <- lift . lift . PerformEventT . RequesterT . lift $ ask
-  (ret, finalState) <- liftIO . Internal.unsafeUnEff $ runState initialRequesterState \requesterStateHandle ->
+  (ret, finalState) <- liftIO . Internal.unsafeUnEff $ runModify initialRequesterState \requesterStateHandle ->
     let
       spiderData =
         MkSpiderData

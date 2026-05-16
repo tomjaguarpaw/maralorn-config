@@ -1,11 +1,11 @@
 module Bluefin.Reflex.Dom (Dom, runReflexDomServer, dom, BFWidget, withDom, elAttr, elClass, el, elClss) where
 
+import Bluefin.Capability.Modify (Modify, get, put, runModify)
 import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Internal qualified as Internal
 import Bluefin.Reflex
-import Bluefin.State
 import Control.Concurrent (Chan)
 import Data.Dependent.Sum (DSum)
 import Data.String.Interpolate (i)
@@ -28,7 +28,7 @@ data Dom t (es :: Effects) where
   DomHandle
     :: { env :: HydrationDomBuilderEnv DomTimeline (DomCoreWidget x)
        , jsContext :: JSContextSingleton x
-       , jsmRequesterState :: State (RequesterState DomTimeline JSM) es
+       , jsmRequesterState :: Modify (RequesterState DomTimeline JSM) es
        , requesterSelector :: EventSelectorInt DomTimeline GHC.Any
        }
     -> Dom (SpiderTimeline Global) es
@@ -100,7 +100,7 @@ inWidget = \act -> do
   triggerChan <- unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . TriggerEventT $ ask
   postBuild <- getPostBuild
   ((a, jsmRequesterPost), requesterPost) <- liftIO $ Internal.unsafeUnEff @es do
-    runState requesterPre \requesterStateHandle -> runState jsmRequesterPre \jsmRequesterState ->
+    runModify requesterPre \requesterStateHandle -> runModify jsmRequesterPre \jsmRequesterState ->
       let
         r =
           ReflexHandle
@@ -190,7 +190,7 @@ dom
   :: forall t e es r. e :> es => Reflex Dom t e -> (forall m. (DomBuilder t m, MonadReflex t m) => m r) -> Eff es r
 dom rd@ReflexHandle{payload = DomHandle{}} act = runWithDomData rd act
 
-modifyM :: forall ein st e s r. (st :> e, ein :> e) => State s st -> (s -> Eff ein (r, s)) -> Eff e r
+modifyM :: forall ein st e s r. (st :> e, ein :> e) => Modify s st -> (s -> Eff ein (r, s)) -> Eff e r
 modifyM st act = do
   preState <- get st
   (ret, postState) <- useImpl $ act preState
