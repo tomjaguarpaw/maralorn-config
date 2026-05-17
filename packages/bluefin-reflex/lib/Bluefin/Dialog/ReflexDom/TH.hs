@@ -5,7 +5,7 @@ import Relude
 import System.Process.Typed (runProcess_)
 import UnliftIO (withTempDirectory)
 
-config, input :: ByteString
+config, input ∷ ByteString
 config =
   [__i|
   module.exports = {
@@ -35,9 +35,9 @@ input =
   }
 |]
 
-createCss :: MonadIO m => m Text
+createCss ∷ MonadIO m ⇒ m Text
 createCss = liftIO do
-  withTempDirectory "." "tailwind." \tmpdir -> do
+  withTempDirectory "." "tailwind." \tmpdir → do
     let inputPath = tmpdir <> "/input.css"; outputPath = tmpdir <> "/output.css"; configPath = tmpdir <> "/config.js"
     writeFileBS inputPath input
     writeFileBS configPath config

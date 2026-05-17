@@ -17,49 +17,49 @@ import Reflex.Dom.Core hiding (Reflex, el, elAttr, (.~))
 import Relude
 
 runDomDialog
-  :: e :> es
-  => IOE e
-  -> ( forall ei
-        . ei :> es
-       => BFWidget es ()
-       -> BFWidget es ()
-       -> IOE ei
-       -> Eff es ()
-     )
-  -> ( forall e1 e2 ex t
-        . (e1 :> ex, e2 :> ex, Reflex.Reflex t)
-       => IOE e1
-       -> Reflex Dialog t e2
-       -> Eff ex ()
-     )
-  -> Eff es ()
-runDomDialog = \io engine app ->
+  ∷ e :> es
+  ⇒ IOE e
+  → ( ∀ ei
+       . ei :> es
+      ⇒ BFWidget es ()
+      → BFWidget es ()
+      → IOE ei
+      → Eff es ()
+    )
+  → ( ∀ e1 e2 ex t
+       . (e1 :> ex, e2 :> ex, Reflex.Reflex t)
+      ⇒ IOE e1
+      → Reflex Dialog t e2
+      → Eff ex ()
+    )
+  → Eff es ()
+runDomDialog = \io engine app →
   engine
-    (\r -> (runDomDialogHead r))
-    (\r -> (runDomDialogBody r (app io)))
+    (\r → (runDomDialogHead r))
+    (\r → (runDomDialogBody r (app io)))
     io
 
 runDomDialogHead
-  :: forall er es t
+  ∷ ∀ er es t
    . (Reflex.Reflex t, er :> es)
-  => Reflex Dom t er
-  -> Eff es ()
-runDomDialogHead = \r -> do
-  el r "style" $ \r' ->
+  ⇒ Reflex Dom t er
+  → Eff es ()
+runDomDialogHead = \r → do
+  el r "style" $ \r' →
     dom r' $
       text [i|html, body { background: white; height: 100%; }\n#{css}|]
   elAttr r "link" (fromList [("rel", "manifest"), ("href", "/app.webmanifest")]) $ const pass
 
-css :: Text
+css ∷ Text
 css = $$(bindCode createCss liftTyped)
 
 runDomDialogBody
-  :: forall er es t
+  ∷ ∀ er es t
    . (Reflex.Reflex t, er :> es)
-  => Reflex Dom t er
-  -> (forall e. Reflex Dialog t e -> Eff (e :& es) ())
-  -> Eff es ()
-runDomDialogBody = \r act ->
+  ⇒ Reflex Dom t er
+  → (∀ e. Reflex Dialog t e → Eff (e :& es) ())
+  → Eff es ()
+runDomDialogBody = \r act →
   elClss
     r
     "div"
@@ -73,36 +73,36 @@ runDomDialogBody = \r act ->
     , "lg:max-w-screen-sm"
     , "lg:mx-auto"
     ]
-    $ \r' -> act $ domToDialogHandle r'
+    $ \r' → act $ domToDialogHandle r'
 
-domToDialogHandle :: Reflex.Reflex t => Reflex Dom t e -> Reflex Dialog t e
+domToDialogHandle ∷ Reflex.Reflex t ⇒ Reflex Dom t e → Reflex Dialog t e
 domToDialogHandle = go
  where
-  go :: Reflex.Reflex t => Reflex Dom t e -> Reflex Dialog t e
-  go = \r@ReflexHandle{runWithReplaceImpl} ->
+  go ∷ Reflex.Reflex t ⇒ Reflex Dom t e → Reflex Dialog t e
+  go = \r@ReflexHandle{runWithReplaceImpl} →
     ReflexHandle
       { payload =
           DialogHandle \case
-            TextElement txt -> dom r $ Reflex.Dom.Core.text txt
-            ButtonElement label -> dom r $ domButton label
-            PromptElement prompt default' -> dom r $ domInput prompt default'
-            BreakElement -> el r "br" $ const blank
+            TextElement txt → dom r $ Reflex.Dom.Core.text txt
+            ButtonElement label → dom r $ domButton label
+            PromptElement prompt default' → dom r $ domInput prompt default'
+            BreakElement → el r "br" $ const blank
       , spiderData = r.spiderData
-      , runWithReplaceImpl = \initial ev -> runWithReplaceImpl (mapAction initial) (mapAction <$> ev)
+      , runWithReplaceImpl = \initial ev → runWithReplaceImpl (mapAction initial) (mapAction <$> ev)
       }
-  mapAction :: Reflex.Reflex t => ReflexAction Dialog t e b -> ReflexAction Dom t e b
-  mapAction = \(ReflexAction act) -> (ReflexAction (act . go))
+  mapAction ∷ Reflex.Reflex t ⇒ ReflexAction Dialog t e b → ReflexAction Dom t e b
+  mapAction = \(ReflexAction act) → (ReflexAction (act . go))
 
-domInput :: (DomBuilder t m, MonadReflex t m) => Text -> Text -> m (Event t Text)
-domInput = \prompt default' -> mdo
-  active <- holdDyn False eShow
-  ev' <-
+domInput ∷ (DomBuilder t m, MonadReflex t m) ⇒ Text → Text → m (Event t Text)
+domInput = \prompt default' → mdo
+  active ← holdDyn False eShow
+  ev' ←
     dyn $
       active
         <&> \case
-          False -> domButton prompt <&> (\x -> (x $> True, never))
-          _ -> do
-            input' <-
+          False → domButton prompt <&> (\x → (x $> True, never))
+          _ → do
+            input' ←
               _inputElement_value
                 <$> inputElement
                   ( def
@@ -111,14 +111,14 @@ domInput = \prompt default' -> mdo
                         % lensVL elementConfig_initialAttributes
                         %~ (<> "class" =: Text.unwords (buttonClss <> ["focus:bg-purple-100"]))
                   )
-            ev <- domButton "OK"
-            ev_hide <- domButton "X"
+            ev ← domButton "OK"
+            ev_hide ← domButton "X"
             pure (False <$ leftmost [ev_hide, ev], current input' <@ ev)
-  eShow <- switchHold never (fst <$> ev')
-  eSend <- switchHold never (snd <$> ev')
+  eShow ← switchHold never (fst <$> ev')
+  eSend ← switchHold never (snd <$> ev')
   pure eSend
 
-buttonClss :: [Text]
+buttonClss ∷ [Text]
 buttonClss =
   [ "lg:p-0.5"
   , "lg:px-2"
@@ -128,9 +128,9 @@ buttonClss =
   , "bg-blue-100"
   ]
 
-domButton :: DomBuilder t m => Text -> m (Event t ())
-domButton = \label -> do
-  (e, _) <-
+domButton ∷ DomBuilder t m ⇒ Text → m (Event t ())
+domButton = \label → do
+  (e, _) ←
     elAttr'
       "button"
       ( "type" =: "button"

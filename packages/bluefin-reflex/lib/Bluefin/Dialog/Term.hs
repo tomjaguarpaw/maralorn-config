@@ -34,165 +34,165 @@ import System.Console.Haskeline qualified as Haskeline
 import Witch (into)
 
 runTermDialog
-  :: forall e1 e2 t es a s
+  ∷ ∀ e1 e2 t es a s
    . (e1 :> es, e2 :> es, Reflex.Reflex t, Handle (s t))
-  => IOE e1
-  -> Reflex s t e2
-  -> (forall e. Reflex Dialog t e -> Eff (e :& es) a)
-  -> Eff es a
-runTermDialog = \io r act -> do
+  ⇒ IOE e1
+  → Reflex s t e2
+  → (∀ e. Reflex Dialog t e → Eff (e :& es) a)
+  → Eff es a
+runTermDialog = \io r act → do
   let inner
-        :: Yield (Dynamic t (Seq (ElementData t))) e3
-        -> Eff (e3 :& es) a
-      inner = \stream ->
+        ∷ Yield (Dynamic t (Seq (ElementData t))) e3
+        → Eff (e3 :& es) a
+      inner = \stream →
         useImplIn
           act
           (toDialogHandle (mapHandle stream) (mapHandle r))
-  (elms, a) <-
+  (elms, a) ←
     yieldToList inner
-  pageUpdate <- dynToEv r (distributeListOverDynWith fold elms)
+  pageUpdate ← dynToEv r (distributeListOverDynWith fold elms)
 
-  _ <- runModify Nothing $ \thread ->
+  _ ← runModify Nothing $ \thread →
     performEffEvent r $
       pageUpdate
-        <&> \page -> do
+        <&> \page → do
           whenJustM (get thread) (effIO io . Async.cancel)
           put thread . Just =<< async io do runPage io page
   pure a
 
 toDialogHandle
-  :: (Reflex.Reflex t, Handle (h t)) => Yield (Dynamic t (Seq (ElementData t))) e -> Reflex h t e -> Reflex Dialog t e
+  ∷ (Reflex.Reflex t, Handle (h t)) ⇒ Yield (Dynamic t (Seq (ElementData t))) e → Reflex h t e → Reflex Dialog t e
 toDialogHandle = go
  where
   go
-    :: forall h t e
+    ∷ ∀ h t e
      . (Reflex.Reflex t, Handle (h t))
-    => Yield (Dynamic t (Seq (ElementData t))) e
-    -> Reflex h t e
-    -> Reflex Dialog t e
-  go = \collector r@ReflexHandle{runWithReplaceImpl} ->
+    ⇒ Yield (Dynamic t (Seq (ElementData t))) e
+    → Reflex h t e
+    → Reflex Dialog t e
+  go = \collector r@ReflexHandle{runWithReplaceImpl} →
     ReflexHandle
       { payload =
           DialogHandle $
             \case
-              (x@TextElement{}) -> yield collector . constDyn . one $ SimpleElement x
-              (x@ButtonElement{}) -> do
-                (ev, hook) <- reflex r newTriggerEvent
+              (x@TextElement{}) → yield collector . constDyn . one $ SimpleElement x
+              (x@ButtonElement{}) → do
+                (ev, hook) ← reflex r newTriggerEvent
                 yield collector . constDyn . one $ ResponseElement x hook
                 pure ev
-              (x@PromptElement{}) -> do
-                (ev, hook) <- reflex r newTriggerEvent
+              (x@PromptElement{}) → do
+                (ev, hook) ← reflex r newTriggerEvent
                 yield collector . constDyn . one $ ResponseElement x hook
                 pure ev
-              (x@BreakElement{}) -> yield collector . constDyn . one $ SimpleElement x
+              (x@BreakElement{}) → yield collector . constDyn . one $ SimpleElement x
       , spiderData = mapHandle r.spiderData
-      , runWithReplaceImpl = \initial ev -> do
-          ((result, initial_dyn), later) <- runWithReplaceImpl (mapAction initial) (mapAction <$> ev)
+      , runWithReplaceImpl = \initial ev → do
+          ((result, initial_dyn), later) ← runWithReplaceImpl (mapAction initial) (mapAction <$> ev)
           let (result_ev, dynEv) = splitE later
-          collected <- reflex r $ join <$> holdDyn initial_dyn dynEv
+          collected ← reflex r $ join <$> holdDyn initial_dyn dynEv
           yield collector collected
           pure (result, result_ev)
       }
   mapAction
-    :: (Reflex.Reflex t, es :> eb, Handle (h t))
-    => ReflexAction Dialog t es b
-    -> ReflexAction h t eb (b, Dynamic t (Seq (ElementData t)))
-  mapAction = \(ReflexAction act) -> ReflexAction \h -> do
-    (collected, result) <- yieldToList \collector ->
+    ∷ (Reflex.Reflex t, es :> eb, Handle (h t))
+    ⇒ ReflexAction Dialog t es b
+    → ReflexAction h t eb (b, Dynamic t (Seq (ElementData t)))
+  mapAction = \(ReflexAction act) → ReflexAction \h → do
+    (collected, result) ← yieldToList \collector →
       useImplIn act (go (mapHandle collector) (mapHandle h))
     pure (result, distributeListOverDynWith fold collected)
 
 data ElementData t where
-  SimpleElement :: Element t () -> ElementData t
-  ResponseElement :: Element t (Event t a) -> (a -> IO ()) -> ElementData t
+  SimpleElement ∷ Element t () → ElementData t
+  ResponseElement ∷ Element t (Event t a) → (a → IO ()) → ElementData t
 
-runPage :: e :> es => IOE e -> Seq (ElementData t) -> Eff es ()
-runPage = \io page -> forever do
+runPage ∷ e :> es ⇒ IOE e → Seq (ElementData t) → Eff es ()
+runPage = \io page → forever do
   effIO io do clearScreen; setCursorPosition 0 0; putStr resetColor
-  keybinds <- renderPage io page
+  keybinds ← renderPage io page
   let promptHotkey input'
-        | Just hook <- Map.lookup input' keybinds = pure hook
+        | Just hook ← Map.lookup input' keybinds = pure hook
         | any (Text.isPrefixOf input') (Map.keysSet keybinds) = do
-            char <-
+            char ←
               effIO io $
                 Haskeline.runInputT Haskeline.defaultSettings $
                   Haskeline.getInputChar $
                     if Text.length input' > 0 then [i|#{color Magenta}#{Text.toUpper input'}_|] else ""
             case char of
-              Just c -> promptHotkey (Text.snoc input' c)
-              Nothing -> promptHotkey ""
+              Just c → promptHotkey (Text.snoc input' c)
+              Nothing → promptHotkey ""
         | otherwise = promptHotkey ""
-  input' <- promptHotkey ""
+  input' ← promptHotkey ""
   input'
     & \case
-      SimpleHook h -> effIO io h
-      PromptHook prompt _ h -> do
+      SimpleHook h → effIO io h
+      PromptHook prompt _ h → do
         effIO io do
           putStr [i|#{color Magenta}#{prompt}> |]
           hFlush stdout
           h =<< getLine
 
-color :: Color -> String
+color ∷ Color → String
 color c = setSGRCode [SetColor Foreground Vivid c]
 
-underline :: String
+underline ∷ String
 underline = setSGRCode [SetUnderlining SingleUnderline]
 
-resetColor :: String
+resetColor ∷ String
 resetColor = setSGRCode [Reset]
 
-data Hook = SimpleHook (IO ()) | PromptHook Text Text (Text -> IO ())
+data Hook = SimpleHook (IO ()) | PromptHook Text Text (Text → IO ())
 
-renderPage :: e :> es => IOE e -> Seq (ElementData t) -> Eff es (Map Text Hook)
-renderPage = \io page -> do
-  execModify mempty $ \(st :: Modify (Map Text Hook) st) -> do
+renderPage ∷ e :> es ⇒ IOE e → Seq (ElementData t) → Eff es (Map Text Hook)
+renderPage = \io page → do
+  execModify mempty $ \(st ∷ Modify (Map Text Hook) st) → do
     let
-      mkBind :: st :> es => Text -> Hook -> Eff es Text
+      mkBind ∷ st :> es ⇒ Text → Hook → Eff es Text
       mkBind label update = do
-        keybinds <- get st
+        keybinds ← get st
         chooseHotkey (Map.keysSet keybinds) label
-          & \key -> do
+          & \key → do
             put st $ Map.insert key update keybinds
             pure $ printLabel key label
-    elms <- forM page \case
-      SimpleElement (TextElement t) -> pure (t <> " ")
-      SimpleElement BreakElement -> pure "\n"
-      ResponseElement (ButtonElement label) hook -> (<> " ") <$> mkBind label (SimpleHook (hook ()))
-      ResponseElement (PromptElement prompt df) hook -> (<> " ") <$> mkBind prompt (PromptHook prompt df hook)
+    elms ← forM page \case
+      SimpleElement (TextElement t) → pure (t <> " ")
+      SimpleElement BreakElement → pure "\n"
+      ResponseElement (ButtonElement label) hook → (<> " ") <$> mkBind label (SimpleHook (hook ()))
+      ResponseElement (PromptElement prompt df) hook → (<> " ") <$> mkBind prompt (PromptHook prompt df hook)
     effIO io $ say $ Text.intercalate "" $ into elms
 
-printLabel :: Text -> Text -> Text
+printLabel ∷ Text → Text → Text
 printLabel key label
-  | (before, rest) <- Text.breakOn (Text.toUpper key) label
-  , Just after <- Text.stripPrefix (Text.toUpper key) rest =
+  | (before, rest) ← Text.breakOn (Text.toUpper key) label
+  , Just after ← Text.stripPrefix (Text.toUpper key) rest =
       [i|#{underline}#{color Blue}#{before}#{color Magenta}#{Text.toUpper key}#{color Blue}#{after}#{resetColor}|]
-  | (before, rest) <- Text.breakOn key label
-  , Just after <- Text.stripPrefix key rest =
+  | (before, rest) ← Text.breakOn key label
+  , Just after ← Text.stripPrefix key rest =
       [i|#{underline}#{color Blue}#{before}#{color Magenta}#{key}#{color Blue}#{after}#{resetColor}|]
   | otherwise =
       [i|#{underline}#{color Blue}#{label}#{color Magenta}#{Text.toUpper key}#{resetColor}|]
 
-execModify :: s -> (forall (st :: Effects). Modify s st -> Eff (st :& es) a) -> Eff es s
+execModify ∷ s → (∀ (st ∷ Effects). Modify s st → Eff (st :& es) a) → Eff es s
 execModify s act = snd <$> runModify s act
 
-chooseHotkey :: Set Text -> Text -> Text
+chooseHotkey ∷ Set Text → Text → Text
 chooseHotkey used label =
   fromMaybe (error "No hotkeys available")
     . viaNonEmpty head
-    . filter (\x -> not $ any (`Text.isPrefixOf` x) used)
+    . filter (\x → not $ any (`Text.isPrefixOf` x) used)
     . at_least_two
     $ candidate_keys
  where
   at_least_two
-    | Set.size used >= 19 = filter (\x -> Text.length x >= 2)
+    | Set.size used >= 19 = filter (\x → Text.length x >= 2)
     | otherwise = id
   label_chars = into label
-  ichars = zip [0 :: Int ..] candidate_chars
+  ichars = zip [0 ∷ Int ..] candidate_chars
   candidate_keys = weight_sorted_product =<< [1 ..]
   weight_sorted_product n =
     fmap (toText . snd) $
       sortOn fst $
-        fmap (\xs -> (sum (fst <$> xs), snd <$> xs)) $
+        fmap (\xs → (sum (fst <$> xs), snd <$> xs)) $
           sort $
             replicateM n ichars
 

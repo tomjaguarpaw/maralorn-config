@@ -37,67 +37,67 @@ import Reflex.Spider.Internal (HasSpiderTimeline, SpiderHostFrame, runSpiderHost
 import Relude hiding (Handle, State, get, put)
 
 -- | Reflex Effect Handle
-data Reflex a t (es :: Effects) where
+data Reflex a t (es ∷ Effects) where
   ReflexHandle
-    :: { spiderData :: SpiderData t es
-       , payload :: a t es
-       , runWithReplaceImpl
-           :: forall e r b
-            . ReflexAction a t e r
-           -> (Event t (ReflexAction a t e b))
-           -> Eff (e :& es) (r, Event t b)
-       }
-    -> Reflex a t es
+    ∷ { spiderData ∷ SpiderData t es
+      , payload ∷ a t es
+      , runWithReplaceImpl
+          ∷ ∀ e r b
+           . ReflexAction a t e r
+          → (Event t (ReflexAction a t e b))
+          → Eff (e :& es) (r, Event t b)
+      }
+    → Reflex a t es
   deriving Handle via OneWayCoercibleHandle (Reflex a t)
 
-instance (Handle (a t), e <: es) => OneWayCoercible (Reflex a t e) (Reflex a t es) where
-  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \ReflexHandle{spiderData, payload, runWithReplaceImpl} ->
+instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Reflex a t e) (Reflex a t es) where
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \ReflexHandle{spiderData, payload, runWithReplaceImpl} →
     ReflexHandle
       { spiderData = mapHandle spiderData
       , payload = mapHandle payload
-      , runWithReplaceImpl = \initial ev ->
+      , runWithReplaceImpl = \initial ev →
           useImplUnder $ runWithReplaceImpl initial ev
       }
 
-newtype ReflexAction h t e b = ReflexAction (forall ei. Reflex h t ei -> Eff (ei :& e) b)
+newtype ReflexAction h t e b = ReflexAction (∀ ei. Reflex h t ei → Eff (ei :& e) b)
 
 runWithReplaceEff
-  :: e :> es
-  => Reflex h t e
-  -> ReflexAction h t es r
-  -> (Event t (ReflexAction h t es b))
-  -> Eff es (r, Event t b)
-runWithReplaceEff = \ReflexHandle{runWithReplaceImpl} -> useImplIn <$> runWithReplaceImpl
+  ∷ e :> es
+  ⇒ Reflex h t e
+  → ReflexAction h t es r
+  → (Event t (ReflexAction h t es b))
+  → Eff es (r, Event t b)
+runWithReplaceEff = \ReflexHandle{runWithReplaceImpl} → useImplIn <$> runWithReplaceImpl
 
-dynEff :: e :> es => Reflex h t e -> Dynamic t (ReflexAction h t es b) -> Eff es (Event t b)
-dynEff = \r dyn' -> do
-  in_ev <- dynToEv r dyn'
-  (_, ev) <- runWithReplaceEff r (ReflexAction (const pass)) in_ev
+dynEff ∷ e :> es ⇒ Reflex h t e → Dynamic t (ReflexAction h t es b) → Eff es (Event t b)
+dynEff = \r dyn' → do
+  in_ev ← dynToEv r dyn'
+  (_, ev) ← runWithReplaceEff r (ReflexAction (const pass)) in_ev
   pure ev
 
-dynToEv :: e :> es => Reflex h t e -> Dynamic t a -> Eff es (Event t a)
-dynToEv = \r dyn' -> do
-  pb <- reflex r getPostBuild
+dynToEv ∷ e :> es ⇒ Reflex h t e → Dynamic t a → Eff es (Event t a)
+dynToEv = \r dyn' → do
+  pb ← reflex r getPostBuild
   pure (withReflex r (leftmost [updated dyn', current dyn' <@ pb]))
 
-dynEffEv :: e :> es => Reflex h t e -> Dynamic t (ReflexAction h t es (Event t b)) -> Eff es (Event t b)
-dynEffEv = \r dyn' -> do
-  ev <- dynEff r dyn'
+dynEffEv ∷ e :> es ⇒ Reflex h t e → Dynamic t (ReflexAction h t es (Event t b)) → Eff es (Event t b)
+dynEffEv = \r dyn' → do
+  ev ← dynEff r dyn'
   reflex r $ switchHold never ev
 
-data SpiderData t (es :: Effects) where
+data SpiderData t (es ∷ Effects) where
   MkSpiderData
-    :: HasSpiderTimeline x
-    => { triggerChan :: Chan [DSum (EventTriggerRef (SpiderTimeline x)) TriggerInvocation]
-       , postBuild :: Event (SpiderTimeline x) ()
-       , requesterStateHandle :: Modify (RequesterState (SpiderTimeline x) (SpiderHostFrame x)) es
-       , requesterSelector :: EventSelectorInt (SpiderTimeline x) GHC.Any
-       }
-    -> SpiderData (SpiderTimeline x) es
+    ∷ HasSpiderTimeline x
+    ⇒ { triggerChan ∷ Chan [DSum (EventTriggerRef (SpiderTimeline x)) TriggerInvocation]
+      , postBuild ∷ Event (SpiderTimeline x) ()
+      , requesterStateHandle ∷ Modify (RequesterState (SpiderTimeline x) (SpiderHostFrame x)) es
+      , requesterSelector ∷ EventSelectorInt (SpiderTimeline x) GHC.Any
+      }
+    → SpiderData (SpiderTimeline x) es
   deriving Handle via OneWayCoercibleHandle (SpiderData t)
 
-instance e <: es => OneWayCoercible (SpiderData t e) (SpiderData t es) where
-  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkSpiderData{triggerChan = t, postBuild = p, requesterStateHandle = rsh, requesterSelector = rs} ->
+instance e <: es ⇒ OneWayCoercible (SpiderData t e) (SpiderData t es) where
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkSpiderData{triggerChan = t, postBuild = p, requesterStateHandle = rsh, requesterSelector = rs} →
     MkSpiderData
       { triggerChan = t
       , postBuild = p
@@ -105,8 +105,8 @@ instance e <: es => OneWayCoercible (SpiderData t e) (SpiderData t es) where
       , requesterSelector = rs
       }
 
-withReflex :: Reflex h t es -> (Reflex.Reflex t => a) -> a
-withReflex = \ReflexHandle{spiderData = MkSpiderData{}} x -> x
+withReflex ∷ Reflex h t es → (Reflex.Reflex t ⇒ a) → a
+withReflex = \ReflexHandle{spiderData = MkSpiderData{}} x → x
 
 -- Uncommented: Other available type classes which I don’t want to expose.
 type MonadReflexIO t m =
@@ -145,43 +145,43 @@ type MonadReflex t m =
   , PostBuild t m
   )
 
-performEffEvent :: er :> es => Reflex s t er -> Event t (Eff es a) -> Eff es (Event t a)
+performEffEvent ∷ er :> es ⇒ Reflex s t er → Event t (Eff es a) → Eff es (Event t a)
 performEffEvent r ev = reflexRunSpiderData r.spiderData $ performEvent (liftIO . Internal.unsafeUnEff <$> ev)
 
 reflex
-  :: forall a t e es r
+  ∷ ∀ a t e es r
    . e :> es
-  => Reflex a t e
-  -> (forall m. MonadReflex t m => m r)
-  -> Eff es r
+  ⇒ Reflex a t e
+  → (∀ m. MonadReflex t m ⇒ m r)
+  → Eff es r
 reflex r a = reflexRunSpiderData r.spiderData a
 
 reflexIO
-  :: (er :> es, eio :> es)
-  => IOE eio
-  -> Reflex a t er
-  -> (forall m. MonadReflexIO t m => m r)
-  -> Eff es r
+  ∷ (er :> es, eio :> es)
+  ⇒ IOE eio
+  → Reflex a t er
+  → (∀ m. MonadReflexIO t m ⇒ m r)
+  → Eff es r
 reflexIO _ r a = reflexRunSpiderData r.spiderData a
 
 -- | Reflex Actions
 reflexRunSpiderData
-  :: e :> es
-  => SpiderData t e
-  -> ( forall x
-        . (SpiderTimeline x ~ t, HasSpiderTimeline x)
-       => TriggerEventT
-            (SpiderTimeline x)
-            ( PostBuildT
-                (SpiderTimeline x)
-                (PerformEventT (SpiderTimeline x) (SpiderHost x))
-            )
-            r
-     )
-  -> Eff es r
+  ∷ e :> es
+  ⇒ SpiderData t e
+  → ( ∀ x
+       . (SpiderTimeline x ~ t, HasSpiderTimeline x)
+      ⇒ TriggerEventT
+          (SpiderTimeline x)
+          ( PostBuildT
+              (SpiderTimeline x)
+              (PerformEventT (SpiderTimeline x) (SpiderHost x))
+          )
+          r
+    )
+  → Eff es r
 reflexRunSpiderData d@MkSpiderData{} act = do
-  preState <- get d.requesterStateHandle
-  (ret, postState) <-
+  preState ← get d.requesterStateHandle
+  (ret, postState) ←
     Internal.UnsafeMkEff
       . runPerformEventT d.requesterSelector preState
       . flip runPostBuildT d.postBuild
@@ -191,20 +191,20 @@ reflexRunSpiderData d@MkSpiderData{} act = do
   pure ret
 
 runRequesterT
-  :: EventSelectorInt t GHC.Any
-  -> RequesterState t request
-  -> RequesterT t request response m a
-  -> m (a, RequesterState t request)
+  ∷ EventSelectorInt t GHC.Any
+  → RequesterState t request
+  → RequesterT t request response m a
+  → m (a, RequesterState t request)
 runRequesterT requesterSelector preState =
   flip runReaderT requesterSelector
     . flip runStateT preState
     . unRequesterT
 
 runPerformEventT
-  :: EventSelectorInt (SpiderTimeline x) GHC.Any
-  -> RequesterState (SpiderTimeline x) (SpiderHostFrame x)
-  -> PerformEventT (SpiderTimeline x) (SpiderHost w) a
-  -> IO (a, RequesterState (SpiderTimeline x) (SpiderHostFrame x))
+  ∷ EventSelectorInt (SpiderTimeline x) GHC.Any
+  → RequesterState (SpiderTimeline x) (SpiderHostFrame x)
+  → PerformEventT (SpiderTimeline x) (SpiderHost w) a
+  → IO (a, RequesterState (SpiderTimeline x) (SpiderHostFrame x))
 runPerformEventT requesterSelector preState =
   unEventM
     . runSpiderHostFrame

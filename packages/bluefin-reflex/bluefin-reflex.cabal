@@ -26,6 +26,7 @@ common common
     QuasiQuotes
     RecursiveDo
     TemplateHaskell
+    UnicodeSyntax
 
   default-language: GHC2024
 
