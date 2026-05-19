@@ -41,6 +41,7 @@ library
     Bluefin.Reflex.Dom
     Bluefin.Reflex.Headless
     Bluefin.Utils
+    Control.Arrow.Operational
 
   build-depends:
     aeson,
