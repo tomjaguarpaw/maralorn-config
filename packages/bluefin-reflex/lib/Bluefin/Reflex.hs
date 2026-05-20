@@ -61,10 +61,19 @@ instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Reflex a t e) (Reflex a t 
           useImplUnder $ runWithReplaceImpl initial ev
       }
 
+-- Widget = Pure | Immediate | Replace | Append
+--
+-- Pure <> x -> x
+-- x <> Pure -> x
+-- Immediate <> x -> x
+-- x <> Immediate -> x
+--
+
 newtype Widget h t e b = Widget {run ∷ ReflexAction h t e (Event t b)}
 
 instance Functor (Widget h t e) where
-  fmap f (Widget (ReflexAction act)) = Widget $ ReflexAction $ effReader $ \r → withReflex r $ runEffReader r $ fmap f <$> act
+  fmap = \f (Widget (ReflexAction act)) →
+    Widget $ ReflexAction $ effReader $ \r → withReflex r $ runEffReader r $ fmap f <$> act
 
 instance Handle (h t) ⇒ Applicative (Widget h t e) where
   pure x = Widget $ ReflexAction $ effReader $ \r → reflex r $ (x <$) <$> getPostBuild
@@ -75,9 +84,9 @@ instance Handle (h t) ⇒ Monad (Widget h t e) where
     ev ← act
     effReader $ \r → withReflex r do
       ((), ev') ← runWithReplaceEff r (ReflexAction pass) ((\b → embedReflexAction (f b).run) <$> ev)
-      reflex r $ switchHold never ev'
+      reflex r $ switchHoldPromptOnly never ev'
 
-newtype ReflexAction h t e a = ReflexAction (∀ ei. EffReader (Reflex h t ei) (ei :& e) a)
+newtype ReflexAction h t e a = ReflexAction {run ∷ ∀ ei. EffReader (Reflex h t ei) (ei :& e) a}
 
 instance Functor (ReflexAction h t e) where
   fmap f (ReflexAction act) = ReflexAction $ fmap f act

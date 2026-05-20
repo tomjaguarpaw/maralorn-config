@@ -1,4 +1,4 @@
-module Bluefin.Dialog where
+module Bluefin.Dialog (runApp, App, Cmd (..)) where
 
 import Bluefin.Compound
 import Bluefin.Eff
@@ -6,6 +6,7 @@ import Bluefin.IO (effReader)
 import Bluefin.Reflex
 import Bluefin.Reflex.Dom
 import Control.Arrow.Operational
+import Data.Text qualified as Text
 import Reflex hiding (Reflex)
 import Reflex.Dom.Core hiding (Element, Reflex, Widget)
 import Relude hiding (Handle)
@@ -26,7 +27,32 @@ runApp = \app → runKleisliProgram interpret app ()
       ReflexAction $ effReader $ \r → reflex r $ (res <$) <$> getPostBuild
     Prompt → \msg → Widget $ ReflexAction $ effReader $ \r → dom r do
       dynText msg
-      _inputElement_input <$> inputElement def
+      input_element ← inputElement def
+      let val = _inputElement_value input_element
+      let raw = select (_element_events $ _inputElement_element $ input_element) SubmitTag
+      ev ← domButton "Ok"
+      pure $ current val <@ ev
+
+domButton ∷ DomBuilder t m ⇒ Text → m (Event t ())
+domButton = \label → do
+  (e, _) ←
+    elAttr'
+      "button"
+      ( "type" =: "button"
+          <> "class" =: Text.unwords (buttonClss <> ["active:bg-purple-100"])
+      )
+      $ text label
+  pure $ domEvent Click e
+
+buttonClss ∷ [Text]
+buttonClss =
+  [ "lg:p-0.5"
+  , "lg:px-2"
+  , "p-3"
+  , "px-5"
+  , "m-1"
+  , "bg-blue-100"
+  ]
 
 -- Prompt → \dyn → do
 --   el "label" $ dynText dyn
@@ -44,8 +70,8 @@ render = (.payload) >>> \(DialogHandle run) → useImpl . run
 
 newtype Dialog t e = DialogHandle (∀ a. Element t a → Eff e a)
 
-text ∷ e :> es ⇒ Reflex Dialog t e → Text → Eff es ()
-text = \r lbl → render r (TextElement lbl)
+-- text ∷ e :> es ⇒ Reflex Dialog t e → Text → Eff es ()
+-- text = \r lbl → render r (TextElement lbl)
 
 newline ∷ e :> es ⇒ Reflex Dialog t e → Eff es ()
 newline = \r → render r (BreakElement)
