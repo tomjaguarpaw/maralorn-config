@@ -3,10 +3,9 @@
 {-# HLINT ignore #-}
 module Bluefin.Reflex.Headless (runReflexHeadless) where
 
-import Bluefin.Capability.Modify (Modify, runModify)
+import Bluefin.Capability.Modify (runModify)
 import Bluefin.Compound
 import Bluefin.Eff
-import Bluefin.IO (IOE, withEffToIO_)
 import Bluefin.Internal qualified as Internal
 import Bluefin.Reflex
 import Control.Concurrent.Chan (newChan, readChan)
@@ -22,19 +21,14 @@ import Relude.Monad.Reexport qualified as MTL
 
 -- | Reflex Handler
 runReflexHeadless
-  :: e :> es
-  => (forall t er. Reflex.Reflex t => Reflex Headless t er -> Eff (er :& es) (Event t a))
-  -> IOE e
+  :: (forall t er. Reflex.Reflex t => Reflex Headless t er -> Eff (er :& es) (Event t a))
   -> Eff es a
-runReflexHeadless = \network io ->
-  withEffToIO_ io $ \toIO -> runHeadlessApp $ inHeadlessApp toIO io network
+runReflexHeadless network =
+  Internal.UnsafeMkEff $ runHeadlessApp $ inHeadlessApp network
 
 inHeadlessApp
-  :: forall x e es b
-   . (HasSpiderTimeline x, e <: es)
-  => (forall a. Eff es a -> IO a)
-  -> IOE e
-  -> (forall er. Reflex Headless (SpiderTimeline x) er -> Eff (er :& es) b)
+  :: HasSpiderTimeline x
+  => (forall er. Reflex Headless (SpiderTimeline x) er -> Eff (er :& es) b)
   -> TriggerEventT
        (SpiderTimeline x)
        ( PostBuildT
@@ -42,41 +36,32 @@ inHeadlessApp
            (PerformEventT (SpiderTimeline x) (SpiderHost x))
        )
        b
-inHeadlessApp toIO io network = do
+inHeadlessApp network = do
   triggerChan <- TriggerEventT ask
   postBuild <- getPostBuild
   initialRequesterState <- lift . lift . PerformEventT . RequesterT $ MTL.get
   requesterSelector <- lift . lift . PerformEventT . RequesterT . lift $ ask
-  (ret, finalState) <- liftIO . toIO $ runModify initialRequesterState \(requesterStateHandle :: Modify _ ei) -> do
-    let spiderData :: SpiderData _ (ei :& es)
-        spiderData =
+  (ret, finalState) <- liftIO . Internal.unsafeUnEff $ runModify initialRequesterState \requesterStateHandle -> do
+    let spiderData =
           MkSpiderData
             { triggerChan
             , postBuild
-            , requesterStateHandle = mapHandle requesterStateHandle
+            , requesterStateHandle
             , requesterSelector
             }
-    let r :: Reflex Headless _ (ei :& es)
-        r =
+    let r =
           ReflexHandle
             { spiderData
             , payload = Headless
-            , io = mapHandle io
-            , runWithReplaceImpl =
-                \(ReflexAction (initial :: Reflex _ _ _ -> _)) ev ->
-                  reflexRunSpiderData spiderData r.io $ \toIO' ->
-                    runWithReplace
-                      (liftIO . toIO' $ commute $ initial r)
-                      (ffor ev \(ReflexAction a) -> inHeadlessApp _ _ (\(h :: Reflex _ _ _) -> a h))
+            , runWithReplaceImpl = \(ReflexAction initial) ev ->
+                reflexRunSpiderData spiderData $
+                  runWithReplace
+                    (liftIO . Internal.unsafeUnEff $ initial r)
+                    (ev <&> \(ReflexAction a) -> inHeadlessApp a)
             }
-    Internal.inContext $ network @(ei :& es) r
+    network r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState
   pure ret
-
-commute :: Eff (a :& b) r -> Eff (b :& a) r
-commute =
-  Internal.weakenEff
-    (Internal.bimap (Internal.sndI Internal.ZW) (Internal.fstI Internal.ZW) `Internal.cmp` Internal.merge Internal.ZW)
 
 data Headless t es = Headless
   deriving stock Generic
