@@ -91,7 +91,7 @@ domToDialogHandle = go
       , runWithReplaceImpl = \initial ev → runWithReplaceImpl (mapAction initial) (mapAction <$> ev)
       }
   mapAction ∷ Reflex.Reflex t ⇒ ReflexAction Dialog t e b → ReflexAction Dom t e b
-  mapAction = \(ReflexAction act) → (ReflexAction (act . go))
+  mapAction = \(ReflexAction act) → (ReflexAction (effReader \r → runEffReader (go r) act))
 
 domInput ∷ (DomBuilder t m, MonadReflex t m) ⇒ Text → Text → m (Event t Text)
 domInput = \prompt default' → mdo

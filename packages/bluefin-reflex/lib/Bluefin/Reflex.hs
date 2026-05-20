@@ -3,6 +3,7 @@
 
 module Bluefin.Reflex
   ( Reflex (..)
+  , Widget (..)
   , SpiderData (..)
   , reflex
   , reflexIO
@@ -27,6 +28,7 @@ import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Internal qualified as Internal
 import Control.Concurrent (Chan)
+import Control.Monad (ap)
 import Control.Monad.Fix (MonadFix)
 import Data.Dependent.Sum (DSum)
 import GHC.Base qualified as GHC
@@ -59,7 +61,40 @@ instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Reflex a t e) (Reflex a t 
           useImplUnder $ runWithReplaceImpl initial ev
       }
 
-newtype ReflexAction h t e b = ReflexAction (∀ ei. Reflex h t ei → Eff (ei :& e) b)
+newtype Widget h t e b = Widget {run ∷ ReflexAction h t e (Event t b)}
+
+instance Functor (Widget h t e) where
+  fmap f (Widget (ReflexAction act)) = Widget $ ReflexAction $ effReader $ \r → withReflex r $ runEffReader r $ fmap f <$> act
+
+instance Handle (h t) ⇒ Applicative (Widget h t e) where
+  pure x = Widget $ ReflexAction $ effReader $ \r → reflex r $ (x <$) <$> getPostBuild
+  (<*>) = ap
+
+instance Handle (h t) ⇒ Monad (Widget h t e) where
+  Widget (ReflexAction act) >>= f = Widget $ ReflexAction $ do
+    ev ← act
+    effReader $ \r → withReflex r do
+      ((), ev') ← runWithReplaceEff r (ReflexAction pass) ((\b → embedReflexAction (f b).run) <$> ev)
+      reflex r $ switchHold never ev'
+
+newtype ReflexAction h t e a = ReflexAction (∀ ei. EffReader (Reflex h t ei) (ei :& e) a)
+
+instance Functor (ReflexAction h t e) where
+  fmap f (ReflexAction act) = ReflexAction $ fmap f act
+
+instance Applicative (ReflexAction h t e) where
+  pure x = ReflexAction $ pure x
+  ReflexAction f <*> ReflexAction x = ReflexAction $ f <*> x
+
+instance Monad (ReflexAction h t e) where
+  ReflexAction act >>= f = ReflexAction $ do
+    a ← act
+    let ReflexAction act' = f a
+    act'
+
+embedReflexAction ∷ Handle (h t) ⇒ ReflexAction h t e b → ReflexAction h t (ei :& e) b
+embedReflexAction = \(ReflexAction act) →
+  ReflexAction $ effReader $ \r → Internal.inContext $ runEffReader (mapHandle r) act
 
 runWithReplaceEff
   ∷ e :> es
@@ -69,16 +104,16 @@ runWithReplaceEff
   → Eff es (r, Event t b)
 runWithReplaceEff = \ReflexHandle{runWithReplaceImpl} → useImplIn <$> runWithReplaceImpl
 
-dynEff ∷ e :> es ⇒ Reflex h t e → Dynamic t (ReflexAction h t es b) → Eff es (Event t b)
+dynEff ∷ e :> es ⇒ Reflex h t e → Dynamic t (ReflexAction h t es a) → Eff es (Event t a)
 dynEff = \r dyn' → do
   in_ev ← dynToEv r dyn'
-  (_, ev) ← runWithReplaceEff r (ReflexAction (const pass)) in_ev
+  (_, ev) ← runWithReplaceEff r (ReflexAction pass) in_ev
   pure ev
 
 dynToEv ∷ e :> es ⇒ Reflex h t e → Dynamic t a → Eff es (Event t a)
-dynToEv = \r dyn' → do
-  pb ← reflex r getPostBuild
-  pure (withReflex r (leftmost [updated dyn', current dyn' <@ pb]))
+dynToEv = \r dyn' → reflex r $ do
+  pb ← getPostBuild
+  pure $ leftmost [updated dyn', current dyn' <@ pb]
 
 dynEffEv ∷ e :> es ⇒ Reflex h t e → Dynamic t (ReflexAction h t es (Event t b)) → Eff es (Event t b)
 dynEffEv = \r dyn' → do

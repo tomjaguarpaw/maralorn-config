@@ -97,9 +97,9 @@ toDialogHandle = go
     ∷ (Reflex.Reflex t, es :> eb, Handle (h t))
     ⇒ ReflexAction Dialog t es b
     → ReflexAction h t eb (b, Dynamic t (Seq (ElementData t)))
-  mapAction = \(ReflexAction act) → ReflexAction \h → do
+  mapAction = \(ReflexAction act) → ReflexAction $ effReader \h → do
     (collected, result) ← yieldToList \collector →
-      useImplIn act (go (mapHandle collector) (mapHandle h))
+      useImplIn (\r → runEffReader r act) (go (mapHandle collector) (mapHandle h))
     pure (result, distributeListOverDynWith fold collected)
 
 data ElementData t where

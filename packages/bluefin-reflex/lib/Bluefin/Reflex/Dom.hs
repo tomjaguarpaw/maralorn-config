@@ -5,7 +5,7 @@ import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Internal qualified as Internal
-import Bluefin.Reflex
+import Bluefin.Reflex hiding (Widget)
 import Control.Concurrent (Chan)
 import Data.Dependent.Sum (DSum)
 import Data.String.Interpolate (i)
@@ -123,8 +123,8 @@ inWidget = \act → do
             , runWithReplaceImpl = \(ReflexAction initial) ev →
                 runWithDomData r $
                   runWithReplace
-                    (liftIO . Internal.unsafeUnEff $ initial r)
-                    (ev <&> \(ReflexAction a) → inWidget a)
+                    (liftIO . Internal.unsafeUnEff $ runEffReader r initial)
+                    (ev <&> \(ReflexAction a) → inWidget (flip runEffReader a))
             }
        in
         useImplIn act r

@@ -58,6 +58,7 @@ library
     jsaddle-warp,
     optics,
     primitive,
+    profunctors,
     ref-tf,
     reflex,
     reflex-dom-core,

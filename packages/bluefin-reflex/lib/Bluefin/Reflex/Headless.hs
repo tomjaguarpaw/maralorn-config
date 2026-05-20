@@ -6,6 +6,7 @@ module Bluefin.Reflex.Headless (runReflexHeadless) where
 import Bluefin.Capability.Modify (runModify)
 import Bluefin.Compound
 import Bluefin.Eff
+import Bluefin.IO (runEffReader)
 import Bluefin.Internal qualified as Internal
 import Bluefin.Reflex
 import Control.Concurrent.Chan (newChan, readChan)
@@ -56,8 +57,8 @@ inHeadlessApp network = do
             , runWithReplaceImpl = \(ReflexAction initial) ev →
                 reflexRunSpiderData spiderData $
                   runWithReplace
-                    (liftIO . Internal.unsafeUnEff $ initial r)
-                    (ev <&> \(ReflexAction a) → inHeadlessApp a)
+                    (liftIO . Internal.unsafeUnEff $ runEffReader r initial)
+                    (ev <&> \(ReflexAction a) → inHeadlessApp (flip runEffReader a))
             }
     network r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState

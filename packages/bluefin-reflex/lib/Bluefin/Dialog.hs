@@ -2,9 +2,36 @@ module Bluefin.Dialog where
 
 import Bluefin.Compound
 import Bluefin.Eff
+import Bluefin.IO (effReader)
 import Bluefin.Reflex
+import Bluefin.Reflex.Dom
+import Control.Arrow.Operational
 import Reflex hiding (Reflex)
-import Relude
+import Reflex.Dom.Core hiding (Element, Reflex, Widget)
+import Relude hiding (Handle)
+
+data Cmd e t i o where
+  Effect ∷ (∀ h. Handle (h t) ⇒ i → ReflexAction h t e o) → Cmd e t i o
+  Prompt ∷ Cmd e t (Dynamic t Text) Text
+
+type App e t = Program (Cmd e t) () ()
+
+runApp ∷ ∀ t e. App e t → Widget Dom t e ()
+runApp = \app → runKleisliProgram interpret app ()
+ where
+  interpret ∷ Cmd e t i o → i → Widget Dom t e o
+  interpret = \case
+    Effect f → \i → Widget $ do
+      res ← f i
+      ReflexAction $ effReader $ \r → reflex r $ (res <$) <$> getPostBuild
+    Prompt → \msg → Widget $ ReflexAction $ effReader $ \r → dom r do
+      dynText msg
+      _inputElement_input <$> inputElement def
+
+-- Prompt → \dyn → do
+--   el "label" $ dynText dyn
+
+-- OLD
 
 data Element t a where
   TextElement ∷ Text → Element t ()

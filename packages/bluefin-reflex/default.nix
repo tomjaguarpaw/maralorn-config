@@ -1,9 +1,9 @@
 { mkDerivation, aeson, ansi-terminal, async, base, bluefin
 , bluefin-internal, containers, dependent-sum, exceptions
-, haskeline, jsaddle, jsaddle-warp, lib, optics, primitive, ref-tf
-, reflex, reflex-dom-core, relude, say, string-interpolate
-, template-haskell, text, time, typed-process, unliftio, witch
-, witherable, wreq
+, haskeline, jsaddle, jsaddle-warp, lib, optics, primitive
+, profunctors, ref-tf, reflex, reflex-dom-core, relude, say
+, string-interpolate, template-haskell, text, time, typed-process
+, unliftio, witch, witherable, wreq
 }:
 mkDerivation {
   pname = "bluefin-reflex";
@@ -12,7 +12,7 @@ mkDerivation {
   libraryHaskellDepends = [
     aeson ansi-terminal async base bluefin bluefin-internal containers
     dependent-sum exceptions haskeline jsaddle jsaddle-warp optics
-    primitive ref-tf reflex reflex-dom-core relude say
+    primitive profunctors ref-tf reflex reflex-dom-core relude say
     string-interpolate template-haskell text time typed-process
     unliftio witch witherable wreq
   ];

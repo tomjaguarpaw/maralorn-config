@@ -1,26 +1,14 @@
 module Control.Arrow.Operational where
 
-import Control.Applicative
 import Control.Arrow
 import Control.Category
 import Control.Monad
+import Data.Profunctor (Choice (..), Profunctor (..), Strong (..))
 import Relude hiding (First, first, id, (.))
 
 data AdjoinId (arr ∷ Type → Type → Type) i o where
   Id ∷ AdjoinId arr i i
   Arr ∷ arr i o → AdjoinId arr i o
-  deriving Functor via (ArrowFunctor (AdjoinId arr) i)
-
-newtype ArrowFunctor arr i o = MkArrowFunctor (arr i o)
-
-instance Arrow arr ⇒ Functor (ArrowFunctor arr i) where
-  fmap f (MkArrowFunctor m) = MkArrowFunctor (m >>> arr f)
-
-instance Applicative (AdjoinId (->) i) where
-  pure x = Arr (const x)
-  Arr f <*> Arr x = Arr (f <*> x)
-  Id <*> Arr x = Arr (\i → i (x i))
-  Arr f <*> Id = Arr (\i → f i i)
 
 instance Category arr ⇒ Category (AdjoinId arr) where
   id = Id
@@ -42,7 +30,6 @@ instance ArrowChoice arr ⇒ ArrowChoice (AdjoinId arr) where
 data ProgramT a inst i o where
   Pure ∷ a i o → ProgramT a inst i o
   Cmd ∷ a i r1 → Inst inst r1 r2 → ProgramT a inst r2 o → ProgramT a inst i o
-  deriving Functor via (ArrowFunctor (ProgramT a inst) i)
 
 data Inst inst i o where
   Inst ∷ inst i o → Inst inst i o
@@ -70,21 +57,27 @@ type Program inst = ProgramT (AdjoinId (->)) inst
 
 runProgram
   ∷ ∀ inst arr i o
-   . ArrowChoice arr
+   . (Choice arr, Strong arr, Category arr)
   ⇒ (∀ a b. inst a b → arr a b)
   → Program inst i o
   → arr i o
-runProgram runCmd = runAdjoinId . go
- where
-  go ∷ Program inst a b → AdjoinId arr a b
-  go = \case
-    Pure f → adjoinedArr f
-    Cmd f i r → adjoinedArr f >>> runInst i >>> go r
-  runInst ∷ Inst inst a b → AdjoinId arr a b
-  runInst = \case
-    Inst cmd → Arr (runCmd cmd)
-    InstFirst i → first (runInst i)
-    InstLeft i → left (runInst i)
+runProgram runCmd = do
+  let
+    runInst ∷ Inst inst a b → arr a b
+    runInst = \case
+      Inst cmd → runCmd cmd
+      InstFirst i → first' (runInst i)
+      InstLeft i → left' (runInst i)
+  let
+    go ∷ Program inst a b → arr a b
+    go = \case
+      Pure f → adjoinedLmap f id
+      Cmd f i r → do
+        let continueWith = case r of
+              Pure f' → adjoinedRmap f'
+              x → (>>> go x)
+        adjoinedLmap f (continueWith (runInst i))
+  go
 
 runKleisliProgram ∷ ∀ m inst i o. Monad m ⇒ (∀ a b. inst a b → a → m b) → Program inst i o → i → m o
 runKleisliProgram run = runKleisli . runProgram (Kleisli . run)
@@ -92,12 +85,12 @@ runKleisliProgram run = runKleisli . runProgram (Kleisli . run)
 runPureProgram ∷ (∀ a b. inst a b → a → b) → Program inst i o → i → o
 runPureProgram = runProgram
 
-adjoinedArr ∷ Arrow arr ⇒ AdjoinId (->) i o → AdjoinId arr i o
-adjoinedArr = \case
-  Arr f → Arr (arr f)
-  Id → Id
+adjoinedLmap ∷ Profunctor arr ⇒ AdjoinId (->) i r → arr r o → arr i o
+adjoinedLmap = \case
+  Arr f → lmap f
+  Id → id
 
-runAdjoinId ∷ Arrow arr ⇒ AdjoinId arr i o → arr i o
-runAdjoinId = \case
-  Arr f → f
+adjoinedRmap ∷ Profunctor arr ⇒ AdjoinId (->) r o → arr i r → arr i o
+adjoinedRmap = \case
+  Arr f → rmap f
   Id → id
