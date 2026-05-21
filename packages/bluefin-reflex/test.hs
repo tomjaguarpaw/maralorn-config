@@ -8,18 +8,21 @@ import Bluefin.Dialog
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex
+import Bluefin.Compound
+import Control.Arrow hiding (app)
 import Bluefin.Reflex.Dom
 import Reflex qualified
 import Control.Arrow.Operational
-import Relude
+import Relude hiding (Handle)
 
 app :: (Reflex.Reflex t) => IOE e -> App e t
 app io = proc () -> do
+  y <- arr id -< "x"
   v <- op Prompt -< pure "Hello World!"
-  op (Effect (\v -> ReflexAction $ effReader \_ -> effIO io $ putTextLn v)) -< v
+  effect (liftEff . effIO io . putTextLn) -< v
 
-op :: inst i o -> Program inst i o
-op x = Cmd Id (Inst x) (Pure Id)
+effect :: (∀ h. Handle (h t) ⇒ i → ReflexAction h t e o) -> Program (Cmd e t) i o
+effect = \v -> op $ Effect v
 
 main :: IO ()
 main = runEff $ \io -> do

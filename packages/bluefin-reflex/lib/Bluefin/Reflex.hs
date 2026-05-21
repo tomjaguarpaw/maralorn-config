@@ -19,6 +19,7 @@ module Bluefin.Reflex
   , dynEffEv
   , dynEff
   , dynToEv
+  , liftEff
   )
 where
 
@@ -61,13 +62,19 @@ instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Reflex a t e) (Reflex a t 
           useImplUnder $ runWithReplaceImpl initial ev
       }
 
--- Widget = Pure | Immediate | Replace | Append
+-- Widget =
+--   Pure -- embed ->
+--   Immediate -- embed Monad
+--   Replace -- Monad + Event, replace widget with sequel when filterMissing
+--   AppendOnce -- Monad + Event, leave widget here and put sequel below (multiple firings replace sequel)
+--   AppendMultiple -- Monad + Event, leave widget here and put sequel below (multiple firings add sequels)
 --
--- Pure <> x -> x
--- x <> Pure -> x
--- Immediate <> x -> x
--- x <> Immediate -> x
---
+-- Pure <> x -> x simple prepend
+-- x <> Pure -> x via fmap
+-- Immediate <> Replace -> Replace simple bind
+-- Replace <> Immediate -> Replace performEvent
+-- Replace <> AppendOnce -> AppendOnce -> internally first replaces and then is AppendOnce widget
+-- AppendOnce <> Replace -> AppendOnce -> internally runs the Replace widget once again every time the AppendOnce fires
 
 newtype Widget h t e b = Widget {run ∷ ReflexAction h t e (Event t b)}
 
@@ -85,6 +92,9 @@ instance Handle (h t) ⇒ Monad (Widget h t e) where
     effReader $ \r → withReflex r do
       ((), ev') ← runWithReplaceEff r (ReflexAction pass) ((\b → embedReflexAction (f b).run) <$> ev)
       reflex r $ switchHoldPromptOnly never ev'
+
+liftEff ∷ Eff e a → ReflexAction h t e a
+liftEff = \act → ReflexAction $ effReader $ const $ useImpl act
 
 newtype ReflexAction h t e a = ReflexAction {run ∷ ∀ ei. EffReader (Reflex h t ei) (ei :& e) a}
 

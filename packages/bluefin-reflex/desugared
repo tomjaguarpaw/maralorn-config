@@ -1,0 +1,12 @@
+myAnd f g = proc a -> do
+  x <- f -< a
+  y <- g -< a
+  returnA -< (x,y)
+
+
+myAnd f g =
+      arr dup
+  >>> first f
+  >>> arr swap
+  >>> first g
+  >>> arr swap

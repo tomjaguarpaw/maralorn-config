@@ -29,7 +29,7 @@ runApp = \app → runKleisliProgram interpret app ()
       dynText msg
       input_element ← inputElement def
       let val = _inputElement_value input_element
-      let raw = select (_element_events $ _inputElement_element $ input_element) SubmitTag
+      --let raw = select (_element_events $ _inputElement_element $ input_element) SubmitTag
       ev ← domButton "Ok"
       pure $ current val <@ ev
 
