@@ -7,7 +7,7 @@
 let
   stateDirectory = "/var/lib/nixpkgs-bot";
   releases = [
-    "25.05"
+    "26.05"
     "25.11"
   ];
   configFile = {
