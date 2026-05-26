@@ -99,6 +99,7 @@ inWidget = \act → do
   domRequesterSelector ← unsafeHydrationDomBuilderT . lift . RequesterT . lift $ ask
   triggerChan ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . TriggerEventT $ ask
   postBuild ← getPostBuild
+  let actionInWidget = \(MkReflexAction a) → inWidget (flip runEffReader a)
   ((a, jsmRequesterPost), requesterPost) ← liftIO $ Internal.unsafeUnEff @es do
     runModify requesterPre \requesterStateHandle → runModify jsmRequesterPre \jsmRequesterState →
       let
@@ -120,11 +121,8 @@ inWidget = \act → do
                     , jsContext
                     , requesterSelector = domRequesterSelector
                     }
-            , runWithReplaceImpl = \(ReflexAction initial) ev →
-                runWithDomData r $
-                  runWithReplace
-                    (liftIO . Internal.unsafeUnEff $ runEffReader r initial)
-                    (ev <&> \(ReflexAction a) → inWidget (flip runEffReader a))
+            , runWithReplaceImpl = \initial ev → runWithDomData r do
+                runWithReplace (actionInWidget initial) (actionInWidget <$> ev)
             }
        in
         useImplIn act r
@@ -187,7 +185,11 @@ runWithDomData ReflexHandle{spiderData, payload = d@(DomHandle env con _ _)} act
           preState
 
 dom
-  ∷ ∀ t e es r. e :> es ⇒ Reflex Dom t e → (∀ m. (DomBuilder t m, MonadReflex t m) ⇒ m r) → Eff es r
+  ∷ ∀ t e es r
+   . e :> es
+  ⇒ Reflex Dom t e
+  → (∀ m. (MonadWidget t m, MonadReflex t m) ⇒ m r)
+  → Eff es r
 dom rd@ReflexHandle{payload = DomHandle{}} act = runWithDomData rd act
 
 modifyM ∷ ∀ ein st e s r. (st :> e, ein :> e) ⇒ Modify s st → (s → Eff ein (r, s)) → Eff e r

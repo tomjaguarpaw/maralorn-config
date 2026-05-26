@@ -50,15 +50,13 @@ inHeadlessApp network = do
             , requesterStateHandle
             , requesterSelector
             }
+    let actionInHeadless = \(MkReflexAction a) → inHeadlessApp (flip runEffReader a)
     let r =
           ReflexHandle
             { spiderData
             , payload = Headless
-            , runWithReplaceImpl = \(ReflexAction initial) ev →
-                reflexRunSpiderData spiderData $
-                  runWithReplace
-                    (liftIO . Internal.unsafeUnEff $ runEffReader r initial)
-                    (ev <&> \(ReflexAction a) → inHeadlessApp (flip runEffReader a))
+            , runWithReplaceImpl = \initial ev → reflexRunSpiderData spiderData do
+                runWithReplace (actionInHeadless initial) (actionInHeadless <$> ev)
             }
     network r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState

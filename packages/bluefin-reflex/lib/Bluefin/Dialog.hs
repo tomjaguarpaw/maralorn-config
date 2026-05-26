@@ -1,15 +1,20 @@
-module Bluefin.Dialog (runApp, App, Cmd (..)) where
+module Bluefin.Dialog (runApp, appHeader, App, Cmd (..)) where
 
 import Bluefin.Compound
 import Bluefin.Eff
-import Bluefin.IO (effReader)
+import Bluefin.IO (IOE, effIO, effReader)
 import Bluefin.Reflex
 import Bluefin.Reflex.Dom
+import Bluefin.Reflex.Widget
 import Control.Arrow.Operational
+import Data.Map.Strict qualified as Map
+import Data.String.Interpolate (i)
 import Data.Text qualified as Text
+import Language.Javascript.JSaddle (MonadJSM, liftJSM)
 import Reflex hiding (Reflex)
-import Reflex.Dom.Core hiding (Element, Reflex, Widget)
+import Reflex.Dom.Core hiding (Element, Reflex, Widget, el)
 import Relude hiding (Handle)
+import Typst (typstSVG)
 
 data Cmd e t i o where
   Effect ∷ (∀ h. Handle (h t) ⇒ i → ReflexAction h t e o) → Cmd e t i o
@@ -17,21 +22,26 @@ data Cmd e t i o where
 
 type App e t = Program (Cmd e t) () ()
 
-runApp ∷ ∀ t e. App e t → Widget Dom t e ()
-runApp = \app → runKleisliProgram interpret app ()
+appHeader ∷ ReflexAction Dom t e ()
+appHeader = MkReflexAction $ effReader \r → el r "style" $ \r' →
+  dom r' $
+    text [i|html, body { background: \#eff1f5; padding: 0; margin: 0; height: 100%; }|]
+
+runApp ∷ ∀ t e. IOE e → App e t → Widget Dom t e ()
+runApp io = \app → runKleisliProgram interpret app ()
  where
   interpret ∷ Cmd e t i o → i → Widget Dom t e o
   interpret = \case
-    Effect f → \i → Widget $ do
-      res ← f i
-      ReflexAction $ effReader $ \r → reflex r $ (res <$) <$> getPostBuild
-    Prompt → \msg → Widget $ ReflexAction $ effReader $ \r → dom r do
-      dynText msg
-      input_element ← inputElement def
-      let val = _inputElement_value input_element
-      --let raw = select (_element_events $ _inputElement_element $ input_element) SubmitTag
-      ev ← domButton "Ok"
-      pure $ current val <@ ev
+    Effect f → \i → MkWidget $ Left <$> f i
+    Prompt → \msg → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → do
+      img ← effIO io $ typstSVG "Hello World!"
+      dom r do
+        _ ← elDynHtmlAttr' "div" (Map.singleton "style" "") (pure img)
+        input_element ← inputElement def
+        let val = _inputElement_value input_element
+        -- let raw = select (_element_events $ _inputElement_element $ input_element) SubmitTag
+        ev ← domButton "Ok"
+        pure $ current val <@ ev
 
 domButton ∷ DomBuilder t m ⇒ Text → m (Event t ())
 domButton = \label → do

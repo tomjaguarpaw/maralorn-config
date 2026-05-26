@@ -40,21 +40,27 @@ library
     Bluefin.Reflex
     Bluefin.Reflex.Dom
     Bluefin.Reflex.Headless
+    Bluefin.Reflex.Widget
     Bluefin.Utils
     Control.Arrow.Operational
+    Term.Image
+    Typst
 
   build-depends:
     aeson,
     ansi-terminal,
     async,
     base,
+    base64-bytestring,
     bluefin,
     bluefin-internal,
+    bytestring,
     containers,
     dependent-sum,
     exceptions,
     haskeline,
     jsaddle,
+    jsaddle-dom,
     jsaddle-warp,
     optics,
     primitive,

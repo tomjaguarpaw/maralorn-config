@@ -27,33 +27,41 @@ instance ArrowChoice arr ⇒ ArrowChoice (AdjoinId arr) where
     (Arr f) → Arr (left f)
     Id → Id
 
-data ProgramT a inst i o where
-  Pure ∷ a i o → ProgramT a inst i o
-  Cmd ∷ a i r1 → Inst inst r1 r2 → ProgramT a inst r2 o → ProgramT a inst i o
+data Program inst i o where
+  Pure ∷ AdjoinId (->) i o → Program inst i o
+  Cmd ∷ AdjoinId (->) i r1 → Inst inst r1 r2 → Program inst r2 o → Program inst i o
 
 data Inst inst i o where
   Inst ∷ inst i o → Inst inst i o
   InstFirst ∷ Inst inst i o → Inst inst (i, x) (o, x)
   InstLeft ∷ Inst inst i o → Inst inst (Either i x) (Either o x)
 
-instance Category arr ⇒ Category (ProgramT arr inst) where
+instance Category (Program inst) where
   id = Pure id
   Pure f . Pure g = Pure (f . g)
   Cmd f c r . Pure g = Cmd (f . g) c r
   c1 . Cmd f2 c2 r2 = Cmd f2 c2 (c1 . r2)
 
-instance Arrow arr ⇒ Arrow (ProgramT arr inst) where
+instance Arrow (Program inst) where
   arr f = Pure (arr f)
   first = \case
     Pure f → Pure (first f)
     Cmd f c r → Cmd (first f) (InstFirst c) (first r)
 
-instance ArrowChoice arr ⇒ ArrowChoice (ProgramT arr inst) where
+instance ArrowChoice (Program inst) where
   left = \case
     Pure f → Pure (left f)
     Cmd f c r → Cmd (left f) (InstLeft c) (left r)
 
-type Program inst = ProgramT (AdjoinId (->)) inst
+instance Functor (Program inst i) where
+  fmap = \f → (>>> arr f)
+
+instance Applicative (Program inst i) where
+  pure = arr . const
+  (<*>) = \f x → f &&& x >>> arr (uncurry ($))
+
+op ∷ inst i o → Program inst i o
+op cmd = Cmd Id (Inst cmd) (Pure Id)
 
 runProgram
   ∷ ∀ inst arr i o
