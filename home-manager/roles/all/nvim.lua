@@ -147,8 +147,6 @@ vim.api.nvim_create_autocmd("FileType", {
 	pattern = "haskell",
 	callback = function()
 		vim.opt_local.conceallevel = 2
-		vim.fn.matchadd("Conceal", [[\<do\>]], 10, -1, { conceal = "»" })
-		vim.fn.matchadd("Conceal", [[\<let ]], 10, -1, { conceal = "" })
 		vim.fn.matchadd("Conceal", "\\\\\\ze[a-zA-Z_(]", 10, -1, { conceal = "λ" })
 	end,
 })
