@@ -5,6 +5,7 @@
 module Main where
 
 import Bluefin.Dialog
+import Bluefin.Dialog.ReflexDom
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex
@@ -27,13 +28,4 @@ effect :: (∀ h. Handle (h t) ⇒ i → ReflexAction h t e o) -> Program (Cmd e
 effect = \v -> op $ Effect v
 
 main :: IO ()
-main = runEff $ \io -> do
- runReflexDomServer
-  1234
-  (\r -> do
-    let MkReflexAction h = appHeader
-    runEffReader r h)
-  (\r -> do
-    let MkWidget (MkReflexAction body) = runApp io (app io)
-    runEffReader r (void body))
-  io
+main = runEff  \io -> runDomDialog io (runReflexDomServer  1234) (app io)

@@ -1,11 +1,15 @@
 module Bluefin.Dialog.ReflexDom (runDomDialog) where
 
-import Bluefin.Dialog hiding (text)
+import Bluefin.Compound (makeOp, mapHandle, useImplUnder)
+import Bluefin.Dialog
 import Bluefin.Dialog.ReflexDom.TH (createCss)
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex
 import Bluefin.Reflex.Dom
+import Bluefin.Reflex.Widget (Widget (..), hideOnFire)
+import Control.Arrow.Operational (runKleisliProgram)
+import Data.Map.Strict qualified as Map
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Language.Haskell.TH (bindCode)
@@ -13,30 +17,62 @@ import Language.Haskell.TH.Syntax (liftTyped)
 import Optics
 import Reflex hiding (Reflex)
 import Reflex qualified
-import Reflex.Dom.Core hiding (Reflex, el, elAttr, (.~))
+import Reflex.Dom.Core hiding (Reflex, Widget, el, elAttr, (.~))
 import Relude
+import Typst (typstSVG)
+
+runApp ∷ ∀ t e. IOE e → App e t → Widget Dom t e ()
+runApp io = \app → runKleisliProgram interpret app ()
+ where
+  interpret ∷ Cmd e t i o → i → Widget Dom t e o
+  interpret = \case
+    Effect f → \i' → MkWidget $ Left <$> f i'
+    Prompt → \msg → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → do
+      img ← effIO io $ typstSVG "Hello World!"
+      dom r do
+        _ ← elDynHtmlAttr' "div" (Map.singleton "style" "") (pure img)
+        input_element ← inputElement def
+        let val = _inputElement_value input_element
+        -- let raw = select (_element_events $ _inputElement_element $ input_element) SubmitTag
+        ev ← domButton "Ok"
+        pure $ current val <@ ev
+
+domButton ∷ DomBuilder t m ⇒ Text → m (Event t ())
+domButton = \label → do
+  (e, _) ←
+    elAttr'
+      "button"
+      ( "type" =: "button"
+          <> "class" =: Text.unwords (buttonClss <> ["active:bg-purple-100"])
+      )
+      $ text label
+  pure $ domEvent Click e
+
+buttonClss ∷ [Text]
+buttonClss =
+  [ "lg:p-0.5"
+  , "lg:px-2"
+  , "p-3"
+  , "px-5"
+  , "m-1"
+  , "bg-blue-100"
+  ]
 
 runDomDialog
-  ∷ e :> es
-  ⇒ IOE e
+  ∷ IOE es
   → ( ∀ ei
-       . ei :> es
+       . ei <: es
       ⇒ BFWidget es ()
       → BFWidget es ()
       → IOE ei
       → Eff es ()
     )
-  → ( ∀ e1 e2 ex t
-       . (e1 :> ex, e2 :> ex, Reflex.Reflex t)
-      ⇒ IOE e1
-      → Reflex Dialog t e2
-      → Eff ex ()
-    )
+  → (∀ t. Reflex.Reflex t ⇒ App es t)
   → Eff es ()
 runDomDialog = \io engine app →
   engine
-    (\r → (runDomDialogHead r))
-    (\r → (runDomDialogBody r (app io)))
+    (\r → runDomDialogHead r)
+    (\r → runDomDialogBody r io app)
     io
 
 runDomDialogHead
@@ -46,52 +82,22 @@ runDomDialogHead
   → Eff es ()
 runDomDialogHead = \r → do
   el r "style" $ \r' →
-    dom r' $
-      text [i|html, body { background: white; height: 100%; }\n#{css}|]
+    dom r' $ text [i|html, body { background: \#eff1f5; padding: 0; margin: 0; height: 100%; }\n#{css}|]
   elAttr r "link" (fromList [("rel", "manifest"), ("href", "/app.webmanifest")]) $ const pass
 
 css ∷ Text
 css = $$(bindCode createCss liftTyped)
 
 runDomDialogBody
-  ∷ ∀ er es t
-   . (Reflex.Reflex t, er :> es)
+  ∷ ∀ t e es er
+   . (Reflex.Reflex t, e <: es, er <: es)
   ⇒ Reflex Dom t er
-  → (∀ e. Reflex Dialog t e → Eff (e :& es) ())
+  → IOE e
+  → App e t
   → Eff es ()
-runDomDialogBody = \r act →
-  elClss
-    r
-    "div"
-    [ "p-8"
-    , "lg:p-2"
-    , "absolute"
-    , "inset-0"
-    , "text-3xl"
-    , "lg:text-base"
-    , "lg:my-2"
-    , "lg:max-w-screen-sm"
-    , "lg:mx-auto"
-    ]
-    $ \r' → act $ domToDialogHandle r'
-
-domToDialogHandle ∷ Reflex.Reflex t ⇒ Reflex Dom t e → Reflex Dialog t e
-domToDialogHandle = go
- where
-  go ∷ Reflex.Reflex t ⇒ Reflex Dom t e → Reflex Dialog t e
-  go = \r@ReflexHandle{runWithReplaceImpl} →
-    ReflexHandle
-      { payload =
-          DialogHandle \case
-            TextElement txt → dom r $ Reflex.Dom.Core.text txt
-            ButtonElement label → dom r $ domButton label
-            PromptElement prompt default' → dom r $ domInput prompt default'
-            BreakElement → el r "br" $ const blank
-      , spiderData = r.spiderData
-      , runWithReplaceImpl = \initial ev → runWithReplaceImpl (mapAction initial) (mapAction <$> ev)
-      }
-  mapAction ∷ Reflex.Reflex t ⇒ ReflexAction Dialog t e b → ReflexAction Dom t e b
-  mapAction = \(ReflexAction act) → (ReflexAction (effReader \r → runEffReader (go r) act))
+runDomDialogBody = \r io app → do
+  let MkWidget (MkReflexAction body) = runApp io app
+  makeOp $ useImplUnder $ runEffReader (mapHandle r) (void body)
 
 domInput ∷ (DomBuilder t m, MonadReflex t m) ⇒ Text → Text → m (Event t Text)
 domInput = \prompt default' → mdo
@@ -117,24 +123,3 @@ domInput = \prompt default' → mdo
   eShow ← switchHold never (fst <$> ev')
   eSend ← switchHold never (snd <$> ev')
   pure eSend
-
-buttonClss ∷ [Text]
-buttonClss =
-  [ "lg:p-0.5"
-  , "lg:px-2"
-  , "p-3"
-  , "px-5"
-  , "m-1"
-  , "bg-blue-100"
-  ]
-
-domButton ∷ DomBuilder t m ⇒ Text → m (Event t ())
-domButton = \label → do
-  (e, _) ←
-    elAttr'
-      "button"
-      ( "type" =: "button"
-          <> "class" =: Text.unwords (buttonClss <> ["active:bg-purple-100"])
-      )
-      $ text label
-  pure $ domEvent Click e
