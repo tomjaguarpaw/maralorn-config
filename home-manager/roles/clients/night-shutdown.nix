@@ -25,8 +25,8 @@ let
                minute = todMin tod
                secs = todSec tod + fromInteger (60 * toInteger minute)
                action
-                | hour == 23 && minute >= 30 = systemctl "poweroff"
-                | hour >= 22 = set_timer "Shutdown" "23:30"
+                | hour == 0 && minute <= 15 = systemctl "poweroff"
+                | hour >= 22 = set_timer "Shutdown" "tomorrow 00:00"
                 | otherwise = set_timer "Shutdown"
            action
            threadDelay $ ceiling $ (interval - (secs `mod'` interval)) * 1000000
