@@ -19,6 +19,9 @@
       bold_italic_font JetBrainsMono NF ExtraBold Italic
       cursor_trail 100
       cursor #1e66f5
+      enable_audio_bell no
+      visual_bell_duration 0.1
+      window_alert_on_bell yes
     '';
   };
 }
