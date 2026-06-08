@@ -21,7 +21,7 @@ in
       enablePostfix = true;
       siteOwner = admin;
       webSettings = {
-        ACCOUNT_ADAPTER = "django_mailman3.views.user_adapter.DisableSignupAdapter";
+        ACCOUNT_ADAPTER = "django_mailman3.views.user_adapter.DisableSignupAdapter"; # disable registration
       };
       hyperkitty.enable = true; # Annoyingly mailman crashes when it can‘t find
       # a hyperkitty. This is stupid, but I have no patience to find a fix for
