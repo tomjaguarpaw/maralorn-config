@@ -7,7 +7,9 @@
         ".aws" # Save user login
         ".cabal/store" # Save user login
         ".cache/rbw" # Save user login
+        ".cache/opencode" # Saves available models from providers
         ".calendars" # Cache synced calendars
+        ".claude" # Sessions
         ".config/.copilot" # GitHub Copilot CLI configuration
         ".config/Code"
         ".config/Element" # Save user login
@@ -57,7 +59,10 @@
         "git"
         "media"
       ];
-      files = [ ".chpwd-recent-dirs" ];
+      files = [
+        ".chpwd-recent-dirs"
+        ".claude.json" # Login state
+      ];
     };
     unsnapshoted.users = {
       root.directories = [
