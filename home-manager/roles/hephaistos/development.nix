@@ -62,20 +62,41 @@ in
       ${lib.getExe pkgs.haskellPackages.nix-thunk} unpack "$1"
       cd "$1"
       configure-hs-repo
+      BRANCH=$(git symbolic-ref --short HEAD)
+      jj bookmark track master --remote=origin
+      if [[ "$BRANCH" != "master" ]]; then
+        jj bookmark track "$BRANCH" --remote=origin
+      fi
     '')
     (pkgs.writeShellScriptBin "pack" ''
       set -ex
       pushd "$1"
-      if [[ $(jj bookmark list -T 'name ++ "\n"' | wc -l) == "1" ]]; then
-        BM=$(jj bookmark list -T 'name ++ "\n"')
-        jj git push -r "$BM"
-        jj new "$BM"
-        git checkout "$BM"
-        git branch --set-upstream-to=origin/"$BM" "$BM"
-        git pull
-      else
+      # Push all tracked bookmarks (fast-forward only); the sync check below is the gate.
+      jj git push --tracked || true
+      # Abort unless every local bookmark is in sync with its origin counterpart.
+      # A local bookmark is in sync iff origin tracks it with zero ahead/behind;
+      # anything missing from that set (never pushed, ahead, or behind) is unsynced.
+      UNSYNCED=$(comm -23 \
+        <(jj bookmark list -T 'if(remote, "", name ++ "\n")' | sort -u) \
+        <(jj bookmark list --all-remotes -T 'if(remote == "origin" && tracked && tracking_ahead_count.zero() && tracking_behind_count.zero(), name ++ "\n", "")' | sort -u))
+      if [[ -n "$UNSYNCED" ]]; then
+        echo "Some bookmarks are not in sync with origin; aborting:" >&2
+        echo "$UNSYNCED" >&2
         exit 1
       fi
+      # With more than one bookmark, drop master so the thunk records the feature branch.
+      if [[ $(jj bookmark list -T 'if(remote, "", name ++ "\n")' | wc -l) -gt 1 ]]; then
+        jj bookmark forget master
+      fi
+      # Exactly one bookmark must remain to pack.
+      if [[ $(jj bookmark list -T 'if(remote, "", name ++ "\n")' | wc -l) != "1" ]]; then
+        exit 1
+      fi
+      BM=$(jj bookmark list -T 'if(remote, "", name ++ "\n")')
+      jj new "$BM"
+      git checkout "$BM"
+      git branch --set-upstream-to=origin/"$BM" "$BM"
+      git pull
       popd
       rm -rf "$1/.jj" "$1/hls.json"
       ${lib.getExe pkgs.haskellPackages.nix-thunk} pack "$1"
