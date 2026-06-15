@@ -23,7 +23,6 @@ in
         enable = true;
         ssh = {
           enable = true;
-          shell = "/bin/cryptsetup-askpass";
           authorizedKeys = config.users.users.root.openssh.authorizedKeys.keys;
           hostKeys = [ config.myOptions.server.initrd-ssh.key ];
         };

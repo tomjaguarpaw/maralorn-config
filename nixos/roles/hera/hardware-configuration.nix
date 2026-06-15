@@ -22,8 +22,11 @@
   boot.extraModulePackages = [ ];
 
   fileSystems."/" = {
+    # vg-root LV inside LVM-on-LUKS; appears only after LUKS unlock + LVM activation,
+    # so disable the systemd device timeout (see NixOS 26.05 release notes).
     device = "/dev/disk/by-uuid/8e92387a-6785-4b3c-bcdb-a4a423675173";
     fsType = "ext4";
+    options = [ "x-systemd.device-timeout=infinity" ];
   };
 
   fileSystems."/boot" = {
@@ -31,9 +34,12 @@
     fsType = "vfat";
   };
 
-  swapDevices = [ {
-    device = "/dev/disk/by-uuid/1e651bde-94b5-4fe2-9e6a-7af916d80057";
-  } ];
+  swapDevices = [
+    {
+      device = "/dev/disk/by-uuid/1e651bde-94b5-4fe2-9e6a-7af916d80057";
+      options = [ "x-systemd.device-timeout=infinity" ];
+    }
+  ];
 
   nix.settings.max-jobs = lib.mkDefault 4;
 

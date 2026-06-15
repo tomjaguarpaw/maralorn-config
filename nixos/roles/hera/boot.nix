@@ -11,7 +11,7 @@
       device = "/dev/disk/by-id/scsi-0QEMU_QEMU_HARDDISK_drive-scsi0";
     };
     supportedFilesystems = [ "exfat" ];
-    initrd.luks.devices.root = {
+    initrd.luks.devices.crypted-root-fs = {
       device = "/dev/disk/by-uuid/536fe284-36f2-425c-b0c5-a737280f9470";
       preLVM = true;
       allowDiscards = true;
