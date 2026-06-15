@@ -3,5 +3,11 @@
     enable = true;
     settings.theme = "catppuccin";
   };
-  programs.claude-code.enable = true;
+  programs.claude-code = {
+    enable = true;
+    settings = {
+      permissions.allow = [ "mcp__ide__getDiagnostics" ];
+      env.CLAUDE_CODE_AUTO_CONNECT_IDE = "true";
+    };
+  };
 }
