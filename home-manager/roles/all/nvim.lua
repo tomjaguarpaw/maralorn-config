@@ -77,17 +77,10 @@ require("lazy").setup({
 				{
 					"<c-.>",
 					function()
-						require("sidekick.cli").toggle({ name = "opencode" })
+						require("sidekick.cli").toggle()
 					end,
-					desc = "Sidekick Toggle (opencode)",
+					desc = "Sidekick Toggle",
 					mode = { "n", "t", "i", "x" },
-				},
-				{
-					"<leader>aa",
-					function()
-						require("sidekick.cli").toggle({ name = "opencode" })
-					end,
-					desc = "Sidekick Toggle CLI (opencode)",
 				},
 			},
 		},
