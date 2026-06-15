@@ -3,12 +3,12 @@
 
   inputs = {
     nixos-unstable.url = "nixpkgs/nixos-unstable";
-    nixos-stable.url = "nixpkgs/nixos-25.11";
+    nixos-stable.url = "nixpkgs/nixos-26.05";
     secrets.url = "git+ssh://forgejo@code.maralorn.de/maralorn/config-secrets";
 
     ### Specific system features
-    home-manager.url = "home-manager/release-25.11";
-    nixos-mailserver.url = "git+https://gitlab.com/simple-nixos-mailserver/nixos-mailserver.git?ref=nixos-25.11";
+    home-manager.url = "home-manager/release-26.05";
+    nixos-mailserver.url = "git+https://gitlab.com/simple-nixos-mailserver/nixos-mailserver.git?ref=nixos-26.05";
     nixos-hardware.url = "nixos-hardware";
     impermanence.url = "github:nix-community/impermanence";
     disko = {
