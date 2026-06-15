@@ -60,6 +60,10 @@ require("lazy").setup({
 		{ import = "lazyvim.plugins.extras.ui.treesitter-context" },
 		{ import = "lazyvim.plugins.extras.ai.copilot", enabled = ai_enabled },
 		{ import = "lazyvim.plugins.extras.ai.sidekick", enabled = ai_enabled },
+		-- Claude Code IDE integration. Imported after sidekick so it wins the
+		-- overlapping <leader>a* keymaps (aa/af/as/ad). Runs a WebSocket MCP
+		-- server so Claude sees the current file/selection and LSP diagnostics.
+		{ import = "lazyvim.plugins.extras.ai.claudecode", enabled = ai_enabled },
 		{
 			"folke/sidekick.nvim",
 			enabled = ai_enabled,
@@ -73,13 +77,20 @@ require("lazy").setup({
 				},
 			},
 			keys = {
-				-- Override toggle to always use opencode
+				-- Free <c-.> for Claude Code (see the claudecode spec below).
+				-- Also disables the sidekick extra's default <c-.> "Focus" binding.
+				{ "<c-.>", false },
+			},
+		},
+		-- Toggle the Claude Code terminal with <c-.> (opencode lost this chord).
+		{
+			"coder/claudecode.nvim",
+			enabled = ai_enabled,
+			keys = {
 				{
 					"<c-.>",
-					function()
-						require("sidekick.cli").toggle()
-					end,
-					desc = "Sidekick Toggle",
+					"<cmd>ClaudeCode<cr>",
+					desc = "Claude Code (toggle)",
 					mode = { "n", "t", "i", "x" },
 				},
 			},

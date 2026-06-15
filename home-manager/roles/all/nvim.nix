@@ -18,6 +18,7 @@ let
         blink-cmp
         blink-copilot
         bufferline-nvim
+        claudecode-nvim
         conform-nvim
         copilot-lua
         dial-nvim
@@ -96,6 +97,15 @@ in
   home.packages = [
     pkgs.markdownlint-cli2
     (pkgs.writeShellScriptBin "vim-ai" ''
+      root=$(${lib.getExe pkgs.git} rev-parse --show-toplevel 2>/dev/null)
+      if [ -z "$root" ]; then
+        echo "vim-ai: not inside a git repository; refusing to start AI nvim." >&2
+        exit 1
+      fi
+      if [ ! -e "$root/AGENTS.md" ]; then
+        echo "vim-ai: no AGENTS.md at git root ($root); refusing to start AI nvim." >&2
+        exit 1
+      fi
       exec env NVIM_AI=1 nvim "$@"
     '')
   ];
