@@ -5,6 +5,9 @@
   ...
 }:
 let
+  status-listen = pkgs.writeShellScriptBin "status-listen" ''
+    while true; do socat -u "UNIX-CONNECT:/run/user/1000/status/$1" -; sleep 1s; done
+  '';
   open-bars = pkgs.writeShellScript "open-bars" ''
     open-bars () {
       if [[ "$(wlr-randr --json | jq 'map(select(.enabled)) | length')" == "2" ]]; then
@@ -45,6 +48,7 @@ in
           pkgs.jaq
           pkgs.wlr-randr
           pkgs.ripgrep
+          status-listen
           config.programs.eww.package
           config.programs.rbw.package
         ]
