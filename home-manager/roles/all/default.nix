@@ -67,7 +67,7 @@
       MANROFFOPT = "-P -c";
     };
   };
-
+  xdg.userDirs.setSessionVariables = true;
   systemd.user = {
     startServices = true;
     inherit (config.home) sessionVariables;

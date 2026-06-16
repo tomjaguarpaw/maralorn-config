@@ -1,7 +1,7 @@
 {
   programs.opencode = {
     enable = true;
-    settings.theme = "catppuccin";
+    tui.settings.theme = "catppuccin";
   };
   programs.claude-code = {
     enable = true;

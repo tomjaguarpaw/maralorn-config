@@ -16,13 +16,8 @@ in
 {
   services.swayidle = {
     enable = true;
-    systemdTarget = "graphical-session.target";
-    events = [
-      {
-        event = "lock";
-        command = "${lib.getExe config.programs.swaylock.package} -f";
-      }
-    ];
+    systemdTargets = [ "graphical-session.target" ];
+    events.lock = "${lib.getExe config.programs.swaylock.package} -f";
     timeouts = [
       {
         timeout = idle-timeout;

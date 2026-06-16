@@ -8,7 +8,7 @@ let
   address = "[::1]:8100";
   domain = config.myOptions.local.virtualHosts."rss";
   clientId = "miniflux";
-  authHost = config.services.kanidm.serverSettings.origin;
+  authHost = config.services.kanidm.server.settings.origin;
   scopes = [
     "email"
     "openid"

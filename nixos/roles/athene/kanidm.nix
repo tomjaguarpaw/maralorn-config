@@ -13,19 +13,23 @@ in
   services = {
     kanidm = {
       package = pkgs.kanidm_1_10;
-      server.enable = true;
-      client.enable = true;
-      client.settings.uri = "https://${domain}";
+      server = {
+        enable = true;
+        settings = {
+          origin = "https://${domain}";
+          domain = "id.maralorn.de";
+          tls_chain = "${certDir}/fullchain.pem";
+          tls_key = "${certDir}/key.pem";
+        };
+      };
+      client = {
+        enable = true;
+        settings.uri = "https://${domain}";
+      };
       provision = {
         enable = true;
         persons = users;
         groups.users.members = builtins.attrNames users;
-      };
-      server.settings = {
-        origin = "https://${domain}";
-        domain = "id.maralorn.de";
-        tls_chain = "${certDir}/fullchain.pem";
-        tls_key = "${certDir}/key.pem";
       };
     };
     nginx.virtualHosts.${domain}.locations."/".proxyPass = "https://127.0.0.1:8443";

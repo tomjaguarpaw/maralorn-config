@@ -1,6 +1,8 @@
+{ config, ... }:
 {
   programs.zsh = {
     enable = true;
+    dotDir = "${config.xdg.configHome}/zsh"; # New default since hm 26.05 (required by old stateVersion)
     historySubstringSearch = {
       enable = true;
       searchDownKey = [ "$terminfo[kcud1]" ];

@@ -28,7 +28,7 @@ in
       inherit port;
       oidcAuthentication =
         let
-          authHost = config.services.kanidm.serverSettings.origin;
+          authHost = config.services.kanidm.server.settings.origin;
         in
         {
           authUrl = "${authHost}/ui/oauth2";

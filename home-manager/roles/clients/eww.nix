@@ -21,7 +21,6 @@ in
 
   systemd.user.services.eww = {
     Unit = {
-      X-Restart-Triggers = [ "${config.programs.eww.configDir}" ];
       Description = "EWW";
       Wants = [ "status-script.service" ];
       After = [
@@ -62,6 +61,7 @@ in
 
   programs.eww = {
     enable = true;
-    configDir = ./eww-config;
+    yuckConfig = builtins.readFile ./eww-config/eww.yuck;
+    scssConfig = builtins.readFile ./eww-config/eww.scss;
   };
 }

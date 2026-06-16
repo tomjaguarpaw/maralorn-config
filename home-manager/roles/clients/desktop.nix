@@ -66,7 +66,6 @@
         echo "Continuing …"
       '';
 
-      inherit (pkgs.xorg) xbacklight;
       inherit (pkgs)
         # web
         chromium
@@ -74,6 +73,7 @@
         upower
         speedtest-cli
         acpi
+        xbacklight
 
         # tools & office
         feh

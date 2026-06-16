@@ -1,7 +1,7 @@
 { pkgs, ... }:
 {
   home.packages = [
-    pkgs.wineWowPackages.wayland
+    pkgs.wineWow64Packages.wayland
     pkgs.winetricks
     pkgs.cabextract
   ];

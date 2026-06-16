@@ -2,9 +2,9 @@
 {
   home = {
     packages = builtins.attrValues {
-      inherit (pkgs.nodePackages) typescript-language-server;
       inherit (pkgs.python3Packages) python-lsp-server;
       inherit (pkgs)
+        typescript-language-server
         rust-analyzer # rust language server
         taplo # toml language server
         texlab # latex language server

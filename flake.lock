@@ -632,11 +632,11 @@
         "nixpkgs": "nixpkgs_7"
       },
       "locked": {
-        "lastModified": 1778970025,
-        "narHash": "sha256-DkIgMGp6sRDmruQzDPWT8UojNob2CHeIHwsOlRTsIAo=",
+        "lastModified": 1781609095,
+        "narHash": "sha256-4JbVVQChAT3Iv+Ul9K1+VNlpAW5y3JxXLA9r6f57PSw=",
         "ref": "refs/heads/main",
-        "rev": "5d86cbca57a08d58e3e0e717b20bb84a92ec4c26",
-        "revCount": 385,
+        "rev": "9c626d9e6f52ef24d742869beeec311618c04e04",
+        "revCount": 386,
         "type": "git",
         "url": "ssh://forgejo@code.maralorn.de/maralorn/config-secrets"
       },

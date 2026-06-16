@@ -113,8 +113,10 @@ in
     enable = true;
     viAlias = true;
     vimAlias = true;
+    withRuby = false; # New default since hm 26.05, setting required by stateVersion
+    withPython3 = false; # New default since hm 26.05, setting required by stateVersion
     plugins = [ pkgs.vimPlugins.lazy-nvim ];
-    extraLuaConfig = ''
+    initLua = ''
       lazyPath = "${lazyPath}"
       ${builtins.readFile ./nvim.lua}
     '';

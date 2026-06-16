@@ -19,7 +19,13 @@
     acme = {
       defaults = {
         dnsProvider = "inwx";
-        credentialsFile = config.age.secrets.inwx_credentials.path;
+        environmentFile = pkgs.writeText "acme-environment" ''
+          INWX_USERNAME=maralorn
+        '';
+        credentialFiles = {
+          INWX_PASSWORD_FILE = config.age.secrets.inwx-password.path;
+          INWX_SHARED_SECRET_FILE = config.age.secrets.inwx-shared-secret.path;
+        };
         email = "security@maralorn.de";
       };
       acceptTerms = true;
