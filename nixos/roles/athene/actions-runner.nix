@@ -1,6 +1,7 @@
 {
   pkgs,
   lib,
+  config,
   ...
 }:
 {
@@ -22,7 +23,7 @@
       enable = true;
       name = "athene";
       url = "https://code.maralorn.de";
-      token = "";
+      tokenFile = config.age.secrets."forgejo-runner-token".path;
       labels = [ "nix:host" ];
 
       # Fix for: https://gitea.com/gitea/act_runner/issues/361
