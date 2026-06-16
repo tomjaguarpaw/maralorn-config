@@ -33,7 +33,7 @@ let
   nextcloudConf = hostname: {
     enable = true;
     hostName = hostname;
-    package = pkgs.nextcloud32;
+    package = pkgs.nextcloud33;
     maxUploadSize = "10g";
     # Enable HTTPS mode for proper headers (including HSTS)
     https = true;
