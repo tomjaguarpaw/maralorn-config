@@ -94,7 +94,7 @@ in
     };
   };
   mailserver = {
-    dkimKeyDirectory = "/var/lib/opendkim/keys";
+    dkim.keyDirectory = "/var/lib/opendkim/keys";
     enable = true;
     localDnsResolver = false; # Use unbound instead.
     openFirewall = true;
@@ -107,16 +107,17 @@ in
       "choreutes.de"
       "lists.maralorn.de"
     ];
-    loginAccounts = pkgs.privateValue { } "mail/users";
+    accounts = pkgs.privateValue { } "mail/users";
     hierarchySeparator = "/";
-    certificateScheme = "manual";
-    certificateFile = "${certPath}/fullchain.pem";
-    keyFile = "${certPath}/key.pem";
+    x509 = {
+      certificateFile = "${certPath}/fullchain.pem";
+      privateKeyFile = "${certPath}/key.pem";
+    };
     #policydSPFExtraConfig = ''
     #  Mail_From_reject = False
     #  HELO_Whitelist = hosteurope.de
     #  skip_addresses = 127.0.0.0/8,::ffff:127.0.0.0/104,::1,130.83.0.0/16
     #'';
-    stateVersion = 3;
+    stateVersion = 5;
   };
 }
