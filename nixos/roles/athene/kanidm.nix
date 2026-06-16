@@ -13,15 +13,15 @@ in
   services = {
     kanidm = {
       package = pkgs.kanidm_1_10;
-      enableServer = true;
-      enableClient = true;
-      clientSettings.uri = "https://${domain}";
+      server.enable = true;
+      client.enable = true;
+      client.settings.uri = "https://${domain}";
       provision = {
         enable = true;
         persons = users;
         groups.users.members = builtins.attrNames users;
       };
-      serverSettings = {
+      server.settings = {
         origin = "https://${domain}";
         domain = "id.maralorn.de";
         tls_chain = "${certDir}/fullchain.pem";
