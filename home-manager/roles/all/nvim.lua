@@ -107,20 +107,24 @@ require("lazy").setup({
 		{ "mason-org/mason.nvim", enabled = false },
 		-- As recommended by LVfAD
 		{ "akinsho/bufferline.nvim", enabled = false },
-		-- Fix treesitter start
 		{
 			"nvim-treesitter/nvim-treesitter",
-			opts = function(_, opts)
-				-- Parsers are installed via Nix; disable auto-install and clear ensure_installed
-				opts.auto_install = false
-				opts.ensure_installed = {}
-				return opts
-			end,
-			config = function(_, opts) -- This config override surpresses the warning that treesitter is not installed.
-				require("nvim-treesitter.configs").setup(opts)
+			-- nix supplies the parsers; do not let it compile/fetch
+			opts = {},
+			config = function()
+				require("nvim-treesitter").setup({})
+				vim.api.nvim_create_autocmd("FileType", {
+					callback = function(ev)
+						local lang = vim.treesitter.language.get_lang(vim.bo[ev.buf].ft)
+						if lang and pcall(vim.treesitter.language.add, lang) then
+							pcall(vim.treesitter.start, ev.buf)
+							vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+							vim.wo.foldexpr = "v:lua.vim.treesitter.foldexpr()"
+						end
+					end,
+				})
 			end,
 		},
-		{ "nvim-treesitter/nvim-treesitter-textobjects", config = function() end }, -- Override LazyVim's config which errors when setup() is absent (Nix installs don't have it)
 		-- jjui overlay
 		-- TODO: try Snacks.terminal.focus instead of toggle once snacks-nvim is updated past 2025-11-18
 		{
@@ -129,7 +133,7 @@ require("lazy").setup({
 				{
 					"<c-j>",
 					function()
-						Snacks.terminal.toggle("jjui", { cwd = vim.fn.getcwd(0) })
+						Snacks.terminal.focus("jjui", { cwd = vim.fn.getcwd(0) })
 					end,
 					desc = "jjui (cwd)",
 					mode = { "n", "t", "i", "x" },
