@@ -1,7 +1,10 @@
 {
   myOptions.server.initrd-ssh = {
     key = "/var/boot-ssh-key";
-    ip-config = "213.136.94.190::213.136.94.1:255.255.255.0:hera";
+    # The trailing autoconf field (`none`) is required by systemd-network-generator
+    # (systemd initrd); without it the whole ip= line fails to parse and no address
+    # is configured. Device field left empty so it matches the NIC regardless of name.
+    ip-config = "213.136.94.190::213.136.94.1:255.255.255.0:hera::none";
     networkingModules = [ ];
   };
 
