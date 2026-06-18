@@ -17,8 +17,8 @@
         line_break.disabled = true;
         nix_shell.disabled = true;
         character = {
-          success_symbol = "[>](bold green)";
-          error_symbol = "[>](bold red)";
+          success_symbol = "[λ](bold green)";
+          error_symbol = "[λ](bold red)";
         };
         git_branch.disabled = true;
         git_commit.disabled = true;
