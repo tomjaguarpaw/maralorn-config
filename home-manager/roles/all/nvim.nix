@@ -92,6 +92,16 @@ let
       drv;
 
   lazyPath = pkgs.linkFarm "lazy-plugins" (builtins.map mkEntryFromDrv plugins);
+
+  # nvim-treesitter's main branch (shipped since nixos 26.05) only treats a
+  # parser as "installed" if it lives in its `install_dir` (with `parser/` and
+  # `queries/` subdirs); it does not scan the general runtimepath. So we build a
+  # combined dir of all nix-supplied grammars (parsers + their queries) and point
+  # `install_dir` at it from nvim.lua. See nvim.lua for the matching plugin spec.
+  treesitterParsers = pkgs.symlinkJoin {
+    name = "treesitter-parsers";
+    paths = pkgs.vimPlugins.nvim-treesitter.withAllGrammars.dependencies;
+  };
 in
 {
   home.packages = [
@@ -118,15 +128,8 @@ in
     plugins = [ pkgs.vimPlugins.lazy-nvim ];
     initLua = ''
       lazyPath = "${lazyPath}"
+      treesitterParsers = "${treesitterParsers}"
       ${builtins.readFile ./nvim.lua}
     '';
   };
-  xdg.configFile."nvim/parser".source =
-    let
-      parsers = pkgs.symlinkJoin {
-        name = "treesitter-parsers";
-        paths = pkgs.vimPlugins.nvim-treesitter.withAllGrammars.dependencies;
-      };
-    in
-    "${parsers}/parser";
 }

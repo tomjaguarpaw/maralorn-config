@@ -107,23 +107,20 @@ require("lazy").setup({
 		{ "mason-org/mason.nvim", enabled = false },
 		-- As recommended by LVfAD
 		{ "akinsho/bufferline.nvim", enabled = false },
+		-- nvim-treesitter (main branch since nixos 26.05): parsers and their
+		-- queries are supplied by nix. Point install_dir at the nix-built dir
+		-- (LazyVim only starts highlighting for langs found there, and the main
+		-- branch ignores the general runtimepath) and disable the build step so it
+		-- never tries to fetch/compile. We deliberately do NOT override `config`,
+		-- so LazyVim's own highlight/indent/fold setup runs. `treesitterParsers`
+		-- is set by Nix in nvim.nix.
 		{
 			"nvim-treesitter/nvim-treesitter",
-			-- nix supplies the parsers; do not let it compile/fetch
-			opts = {},
-			config = function()
-				require("nvim-treesitter").setup({})
-				vim.api.nvim_create_autocmd("FileType", {
-					callback = function(ev)
-						local lang = vim.treesitter.language.get_lang(vim.bo[ev.buf].ft)
-						if lang and pcall(vim.treesitter.language.add, lang) then
-							pcall(vim.treesitter.start, ev.buf)
-							vim.bo[ev.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
-							vim.wo.foldexpr = "v:lua.vim.treesitter.foldexpr()"
-						end
-					end,
-				})
-			end,
+			build = false,
+			opts = {
+				---@diagnostic disable-next-line: undefined-global
+				install_dir = treesitterParsers,
+			},
 		},
 		-- jjui overlay
 		-- TODO: try Snacks.terminal.focus instead of toggle once snacks-nvim is updated past 2025-11-18
