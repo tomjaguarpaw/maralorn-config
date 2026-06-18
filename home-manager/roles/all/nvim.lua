@@ -139,8 +139,17 @@ require("lazy").setup({
 		},
 		-- Plugins without LazyVim presets
 		{ "hiphish/rainbow-delimiters.nvim" },
-		-- Auto-saving somehow auto approves claude edits, so disable it with AI.
-		{ "okuuva/auto-save.nvim", opts = {}, enabled = not ai_enabled }, -- These empty opts seem to be required for the plugin to be active
+		{
+			"okuuva/auto-save.nvim",
+			opts = {
+				-- Claude Code shows proposed edits in an "acwrite" diff buffer and treats
+				-- a save of that buffer as acceptance. Skip those so autosave never
+				-- silently auto-approves a Claude edit.
+				condition = function(buf)
+					return not vim.b[buf].claudecode_diff_tab_name
+				end,
+			},
+		},
 
 		{ "nmac427/guess-indent.nvim", opts = {} },
 	},
