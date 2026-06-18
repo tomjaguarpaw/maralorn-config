@@ -139,7 +139,9 @@ require("lazy").setup({
 		},
 		-- Plugins without LazyVim presets
 		{ "hiphish/rainbow-delimiters.nvim" },
+		-- Auto-saving somehow auto approves claude edits, so disable it with AI.
 		{ "okuuva/auto-save.nvim", opts = {}, enabled = not ai_enabled }, -- These empty opts seem to be required for the plugin to be active
+
 		{ "nmac427/guess-indent.nvim", opts = {} },
 	},
 })
