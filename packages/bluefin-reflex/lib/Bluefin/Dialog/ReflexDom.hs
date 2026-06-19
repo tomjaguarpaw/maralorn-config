@@ -9,7 +9,6 @@ import Bluefin.Reflex
 import Bluefin.Reflex.Dom
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire)
 import Control.Arrow.Operational (runKleisliProgram)
-import Data.Map.Strict qualified as Map
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Language.Haskell.TH (bindCode)
@@ -18,24 +17,126 @@ import Optics
 import Reflex hiding (Reflex)
 import Reflex qualified
 import Reflex.Dom.Core hiding (Reflex, Widget, el, elAttr, (.~))
+import Reflex.Dom.Core qualified as Dom
 import Relude
 import Typst (typstSVG)
 
+{- | Interpret the dialog program into a 'Widget'. 'Run' yields its result
+immediately (@Left@); 'Query' is driven reactively (@Right@): each value of the
+prompt 'Dynamic' rebuilds the question via 'renderQuery' ('dynEffEv' tears the
+previous rendering down and switches to the new one), and 'hideOnFire' removes
+the whole prompt once the user commits an answer. The 'Widget' monad then
+replaces it with the continuation.
+-}
 runApp ∷ ∀ t e. IOE e → App e t → Widget Dom t e ()
 runApp io = \app → runKleisliProgram interpret app ()
  where
   interpret ∷ Cmd e t i o → i → Widget Dom t e o
   interpret = \case
     Run f → \i' → MkWidget $ Left <$> f i'
-    Query → \msg → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → do
-      img ← effIO io $ typstSVG "Hello World!"
-      dom r do
-        _ ← elDynHtmlAttr' "div" (Map.singleton "style" "") (pure img)
-        input_element ← inputElement def
-        let val = _inputElement_value input_element
-        -- let raw = select (_element_events $ _inputElement_element $ input_element) SubmitTag
-        ev ← domButton "Ok"
-        pure $ current undefined <@ ev
+    Query → \dynPrompt →
+      MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r →
+        withReflex r $
+          dynEffEv r $
+            ffor dynPrompt (renderQuery io)
+
+{- | Render a single question: the typst 'msg' as an inline SVG above the input
+widget that collects the answer. Rebuilt from scratch whenever the prompt changes
+(see 'interpret'), so the typst source is recompiled on every update.
+-}
+renderQuery ∷ e :> es ⇒ IOE e → Prompt a → ReflexAction Dom t es (Event t a)
+renderQuery io = \MkPrompt{msg, input} → MkReflexAction $ effReader $ \r → withReflex r $ do
+  svg ← effIO io $ typstSVG msg
+  dom r $ do
+    _ ← elDynHtmlAttr' "div" ("class" =: "p-2") (constDyn svg)
+    renderInput input
+
+-- | Map each 'Input' constructor to the browser widget that collects its answer.
+renderInput ∷ (MonadWidget t m, MonadReflex t m) ⇒ Input a → m (Event t a)
+renderInput = \case
+  InputSelect opts → selectWidget opts
+  InputSearch opts → searchWidget opts
+  InputText initial suggestions → textWidget initial suggestions
+  InputEditor initial → editorWidget initial
+
+{- | Small closed set: one button per option, the value fires on click. Mirrors
+the Term backend's single-key select, but in the browser we just offer buttons.
+-}
+selectWidget ∷ DomBuilder t m ⇒ Seq (Text, a) → m (Event t a)
+selectWidget = \opts → do
+  evs ← forM (toList opts) $ \(label, val) → do
+    ev ← domButton label
+    pure (val <$ ev)
+  pure (leftmost evs)
+
+{- | Large closed set: a text field filters the options by case-insensitive
+substring (the browser analogue of the Term backend's @fzf@); the matches are
+shown as clickable buttons, and pressing Enter selects the top match.
+-}
+searchWidget ∷ (MonadWidget t m, MonadReflex t m) ⇒ Seq (Text, a) → m (Event t a)
+searchWidget = \opts → do
+  inp ←
+    inputElement
+      ( def
+          & lensVL inputElementConfig_elementConfig
+            % lensVL elementConfig_initialAttributes
+            %~ (<> ("class" =: Text.unwords (buttonClss <> ["focus:bg-purple-100"]) <> "autofocus" =: ""))
+      )
+  let searchText = _inputElement_value inp
+      matches q (label, _) = Text.toLower q `Text.isInfixOf` Text.toLower label
+      hits = ffor searchText $ \q → filter (matches q) (toList opts)
+  evClick ←
+    (switchHold never =<<) $ dyn $ ffor hits $ \rows →
+      fmap leftmost $ forM rows $ \(label, val) → do
+        ev ← domButton label
+        pure (val <$ ev)
+  let enterEv = keypress Enter (_inputElement_element inp)
+      enterSel = fmapMaybe (fmap snd . viaNonEmpty head) (current hits <@ enterEv)
+  pure (leftmost [evClick, enterSel])
+
+{- | Free text: an input prefilled with the initial value, offering the
+suggestions as a @\<datalist\>@. The current value fires when the user clicks OK
+or presses Enter.
+-}
+textWidget ∷ MonadWidget t m ⇒ Text → Seq Text → m (Event t Text)
+textWidget = \initial suggestions → do
+  Dom.elAttr "datalist" ("id" =: suggestionListId) $
+    forM_ (toList suggestions) $
+      \s → Dom.elAttr "option" ("value" =: s) pass
+  inp ←
+    inputElement
+      ( def
+          & lensVL inputElementConfig_initialValue .~ initial
+          & lensVL inputElementConfig_elementConfig
+            % lensVL elementConfig_initialAttributes
+            %~ (<> ("class" =: Text.unwords (buttonClss <> ["focus:bg-purple-100"]) <> "list" =: suggestionListId <> "autofocus" =: ""))
+      )
+  ok ← domButton "OK"
+  let val = _inputElement_value inp
+      enterEv = keypress Enter (_inputElement_element inp)
+  pure (current val <@ leftmost [ok, enterEv])
+
+{- | A fixed id for the free-text suggestion list. Only one prompt is on screen
+at a time, so a single shared id is enough.
+-}
+suggestionListId ∷ Text
+suggestionListId = "dialog-suggestions"
+
+{- | Multiline input: a textarea prefilled with the initial contents. The current
+value fires on OK (Enter is left to insert newlines).
+-}
+editorWidget ∷ MonadWidget t m ⇒ Text → m (Event t Text)
+editorWidget = \initial → do
+  ta ←
+    textAreaElement
+      ( def
+          & lensVL textAreaElementConfig_initialValue .~ initial
+          & lensVL textAreaElementConfig_elementConfig
+            % lensVL elementConfig_initialAttributes
+            %~ (<> "class" =: Text.unwords ["font-mono", "border", "w-full", "p-2", "m-1", "focus:bg-purple-100"])
+      )
+  ok ← domButton "OK"
+  pure (current (_textAreaElement_value ta) <@ ok)
 
 domButton ∷ DomBuilder t m ⇒ Text → m (Event t ())
 domButton = \label → do
@@ -98,28 +199,3 @@ runDomDialogBody
 runDomDialogBody = \r io app → do
   let MkWidget (MkReflexAction body) = runApp io app
   makeOp $ useImplUnder $ runEffReader (mapHandle r) (void body)
-
-domInput ∷ (DomBuilder t m, MonadReflex t m) ⇒ Text → Text → m (Event t Text)
-domInput = \prompt default' → mdo
-  active ← holdDyn False eShow
-  ev' ←
-    dyn $
-      active
-        <&> \case
-          False → domButton prompt <&> (\x → (x $> True, never))
-          _ → do
-            input' ←
-              _inputElement_value
-                <$> inputElement
-                  ( def
-                      & lensVL inputElementConfig_initialValue .~ default'
-                      & lensVL inputElementConfig_elementConfig
-                        % lensVL elementConfig_initialAttributes
-                        %~ (<> "class" =: Text.unwords (buttonClss <> ["focus:bg-purple-100"]))
-                  )
-            ev ← domButton "OK"
-            ev_hide ← domButton "X"
-            pure (False <$ leftmost [ev_hide, ev], current input' <@ ev)
-  eShow ← switchHold never (fst <$> ev')
-  eSend ← switchHold never (snd <$> ev')
-  pure eSend
