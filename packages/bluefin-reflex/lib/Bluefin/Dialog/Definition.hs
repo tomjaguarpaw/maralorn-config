@@ -19,9 +19,6 @@ module Bluefin.Dialog.Definition
     -- * Prompts
   , Prompt (..)
   , Input (..)
-
-    -- * Aborting
-  , UserAbort (..)
   )
 where
 
@@ -96,16 +93,3 @@ data Input a where
   InputText ∷ Text → Seq Text → Input Text
   -- | Multiline editor (e.g. @$EDITOR@) seeded with the given initial contents.
   InputEditor ∷ Text → Input Text
-
-{- | Thrown when the user aborts a 'Query' instead of answering it (e.g. by
-hitting @Ctrl-D@ at a select \/ text prompt, cancelling @fzf@, or exiting the
-editor non-zero).
-
-A backend that supports aborting (see "Bluefin.Dialog.Term") is handed a
-@'Bluefin.Capability.Throw.Throw' UserAbort@ capability and raises this to
-unwind the whole dialog. The caller installing that capability — with
-'Bluefin.Capability.Throw.try', 'Bluefin.Capability.Throw.catch' or
-'Bluefin.Capability.Throw.handle' — decides what an abort means.
--}
-data UserAbort = UserAbort
-  deriving stock Show

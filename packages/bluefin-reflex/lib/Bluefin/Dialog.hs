@@ -65,9 +65,6 @@ module Bluefin.Dialog
     -- * Instruction set
     -- $instructions
   , Cmd (..)
-
-    -- * Aborting
-  , UserAbort (..)
   )
 where
 
