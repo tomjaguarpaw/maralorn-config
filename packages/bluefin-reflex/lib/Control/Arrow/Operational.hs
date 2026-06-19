@@ -38,9 +38,17 @@ data Inst inst i o where
 
 instance Category (Program inst) where
   id = Pure id
-  Pure f . Pure g = Pure (f . g)
-  Cmd f c r . Pure g = Cmd (f . g) c r
-  c1 . Cmd f2 c2 r2 = Cmd f2 c2 (c1 . r2)
+
+  -- Scrutinise the right operand first so that a left-recursively defined
+  -- program — @loop = step >>> loop@, which is @loop . step@ — stays productive:
+  -- when the right operand is a concrete 'Cmd' we can emit its head without
+  -- forcing the (possibly self-referential) left operand. Matching the left
+  -- operand first (the naive clause order) makes @loop@ diverge when forced.
+  prog1 . prog2 = case prog2 of
+    Cmd f2 c2 r2 → Cmd f2 c2 (prog1 . r2)
+    Pure g → case prog1 of
+      Pure f → Pure (f . g)
+      Cmd f c r → Cmd (f . g) c r
 
 instance Arrow (Program inst) where
   arr f = Pure (arr f)
