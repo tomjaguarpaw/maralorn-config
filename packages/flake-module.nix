@@ -7,6 +7,7 @@ let
     ".hs"
     ".cabal"
     ".graphql"
+    ".typ"
     "LICENSE"
     "CHANGELOG.md"
   ];
@@ -61,6 +62,13 @@ let
     merge-bot = cleanCabalPackage ./merge-bot { };
     rssfeeds = cleanCabalPackage ./rssfeeds { };
     nixpkgs-bot = cleanCabalPackage ./nixpkgs-bot { };
+    bluefin-reflex = cleanCabalPackage ./bluefin-reflex {
+      overrides = _: {
+        # tailwindcss is invoked at compile time by a TemplateHaskell splice
+        # (Bluefin.Dialog.ReflexDom.TH.createCss).
+        buildTools = builtins.attrValues { inherit (unstable-pkgs) tailwindcss_3; };
+      };
+    };
     vikunja-tools = cleanCabalPackage ./vikunja-tools {
       overrides = _: { buildDepends = builtins.attrValues { inherit (stable-pkgs) mblaze; }; };
     };

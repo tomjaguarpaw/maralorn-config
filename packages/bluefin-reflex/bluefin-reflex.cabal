@@ -2,6 +2,7 @@ cabal-version: 3.4
 name: bluefin-reflex
 version: 0.1.0.0
 build-type: Simple
+extra-source-files: lib/typst-header.typ
 
 common common
   ghc-options:

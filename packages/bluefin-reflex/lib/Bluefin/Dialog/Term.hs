@@ -188,7 +188,7 @@ editorInput ∷ Text → Text → IO Text
 editorInput = \msg initial → do
   mVisual ← lookupEnv "VISUAL"
   mEditor ← lookupEnv "EDITOR"
-  let editor = fromMaybe "vi" (mVisual <|> mEditor)
+  let editorCmd = fromMaybe "vi" (mVisual <|> mEditor)
       header =
         Text.unlines $
           [marker <> " " <> l | l ← Text.lines msg]
@@ -197,7 +197,7 @@ editorInput = \msg initial → do
   withSystemTempFile "dialog.txt" $ \path handle → do
     BS.hPutStr handle (encodeUtf8 contents)
     hClose handle
-    runProcess_ (proc editor [path])
+    runProcess_ (proc editorCmd [path])
     stripHeader . decodeUtf8 <$> readFileBS path
  where
   marker = "#"
