@@ -34,6 +34,7 @@ library
   import: common
   exposed-modules:
     Bluefin.Dialog
+    Bluefin.Dialog.Definition
     Bluefin.Dialog.ReflexDom
     Bluefin.Dialog.ReflexDom.TH
     Bluefin.Dialog.Term

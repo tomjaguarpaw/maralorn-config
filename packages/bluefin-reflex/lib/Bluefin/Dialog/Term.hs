@@ -15,6 +15,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as Text
 import Reflex
 import Relude hiding (Handle)
+import System.Console.ANSI (clearScreen, setCursorPosition)
 import System.Console.Haskeline
   ( completeWord
   , defaultSettings
@@ -58,7 +59,7 @@ runApp io clear = \app → runKleisliProgram interpret app ()
     Run f → \i' → MkWidget $ Left <$> f i'
     Query → \dynPrompt → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → withReflex r do
       dynEff r $ ffor dynPrompt \MkPrompt{msg, input} → liftEff $ effIO io $ do
-        when clear clearScreen
+        when clear (clearScreen >> setCursorPosition 0 0)
         runPrompt msg input
 
 -- | Render the prompt and collect an answer synchronously from the terminal.

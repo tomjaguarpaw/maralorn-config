@@ -5,7 +5,7 @@ import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Internal qualified as Internal
-import Bluefin.Reflex hiding (Widget)
+import Bluefin.Reflex
 import Control.Concurrent (Chan)
 import Data.Dependent.Sum (DSum)
 import Data.String.Interpolate (i)
@@ -99,7 +99,7 @@ inWidget = \act → do
   domRequesterSelector ← unsafeHydrationDomBuilderT . lift . RequesterT . lift $ ask
   triggerChan ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . TriggerEventT $ ask
   postBuild ← getPostBuild
-  let actionInWidget = \(MkReflexAction a) → inWidget (flip runEffReader a)
+  let actionInWidget = \(MkReflexAction a) → inWidget (`runEffReader` a)
   ((a, jsmRequesterPost), requesterPost) ← liftIO $ Internal.unsafeUnEff @es do
     runModify requesterPre \requesterStateHandle → runModify jsmRequesterPre \jsmRequesterState →
       let

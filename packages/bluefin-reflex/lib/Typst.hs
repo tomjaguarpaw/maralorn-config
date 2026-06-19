@@ -6,10 +6,10 @@ import Relude
 import System.Process.Typed (byteStringInput, proc, readProcessStdout_, setStdin)
 
 typstHeader ∷ Text
-typstHeader = $$(bindCode (liftIO $ readFileText "lib/typst-header.typ") liftTyped)
+typstHeader = $$(bindCode (liftIO $ decodeUtf8 <$> readFileBS "lib/typst-header.typ") liftTyped)
 
 typst ∷ [String] → Text → IO ByteString
-typst = \args → \input → do
+typst = \args input → do
   let document ∷ Text = unlines [typstHeader, input]
   let pc =
         setStdin (byteStringInput (LBS.fromStrict (encodeUtf8 document))) $

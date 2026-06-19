@@ -14,7 +14,7 @@ import Control.Monad (ap)
 import Reflex
 import Relude hiding (Handle, first, (.))
 
-data Widget h t e a = MkWidget {run ∷ ReflexAction h t e (Either a (Event t a))}
+newtype Widget h t e a = MkWidget {run ∷ ReflexAction h t e (Either a (Event t a))}
 
 runWidget' ∷ Widget h t e a → ReflexAction h t e (Event t a)
 runWidget' = \w → do
@@ -26,7 +26,7 @@ runWidget' = \w → do
 hideOnFire ∷ Handle (h t) ⇒ ReflexAction h t e (Event t a) → ReflexAction h t e (Event t a)
 hideOnFire = \act → MkReflexAction $ effReader $ \r → withReflex r $ do
   rec ev ← fst <$> runWithReplaceEff r (embedReflexAction act) (pass <$ ev)
-  pure $ ev
+  pure ev
 
 instance Functor (Widget h t e) where
   fmap f (MkWidget act) = MkWidget $ do
