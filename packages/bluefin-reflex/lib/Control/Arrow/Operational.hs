@@ -33,8 +33,8 @@ data Program inst i o where
 
 data Inst inst i o where
   Inst ∷ inst i o → Inst inst i o
-  InstFirst ∷ Inst inst i o → Inst inst (i, x) (o, x)
-  InstLeft ∷ Inst inst i o → Inst inst (Either i x) (Either o x)
+  InstFirst ∷ Program inst i o → Inst inst (i, x) (o, x)
+  InstLeft ∷ Program inst i o → Inst inst (Either i x) (Either o x)
 
 instance Category (Program inst) where
   id = Pure id
@@ -46,12 +46,12 @@ instance Arrow (Program inst) where
   arr f = Pure (arr f)
   first = \case
     Pure f → Pure (first f)
-    Cmd f c r → Cmd (first f) (InstFirst c) (first r)
+    p → opInst (InstFirst p)
 
 instance ArrowChoice (Program inst) where
   left = \case
     Pure f → Pure (left f)
-    Cmd f c r → Cmd (left f) (InstLeft c) (left r)
+    p → opInst (InstLeft p)
 
 instance Functor (Program inst i) where
   fmap = \f → (>>> arr f)
@@ -60,8 +60,11 @@ instance Applicative (Program inst i) where
   pure = arr . const
   (<*>) = \f x → f &&& x >>> arr (uncurry ($))
 
+opInst ∷ Inst inst i o → Program inst i o
+opInst inst = Cmd Id inst (Pure Id)
+
 op ∷ inst i o → Program inst i o
-op cmd = Cmd Id (Inst cmd) (Pure Id)
+op cmd = opInst (Inst cmd)
 
 runProgram
   ∷ ∀ inst arr i o
@@ -74,9 +77,8 @@ runProgram runCmd = do
     runInst ∷ Inst inst a b → arr a b
     runInst = \case
       Inst cmd → runCmd cmd
-      InstFirst i → first' (runInst i)
-      InstLeft i → left' (runInst i)
-  let
+      InstFirst p → first' (go p)
+      InstLeft p → left' (go p)
     go ∷ Program inst a b → arr a b
     go = \case
       Pure f → adjoinedLmap f id
