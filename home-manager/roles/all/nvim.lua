@@ -97,9 +97,33 @@ require("lazy").setup({
 		},
 		-- Color theme
 		{
-			"catppucin/nvim",
+			"catppuccin/nvim",
 			name = "catppuccin",
-			opts = { flavour = "latte" },
+			opts = {
+				flavour = "latte",
+				-- Comments italic (this is the catppuccin default, kept explicit).
+				styles = {
+					comments = { "italic" },
+				},
+				lsp_styles = {
+					-- Diagnostic virtual text italic (also the default, kept explicit).
+					virtual_text = {
+						errors = { "italic" },
+						hints = { "italic" },
+						warnings = { "italic" },
+						information = { "italic" },
+						ok = { "italic" },
+					},
+					-- All diagnostic underlines curly (default is straight "underline").
+					underlines = {
+						errors = { "undercurl" },
+						hints = { "undercurl" },
+						warnings = { "undercurl" },
+						information = { "undercurl" },
+						ok = { "undercurl" },
+					},
+				},
+			},
 		},
 		{ "folke/tokyonight.nvim", enabled = false },
 		-- disable mason.nvim, since we install dependencies via nix
