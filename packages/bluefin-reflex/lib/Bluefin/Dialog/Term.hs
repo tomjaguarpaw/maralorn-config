@@ -108,7 +108,7 @@ selectInput = \msg opts → do
       <> "],\n"
   go keyed =
     getInputChar "> " >>= \case
-      Nothing → liftIO $ fail "selectInput: end of input"
+      Nothing → liftIO $ fail "selectInput: Aborted by user"
       Just c → case find ((== toLower c) . toLower . fst) keyed of
         Just (_, (_, x)) → pure x
         Nothing → go keyed
@@ -160,7 +160,7 @@ searchInput = \msg opts → do
           ExitSuccess → do
             let selected = Text.dropWhileEnd (\c → c == '\n' || c == '\r') (decodeUtf8 (LBS.toStrict out))
             maybe go pure (Map.lookup selected table)
-          ExitFailure _ → go
+          ExitFailure _ → liftIO $ fail "searchInput: Aborted by user"
   go
 
 {- | Free text: prefill the initial value and offer the suggestions as Tab
