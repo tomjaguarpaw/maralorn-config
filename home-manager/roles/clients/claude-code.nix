@@ -28,13 +28,14 @@ let
     # codes and surrounding spaces) that starship appends as the input cursor.
     prompt=$(printf '%s' "$prompt" | sed 's/[[:space:]]*\(\x1b\[[0-9;]*m\)*λ[[:space:]]*\(\x1b\[[0-9;]*m\)*[[:space:]]*$//')
 
-    # Append model name and context usage in black for readability.
-    suffix="\x1b[30m$model\x1b[0m"
+    # Render context usage first, then model name, both in black for readability.
+    prefix=""
     if [ -n "$ctx" ]; then
-      suffix="$suffix \x1b[30m$ctx\x1b[0m"
+      prefix="\x1b[30m$ctx\x1b[0m "
     fi
+    prefix="$prefix\x1b[30m$model\x1b[0m"
 
-    printf '%s  %b\n' "$prompt" "$suffix"
+    printf '%b  %s\n' "$prefix" "$prompt"
   '';
 in
 {
