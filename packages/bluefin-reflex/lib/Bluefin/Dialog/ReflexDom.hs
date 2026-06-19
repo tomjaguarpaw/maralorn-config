@@ -26,8 +26,8 @@ runApp io = \app → runKleisliProgram interpret app ()
  where
   interpret ∷ Cmd e t i o → i → Widget Dom t e o
   interpret = \case
-    Effect f → \i' → MkWidget $ Left <$> f i'
-    Prompt → \msg → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → do
+    Run f → \i' → MkWidget $ Left <$> f i'
+    Query → \msg → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → do
       img ← effIO io $ typstSVG "Hello World!"
       dom r do
         _ ← elDynHtmlAttr' "div" (Map.singleton "style" "") (pure img)
@@ -35,7 +35,7 @@ runApp io = \app → runKleisliProgram interpret app ()
         let val = _inputElement_value input_element
         -- let raw = select (_element_events $ _inputElement_element $ input_element) SubmitTag
         ev ← domButton "Ok"
-        pure $ current val <@ ev
+        pure $ current undefined <@ ev
 
 domButton ∷ DomBuilder t m ⇒ Text → m (Event t ())
 domButton = \label → do

@@ -13,11 +13,12 @@ data Cmd e t i o where
 type App e t = Program (Cmd e t) () ()
 
 data Prompt a = MkPrompt
-  { msg ∷ Text
+  { msg ∷ Text -- Will be rendered with typst
   , input ∷ Input a
   }
 
 data Input a where
-  InputText ∷ (Text → Either a (Seq (Text, a))) → Input a -- Input a line, only accept one of the offered values
-  InputEditText ∷ Text → Input Text -- A multiline text editor
-  InputSelect ∷ Seq (Text, a) → Input a -- Select one of the options
+  InputSelect ∷ Seq (Text, a) → Input a -- Small closed set; backend auto-assigns key hints
+  InputSearch ∷ Seq (Text, a) → Input a -- Large closed set; interactive filter
+  InputText ∷ Text → Seq Text → Input Text -- Free text: initial value, static suggestions
+  InputEditor ∷ Text → Input Text -- Multiline editor: initial contents
