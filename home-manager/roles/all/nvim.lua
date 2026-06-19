@@ -179,6 +179,22 @@ require("lazy").setup({
 	},
 })
 
+-- LazyVim applies the colorscheme during startup before catppuccin has been
+-- set up with our merged opts, so catppuccin compiles/applies its cache without
+-- the configured styles (italic comments, undercurl underlines) — see its
+-- `if not did_setup then M.setup() end` guard in load(). The later setup(opts)
+-- recompiles the cache but never re-applies it. Force a recompile + reload once
+-- startup has settled so the styles actually take effect.
+vim.api.nvim_create_autocmd("User", {
+	pattern = "VeryLazy",
+	once = true,
+	callback = function()
+		local catppuccin = require("catppuccin")
+		catppuccin.compile()
+		catppuccin.load()
+	end,
+})
+
 -- Show a line at column 120 to indicate long lines
 vim.opt.colorcolumn = "120"
 
