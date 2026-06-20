@@ -72,6 +72,7 @@ library
     reflex-dom-core,
     relude,
     say,
+    stm,
     string-interpolate,
     template-haskell,
     text,

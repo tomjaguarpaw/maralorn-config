@@ -4,10 +4,13 @@ import Bluefin.Compound (Handle)
 import Bluefin.Dialog
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Reflex (ReflexAction (MkReflexAction), dynEff, liftEff, withReflex)
+import Bluefin.Internal qualified as Internal
+import Bluefin.Reflex (ReflexAction (MkReflexAction), reflex, withReflex)
 import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
+import Control.Concurrent.Async (race_)
+import Control.Concurrent.STM (TChan, newTChanIO, readTChan, writeTChan)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
 import Data.Char (isAlphaNum, toLower)
@@ -39,32 +42,41 @@ runTermDialog
   -- ^ Clear the screen before every prompt.
   → (∀ t. Reflex.Reflex t ⇒ App es t)
   → Eff es ()
-runTermDialog io = \clear app →
-  runReflexHeadless \r →
-    let MkReflexAction act = runWidget' (runApp io clear app)
+runTermDialog io = \clear app → effIO io do
+  prompts ← newTChanIO
+  race_ (supervisePrompts prompts) $ Internal.unsafeUnEff $ runReflexHeadless \r →
+    let MkReflexAction act = runWidget' (runApp io clear prompts app)
      in runEffReader r act
 
-{- | Interpret the dialog program into a 'Widget'. 'Run' yields its result
-immediately (@Left@); 'Query' is driven reactively (@Right@): 'dynToEv' turns
-the prompt 'Dynamic' into an 'Event' (firing at post-build and on every update),
-'performEffEvent' runs the blocking terminal IO when it fires, and 'hideOnFire'
-tears the prompt down once an answer arrives. The 'Widget' monad then replaces
-it with the continuation.
+{- | Run queued prompts on a dedicated thread, off the reflex host thread, so a
+blocking prompt never stalls the reflex runtime. Prompts are run in the order
+they are enqueued; since each question only resolves once the previous one is
+answered, they never overlap.
 -}
-runApp ∷ ∀ h t e. Handle (h t) ⇒ IOE e → Bool → App e t → Widget h t e ()
-runApp io clear = \app → runKleisliProgram interpret app ()
+supervisePrompts ∷ TChan (IO ()) → IO ()
+supervisePrompts prompts = forever (join (atomically (readTChan prompts)))
+
+-- | Interpret the dialog program into a 'Widget'.
+runApp ∷ ∀ h t e. Handle (h t) ⇒ IOE e → Bool → TChan (IO ()) → App e t → Widget h t e ()
+runApp io clear prompts = \app → runKleisliProgram interpret app ()
  where
   interpret ∷ Cmd e t i o → i → Widget h t e o
   interpret = \case
     Run f → \i' → MkWidget $ Left <$> f i'
-    Query → \dynPrompt → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → withReflex r do
-      dynEff r $ ffor dynPrompt \MkPrompt{msg, input} → liftEff $ effIO io $ do
+    Query → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → withReflex r do
+      (ev, fire) ← reflex r newTriggerEvent
+      -- The widget body runs once, when this question becomes active, so we
+      -- enqueue the blocking prompt straight away; 'fire' delivers the answer
+      -- back through the trigger queue once the supervisor thread has run it.
+      effIO io $ atomically $ writeTChan prompts $ do
         when clear (clearScreen >> setCursorPosition 0 0)
-        runPrompt msg input
+        answer ← runPrompt prompt
+        fire answer
+      pure ev
 
 -- | Render the prompt and collect an answer synchronously from the terminal.
-runPrompt ∷ Text → Input a → IO a
-runPrompt = \msg input →
+runPrompt ∷ Prompt a → IO a
+runPrompt = \(MkPrompt msg input) →
   case input of
     InputSelect opts → selectInput msg opts
     InputSearch opts → searchInput msg opts

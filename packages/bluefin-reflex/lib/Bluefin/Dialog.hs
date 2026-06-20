@@ -47,7 +47,6 @@ module Bluefin.Dialog
 
     -- * Asking questions
   , query
-  , queryDyn
 
     -- ** Building prompts
   , Prompt (..)
@@ -73,10 +72,8 @@ import Bluefin.Dialog.Definition
 import Bluefin.Eff (Eff)
 import Bluefin.IO (IOE, effIO)
 import Bluefin.Reflex (ReflexAction, liftEff)
-import Control.Arrow (arr)
 import Control.Arrow.Operational (op)
 import Data.Sequence qualified as Seq
-import Reflex (Dynamic, Reflex, constDyn)
 import Relude hiding (Handle)
 
 {- $instructions
@@ -86,7 +83,7 @@ rare program that needs to construct instructions by hand. Everyday dialogs
 only need the combinators above.
 -}
 
-{- | Ask the user a (static) question and return their answer.
+{- | Ask the user a question and return their answer.
 
 This is the workhorse arrow. Feed it a 'Prompt' — most easily built with
 'select', 'search', 'freeText' or 'editor' — and bind the result:
@@ -95,18 +92,13 @@ This is the workhorse arrow. Feed it a 'Prompt' — most easily built with
 answer ← 'query' ⤙ 'select' "Coffee or tea?" [("Coffee", False), ("Tea", True)]
 @
 
-The prompt is fixed for the lifetime of the question. Use 'queryDyn' if you need
-the prompt to react to earlier answers.
+The prompt is fixed for the duration of the question. It may still depend on
+earlier answers (it is fed in as the arrow's input), but it does not change while
+the question is on screen — backends such as "Bluefin.Dialog.Term" cannot redraw
+a prompt mid-input (least of all the @$EDITOR@), so the API does not pretend to.
 -}
-query ∷ Reflex t ⇒ Dialog e t (Prompt a) a
-query = arr constDyn >>> queryDyn
-
-{- | Like 'query', but the prompt is a reflex 'Dynamic' so it can change while
-the question is on screen (e.g. to reflect an earlier answer). The question still
-resolves to a single @a@ once the user commits.
--}
-queryDyn ∷ Dialog e t (Dynamic t (Prompt a)) a
-queryDyn = op Query
+query ∷ Dialog e t (Prompt a) a
+query = op Query
 
 {- | A small closed set of options shown all at once, each selectable with a
 single key. Pairs are @(label, value)@; the label is shown, the value returned.

@@ -22,11 +22,9 @@ import Relude
 import Typst (typstSVG)
 
 {- | Interpret the dialog program into a 'Widget'. 'Run' yields its result
-immediately (@Left@); 'Query' is driven reactively (@Right@): each value of the
-prompt 'Dynamic' rebuilds the question via 'renderQuery' ('dynEffEv' tears the
-previous rendering down and switches to the new one), and 'hideOnFire' removes
-the whole prompt once the user commits an answer. The 'Widget' monad then
-replaces it with the continuation.
+immediately (@Left@); 'Query' renders the question via 'renderQuery' (@Right@),
+and 'hideOnFire' removes the whole prompt once the user commits an answer. The
+'Widget' monad then replaces it with the continuation.
 -}
 runApp ∷ ∀ t e. IOE e → App e t → Widget Dom t e ()
 runApp io = \app → runKleisliProgram interpret app ()
@@ -34,11 +32,7 @@ runApp io = \app → runKleisliProgram interpret app ()
   interpret ∷ Cmd e t i o → i → Widget Dom t e o
   interpret = \case
     Run f → \i' → MkWidget $ Left <$> f i'
-    Query → \dynPrompt →
-      MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r →
-        withReflex r $
-          dynEffEv r $
-            ffor dynPrompt (renderQuery io)
+    Query → \prompt → MkWidget $ fmap Right $ hideOnFire $ renderQuery io prompt
 
 {- | Render a single question: the typst 'msg' as an inline SVG above the input
 widget that collects the answer. Rebuilt from scratch whenever the prompt changes
