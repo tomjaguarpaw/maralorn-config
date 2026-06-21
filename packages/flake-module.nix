@@ -73,6 +73,30 @@ let
       overrides = _: { buildDepends = builtins.attrValues { inherit (stable-pkgs) mblaze; }; };
     };
     builders-configurator = cleanCabalPackage ./builders-configurator { };
+    sink-picker = cleanCabalPackage ./sink-picker {
+      overrides = _: {
+        # The executable resolves these by name at runtime: pactl (pulseaudio),
+        # bluetoothctl (bluez), ping (iputils), plus typst — which the
+        # bluefin-reflex terminal backend shells out to for rendering prompts.
+        enableSeparateBinOutput = false;
+        buildTools = builtins.attrValues { inherit (unstable-pkgs) makeWrapper; };
+        postInstall = ''
+          wrapProgram $out/bin/sink-picker \
+            --prefix PATH : ${
+              lib.makeBinPath (
+                builtins.attrValues {
+                  inherit (stable-pkgs)
+                    pulseaudio
+                    bluez
+                    iputils
+                    typst
+                    ;
+                }
+              )
+            }
+        '';
+      };
+    };
     status-script = cleanCabalPackage ./status-script {
       overrides = _: {
         buildDepends = builtins.attrValues {

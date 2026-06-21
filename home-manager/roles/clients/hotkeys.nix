@@ -124,21 +124,8 @@ let
             k = cmd "Kitchen" (mpdclient "kitchen.cccda.de");
             s = cmd "Space" (mpdclient "burbon.cccda.de");
           };
-        f = submenu "Forward to Athene" {
-          c = cmd "Connect" "pactl load-module module-tunnel-sink server=athene";
-          d = cmd "Disconnect" "pactl unload-module module-tunnel-sink";
-        };
+        a = cmd "Ausgabe" (term "sink-picker" (lib.getExe pkgs.sink-picker));
         l = cmd "Lautstärke" "pavucontrol";
-        h = submenu "Headset" {
-          e = submenu "Earplugs" {
-            c = cmd "connect" "bluetoothctl connect B0:38:E2:FD:A3:74";
-            d = cmd "disconnect" "bluetoothctl disconnect B0:38:E2:FD:A3:74";
-          };
-          o = submenu "Overears" {
-            c = cmd "connect" "bluetoothctl connect E8:EE:CC:25:66:C3";
-            d = cmd "disconnect" "bluetoothctl disconnect E8:EE:CC:25:66:C3";
-          };
-        };
       };
 
       a = submenu "Apps" {
