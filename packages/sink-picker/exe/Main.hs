@@ -255,8 +255,9 @@ materialize = \case
     runIgnore "pactl" ["unload-module", "module-tunnel-sink"]
     withNewSink (runIgnore "pactl" ["load-module", "module-tunnel-sink", "server=" <> server])
 
-{- | Disconnect other Bluetooth devices, unload a now-unused tunnel, and switch a
-now-unused internal analog card off.
+{- | Disconnect other Bluetooth devices, unload a now-unused tunnel, and switch
+every now-unused local output card (internal analog, HDMI/DisplayPort, …) off,
+so only the chosen output is left producing sound.
 -}
 teardown ∷ Output → IO ()
 teardown target = do
@@ -266,7 +267,7 @@ teardown target = do
   cards ← listCards
   forM_ cards \c →
     when
-      (isInternalAnalog c && not (targetUsesCard c.name))
+      (isLocalOutputCard c && not (targetUsesCard c.name))
       (runIgnore "pactl" ["set-card-profile", c.name, "off"])
  where
   isBluetoothFor (BluetoothDevice m') m = m' == m
@@ -276,7 +277,13 @@ teardown target = do
   targetUsesCard n = case target of
     LocalPort{card} → card == n
     _ → False
-  isInternalAnalog c = any (\p → p.portType == "Speaker") (Map.elems c.ports)
+  -- A non-Bluetooth, non-dock card that exposes at least one output port; these
+  -- are exactly the cards behind 'localOutputs', so switching them off silences
+  -- HDMI/DisplayPort and internal speakers/headphones alike.
+  isLocalOutputCard c =
+    not ("bluez" `Text.isInfixOf` c.name)
+      && not ("Dock" `Text.isInfixOf` c.cardDesc)
+      && any (uncurry isOutputPort) (Map.toList c.ports)
 
 moveAllInputs ∷ Text → IO ()
 moveAllInputs sink = do
