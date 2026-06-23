@@ -48,6 +48,7 @@ let
           )
         );
         n = cmd "Notes" (link "https://notes.maralorn.de/doc/scratchpad-VEtvbVwIAT");
+        m = cmd "Monatskonto" (term "monatskonto" "nix run ~/git/monatskonto#default --");
       };
 
       h = submenu "Heilmann" {
