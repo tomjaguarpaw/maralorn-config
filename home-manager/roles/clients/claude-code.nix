@@ -43,6 +43,7 @@ in
     enable = true;
     settings = {
       theme = "light-daltonized";
+      awaySummaryEnabled = false;
       permissions.allow = [
         "mcp__ide__getDiagnostics"
         "WebSearch"
