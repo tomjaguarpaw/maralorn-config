@@ -119,6 +119,10 @@
         autoload -Uz chpwd_recent_dirs cdr add-zsh-hook
         add-zsh-hook chpwd chpwd_recent_dirs
         zstyle ':chpwd:*' recent-dirs-max 100
+        # Pin the cdr file to $HOME. Its default is $ZDOTDIR/.chpwd-recent-dirs,
+        # and ZDOTDIR moved to ~/.config/zsh with the hm 26.05 dotDir change,
+        # which would otherwise break the hardcoded ~/.chpwd-recent-dirs readers below.
+        zstyle ':chpwd:*' recent-dirs-file "$HOME/.chpwd-recent-dirs"
 
         # Auto-fetch jj repos before prompt
         function jj_auto_fetch() {
