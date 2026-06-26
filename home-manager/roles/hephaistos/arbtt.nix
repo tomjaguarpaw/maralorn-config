@@ -88,7 +88,7 @@ in
           Environment = "PATH=${lib.makeBinPath [ package ]}";
           ExecStart = pkgs.writeShellScript "serve-arbtt-graph" ''
             cd ~/git/arbtt-graph/render
-            ${lib.getExe pkgs.simple-http-server} -p 9999
+            ${lib.getExe pkgs.simple-http-server} -i -p 9999
           '';
         };
         Install.WantedBy = [ "default.target" ];
