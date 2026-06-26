@@ -27,20 +27,22 @@ in
     $idle < 60 ==> tag Graph:other
   '';
   systemd.user = {
-    timers.my-arbtt-capture = {
-      Timer.OnCalendar = "*:*:10/20";
-      Install.WantedBy = [ "timers.target" ];
-    };
-    timers.arbtt-refresh-graph = {
-      Timer.OnCalendar = "*:00/15";
-      Install.WantedBy = [ "timers.target" ];
-    };
-    timers.arbtt-prune = {
-      Timer = {
-        OnCalendar = "monthly";
-        Persistent = true;
+    timers = {
+      my-arbtt-capture = {
+        Timer.OnCalendar = "*:*:10/20";
+        Install.WantedBy = [ "timers.target" ];
       };
-      Install.WantedBy = [ "timers.target" ];
+      arbtt-refresh-graph = {
+        Timer.OnCalendar = "*:00/15";
+        Install.WantedBy = [ "timers.target" ];
+      };
+      arbtt-prune = {
+        Timer = {
+          OnCalendar = "monthly";
+          Persistent = true;
+        };
+        Install.WantedBy = [ "timers.target" ];
+      };
     };
     services = {
 
