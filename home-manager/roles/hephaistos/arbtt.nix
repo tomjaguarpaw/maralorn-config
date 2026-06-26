@@ -35,6 +35,13 @@ in
       Timer.OnCalendar = "*:00/15";
       Install.WantedBy = [ "timers.target" ];
     };
+    timers.arbtt-prune = {
+      Timer = {
+        OnCalendar = "monthly";
+        Persistent = true;
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
     services = {
 
       arbtt-refresh-graph.Service = {
@@ -49,6 +56,29 @@ in
           ./update
         '';
         Type = "oneshot";
+      };
+
+      arbtt-prune.Service = {
+        Type = "oneshot";
+        Environment = "PATH=${
+          lib.makeBinPath [
+            package
+            pkgs.jq
+            pkgs.coreutils
+          ]
+        }";
+        ExecStart = pkgs.writeShellScript "arbtt-prune" ''
+          set -euo pipefail
+          log="$HOME/.arbtt/capture.log"
+          tmp="$log.tmp"
+          [ -e "$log" ] || exit 0
+          cutoff=$(date -u -d '90 days ago' +%FT%TZ)
+          rm -f "$tmp"
+          arbtt-dump -f "$log" -t JSON \
+            | jq -c --arg cutoff "$cutoff" 'map(select(.date >= $cutoff))' \
+            | arbtt-import -t JSON -f "$tmp"
+          mv -f "$tmp" "$log"
+        '';
       };
 
       arbtt-graph = {
