@@ -10,5 +10,5 @@ final: prev: {
     copilot-language-server
     claude-code
     ;
-  lix = final.lixVersions.latest; # Bumped to 2.95 because 2.94 throws when checking out obelisk.
+  lix = final.lixPackageSets.latest.lix; # Bumped to 2.95 because 2.94 throws when checking out obelisk.
 }
