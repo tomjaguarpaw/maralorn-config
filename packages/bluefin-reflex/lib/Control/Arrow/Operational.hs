@@ -1,3 +1,5 @@
+{-# OPTIONS_GHC -Wno-orphans #-}
+
 {- | The impmlementation in this module was first self-derived but is very similar to the one in
 https://arxiv.org/html/2506.12212v1
 -}
@@ -6,7 +8,7 @@ module Control.Arrow.Operational where
 import Control.Arrow
 import Control.Category
 import Control.Monad
-import Data.Profunctor (Choice (..), Profunctor (..), Strong (..))
+import Data.Profunctor (Choice (..), Cochoice (..), Profunctor (..), Strong (..))
 import Relude hiding (First, first, id, (.))
 
 data AdjoinId (arr ∷ Type → Type → Type) i o where
@@ -38,15 +40,10 @@ data Inst inst i o where
   Inst ∷ inst i o → Inst inst i o
   InstFirst ∷ Inst inst i o → Inst inst (i, x) (o, x)
   InstLeft ∷ Inst inst i o → Inst inst (Either i x) (Either o x)
+  InstUnleft ∷ Program inst (Either i s) (Either o s) → Inst inst i o
 
 instance Category (Program inst) where
   id = Pure id
-
-  -- Scrutinise the right operand first so that a left-recursively defined
-  -- program — @loop = step >>> loop@, which is @loop . step@ — stays productive:
-  -- when the right operand is a concrete 'Cmd' we can emit its head without
-  -- forcing the (possibly self-referential) left operand. Matching the left
-  -- operand first (the naive clause order) makes @loop@ diverge when forced.
   prog1 . prog2 = case prog2 of
     Cmd f2 c2 r2 → Cmd f2 c2 (prog1 . r2)
     Pure g → case prog1 of
@@ -76,7 +73,7 @@ op cmd = Cmd Id (Inst cmd) (Pure Id)
 
 runProgram
   ∷ ∀ inst arr i o
-   . (Choice arr, Strong arr, Category arr)
+   . (Choice arr, Strong arr, Category arr, Cochoice arr)
   ⇒ (∀ a b. inst a b → arr a b)
   → Program inst i o
   → arr i o
@@ -87,6 +84,7 @@ runProgram runCmd = do
       Inst cmd → runCmd cmd
       InstFirst i → first' (runInst i)
       InstLeft i → left' (runInst i)
+      InstUnleft p → unleft (runProgram runCmd p)
   let
     go ∷ Program inst a b → arr a b
     go = \case
@@ -97,6 +95,11 @@ runProgram runCmd = do
               x → (>>> go x)
         adjoinedLmap f (continueWith (runInst i))
   go
+
+instance Monad m ⇒ Cochoice (Kleisli m) where
+  unleft (Kleisli f) = Kleisli $ go <<< Left
+   where
+    go = either pure (go <<< Right) <=< f
 
 runKleisliProgram ∷ ∀ m inst i o. Monad m ⇒ (∀ a b. inst a b → a → m b) → Program inst i o → i → m o
 runKleisliProgram run = runKleisli . runProgram (Kleisli . run)

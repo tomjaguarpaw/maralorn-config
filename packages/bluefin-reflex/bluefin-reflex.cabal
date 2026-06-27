@@ -45,6 +45,7 @@ library
     Bluefin.Reflex.Widget
     Bluefin.Utils
     Control.Arrow.Operational
+    Control.Arrow.Operational.Debug
     Term.Image
     Typst
 
