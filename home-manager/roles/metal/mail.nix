@@ -42,12 +42,12 @@ let
 
       case $mode$work_mode in
         DND*) ${mail ""};;
-        NormalUrlaub) ${mail "-f \"notmuch://?query=tag:unread and folder:/hera\/Inbox|\/Code/\""};;
-        NormalVerfügbar) ${mail "-f \"notmuch://?query=tag:unread and folder:/\/Inbox|\/Code/\""};;
-        NormalArbeitend) ${mail "-f \"notmuch://?query=tag:unread and folder:/\/Inbox|\/Code|\/HS/\""};;
-        SortUrlaub) ${mail "-f \"notmuch://?query=folder:/hera\/Inbox|\/Code/\""};;
-        SortVerfügbar) ${mail "-f \"notmuch://?query=folder:/\/Inbox|\/Code/\""};;
-        SortArbeitend) ${mail "-f \"notmuch://?query=folder:/\/Inbox|\/Code|\/HS/\""};;
+        NormalUrlaub) ${mail "-f \"notmuch://?query=tag:unread and folder:/hera/Inbox|/Code/\""};;
+        NormalVerfügbar) ${mail "-f \"notmuch://?query=tag:unread and folder://Inbox|/Code/\""};;
+        NormalArbeitend) ${mail "-f \"notmuch://?query=tag:unread and folder://Inbox|/Code|/HS/\""};;
+        SortUrlaub) ${mail "-f \"notmuch://?query=folder:/hera/Inbox|/Code/\""};;
+        SortVerfügbar) ${mail "-f \"notmuch://?query=folder://Inbox|/Code/\""};;
+        SortArbeitend) ${mail "-f \"notmuch://?query=folder://Inbox|/Code|/HS/\""};;
       esac
     '';
 in
