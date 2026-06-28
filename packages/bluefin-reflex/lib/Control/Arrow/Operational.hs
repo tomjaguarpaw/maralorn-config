@@ -68,6 +68,22 @@ instance Applicative (Program inst i) where
   pure = arr . const
   (<*>) = \f x → f &&& x >>> arr (uncurry ($))
 
+instance Profunctor (Program inst) where
+  dimap f g p = arr f >>> p >>> arr g
+  lmap f p = arr f >>> p
+  rmap g p = p >>> arr g
+
+instance Choice (Program inst) where
+  left' = left
+  right' = right
+
+instance Strong (Program inst) where
+  first' = first
+  second' = Control.Arrow.second
+
+instance Cochoice (Program inst) where
+  unleft p = Cmd Id (InstUnleft p) (Pure Id)
+
 op ∷ inst i o → Program inst i o
 op cmd = Cmd Id (Inst cmd) (Pure Id)
 
