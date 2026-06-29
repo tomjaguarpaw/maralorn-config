@@ -42,7 +42,7 @@ data Cmd e t i o where
   {- | Ask the user the question described by the 'Prompt' and return their
   answer. See 'Bluefin.Dialog.query'.
   -}
-  Query ∷ Cmd e t (Prompt a) a
+  Query ∷ Input opts res → Cmd e t (Prompt opts) res
 
 {- | A dialog program: an arrow from @i@ to @o@ that may ask the user questions
 ('Query') and run effects ('Run') along the way.
@@ -60,35 +60,35 @@ for its questions and effects. This is what the backends
 -}
 type App e t = Dialog e t () ()
 
-{- | A single question put to the user: a typst 'msg' rendered above the
-'input' widget that collects the answer.
+{- | A single question put to the user: a typst 'msg' rendered above the widget
+that collects the answer.
 -}
-data Prompt a = MkPrompt
+data Prompt opts = MkPrompt
   { msg ∷ Text
   {- ^ The prompt text. Rendered with <https://typst.app typst>, so it may
   contain headings, math, tables, lists, … (see "Typst").
   -}
-  , input ∷ Input a
-  -- ^ How the answer is collected.
+  , opts ∷ opts
+  {- ^ The data the widget is built from (options, initial value, …). Its type is
+  fixed by the 'Input' tag in the 'Query' command.
+  -}
   }
+  deriving stock Functor
 
-{- | How a 'Prompt' collects its answer. The constructor picks both the widget
-shown to the user and the type @a@ of the result.
-
-Prefer the smart constructors in "Bluefin.Dialog" ('Bluefin.Dialog.select',
-'Bluefin.Dialog.search', 'Bluefin.Dialog.freeText', 'Bluefin.Dialog.editor')
-over these constructors directly.
+{- | The kind of widget a 'Query' shows and, with it, the type of the prompt's
+'opts' and of the result. The 'Bluefin.Dialog.select' family pairs each tag
+with 'Bluefin.Dialog.query' for everyday use.
 -}
-data Input a where
+data Input opts res where
   {- | Small closed set: each option is a @(label, value)@ pair. The backend
   shows them all at once and auto-assigns single-key hints.
   -}
-  InputSelect ∷ Seq (Text, a) → Input a
+  InputSelect ∷ Input (Seq (Text, a)) a
   {- | Large closed set: each option is a @(label, value)@ pair, filtered
   interactively (e.g. via @fzf@).
   -}
-  InputSearch ∷ Seq (Text, a) → Input a
+  InputSearch ∷ Input (Seq (Text, a)) a
   -- | Free text: an initial value plus static completion suggestions.
-  InputText ∷ Text → Seq Text → Input Text
+  InputText ∷ Input (Text, Seq Text) Text
   -- | Multiline editor (e.g. @$EDITOR@) seeded with the given initial contents.
-  InputEditor ∷ Text → Input Text
+  InputEditor ∷ Input Text Text

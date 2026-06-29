@@ -74,6 +74,13 @@ formatted with fourmolu/ormolu and must stay hlint-clean (config in
 of default extensions declared per-cabal-file — rely on those rather than
 scattering per-module pragmas. See [Linting](#linting) for how to run the checks.
 
+**Haddock style**:
+
+- Most functions should have Haddocks, but they should be as short as possible.
+- Function haddocks should never talk about or explain the implementation.
+- Instead function haddocks should only if non-obvious describe for what purpose the function exists and which invariants inputs have to fulfill and outputs will fulfill.
+- Record fields and Sumtype constructors should nearly always have a Haddock description about their intended meaning.
+
 ## Version control
 
 This repo is colocated with **jj (jujutsu)** — use `jj` commands (`jj status`,

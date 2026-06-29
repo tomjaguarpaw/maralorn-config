@@ -63,25 +63,25 @@ runApp io clear prompts = \app → runKleisliProgram interpret app ()
   interpret ∷ Cmd e t i o → i → Widget h t e o
   interpret = \case
     Run f → \i' → MkWidget $ Left <$> f i'
-    Query → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → withReflex r do
+    Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → withReflex r do
       (ev, fire) ← reflex r newTriggerEvent
       -- The widget body runs once, when this question becomes active, so we
       -- enqueue the blocking prompt straight away; 'fire' delivers the answer
       -- back through the trigger queue once the supervisor thread has run it.
       effIO io $ atomically $ writeTChan prompts $ do
         when clear (clearScreen >> setCursorPosition 0 0)
-        answer ← runPrompt prompt
+        answer ← runPrompt input prompt
         fire answer
       pure ev
 
 -- | Render the prompt and collect an answer synchronously from the terminal.
-runPrompt ∷ Prompt a → IO a
-runPrompt = \(MkPrompt msg input) →
+runPrompt ∷ Input opts res → Prompt opts → IO res
+runPrompt = \input (MkPrompt msg opts) →
   case input of
-    InputSelect opts → selectInput msg opts
-    InputSearch opts → searchInput msg opts
-    InputText initial suggestions → textInput msg initial suggestions
-    InputEditor initial → editorInput msg initial
+    InputSelect → selectInput msg opts
+    InputSearch → searchInput msg opts
+    InputText → let (initial, suggestions) = opts in textInput msg initial suggestions
+    InputEditor → editorInput msg opts
 
 -- | Render typst source to a PNG and show it inline via the kitty protocol.
 renderTypst ∷ Text → IO ()

@@ -10,7 +10,7 @@ tool unifies them behind a single 'Bluefin.Dialog' selection.
 -}
 module Main (main) where
 
-import Bluefin.Dialog (App, effectIO, query, select)
+import Bluefin.Dialog (App, Prompt (..), effectIO, select)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
 import Bluefin.IO (IOE)
@@ -18,6 +18,8 @@ import Control.Concurrent (threadDelay)
 import Control.Exception (try)
 import Data.Aeson (FromJSON (parseJSON), Value (String), eitherDecode, withObject, (.!=), (.:), (.:?))
 import Data.Map.Strict qualified as Map
+import Data.Sequence (Seq (Empty))
+import Data.Sequence qualified as Seq
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Reflex qualified
@@ -160,17 +162,17 @@ listSinkInputs = captureJSON "pactl" ["--format=json", "list", "sink-inputs"]
 -- * Detection
 
 -- | The outputs worth offering right now.
-detect ∷ IO [(Text, Output)]
+detect ∷ IO (Seq (Text, Output))
 detect = do
   cards ← listCards
   let locals = concatMap localOutputs cards
   bts ← filterM (isPaired . snd) knownBluetooth
   reachable ← atheneReachable
-  pure
-    . dedupLabels
-    $ locals
-      <> [(label, BluetoothDevice m) | (label, m) ← bts]
-      <> [(tunnelLabel, Tunnel tunnelServer) | reachable]
+  pure $
+    Seq.fromList $
+      locals
+        <> [(label, BluetoothDevice m) | (label, m) ← bts]
+        <> [(tunnelLabel, Tunnel tunnelServer) | reachable]
 
 -- | The available output ports of a single (non-Bluetooth) card.
 localOutputs ∷ Card → [(Text, Output)]
@@ -200,18 +202,6 @@ profileFor p = find (/= "off") p.profiles
 
 aliasLabel ∷ Text → Text
 aliasLabel raw = maybe (Text.strip raw) snd (find (\(k, _) → k `Text.isInfixOf` raw) aliases)
-
-{- | Disambiguate equal labels by appending a counter, so single-key select stays
-unambiguous.
--}
-dedupLabels ∷ [(Text, a)] → [(Text, a)]
-dedupLabels = go mempty
- where
-  go _ [] = []
-  go seen ((label, x) : rest) =
-    let candidates = label : [label <> " (" <> show n <> ")" | n ← [(2 ∷ Int) ..]]
-        unique = fromMaybe label (find (`Set.notMember` seen) candidates)
-     in (unique, x) : go (Set.insert unique seen) rest
 
 isPaired ∷ Text → IO Bool
 isPaired m = do
@@ -328,9 +318,9 @@ retry n act
 
 -- * Entry point
 
-app ∷ Reflex.Reflex t ⇒ IOE e → [(Text, Output)] → App e t
+app ∷ Reflex.Reflex t ⇒ IOE e → Seq (Text, Output) → App e t
 app io outs = proc () → do
-  chosen ← query ⤙ select "Audio-Ausgabe wählen" outs
+  chosen ← select ⤙ MkPrompt "Audio-Ausgabe wählen" outs
   effectIO io activate ⤙ chosen
 
 main ∷ IO ()
@@ -344,5 +334,5 @@ main = do
     (["--select", wanted], _) → case snd <$> find ((== toText wanted) . fst) outs of
       Just o → activate o
       Nothing → putTextLn ("sink-picker: keine verfügbare Ausgabe namens " <> toText wanted)
-    (_, []) → putTextLn "sink-picker: keine Audio-Ausgaben verfügbar."
+    (_, Empty) → putTextLn "sink-picker: keine Audio-Ausgaben verfügbar."
     _ → runEff \io → runTermDialog io True (app io outs)

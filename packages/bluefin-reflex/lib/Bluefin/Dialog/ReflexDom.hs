@@ -1,7 +1,7 @@
 module Bluefin.Dialog.ReflexDom (runDomDialog) where
 
 import Bluefin.Compound (makeOp, mapHandle, useImplUnder)
-import Bluefin.Dialog
+import Bluefin.Dialog hiding (text)
 import Bluefin.Dialog.ReflexDom.TH (createCss)
 import Bluefin.Eff
 import Bluefin.IO
@@ -32,26 +32,27 @@ runApp io = \app → runKleisliProgram interpret app ()
   interpret ∷ Cmd e t i o → i → Widget Dom t e o
   interpret = \case
     Run f → \i' → MkWidget $ Left <$> f i'
-    Query → \prompt → MkWidget $ fmap Right $ hideOnFire $ renderQuery io prompt
+    Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ renderQuery io input prompt
 
 {- | Render a single question: the typst 'msg' as an inline SVG above the input
 widget that collects the answer. Rebuilt from scratch whenever the prompt changes
 (see 'interpret'), so the typst source is recompiled on every update.
 -}
-renderQuery ∷ e :> es ⇒ IOE e → Prompt a → ReflexAction Dom t es (Event t a)
-renderQuery io = \MkPrompt{msg, input} → MkReflexAction $ effReader $ \r → withReflex r $ do
+renderQuery ∷ e :> es ⇒ IOE e → Input opts res → Prompt opts → ReflexAction Dom t es (Event t res)
+renderQuery io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r → withReflex r $ do
   svg ← effIO io $ typstSVG msg
   dom r $ do
     _ ← elDynHtmlAttr' "div" ("class" =: "p-2") (constDyn svg)
-    renderInput input
+    renderInput input opts
 
 -- | Map each 'Input' constructor to the browser widget that collects its answer.
-renderInput ∷ (MonadWidget t m, MonadReflex t m) ⇒ Input a → m (Event t a)
-renderInput = \case
-  InputSelect opts → selectWidget opts
-  InputSearch opts → searchWidget opts
-  InputText initial suggestions → textWidget initial suggestions
-  InputEditor initial → editorWidget initial
+renderInput ∷ (MonadWidget t m, MonadReflex t m) ⇒ Input opts res → opts → m (Event t res)
+renderInput = \input opts →
+  case input of
+    InputSelect → selectWidget opts
+    InputSearch → searchWidget opts
+    InputText → let (initial, suggestions) = opts in textWidget initial suggestions
+    InputEditor → editorWidget opts
 
 {- | Small closed set: one button per option, the value fires on click. Mirrors
 the Term backend's single-key select, but in the browser we just offer buttons.
