@@ -46,12 +46,14 @@ module Bluefin.Dialog
 
     -- * Asking questions
   , Prompt (..)
-  , Input (..)
-  , query
   , select
   , search
   , text
   , editor
+  -- Dynamic prompts
+  , selectDyn
+  , searchDyn
+  , textDyn
 
     -- * Running effects
   , effect
@@ -70,6 +72,8 @@ import Bluefin.Eff (Eff)
 import Bluefin.IO (IOE, effIO)
 import Bluefin.Reflex (ReflexAction, liftEff)
 import Control.Arrow.Operational (op)
+import Data.Profunctor (lmap)
+import Reflex (Dynamic, Reflex, constDyn)
 import Relude hiding (Handle)
 
 {- $instructions
@@ -83,28 +87,42 @@ only need the combinators above.
 tag fixes both the widget shown and the type of the prompt's 'opts'; the
 'select' family are the ready-made specialisations.
 -}
-query ∷ Input opts res → Dialog e t (Prompt opts) res
-query input = op (Query input)
+query ∷ Reflex t ⇒ Input opts res → Dialog e t (Prompt opts) res
+query input = lmap constDyn (queryDyn input)
+
+queryDyn ∷ Reflex t ⇒ Input opts res → Dialog e t (Dynamic t (Prompt opts)) res
+queryDyn input = op (Query input)
 
 -- | Ask the user to pick one value from a small set of @(label, value)@ options.
-select ∷ Dialog e t (Prompt (Seq (Text, a))) a
+select ∷ Reflex t ⇒ Dialog e t (Prompt (Seq (Text, a))) a
 select = query InputSelect
+
+selectDyn ∷ Reflex t ⇒ Dialog e t (Dynamic t (Prompt (Seq (Text, a)))) a
+selectDyn = queryDyn InputSelect
 
 {- | Ask the user to pick one value from a large set of @(label, value)@ options,
 filtered interactively.
 -}
-search ∷ Dialog e t (Prompt (Seq (Text, a))) a
+search ∷ Reflex t ⇒ Dialog e t (Prompt (Seq (Text, a))) a
 search = query InputSearch
+
+searchDyn ∷ Reflex t ⇒ Dialog e t (Dynamic t (Prompt (Seq (Text, a)))) a
+searchDyn = queryDyn InputSearch
 
 {- | Ask the user for a line of text. The 'opts' are an initial value and a set of
 completion suggestions.
 -}
-text ∷ Dialog e t (Prompt (Text, Seq Text)) Text
+text ∷ Reflex t ⇒ Dialog e t (Prompt (Text, Seq Text)) Text
 text = query InputText
 
+textDyn ∷ Reflex t ⇒ Dialog e t (Dynamic t (Prompt (Text, Seq Text))) Text
+textDyn = queryDyn InputText
+
 -- | Ask the user for multiline text, seeded with the 'opts' as initial contents.
-editor ∷ Dialog e t (Prompt Text) Text
+editor ∷ Reflex t ⇒ Dialog e t (Prompt Text) Text
 editor = query InputEditor
+
+-- editorDyn is currently not implemented because the editor widget is not dynamic in the terminal backend.
 
 {- | Splice an arbitrary reflex effect into the dialog. The most general effect
 combinator; 'effectEff' and 'effectIO' are usually more convenient. The supplied

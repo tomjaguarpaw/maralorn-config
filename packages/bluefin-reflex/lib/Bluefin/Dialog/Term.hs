@@ -2,15 +2,16 @@ module Bluefin.Dialog.Term (runTermDialog) where
 
 import Bluefin.Compound (Handle)
 import Bluefin.Dialog
+import Bluefin.Dialog.Definition (Input (..))
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Internal qualified as Internal
-import Bluefin.Reflex (ReflexAction (MkReflexAction), reflex, withReflex)
+import Bluefin.Reflex (ReflexAction (MkReflexAction), performEffEvent, reflex, withReflex)
 import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
-import Control.Concurrent.Async (race_)
-import Control.Concurrent.STM (TChan, newTChanIO, readTChan, writeTChan)
+import Control.Concurrent.Async (async, cancel, race_, waitSTM)
+import Control.Concurrent.STM (TChan, newTChanIO, orElse, readTChan, tryReadTChan, writeTChan)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
 import Data.Char (isAlphaNum, toLower)
@@ -44,6 +45,7 @@ runTermDialog
   → Eff es ()
 runTermDialog io = \clear app → effIO io do
   prompts ← newTChanIO
+  -- TODO: Get rid of this unsafeUnEff
   race_ (supervisePrompts prompts) $ Internal.unsafeUnEff $ runReflexHeadless \r →
     let MkReflexAction act = runWidget' (runApp io clear prompts app)
      in runEffReader r act
@@ -65,14 +67,50 @@ runApp io clear prompts = \app → runKleisliProgram interpret app ()
     Run f → \i' → MkWidget $ Left <$> f i'
     Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → withReflex r do
       (ev, fire) ← reflex r newTriggerEvent
+      initial ← reflex r $ sample (current prompt)
+      updates ← effIO io newTChanIO
+      -- Forward every later value of the prompt 'Dynamic' to the running session.
+      _ ← performEffEvent r $ ffor (updated prompt) \p → effIO io $ atomically $ writeTChan updates p
       -- The widget body runs once, when this question becomes active, so we
-      -- enqueue the blocking prompt straight away; 'fire' delivers the answer
-      -- back through the trigger queue once the supervisor thread has run it.
-      effIO io $ atomically $ writeTChan prompts $ do
-        when clear (clearScreen >> setCursorPosition 0 0)
-        answer ← runPrompt input prompt
-        fire answer
+      -- enqueue a single prompt session straight away. The session draws the
+      -- prompt and, on every update, kills the in-flight prompt thread and
+      -- redraws with the fresh value; 'fire' delivers the final answer back
+      -- through the trigger queue once the supervisor thread has run it.
+      effIO io $ atomically $ writeTChan prompts $ runPromptSession clear input updates fire initial
       pure ev
+
+-- TODO: This can certainly be done more elegantly.
+
+{- | Run a single question on the supervisor thread: draw the prompt and wait for
+either an answer or a fresh value from the prompt 'Dynamic'. A fresh value kills
+the in-flight prompt thread and redraws, so the terminal always reflects the
+latest state.
+-}
+runPromptSession
+  ∷ Bool
+  -- ^ Clear the screen before every (re)draw.
+  → Input opts res
+  → TChan (Prompt opts)
+  -- ^ Later values of the prompt 'Dynamic'.
+  → (res → IO ())
+  -- ^ Deliver the answer once the user responds.
+  → Prompt opts
+  -- ^ Initial prompt to draw.
+  → IO ()
+runPromptSession clear input updates fire = go
+ where
+  go prompt = do
+    when clear (clearScreen >> setCursorPosition 0 0)
+    running ← async (runPrompt input prompt)
+    outcome ←
+      atomically $
+        (Left <$> waitSTM running)
+          `orElse` (Right <$> (readTChan updates >>= drainTo))
+    case outcome of
+      Left answer → fire answer
+      Right fresh → cancel running >> go fresh
+  -- Coalesce a burst of updates so we only redraw for the most recent value.
+  drainTo p = tryReadTChan updates >>= maybe (pure p) drainTo
 
 -- | Render the prompt and collect an answer synchronously from the terminal.
 runPrompt ∷ Input opts res → Prompt opts → IO res

@@ -25,6 +25,7 @@ where
 import Bluefin.Compound
 import Bluefin.Reflex
 import Control.Arrow.Operational
+import Reflex (Dynamic)
 import Relude hiding (Handle)
 
 {- | The instruction set a 'Dialog' program is built from.
@@ -42,7 +43,7 @@ data Cmd e t i o where
   {- | Ask the user the question described by the 'Prompt' and return their
   answer. See 'Bluefin.Dialog.query'.
   -}
-  Query ∷ Input opts res → Cmd e t (Prompt opts) res
+  Query ∷ Input opts res → Cmd e t (Dynamic t (Prompt opts)) res
 
 {- | A dialog program: an arrow from @i@ to @o@ that may ask the user questions
 ('Query') and run effects ('Run') along the way.

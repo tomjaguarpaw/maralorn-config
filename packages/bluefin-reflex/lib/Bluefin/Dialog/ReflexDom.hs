@@ -2,6 +2,7 @@ module Bluefin.Dialog.ReflexDom (runDomDialog) where
 
 import Bluefin.Compound (makeOp, mapHandle, useImplUnder)
 import Bluefin.Dialog hiding (text)
+import Bluefin.Dialog.Definition (Input (..))
 import Bluefin.Dialog.ReflexDom.TH (createCss)
 import Bluefin.Eff
 import Bluefin.IO
@@ -34,12 +35,20 @@ runApp io = \app → runKleisliProgram interpret app ()
     Run f → \i' → MkWidget $ Left <$> f i'
     Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ renderQuery io input prompt
 
-{- | Render a single question: the typst 'msg' as an inline SVG above the input
-widget that collects the answer. Rebuilt from scratch whenever the prompt changes
-(see 'interpret'), so the typst source is recompiled on every update.
+{- | Render a question that tracks the prompt 'Dynamic': on every update the
+inner widget is torn down and rebuilt from the fresh 'Prompt' (via 'dynEffEv'),
+and the answer event follows the current build.
 -}
-renderQuery ∷ e :> es ⇒ IOE e → Input opts res → Prompt opts → ReflexAction Dom t es (Event t res)
-renderQuery io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r → withReflex r $ do
+renderQuery ∷ e :> es ⇒ IOE e → Input opts res → Dynamic t (Prompt opts) → ReflexAction Dom t es (Event t res)
+renderQuery io = \input prompt → MkReflexAction $ effReader $ \r →
+  withReflex r $ dynEffEv r $ ffor prompt (renderPrompt io input)
+
+{- | Render one snapshot of the prompt: the typst 'msg' as an inline SVG above the
+input widget that collects the answer. The typst source is recompiled on every
+rebuild.
+-}
+renderPrompt ∷ e :> es ⇒ IOE e → Input opts res → Prompt opts → ReflexAction Dom t es (Event t res)
+renderPrompt io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r → withReflex r $ do
   svg ← effIO io $ typstSVG msg
   dom r $ do
     _ ← elDynHtmlAttr' "div" ("class" =: "p-2") (constDyn svg)
