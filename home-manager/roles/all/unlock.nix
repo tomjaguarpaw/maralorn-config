@@ -11,7 +11,7 @@ let
     }:
     let
       knownHosts = pkgs.writeText "KnownBootHosts" "${hostName} ${pubKey}";
-      sshCommon = "ssh -4 root@${hostName} -o UserKnownHostsFile=${knownHosts}";
+      sshCommon = "ssh -4 root@${hostName} -o UserKnownHostsFile=${knownHosts} -o GlobalKnownHostsFile=/dev/null -o StrictHostKeyChecking=yes";
     in
     pkgs.writeShellScriptBin "unlock-${name}" ''
       echo "Waiting for host to come up";
