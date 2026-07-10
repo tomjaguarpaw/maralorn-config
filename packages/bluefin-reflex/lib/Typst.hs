@@ -14,7 +14,7 @@ typst = \args input → do
   let pc =
         setStdin (byteStringInput (LBS.fromStrict (encodeUtf8 document))) $
           proc "typst" $
-            "compile" : args <> ["-", "-"]
+            "compile" : ["--root", "/"] <> args <> ["-", "-"]
   LBS.toStrict <$> readProcessStdout_ pc
 
 typstPNG ∷ Text → IO ByteString
