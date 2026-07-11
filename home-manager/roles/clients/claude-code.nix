@@ -14,6 +14,26 @@ let
         | "ctx:\($pct)% (\($tokfmt))"
       end')
 
+    # Build "<reset>:N% <reset>:N%" from the rate-limit usage, where <reset> is the
+    # time left until each window resets (e.g. "2h13m", "3d4h"). These fields only
+    # appear for Pro/Max accounts after the first API response, so a window is
+    # dropped (and the whole string emptied) when its data is absent.
+    usage=$(printf '%s' "$input" | ${lib.getExe pkgs.jq} -r '
+      def fmt(s):
+        (if s < 0 then 0 else s end | floor) as $s
+        | ($s / 86400 | floor) as $d
+        | (($s % 86400) / 3600 | floor) as $h
+        | (($s % 3600) / 60 | floor) as $m
+        | if $d > 0 then "\($d)d\($h)h"
+          elif $h > 0 then "\($h)h\($m)m"
+          else "\($m)m" end;
+      def win(w):
+        (w.used_percentage // empty) as $p
+        | (w.resets_at // empty) as $r
+        | "\(fmt($r - now)):\($p | round)%";
+      [ win(.rate_limits.five_hour), win(.rate_limits.seven_day) ]
+      | join(" ")')
+
     # Render the starship left prompt from the session's working directory.
     # --cmd-duration=0 suppresses duration on the left side.
     # --status=0 uses the success (green) colour for the character module.
@@ -34,6 +54,9 @@ let
       prefix="\x1b[30m$ctx\x1b[0m "
     fi
     prefix="$prefix\x1b[30m$model\x1b[0m"
+    if [ -n "$usage" ]; then
+      prefix="$prefix \x1b[30m$usage\x1b[0m"
+    fi
 
     printf '%b  %s\n' "$prefix" "$prompt"
   '';
