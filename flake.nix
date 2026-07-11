@@ -19,11 +19,6 @@
     ### Misc
     # dog-fooding
     nix-output-monitor.url = "git+https://code.maralorn.de/maralorn/nix-output-monitor.git";
-    # Workaround for command-not-found being broken with flakes
-    nix-index-database = {
-      url = "github:Mic92/nix-index-database";
-      inputs.nixpkgs.follows = "nixos-stable";
-    };
 
     ### Repo config
     flake-parts.inputs.nixpkgs-lib.follows = "nixos-unstable";

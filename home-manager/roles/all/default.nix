@@ -13,7 +13,6 @@
   };
 
   programs = {
-    nix-index.enable = true;
     home-manager.enable = true;
     eza.enable = true;
     tmux = {
