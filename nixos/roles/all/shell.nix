@@ -236,7 +236,7 @@
         m = "man";
         r = "NIX_AUTO_RUN=1";
         git-nosign = "git commit.gpgsign=false";
-        monatskonto = "nix run ~/git/monatskonto#default --";
+        monatskonto = "nix run ~/git/monatskonto#default -- --config ~/git/kassen-daten/config.kdl";
       };
       histSize = 10000000;
       setOptions = [
