@@ -19,6 +19,7 @@ in
         }
       '';
       enable = true;
+      enableSessionVariables = false;
       musicDirectory = audio_dir;
       playlistDirectory = playlist_dir;
       network.listenAddress = "::";
