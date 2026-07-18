@@ -74,6 +74,15 @@ window-rule {
     }
 }
 
+// Float WISO Steuer popups/dialogs. All its Wine windows share the app-id
+// (wmain<year>.dll); the main window is the one whose title contains
+// "WISO Steuer", so we float everything else.
+window-rule {
+    match app-id="^wmain\\d+\\.dll$"
+    exclude title="WISO Steuer"
+    open-floating true
+}
+
 layer-rule {
     match namespace="^notifications$"
     match namespace="^gtk-layer-shell$"
