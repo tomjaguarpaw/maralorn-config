@@ -42,6 +42,7 @@ data MailKind
   | HSChat
   | HSGitHub
   | GitHub
+  | FlatAlert
   | EMail
   deriving stock (Eq, Show, Generic, Enum, Bounded)
 
@@ -51,6 +52,7 @@ mailKindHeading = \case
   HSChat → "HS Chat"
   HSGitHub → "HS GitHub"
   GitHub → "GitHub"
+  FlatAlert → "Wohnungsangebot"
   EMail → "E-Mail"
 
 mailKindIcon ∷ MailKind → Char
@@ -60,14 +62,20 @@ mailKindIcon = \case
   HSGitHub → toEnum 0xf10ca -- nf-md-account_tie_outline
   GitHub → toEnum 0xea84 -- nf-cod-github
   EMail → toEnum 0xeb1c -- nf-cod-mail
+  FlatAlert → toEnum 0xf02dc -- nf-md-home
 
 classifyMail ∷ NotmuchInfo → MailKind
 classifyMail info
-  | Text.isInfixOf "sent you a Ping" info.subject || Text.isInfixOf "@mentioned you in" info.subject = HSPing
-  | Text.isInfixOf "Basecamp" info.authors || Text.isInfixOf "basecamp.com" (fst info.query) = HSChat
-  | Text.isInfixOf "heilmannsoftware" (fst info.query) = HSGitHub
-  | Text.isInfixOf "github.com" (fst info.query) = GitHub
+  | anyIn ["sent you a Ping", "@mentioned you in"] info.subject = HSPing
+  | anyIn ["Basecamp"] info.authors || anyIn ["basecamp.com"] (fst info.query) = HSChat
+  | anyIn ["heilmannsoftware"] (fst info.query) = HSGitHub
+  | anyIn ["github.com"] (fst info.query) = GitHub
+  | anyIn ["ImmoScout24"] info.authors
+      || anyIn ["Neue Immobilien in Darmstadt", "Neuer Treffer zu deiner Suche"] info.subject =
+      FlatAlert
   | otherwise = EMail
+ where
+  anyIn = \needles haystack → any (`Text.isInfixOf` haystack) needles
 
 mailKindTimeout ∷ MailKind → NominalDiffTime
 mailKindTimeout = \case
@@ -76,6 +84,7 @@ mailKindTimeout = \case
   HSGitHub → 180 * minute
   GitHub → 180 * minute
   EMail → 180 * minute
+  FlatAlert → 0
 
 parseMailKind ∷ Text → Maybe MailKind
 parseMailKind = \case
