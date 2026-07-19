@@ -5,8 +5,14 @@ $accent: #1e66f5;
 $alert: #82184f;
 
 * {
-  all: unset;
   font-family: "B612";
+}
+
+// eww windows must stay transparent; otherwise the GTK theme paints a solid
+// window background behind the topbar/overlay (the systray popup menus are
+// separate windows and keep their own themed background).
+window {
+  background-color: transparent;
 }
 
 .topbar {
@@ -93,8 +99,10 @@ progressbar>trough {
 }
 
 .systray-row {
-  padding-top: 5px;
-  padding-bottom: 10px;
+  color: $foreground;
+  background: $background;
+  padding: 4px 8px;
+  margin: 2px;
 }
 
 @keyframes blinking {
