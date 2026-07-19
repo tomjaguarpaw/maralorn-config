@@ -93,6 +93,7 @@ parseMailKind = \case
   "HS GitHub" → Just HSGitHub
   "GitHub" → Just GitHub
   "E-Mail" → Just EMail
+  "Wohnungsangebot" → Just FlatAlert
   _ → Nothing
 
 mkWarning ∷ Modes → NotmuchInfo → Maybe Warning
@@ -103,9 +104,9 @@ mkWarning modes info
   (showKinds, onlyUnread) = case modes of
     (DND, _) → ([], True)
     (Sort, Working) → ([minBound .. maxBound], False)
-    (Sort, _) → ([GitHub, EMail], False)
-    (Normal, Holiday) → ([GitHub, EMail, HSPing], True)
-    (Normal, Available) → ([GitHub, EMail, HSPing, HSChat], True)
+    (Sort, _) → ([GitHub, EMail, FlatAlert], False)
+    (Normal, Holiday) → ([GitHub, EMail, HSPing, FlatAlert], True)
+    (Normal, Available) → ([GitHub, EMail, HSPing, HSChat, FlatAlert], True)
     (Normal, Working) → ([minBound .. maxBound], True)
 
   w =
