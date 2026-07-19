@@ -8,7 +8,20 @@ import Data.List.Extra (notNull, nubSort)
 import Data.Map.Strict qualified as M
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
-import Data.Time (NominalDiffTime, UTCTime, diffUTCTime, formatTime, getCurrentTime, nominalDay)
+import Data.Time
+  ( DayOfWeek (..)
+  , LocalTime (..)
+  , NominalDiffTime
+  , TimeOfDay (..)
+  , UTCTime
+  , ZonedTime (..)
+  , dayOfWeek
+  , diffUTCTime
+  , formatTime
+  , getCurrentTime
+  , getZonedTime
+  , nominalDay
+  )
 import Data.Time.Clock (addUTCTime)
 import Data.Time.Format (defaultTimeLocale)
 import GitHub
@@ -36,50 +49,45 @@ user ∷ Text
 user = "maralorn"
 
 reviews ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
-reviews = mkFetch fetchReviewRequests
+reviews = \env mode_dyn → do
+  tick_ev ← tickEvent 60
+  let workingHours = \zoned_time → do
+        let LocalTime d t_of_day = zonedTimeToLocalTime zoned_time
+        case dayOfWeek d of
+          Saturday → False
+          Sunday → False
+          _ → todHour t_of_day >= 12
+  working_hours_dyn ← holdDyn False <=< performEvent $ tick_ev $> (workingHours <$> liftIO getZonedTime)
+  active_dyn ← holdUniqDyn $ ffor2 mode_dyn working_hours_dyn \case
+    (DND, _) → const False
+    (_, Holiday) → const False
+    (_, Working) → const True
+    _ → id
+  mkFetch fetchReviewRequests env active_dyn
 
 runs ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
-runs = mkFetch fetchRuns
-
--- Active when Available or Working (not on Holiday)
-available ∷ WorkMode → Bool
-available = \case
-  Holiday → False
-  Available → True
-  Working → True
-
-mkFetch
-  ∷ MonadHeadlessApp t m ⇒ (Auth → IO ([a], Maybe b)) → Env → Dynamic t Modes → m (Dynamic t [a])
-mkFetch fetch env mode_dyn = do
-  token ← liftIO getToken
-  active_dyn ← holdUniqDyn $ active_mode <$> mode_dyn
-  ed ← networkView $ ffor active_dyn \case
-    True → holdDyn [] =<< flexiblePoll env (retryIndefinite 60 $ fetch token <&> mk_poll)
-    False → pure (constDyn [])
-  join <$> holdDyn (constDyn []) ed
+runs = \env → do
+  mkFetch fetchRuns env . fmap active_mode
  where
   active_mode ∷ Modes → Bool
   active_mode = \case
     (DND, _) → False
     (_, Holiday) → False
     _ → True
-  mk_poll ∷ (a, Maybe b) → (a, Int)
-  mk_poll = second (maybe 300_000_000 (const 60_000_000))
 
-mkFetchNormalOnly
-  ∷ MonadHeadlessApp t m ⇒ (WorkMode → Bool) → (Auth → IO ([a], Maybe b)) → Env → Dynamic t Modes → m (Dynamic t [a])
-mkFetchNormalOnly workModeActive fetch env mode_dyn = do
+-- Function to use with mkFetch (same pattern as reviews and runs)
+graphqlIssues ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [GraphQLIssue])
+graphqlIssues = \env → mkFetch fetchGraphQLIssues env . fmap \case (_, Working) → True; _ → False
+
+mkFetch
+  ∷ MonadHeadlessApp t m ⇒ (Auth → IO ([a], Maybe b)) → Env → Dynamic t Bool → m (Dynamic t [a])
+mkFetch fetch env active_dyn = do
   token ← liftIO getToken
-  active_dyn ← holdUniqDyn $ uncurry active_mode <$> mode_dyn
   ed ← networkView $ ffor active_dyn \case
     True → holdDyn [] =<< flexiblePoll env (retryIndefinite 60 $ fetch token <&> mk_poll)
     False → pure (constDyn [])
   join <$> holdDyn (constDyn []) ed
  where
-  active_mode ∷ Mode → WorkMode → Bool
-  active_mode = \case
-    DND → const False
-    _ → workModeActive
   mk_poll ∷ (a, Maybe b) → (a, Int)
   mk_poll = second (maybe 300_000_000 (const 60_000_000))
 
@@ -351,7 +359,3 @@ mkGraphQLIssueWarning issue =
     , group = toEnum 0xf09b -- nf-fa-github
     , subgroup = Nothing
     }
-
--- Function to use with mkFetch (same pattern as reviews and runs)
-graphqlIssues ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [GraphQLIssue])
-graphqlIssues = mkFetchNormalOnly available fetchGraphQLIssues
