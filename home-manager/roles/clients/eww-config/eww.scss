@@ -90,7 +90,11 @@ progressbar>trough {
 
 .overlay {
   background: rgba($accent, 0.2);
-  padding: 100px;
+}
+
+.systray-row {
+  padding-top: 5px;
+  padding-bottom: 10px;
 }
 
 @keyframes blinking {

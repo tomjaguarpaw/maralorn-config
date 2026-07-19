@@ -151,8 +151,10 @@
 
 
 (defwidget info-overlay []
-  (box :class "overlay"
-    (centerbox :orientation "horizontal" :hexpand true
+  (box :class "overlay" :orientation "vertical" :space-evenly false
+    (box :class "systray-row" :halign "center" :space-evenly false
+      (systray :orientation "horizontal" :space-evenly false :spacing 5 :icon-size 20))
+    (box :orientation "horizontal" :halign "center" :valign "center" :vexpand true :space-evenly false :spacing 40
       (centerbox :orientation "vertical"
         (box :halign "center" :orientation "vertical" :space-evenly false
           (for network in networks
@@ -211,7 +213,7 @@
               (label :wrap true :hexpand true :halign "center" :text {player.title})
             )
           ))
-        (systray)
+        ""
       )
       (centerbox :orientation "vertical"
         ""
