@@ -58,10 +58,6 @@ environment {
     DISPLAY ":0" // For x server
 }
 
-spawn-at-startup "signal-desktop"
-spawn-at-startup "element-desktop"
-spawn-at-startup "telegram-desktop"
-
 screenshot-path "~/media/images/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 
 prefer-no-csd
