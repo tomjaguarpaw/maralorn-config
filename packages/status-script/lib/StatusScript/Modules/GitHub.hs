@@ -1,4 +1,4 @@
-module StatusScript.Modules.GitHub (runs, reviews, graphqlIssues, mkGraphQLIssueWarning, GraphQLIssue (..), IssueStatus (..)) where
+module StatusScript.Modules.GitHub (runs, reviews, discussIssues, graphqlIssues, mkGraphQLIssueWarning, GraphQLIssue (..), IssueStatus (..)) where
 
 import Control.Exception.Safe (throwIO)
 import Data.Aeson (Value (..), eitherDecode, object, toJSON, withObject, (.:), (.:?), (.=))
@@ -65,6 +65,9 @@ reviews = \env mode_dyn → do
     _ → id
   mkFetch fetchReviewRequests env active_dyn
 
+discussIssues ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
+discussIssues = \env → mkFetch fetchDiscussIssues env . fmap working
+
 runs ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
 runs = \env → do
   mkFetch fetchRuns env . fmap active_mode
@@ -75,13 +78,20 @@ runs = \env → do
     (_, Holiday) → False
     _ → True
 
+working ∷ Modes → Bool
+working = has (_2 % #_Working)
+
 -- Function to use with mkFetch (same pattern as reviews and runs)
 graphqlIssues ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [GraphQLIssue])
-graphqlIssues = \env → mkFetch fetchGraphQLIssues env . fmap \case (_, Working) → True; _ → False
+graphqlIssues = \env → mkFetch fetchGraphQLIssues env . fmap working
 
 mkFetch
   ∷ MonadHeadlessApp t m ⇒ (Auth → IO ([a], Maybe b)) → Env → Dynamic t Bool → m (Dynamic t [a])
-mkFetch fetch env active_dyn = do
+mkFetch = mkFetchPoll (300_000_000, 60_000_000)
+
+mkFetchPoll
+  ∷ MonadHeadlessApp t m ⇒ (Int, Int) → (Auth → IO ([a], Maybe b)) → Env → Dynamic t Bool → m (Dynamic t [a])
+mkFetchPoll (inactive_us, active_us) fetch env active_dyn = do
   token ← liftIO getToken
   ed ← networkView $ ffor active_dyn \case
     True → holdDyn [] =<< flexiblePoll env (retryIndefinite 60 $ fetch token <&> mk_poll)
@@ -89,7 +99,7 @@ mkFetch fetch env active_dyn = do
   join <$> holdDyn (constDyn []) ed
  where
   mk_poll ∷ (a, Maybe b) → (a, Int)
-  mk_poll = second (maybe 300_000_000 (const 60_000_000))
+  mk_poll = second (maybe inactive_us (const active_us))
 
 fetchReviewRequests ∷ Auth → IO ([Warning], Maybe IsActive)
 fetchReviewRequests token = do
@@ -111,6 +121,28 @@ mkReviewWarning issue =
     }
  where
   userName = untagName issue.issueUser.simpleUserLogin
+
+fetchDiscussIssues ∷ Auth → IO ([Warning], Maybe IsActive)
+fetchDiscussIssues token = do
+  res ←
+    unpackError
+      =<< github
+        token
+        (searchIssuesR "is:issue is:open assignee:@me org:heilmannsoftware label:discuss -label:top -label:deferred" FetchAll)
+  pure
+    ( ffor (toList res.searchResultResults) mkDiscussWarning
+    , if res.searchResultTotalCount > 0 then Just IsActive else Nothing
+    )
+
+mkDiscussWarning ∷ Issue → Warning
+mkDiscussWarning issue =
+  MkWarning
+    { description = ["#" <> show issue.issueNumber <> ": " <> issue.issueTitle]
+    , heading = "HS Discuss"
+    , barDisplay = Count
+    , group = toEnum 0xf086 -- nf-fa-comments
+    , subgroup = Nothing
+    }
 
 mkRunWarnings ∷ UTCTime → [(WorkflowRun, [Job])] → ([Warning], Maybe IsActive)
 mkRunWarnings time =
