@@ -31,6 +31,5 @@
     echo "wait-for-kfd-gpu: no GPU topology node after 30s, starting on CPU" >&2
   '';
 
-  # DynamicUser service, so the real state lives at /var/lib/private/ollama.
   environment.persistence.unsnapshoted.directories = [ "/var/lib/private/ollama" ];
 }

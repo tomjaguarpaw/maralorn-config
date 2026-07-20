@@ -5,13 +5,14 @@
 }:
 let
   wait-for-tray = pkgs.writeShellScript "wait-for-sni-watcher" ''
-    while true; do
+    for _ in $(seq 1 15); do
       if ${lib.getExe' pkgs.systemd "busctl"} --user --quiet call org.freedesktop.DBus /org/freedesktop/DBus \
           org.freedesktop.DBus GetNameOwner s org.kde.StatusNotifierWatcher >/dev/null 2>&1; then
         exit 0
       fi
       ${lib.getExe' pkgs.coreutils "sleep"} 3
     done
+    echo "wait-for-sni-watcher: no StatusNotifierWatcher after 45s, starting anyway" >&2
   '';
   messengers = [
     {
