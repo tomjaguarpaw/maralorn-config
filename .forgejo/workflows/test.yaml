@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: Set HOME
         run: echo "HOME=$(dirname $(pwd))" >> $GITHUB_ENV
-      - uses: actions/checkout@v7.0.0
+      - uses: actions/checkout@v7.0.1
       - name: Configuring remote builders
         run: |
           mkdir -p ~/.config/nix
