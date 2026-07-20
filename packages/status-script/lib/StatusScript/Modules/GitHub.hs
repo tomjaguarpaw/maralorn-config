@@ -137,7 +137,7 @@ fetchDiscussIssues token = do
 mkDiscussWarning ∷ Issue → Warning
 mkDiscussWarning issue =
   MkWarning
-    { description = ["#" <> show issue.issueNumber <> ": " <> issue.issueTitle]
+    { description = ["#" <> show (unIssueNumber issue.issueNumber) <> ": " <> issue.issueTitle]
     , heading = "HS Discuss"
     , barDisplay = Count
     , group = toEnum 0xf086 -- nf-fa-comments
