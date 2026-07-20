@@ -374,7 +374,13 @@
       enable = true;
       enableGitIntegration = true;
       enableJujutsuIntegration = true;
-      options.delta.light = true;
+      options.delta = {
+        light = true;
+        plus-style = ''syntax "#d1e7fd"'';
+        plus-emph-style = ''syntax "#99ccff"'';
+        minus-style = ''syntax "#ffe9e9"'';
+        minus-emph-style = ''syntax "#ffcccc"'';
+      };
     };
   };
 }
