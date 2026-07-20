@@ -20,7 +20,7 @@ import Reflex qualified
 import Reflex.Dom.Core hiding (Reflex, Widget, el, elAttr, (.~))
 import Reflex.Dom.Core qualified as Dom
 import Relude
-import Typst (typstPlain, typstSVG)
+import Typst (typstHTML, typstPlain)
 
 {- | Interpret the dialog program into a 'Widget'. 'Run' yields its result
 immediately (@Left@); 'Query' renders the question via 'renderQuery' (@Right@),
@@ -43,16 +43,16 @@ renderQuery ∷ e :> es ⇒ IOE e → Input opts res → Dynamic t (Prompt opts)
 renderQuery io = \input prompt → MkReflexAction $ effReader $ \r →
   withReflex r $ dynEffEv r $ ffor prompt (renderPrompt io input)
 
-{- | Render one snapshot of the prompt: the typst 'msg' as an inline SVG above the
-input widget that collects the answer. The typst source is recompiled on every
-rebuild.
+{- | Render one snapshot of the prompt: the typst 'msg' as HTML (so its text is
+selectable) above the input widget that collects the answer. The typst source is
+recompiled on every rebuild.
 -}
 renderPrompt ∷ e :> es ⇒ IOE e → Input opts res → Prompt opts → ReflexAction Dom t es (Event t res)
 renderPrompt io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r → withReflex r $ do
-  rendered ← effIO io $ typstSVG msg
+  rendered ← effIO io $ typstHTML msg
   case rendered of
-    Right svg → dom r $ do
-      _ ← elDynHtmlAttr' "div" ("class" =: "p-2") (constDyn svg)
+    Right html → dom r $ do
+      _ ← elDynHtmlAttr' "div" ("class" =: "p-2") (constDyn (bodyContent html))
       renderInput input opts
     -- typst failed: show a readable plain-text fallback instead of crashing.
     Left _ → do
@@ -60,6 +60,15 @@ renderPrompt io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r
       dom r $ do
         Dom.elClass "pre" "p-2" $ Dom.text plain
         renderInput input opts
+
+{- | Extract the @\<body>@ contents of a typst HTML-export document, since typst
+emits a whole @\<!DOCTYPE html>…@ page but 'elDynHtmlAttr'' sets the innerHTML of a
+single @div@. Falls back to the whole document if no body is found.
+-}
+bodyContent ∷ Text → Text
+bodyContent = \html →
+  let afterOpen = Text.drop 1 $ Text.dropWhile (/= '>') $ snd $ Text.breakOn "<body" html
+   in if Text.null afterOpen then html else fst (Text.breakOn "</body>" afterOpen)
 
 -- | Map each 'Input' constructor to the browser widget that collects its answer.
 renderInput ∷ (MonadWidget t m, MonadReflex t m) ⇒ Input opts res → opts → m (Event t res)
