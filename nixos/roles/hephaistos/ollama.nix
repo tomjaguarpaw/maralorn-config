@@ -1,8 +1,14 @@
 { pkgs, ... }:
 {
-  # Lift the amdgpu GTT ceiling to 48 GiB (48 GiB / 4 KiB pages) so the model plus
-  # a large KV cache fit on the iGPU instead of spilling to CPU.
-  boot.kernelParams = [ "ttm.pages_limit=12582912" ];
+  boot.kernelParams = [
+    # Lift the amdgpu GTT ceiling to 48 GiB (48 GiB / 4 KiB pages) so the model plus
+    # a large KV cache fit on the iGPU instead of spilling to CPU.
+    "ttm.pages_limit=12582912"
+    # Disable CWSR: on gfx1103 the queue-eviction/preempt path wedges the MES under
+    # sustained compute (REMOVE_QUEUE fails), triggering GPU resets that take the
+    # display down with it. Turning off wave save/restore avoids that path.
+    "amdgpu.cwsr_enable=0"
+  ];
 
   services.ollama = {
     enable = true;
