@@ -33,7 +33,7 @@ import System.Exit (ExitCode (..))
 import System.IO (hClose)
 import System.Process.Typed (byteStringInput, proc, readProcessStdout, runProcess_, setStdin)
 import Term.Image (showImage)
-import Typst (typstPNG)
+import Typst (typstPNG, typstPlain)
 import UnliftIO.Temporary (withSystemTempFile)
 
 runTermDialog
@@ -121,12 +121,16 @@ runPrompt = \input (MkPrompt msg opts) →
     InputText → let (initial, suggestions) = opts in textInput msg initial suggestions
     InputEditor → editorInput msg opts
 
--- | Render typst source to a PNG and show it inline via the kitty protocol.
+{- | Render typst source to a PNG and show it inline via the kitty protocol. If
+typst fails (e.g. a prompt referencing a missing/moving image), fall back to a
+plain-text rendering via @pandoc@, and to the raw source if that fails too — a
+prompt is never allowed to crash the session.
+-}
 renderTypst ∷ Text → IO ()
-renderTypst = \src → do
-  img ← typstPNG src
-  showImage img
-  putTextLn ""
+renderTypst = \src →
+  typstPNG src >>= \case
+    Right img → showImage img >> putTextLn ""
+    Left _ → typstPlain src >>= \fallback → putTextLn (fromMaybe src fallback)
 
 {- | Small closed set: render the options (with auto-assigned single-key hints)
 into the prompt image and read one key.
@@ -238,10 +242,12 @@ editorInput ∷ Text → Text → IO Text
 editorInput = \msg initial → do
   mVisual ← lookupEnv "VISUAL"
   mEditor ← lookupEnv "EDITOR"
+  -- Show the prompt as readable prose in the buffer header, not raw typst markup.
+  plain ← fromMaybe msg <$> typstPlain msg
   let editorCmd = fromMaybe "vi" (mVisual <|> mEditor)
       header =
         Text.unlines $
-          [marker <> " " <> l | l ← Text.lines msg]
+          [marker <> " " <> l | l ← Text.lines plain]
             <> [marker <> " " <> Text.replicate 60 "-"]
       contents = header <> "\n" <> initial
   withSystemTempFile "dialog.txt" $ \path handle → do

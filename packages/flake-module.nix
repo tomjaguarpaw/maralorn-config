@@ -77,7 +77,8 @@ let
       overrides = _: {
         # The executable resolves these by name at runtime: pactl (pulseaudio),
         # bluetoothctl (bluez), ping (iputils), plus typst — which the
-        # bluefin-reflex terminal backend shells out to for rendering prompts.
+        # bluefin-reflex terminal backend shells out to for rendering prompts —
+        # and pandoc, its plain-text fallback when a typst prompt fails to compile.
         enableSeparateBinOutput = false;
         buildTools = builtins.attrValues { inherit (unstable-pkgs) makeWrapper; };
         postInstall = ''
@@ -90,6 +91,7 @@ let
                     bluez
                     iputils
                     typst
+                    pandoc
                     ;
                 }
               )

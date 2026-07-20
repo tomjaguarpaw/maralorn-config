@@ -20,7 +20,7 @@ import Reflex qualified
 import Reflex.Dom.Core hiding (Reflex, Widget, el, elAttr, (.~))
 import Reflex.Dom.Core qualified as Dom
 import Relude
-import Typst (typstSVG)
+import Typst (typstPlain, typstSVG)
 
 {- | Interpret the dialog program into a 'Widget'. 'Run' yields its result
 immediately (@Left@); 'Query' renders the question via 'renderQuery' (@Right@),
@@ -49,10 +49,17 @@ rebuild.
 -}
 renderPrompt ∷ e :> es ⇒ IOE e → Input opts res → Prompt opts → ReflexAction Dom t es (Event t res)
 renderPrompt io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r → withReflex r $ do
-  svg ← effIO io $ typstSVG msg
-  dom r $ do
-    _ ← elDynHtmlAttr' "div" ("class" =: "p-2") (constDyn svg)
-    renderInput input opts
+  rendered ← effIO io $ typstSVG msg
+  case rendered of
+    Right svg → dom r $ do
+      _ ← elDynHtmlAttr' "div" ("class" =: "p-2") (constDyn svg)
+      renderInput input opts
+    -- typst failed: show a readable plain-text fallback instead of crashing.
+    Left _ → do
+      plain ← effIO io $ fromMaybe msg <$> typstPlain msg
+      dom r $ do
+        Dom.elClass "pre" "p-2" $ Dom.text plain
+        renderInput input opts
 
 -- | Map each 'Input' constructor to the browser widget that collects its answer.
 renderInput ∷ (MonadWidget t m, MonadReflex t m) ⇒ Input opts res → opts → m (Event t res)
