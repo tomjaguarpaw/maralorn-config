@@ -71,7 +71,7 @@ classifyMail info
   | anyIn ["heilmannsoftware"] (fst info.query) = HSGitHub
   | anyIn ["github.com"] (fst info.query) = GitHub
   | anyIn ["ImmoScout24"] info.authors
-      || anyIn ["Neue Immobilien in Darmstadt", "Neuer Treffer zu deiner Suche"] info.subject =
+      || anyIn ["Ein neues Immobilien-Angebot", "Neue Immobilien in", "Treffer zu deiner Suche"] info.subject =
       FlatAlert
   | otherwise = EMail
  where
