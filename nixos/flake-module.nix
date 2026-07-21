@@ -22,6 +22,7 @@ in
           }
           (import (./. + "/machines/${name}/configuration.nix") inputs)
           inputs.secrets.nixosModules.default
+          inputs.gitea-mq.nixosModules.default
           inputs.impermanence.nixosModules.impermanence
           inputs.disko.nixosModules.disko
           inputs.nixos-mailserver.nixosModules.default

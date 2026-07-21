@@ -1,0 +1,31 @@
+{ config, ... }:
+let
+  externalHost = config.myOptions.local.virtualHosts."mq";
+in
+{
+  services = {
+    gitea-mq = {
+      enable = true;
+      giteaUrl = "https://code.maralorn.de";
+      giteaTokenFile = config.age.secrets."gitea-mq/gitea_token".path;
+      webhookSecretFile = config.age.secrets."gitea-mq/webhook_secret".path;
+      # Tag a repo with the "merge-queue" topic in its Forgejo settings to enroll it.
+      topic = "merge-queue";
+      externalUrl = "https://${externalHost}";
+      # This option makes sure, that when no branch protection is configuring required checks a check called disable-fallback is required.
+      requiredChecks = [ "disable-fallback" ];
+    };
+
+    postgresql = {
+      ensureDatabases = [ "gitea-mq" ];
+      ensureUsers = [
+        {
+          name = "gitea-mq";
+          ensureDBOwnership = true;
+        }
+      ];
+    };
+
+    nginx.virtualHosts.${externalHost}.locations."/".proxyPass = "http://127.0.0.1:8080";
+  };
+}

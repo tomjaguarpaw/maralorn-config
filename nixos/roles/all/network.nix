@@ -88,6 +88,7 @@ in
             "grist"
             "home"
             "monitoring"
+            "mq"
             "notes"
             "rss"
             "rss-bridge"

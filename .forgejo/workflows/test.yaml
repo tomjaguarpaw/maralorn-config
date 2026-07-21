@@ -4,6 +4,7 @@ on:
     branches-ignore:
       - 'main'
 run-name: Test and build flake
+enable-email-notifications: true
 jobs:
   nix-eval:
     runs-on: nix

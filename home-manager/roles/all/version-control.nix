@@ -53,7 +53,7 @@
       jj-pre-push push -r "$rev" --remote "$remote"
 
       if [[ "$has_forgejo_remote" == "true" ]]; then
-        tea pr create --assignees marabot --head "$branch" --title "$desc"
+        tea pr create --head "$branch" --title "$desc"
       elif gh repo view 2> /dev/null > /dev/null; then
         reviewer=""
         draft=""
