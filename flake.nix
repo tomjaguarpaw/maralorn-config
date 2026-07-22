@@ -19,6 +19,7 @@
     ### Misc
     # dog-fooding
     nix-output-monitor.url = "git+https://code.maralorn.de/maralorn/nix-output-monitor.git";
+    gitea-mq.url = "github:Mic92/gitea-mq";
 
     ### Repo config
     flake-parts.inputs.nixpkgs-lib.follows = "nixos-unstable";
