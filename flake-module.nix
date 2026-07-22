@@ -25,7 +25,7 @@
           restartSec,
           burst ? 5,
         }:
-        (burst + 1) * restartSec;
+        burst * (restartSec + lib.min 2 restartSec);
       flattenAttrs =
         attrs:
         lib.listToAttrs (
