@@ -2,9 +2,11 @@
   pkgs,
   lib,
   config,
+  mylib,
   ...
 }:
 let
+  restartSec = 3;
   idle-timeout = 150;
   write-idle = pkgs.writeShellScript "write-idle" ''
     ${lib.getExe pkgs.jq} "{contents: $(${lib.getExe' pkgs.coreutils "date"} +%s -d "-${toString idle-timeout} seconds"), tag: \"Idle\"}" -n > ~/.idle_state
@@ -32,7 +34,7 @@ in
   };
   systemd.user.services.swayidle = {
     # Restart = "always"; set in the module
-    Service.RestartSec = "3s";
-    Unit.StartLimitIntervalSec = "18s";
+    Service.RestartSec = restartSec;
+    Unit.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
   };
 }

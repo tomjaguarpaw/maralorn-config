@@ -2,6 +2,7 @@
   lib,
   config,
   pkgs,
+  mylib,
   ...
 }:
 let
@@ -100,14 +101,18 @@ in
     in
     lib.mapAttrs' mkWatchService (lib.filterAttrs hasImapHost config.accounts.email.accounts)
     // {
-      mbsync = {
-        Service = {
-          Environment = "PATH=${lib.makeBinPath [ pkgs.coreutils ]}";
-          Restart = "on-failure";
-          RestartSec = "30s";
+      mbsync =
+        let
+          restartSec = 30;
+        in
+        {
+          Service = {
+            Environment = "PATH=${lib.makeBinPath [ pkgs.coreutils ]}";
+            Restart = "on-failure";
+            RestartSec = restartSec;
+          };
+          Unit.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
         };
-        Unit.StartLimitIntervalSec = "3m";
-      };
     };
 
   programs = {

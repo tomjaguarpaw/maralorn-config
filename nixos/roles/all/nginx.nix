@@ -1,6 +1,7 @@
 {
   config,
   lib,
+  mylib,
   ...
 }:
 let
@@ -42,26 +43,36 @@ in
   systemd.services =
     let
       hosts = builtins.attrNames config.services.nginx.virtualHosts;
-      makeConfig = host: {
-        name = "acme-${host}";
-        value = {
-          # Let's Encrypt Failed Validation Limit allows 5 retries per hour, per account, hostname and hour.
-          serviceConfig = {
-            Restart = "on-failure";
-            RestartSec = lib.mkForce "2m"; # Upstream sets 900s but does not change StartLimit
-          };
-          unitConfig = {
-            StartLimitIntervalSec = lib.mkForce "10m";
-            StartLimitBurst = 3;
+      makeConfig =
+        host:
+        let
+          restartSec = 120;
+          burst = 3;
+        in
+        {
+          name = "acme-${host}";
+          value = {
+            # Let's Encrypt Failed Validation Limit allows 5 retries per hour, per account, hostname and hour.
+            serviceConfig = {
+              Restart = "on-failure";
+              RestartSec = lib.mkForce restartSec; # Upstream sets 900s but does not change StartLimit
+            };
+            unitConfig = {
+              StartLimitIntervalSec = lib.mkForce (mylib.startLimitIntervalSec { inherit restartSec burst; });
+              StartLimitBurst = burst;
+            };
           };
         };
-      };
     in
     {
-      prometheus-nginx-exporter = {
-        serviceConfig.RestartSec = "10s";
-        unitConfig.StartLimitIntervalSec = "60s";
-      };
+      prometheus-nginx-exporter =
+        let
+          restartSec = 10;
+        in
+        {
+          serviceConfig.RestartSec = restartSec;
+          unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
+        };
     }
     // builtins.listToAttrs (map makeConfig hosts);
 }

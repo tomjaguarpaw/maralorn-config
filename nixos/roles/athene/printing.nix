@@ -1,3 +1,4 @@
+{ mylib, ... }:
 {
   hardware.printers = {
     ensureDefaultPrinter = "Klio";
@@ -50,14 +51,18 @@
   };
 
   # Ensure printer configuration waits for network and DNS
-  systemd.services.ensure-printers = {
-    after = [ "network-online.target" ];
-    wants = [ "network-online.target" ];
-    # Then it still fails because of DNS, so we restart it …
-    serviceConfig = {
-      Restart = "on-failure";
-      RestartSec = "60s";
+  systemd.services.ensure-printers =
+    let
+      restartSec = 60;
+    in
+    {
+      after = [ "network-online.target" ];
+      wants = [ "network-online.target" ];
+      # Then it still fails because of DNS, so we restart it …
+      serviceConfig = {
+        Restart = "on-failure";
+        RestartSec = restartSec;
+      };
+      unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
     };
-    unitConfig.StartLimitIntervalSec = "6m";
-  };
 }

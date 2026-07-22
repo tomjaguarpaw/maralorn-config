@@ -2,9 +2,11 @@
   pkgs,
   config,
   lib,
+  mylib,
   ...
 }:
 let
+  restartSec = 15;
   stateDirectory = "/var/lib/nixpkgs-bot";
   releases = [
     "26.05"
@@ -58,13 +60,13 @@ in
           "github_token:${config.age.secrets."nixpkgs-bot/github_token".path}"
         ];
         Restart = "always"; # TODO: Add error handling to git querying github in nixpkgs-bot
-        RestartSec = "15s";
+        RestartSec = restartSec;
         WorkingDirectory = "/var/lib/nixpkgs-bot";
         ExecStart = "${lib.getExe pkgs.nixpkgs-bot} ${builtins.toFile "config.yaml" (builtins.toJSON configFile)}";
         DynamicUser = true;
         StateDirectory = "nixpkgs-bot";
       };
-      unitConfig.StartLimitIntervalSec = "90s";
+      unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
     };
   };
 }

@@ -2,9 +2,11 @@
   pkgs,
   lib,
   config,
+  mylib,
   ...
 }:
 let
+  restartSec = 60;
   addressbooks = pkgs.privateValue [ ] "addressbooks";
   calendars = pkgs.privateValue [ ] "calendars";
   mkConfig =
@@ -185,9 +187,9 @@ in
         }";
         ExecStart = sync;
         Restart = "on-failure";
-        RestartSec = "1min";
+        RestartSec = restartSec;
       };
-      Unit.StartLimitIntervalSec = "6min";
+      Unit.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
     };
     timers.vdirsyncer = {
       Unit.Description = "vdirsync sync timer";

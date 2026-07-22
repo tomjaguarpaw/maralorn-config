@@ -2,9 +2,11 @@
   pkgs,
   lib,
   config,
+  mylib,
   ...
 }:
 let
+  restartSec = 5;
   rbw-fzf-src = builtins.fetchurl {
     url = "https://github.com/doy/rbw/raw/9958e9ab02b1db5308f4bb131d2c8687d13cf4fd/bin/rbw-fzf";
     sha256 = "sha256:0yrgdpjfwcwv93yb1vr5rzplp4ak9avaahqn8fic7cxxvccqjcm0";
@@ -89,12 +91,12 @@ in
         ]
       }";
       Restart = "on-failure";
-      RestartSec = "5s";
+      RestartSec = restartSec;
     };
     Unit = {
       Description = "Start rbw-agent and load ssh-keys";
       After = [ "graphical-session.target" ];
-      StartLimitIntervalSec = "1min";
+      StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
     };
     Install.WantedBy = [ "niri.service" ];
   };

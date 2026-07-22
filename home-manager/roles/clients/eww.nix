@@ -2,9 +2,11 @@
   pkgs,
   lib,
   config,
+  mylib,
   ...
 }:
 let
+  restartSec = 10;
   status-listen = pkgs.writeShellScriptBin "status-listen" ''
     while true; do socat -u "UNIX-CONNECT:/run/user/1000/status/$1" -; sleep 1s; done
   '';
@@ -32,7 +34,7 @@ in
       ];
       PartOf = [ "graphical-session.target" ];
       Requires = [ "graphical-session.target" ];
-      StartLimitIntervalSec = "60s";
+      StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
     };
     Install.WantedBy = [ "niri.service" ];
     Service = {
@@ -59,7 +61,7 @@ in
       '';
       ExecStartPost = [ ];
       Restart = "always";
-      RestartSec = "10s";
+      RestartSec = restartSec;
     };
   };
 

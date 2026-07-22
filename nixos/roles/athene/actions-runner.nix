@@ -2,6 +2,7 @@
   pkgs,
   lib,
   config,
+  mylib,
   ...
 }:
 {
@@ -53,11 +54,15 @@
     };
   };
   # Mainly to override faulty restart from upstream
-  systemd.services.gitea-runner-athene = {
-    serviceConfig = {
-      Restart = "on-failure";
-      RestartSec = lib.mkForce 30;
+  systemd.services.gitea-runner-athene =
+    let
+      restartSec = 30;
+    in
+    {
+      serviceConfig = {
+        Restart = "on-failure";
+        RestartSec = lib.mkForce restartSec;
+      };
+      unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
     };
-    unitConfig.StartLimitIntervalSec = 300;
-  };
 }

@@ -14,6 +14,18 @@
   systems = [ "x86_64-linux" ];
   flake = {
     mylib = {
+      # Derives a safe StartLimitIntervalSec (seconds) from RestartSec (seconds)
+      # so a crash-looping unit actually hits the start limit instead of
+      # restarting forever. The (burst + 1) factor leaves margin over the bare
+      # minimum; with exponential backoff pass RestartMaxDelaySec as restartSec.
+      # Defaults: RestartSec=100ms (systemd.service(5)); StartLimitBurst=5,
+      # StartLimitIntervalSec=10s (systemd-system.conf(5)).
+      startLimitIntervalSec =
+        {
+          restartSec,
+          burst ? 5,
+        }:
+        (burst + 1) * restartSec;
       flattenAttrs =
         attrs:
         lib.listToAttrs (

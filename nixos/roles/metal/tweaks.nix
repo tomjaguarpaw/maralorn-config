@@ -1,3 +1,4 @@
+{ mylib, ... }:
 {
   boot.kernelParams = [ "mitigations=off" ];
   console.keyMap = "neo";
@@ -6,11 +7,15 @@
     upower.enable = true;
     fstrim.enable = true;
   };
-  systemd.services.fwupd-refresh = {
-    serviceConfig = {
-      Restart = "on-failure";
-      RestartSec = "30s";
+  systemd.services.fwupd-refresh =
+    let
+      restartSec = 30;
+    in
+    {
+      serviceConfig = {
+        Restart = "on-failure";
+        RestartSec = restartSec;
+      };
+      unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
     };
-    unitConfig.StartLimitIntervalSec = "3m";
-  };
 }
