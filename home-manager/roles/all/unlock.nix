@@ -26,7 +26,7 @@ let
         if passwordName == null then
           "${sshCommon} -t systemctl default"
         else
-          "${config.programs.rbw.package}/bin/rbw get ${passwordName} | ${sshCommon} -o RequestTTY=force systemctl default"
+          "${config.programs.rbw.package}/bin/rbw get ${passwordName} | ${sshCommon} -o RequestTTY=force 'stty -echo; systemctl default'"
       }
     '';
   unlocker = [
