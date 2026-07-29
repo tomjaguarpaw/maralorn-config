@@ -374,7 +374,7 @@
       enable = true;
       enableGitIntegration = true;
       enableJujutsuIntegration = true;
-      options.delta = {
+      options = {
         light = true;
         plus-style = ''syntax "#d1e7fd"'';
         plus-emph-style = ''syntax "#99ccff"'';
