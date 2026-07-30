@@ -26,6 +26,10 @@
               "github-copilot-cli"
               "minecraft-server"
               "claude-code"
+              # SSPL. athene’s CPU has no AVX, so no official mongodb ≥5.0
+              # binary runs there; nixpkgs builds it from source with
+              # mozjs-noavx.patch instead. See nixos/roles/athene/habitica.nix.
+              "mongodb"
             ];
           permittedInsecurePackages = [ "olm-3.2.16" ];
         };

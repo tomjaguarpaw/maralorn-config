@@ -53,6 +53,7 @@ in
           athene = [
             "home"
             "athene.id"
+            "habitica"
             "notes"
           ];
           hera = [
@@ -86,6 +87,7 @@ in
             "firefox-sync"
             "graphs"
             "grist"
+            "habitica"
             "home"
             "monitoring"
             "mq"
