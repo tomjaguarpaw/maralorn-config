@@ -9,7 +9,7 @@ let
   port = 3000;
   restartSec = 10;
   inherit (config.services.mongodb) dbpath;
-  mailAddress = "habitica@maralorn.de";
+  mailAddress = "noreply@habitica.maralorn.de";
   mongosh = lib.getExe config.services.mongodb.mongoshPackage;
 in
 {
@@ -24,32 +24,25 @@ in
       environment = {
         NODE_DB_URI = "mongodb://127.0.0.1:27017/habitica?replicaSet=rs";
         BASE_URL = "https://${domain}";
-        # The first account to register becomes admin. Set this to "true"
-        # once that has happened.
         INVITE_ONLY = "true";
         # habitica hardcodes `secure: false` on the nodemailer transport, so
-        # it can only do STARTTLS and not hera’s implicit TLS on 465. Handing
-        # mail in unauthenticated on port 25 instead means delivery is
-        # limited to hera’s own domains, which is enough for the accounts
-        # this instance has.
+        # it can only do STARTTLS and not hera’s implicit TLS on 465. hera has
+        # no submission service on 587 either, but its port 25 offers
+        # `AUTH PLAIN LOGIN` once STARTTLS is up, and `smtpd_relay_restrictions`
+        # lets an authenticated sender relay anywhere.
         EMAIL_SERVER_URL = "hera.maralorn.de";
         EMAIL_SERVER_PORT = "25";
+        EMAIL_SERVER_AUTH_USER = mailAddress;
         ADMIN_EMAIL = mailAddress;
       };
-      # Share the host network namespace so the server reaches mongod on the
-      # loopback address it binds. In exchange it listens on the host’s
-      # 0.0.0.0:${toString port} rather than just 127.0.0.1, which the firewall
-      # keeps off every external interface.
+      # The password can only reach the container as an
+      # environment variable, so the secret holds a full
+      # `EMAIL_SERVER_AUTH_PASSWORD=…` line rather than the bare value.
+      environmentFiles = [ config.age.secrets."habitica-mail-password".path ];
       extraOptions = [ "--network=host" ];
     };
   };
 
-  # The upstream images run mongodb in a container too, but every official
-  # mongodb ≥5.0 binary needs AVX and athene’s Celeron N4500 has none, so those
-  # die with SIGILL. nixpkgs builds mongodb from source and already drops
-  # `-march=sandybridge` here, because `stdenv.hostPlatform.avxSupport` is
-  # false. That build is unfree (SSPL) and therefore uncached, but athene farms
-  # it out to the remote builders in /etc/nix/machines.
   services.mongodb = {
     enable = true;
     # habitica uses transactions, which mongodb only offers on a replica set.
@@ -87,10 +80,6 @@ in
   };
 
   environment.persistence = {
-    # Ownership has to be spelled out: the mongodb module only runs its
-    # `install -d -m0700 -o mongodb` when the dbpath does not exist yet, and
-    # the bind mount means it always does, so mongod would otherwise find a
-    # root owned directory it cannot write to.
     snapshoted.directories = [
       {
         directory = dbpath;
