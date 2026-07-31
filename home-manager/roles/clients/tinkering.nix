@@ -6,7 +6,7 @@
         meld
         gparted
         httpie
-        tea
+        forgejo-cli
         ;
     };
     file.".editorconfig".text = ''

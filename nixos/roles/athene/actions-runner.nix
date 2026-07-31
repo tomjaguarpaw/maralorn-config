@@ -46,7 +46,7 @@
           nix
           nix-update
           nodejs
-          tea
+          forgejo-cli
           openssh
           wget
           ;
