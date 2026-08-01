@@ -6,6 +6,7 @@ let
     "rss"
     "notes"
     "home"
+    "habitica"
   ];
 in
 {
