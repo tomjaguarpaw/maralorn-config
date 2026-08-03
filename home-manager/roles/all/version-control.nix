@@ -53,7 +53,7 @@
       jj-pre-push push -r "$rev" --remote "$remote"
 
       if [[ "$has_forgejo_remote" == "true" ]]; then
-        fj pr create --head "$branch" "$desc"
+        fj pr create --autofill --head "$branch" "$desc"
       elif gh repo view 2> /dev/null > /dev/null; then
         reviewer=""
         draft=""
