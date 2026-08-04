@@ -11,7 +11,7 @@
       PartOf = [ "graphical-session.target" ];
       Requires = [ "graphical-session.target" ];
     };
-    Install.WantedBy = [ "niri.service" ];
+    #Install.WantedBy = [ "niri.service" ];
     Service.ExecStart = lib.getExe' pkgs.blueman "blueman-applet";
   };
 }
