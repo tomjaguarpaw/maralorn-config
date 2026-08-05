@@ -69,7 +69,6 @@ in
       config = {
         prometheus.requires_auth = false;
         default_config = { };
-        shopping_list = { };
         group = {
           wohnzimmer_lights = {
             name = "Lichter Wohnzimmer";
