@@ -9,7 +9,7 @@
         ".cache/rbw" # Save user login
         ".cache/opencode" # Saves available models from providers
         ".calendars" # Cache synced calendars
-        ".claude" # Sessions
+        ".claude" # Sessions and login state (see CLAUDE_CONFIG_DIR)
         ".config/.copilot" # GitHub Copilot CLI configuration
         ".config/Code"
         ".config/Element" # Save user login
@@ -62,7 +62,6 @@
       ];
       files = [
         ".chpwd-recent-dirs"
-        ".claude.json" # Login state
       ];
     };
     unsnapshoted.users = {

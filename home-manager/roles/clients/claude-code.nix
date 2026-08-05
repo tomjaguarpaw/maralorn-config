@@ -1,4 +1,9 @@
-{ pkgs, lib, ... }:
+{
+  pkgs,
+  lib,
+  config,
+  ...
+}:
 let
   statusLineScript = pkgs.writeShellScript "claude-statusline" ''
     input=$(${lib.getExe pkgs.jq} -rc '.')
@@ -62,6 +67,10 @@ let
   '';
 in
 {
+  # Keep .claude.json inside the persisted ~/.claude directory, because claude-code doesn’t
+  # work well with .claude.json being a bind-mounted file.
+  home.sessionVariables.CLAUDE_CONFIG_DIR = "${config.home.homeDirectory}/.claude";
+
   programs.claude-code = {
     enable = true;
     settings = {
