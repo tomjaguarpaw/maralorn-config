@@ -72,6 +72,7 @@ let
       overrides = _: { buildDepends = builtins.attrValues { inherit (stable-pkgs) mblaze; }; };
     };
     builders-configurator = cleanCabalPackage ./builders-configurator { };
+    habitica = cleanCabalPackage ./habitica { };
     sink-picker = cleanCabalPackage ./sink-picker {
       overrides = _: {
         # The executable resolves these by name at runtime: pactl (pulseaudio),
