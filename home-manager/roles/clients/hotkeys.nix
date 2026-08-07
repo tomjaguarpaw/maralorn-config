@@ -59,7 +59,7 @@ let
         i = cmd "Issueboard" (
           link "https://github.com/orgs/heilmannsoftware/projects/17/views/5?groupedBy%5BcolumnId%5D=126215311\\&filterQuery=assignee%3A%40me+-status%3ADone"
         );
-        t = cmd "Top100" (
+        t = cmd "Top" (
           link "https://github.com/orgs/heilmannsoftware/projects/17/views/38?sliceBy%5Bvalue%5D=maralorn"
         );
         a = cmd "Actions" (
@@ -102,11 +102,14 @@ let
           p = cmd "hera via public v4" (ssh "hera-v4");
           s = submenu "Heilmann Software" {
             c = cmd "console" (ssh "console.heilmannsoftware.net");
+            a = cmd "aws-console" (ssh "console.connect.production.heilmannsoftware.net");
+            d = cmd "db-server" (ssh "db.connect.production.heilmannsoftware.net");
+            h = cmd "preview-host" (ssh "preview.heilmannsoftware.net");
+            p = cmd "preview" (ssh "mott@mott.preview.heilmannsoftware.net");
             i = cmd "ci-builder" (ssh "build.heilmannsoftware.net");
             b = cmd "beta-server" (ssh "beta.connect.production.heilmannsoftware.net");
-            p = cmd "production-server" (ssh "app.connect.production.heilmannsoftware.net");
+            m = cmd "production-server" (ssh "app.connect.production.heilmannsoftware.net");
             t = cmd "test-server" (ssh "app.connect.staging.heilmannsoftware.net");
-            d = cmd "demo-server" (ssh "demo.connect.staging.heilmannsoftware.net");
           };
         }
       );
