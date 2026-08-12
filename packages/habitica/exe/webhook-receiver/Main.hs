@@ -92,12 +92,19 @@ message config = \case
     , activity.direction /= Just "down"
     , activity.groupId == Just config.groupId →
         Just $ bold (actorName config activity) <> literal " hat " <> escaped activity.task.text <> literal " abgehakt."
-  -- The chat webhook is registered once for everybody, so filtering by sender
-  -- would drop exactly the messages of whoever registered it.
+  -- Every chat message is forwarded, including the ones Habitica writes itself
+  -- about quests and boss damage. Filtering by sender is not an option either:
+  -- the chat webhook is registered once for everybody, so it would drop exactly
+  -- the messages of whoever registered it.
   GroupChatEvent chat
-    | chat.senderId /= Just "system" →
+    | chat.senderId == Just "system" → Just $ literal "ℹ️ " <> escaped (unquote chat.text)
+    | otherwise →
         Just $ literal "💬 " <> bold (fromMaybe "somebody" chat.sender) <> literal ": " <> escaped chat.text
   _ → Nothing
+
+-- | Habitica wraps its own messages in backticks, which Matrix has no use for.
+unquote ∷ Text → Text
+unquote = Text.dropAround (== '`')
 
 -- | Who completed a task, preferring the configured name over the raw id.
 actorName ∷ Config → TaskActivity → Text
