@@ -43,7 +43,7 @@ instance FromJSON Config where
 -- | A message in both the plain text and the HTML representation Matrix wants.
 type MessageText = (Text, Text)
 
--- | Raised when the homeserver rejects a request; caught where it is sent.
+-- | Raised when the homeserver rejects a request.
 newtype MatrixFailure = MkMatrixFailure Text
   deriving stock Show
   deriving anyclass Exception
@@ -73,17 +73,14 @@ app config session request respond = case (Wai.requestMethod request, Wai.pathIn
     respond $ Wai.responseLBS status200 [] ""
   _ → respond $ Wai.responseLBS status404 [] "not found"
 
-{- | Post what the payload deserves to Matrix. Habitica does not act on the
-status code, so decoding and delivery problems are logged instead of reported.
--}
+-- | Habitica does not act on the status code, so problems are only logged.
 handleEvent ∷ Config → Matrix.ClientSession → LByteString → IO ()
 handleEvent config session body = case eitherDecode' body of
   Left problem → putTextLn [i|Ignoring undecodable payload (#{problem}): #{decodeUtf8 body ∷ Text}|]
   Right event → traverse_ (sendMessage session config.room) (message config event)
 
-{- | The notification an event is worth, if any. Filters here duplicate the
-options given at registration time, because those live outside this repository
-and are spread over the accounts of everybody taking part.
+{- | The notification an event is worth, if any. Repeats the filtering of the
+registrations, which live outside this repository and can drift.
 -}
 message ∷ Config → WebhookEvent → Maybe MessageText
 message config = \case
@@ -92,17 +89,12 @@ message config = \case
     , activity.direction /= Just "down"
     , activity.groupId == Just config.groupId →
         Just $ bold (actorName config activity) <> literal " hat " <> escaped activity.task.text <> literal " abgehakt."
-  -- Every chat message is forwarded, including the ones Habitica writes itself
-  -- about quests and boss damage. Filtering by sender is not an option either:
-  -- the chat webhook is registered once for everybody, so it would drop exactly
-  -- the messages of whoever registered it.
   GroupChatEvent chat
-    | chat.senderId == Just "system" → Just $ literal "ℹ️ " <> escaped (unquote chat.text)
-    | otherwise →
-        Just $ literal "💬 " <> bold (fromMaybe "somebody" chat.sender) <> literal ": " <> escaped chat.text
+    | chat.senderId == Just "system" → Just $ escaped (unquote chat.text)
+    | otherwise → Just $ bold (fromMaybe "somebody" chat.sender) <> literal ": " <> escaped chat.text
   _ → Nothing
 
--- | Habitica wraps its own messages in backticks, which Matrix has no use for.
+-- | Habitica wraps the messages it writes itself in backticks.
 unquote ∷ Text → Text
 unquote = Text.dropAround (== '`')
 
@@ -134,11 +126,9 @@ sendMessage session room (text, html) = do
 unwrapMatrixError ∷ Matrix.MatrixIO a → IO a
 unwrapMatrixError action = Matrix.retry action >>= either (throwIO . MkMatrixFailure . show) pure
 
--- | Foreign text, which must not be able to inject markup.
 escaped ∷ Text → MessageText
 escaped text = (text, escapeHtml text)
 
--- | Text of our own, which needs no escaping.
 literal ∷ Text → MessageText
 literal text = (text, text)
 

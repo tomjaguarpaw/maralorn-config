@@ -11,9 +11,8 @@ import Habitica (GroupId (..), Task (..), UserId (..))
 import Optics
 import Relude
 
-{- | A payload posted by a Habitica webhook. Unknown event types decode to
-'OtherEvent' rather than failing, so a webhook registered by somebody else does
-not break the receiver.
+{- | A payload posted by a Habitica webhook. Unknown types decode to
+'OtherEvent' rather than failing.
 -}
 data WebhookEvent
   = TaskActivityEvent TaskActivity

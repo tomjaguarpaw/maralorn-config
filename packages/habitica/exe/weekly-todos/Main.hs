@@ -53,9 +53,7 @@ instance FromJSON TodoSpec where
     assignees ← object' .:? "assignees"
     pure MkTodoSpec{text, notes, priority, assignees = fromMaybe [] assignees}
 
-{- | Create the configured todos. Errors are left to propagate, so systemd sees
-a failed unit instead of a silent no-op.
--}
+-- | Errors propagate, so systemd sees a failed unit instead of a silent no-op.
 main ∷ IO ()
 main = do
   config ← loadConfig

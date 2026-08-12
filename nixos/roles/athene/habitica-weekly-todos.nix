@@ -26,8 +26,6 @@ in
         ExecStart = "${lib.getExe' pkgs.habitica "habitica-weekly-todos"} ${configFile}";
       };
     };
-    # A week is long enough that a run missed while athene was down should still
-    # happen, late, on the next boot.
     timers.habitica-weekly-todos.timerConfig.Persistent = true;
   };
 }
