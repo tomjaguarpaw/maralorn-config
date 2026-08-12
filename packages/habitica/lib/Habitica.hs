@@ -26,8 +26,21 @@ import Bluefin.Compound
 import Bluefin.Eff (Eff, type (:&), type (:>))
 import Bluefin.IO (IOE, effIO)
 import Control.Exception (throwIO)
-import Data.Aeson (FromJSON, ToJSON (..), Value, eitherDecode', encode, object, (.=))
-import Data.Aeson.Optics (key, _String)
+import Data.Aeson
+  ( FromJSON (..)
+  , FromJSONKey
+  , Result (..)
+  , ToJSON (..)
+  , Value (..)
+  , eitherDecode'
+  , encode
+  , fromJSON
+  , object
+  , withObject
+  , (.:)
+  , (.=)
+  )
+import Data.Aeson.Optics (key)
 import Data.String.Interpolate (i)
 import Data.Time (Day)
 import Network.Wreq (Options, defaults, header, postWith, responseBody)
@@ -48,7 +61,7 @@ newtype TaskId = MkTaskId Text
 
 -- | The UUID of a user, i.e. what the web UI calls the User ID.
 newtype UserId = MkUserId Text
-  deriving newtype (Show, Eq, Ord, IsString, ToJSON, FromJSON)
+  deriving newtype (Show, Eq, Ord, IsString, ToJSON, FromJSON, FromJSONKey)
 
 -- | An API login, found in the web UI under Settings → Site Data → API.
 data Credentials = MkCredentials
@@ -93,6 +106,12 @@ data Task = MkTask
   -- ^ The complete task object, for the many fields this module does not model.
   }
   deriving stock (Show, Eq)
+
+instance FromJSON Task where
+  parseJSON = withObject "Task" \object' → do
+    taskId ← object' .: "_id"
+    text ← object' .: "text"
+    pure MkTask{taskId, text, raw = Object object'}
 
 {- | A todo to be created. Use 'newTodo' instead of the constructor to get the
 optional fields defaulted.
@@ -148,12 +167,9 @@ post habitica path body = do
 
 -- | Interpret a task object from a response.
 toTask ∷ e :> es ⇒ Habitica e → Value → Eff es Task
-toTask habitica raw = do
-  taskId ← field "_id"
-  text ← field "text"
-  pure MkTask{taskId = MkTaskId taskId, text, raw}
- where
-  field name = maybe (throw habitica [i|task without #{name} field: #{encode raw}|]) pure (raw ^? key name % _String)
+toTask habitica raw = case fromJSON raw of
+  Success task → pure task
+  Error message → throw habitica [i|unexpected task object (#{message}): #{encode raw}|]
 
 throw ∷ e :> es ⇒ Habitica e → Text → Eff es a
 throw habitica = effIO habitica.io . throwIO . MkHabiticaError

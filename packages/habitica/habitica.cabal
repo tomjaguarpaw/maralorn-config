@@ -48,5 +48,30 @@ common common-config
 library
   import: common-config
   -- cabal-gild: discover lib
-  exposed-modules: Habitica
+  exposed-modules:
+    Habitica
+    Habitica.Systemd
+    Habitica.Webhook
+
   hs-source-dirs: lib
+
+executable habitica-webhook-receiver
+  import: common-config
+  main-is: Main.hs
+  hs-source-dirs: exe/webhook-receiver
+  ghc-options: -threaded
+  build-depends:
+    containers,
+    habitica,
+    http-client,
+    http-types,
+    matrix-client,
+    random,
+    wai,
+    warp,
+
+executable habitica-weekly-todos
+  import: common-config
+  main-is: Main.hs
+  hs-source-dirs: exe/weekly-todos
+  build-depends: habitica

@@ -88,6 +88,7 @@ in
             "graphs"
             "grist"
             "habitica"
+            "habitica-hook"
             "home"
             "monitoring"
             "mq"

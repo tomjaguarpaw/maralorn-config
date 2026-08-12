@@ -599,11 +599,11 @@
         "nixpkgs": "nixpkgs_8"
       },
       "locked": {
-        "lastModified": 1785743397,
-        "narHash": "sha256-zKJOzoL5BDmzpPpO66LUcH0bQJCRv+YJ7lfV8mbnn8Y=",
+        "lastModified": 1786562213,
+        "narHash": "sha256-0+ENbq7EHxlV07Y5nC/hIvHFyUox3gv5TsxyPZR5DyM=",
         "ref": "refs/heads/main",
-        "rev": "07f0c05f194c86d2a2991823f2d3bd5e6c7f6df5",
-        "revCount": 393,
+        "rev": "ef7001342d31842a53733c906166d5716d2c37b2",
+        "revCount": 395,
         "type": "git",
         "url": "ssh://forgejo@code.maralorn.de/maralorn/config-secrets"
       },
