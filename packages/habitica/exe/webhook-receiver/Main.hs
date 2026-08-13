@@ -71,6 +71,8 @@ app config session request respond = case (Wai.requestMethod request, Wai.pathIn
     body ← Wai.consumeRequestBodyStrict request
     handleEvent config session body
     respond $ Wai.responseLBS status200 [] ""
+  -- Answers the blackbox exporter, which probes GET / and expects a 2xx.
+  ("GET", []) → respond $ Wai.responseLBS status200 [] "ok"
   _ → respond $ Wai.responseLBS status404 [] "not found"
 
 -- | Habitica does not act on the status code, so problems are only logged.
