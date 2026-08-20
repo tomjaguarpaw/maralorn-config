@@ -90,10 +90,10 @@ message config = \case
     | activity.activity == "scored"
     , activity.direction /= Just "down"
     , activity.groupId == Just config.groupId →
-        Just $ bold (actorName config activity) <> literal " hat " <> escaped activity.task.text <> literal " abgehakt."
+        Just $ escaped (actorName config activity) <> literal " hat " <> escaped activity.task.text <> literal " abgehakt."
   GroupChatEvent chat
     | chat.senderId == Just "system" → Just $ escaped (unquote chat.text)
-    | otherwise → Just $ bold (fromMaybe "somebody" chat.sender) <> literal ": " <> escaped chat.text
+    | otherwise → Just $ escaped (fromMaybe "somebody" chat.sender) <> literal ": " <> escaped chat.text
   _ → Nothing
 
 -- | Habitica wraps the messages it writes itself in backticks.
@@ -133,9 +133,6 @@ escaped text = (text, escapeHtml text)
 
 literal ∷ Text → MessageText
 literal text = (text, text)
-
-bold ∷ Text → MessageText
-bold text = (text, [i|<b>#{escapeHtml text}</b>|])
 
 escapeHtml ∷ Text → Text
 escapeHtml = Text.replace ">" "&gt;" . Text.replace "<" "&lt;" . Text.replace "&" "&amp;"
