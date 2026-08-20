@@ -12,6 +12,6 @@ in
       lnk "${config.home.homeDirectory}/media/kasse/30702 Darmstadt/01 Buchungebelege/2025";
     "2026".source =
       lnk "${config.home.homeDirectory}/media/kasse/30702 Darmstadt/01 Buchungebelege/2026";
-    "neu".source = lnk "${config.home.homeDirectory}/.persist/neu";
+    "eingang".source = lnk "${config.home.homeDirectory}/media/eingang";
   };
 }
