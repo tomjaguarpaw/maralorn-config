@@ -13,8 +13,8 @@ This repo is hosted on my self-hosted forgejo code.maralorn.de not on github.
   `hephaistos`, `hera`, `zeus`.
 - `nixos/roles/` and `home-manager/roles/` — layered config keyed by machine and
   category (`all`, `clients`, `metal`, `laptops`, `servers`, plus per-host dirs).
-- `packages/` — Haskell projects (see below) plus `packages/flake-module.nix`,
-  which wires them into the flake.
+- `packages/` — Haskell projects plus `packages/flake-module.nix`, which wires
+  them into the flake.
 - `nixpkgs/` — nixpkgs overlay glue.
 
 ## Working with Nix
@@ -47,32 +47,6 @@ home.packages = builtins.attrValues { inherit (pkgs) meld diffedit3 kdiff3; };
 ```
 
 This provides better error messages and LSP support compared to `with` expressions.
-
-## Working with Haskell (packages/)
-
-Packages: `bluefin-reflex`, `builders-configurator`, `merge-bot`, `nixpkgs-bot`,
-`rssfeeds`, `status-script`, `vikunja-tools`. These are personal projects under
-active development — treat them all as live.
-
-**Verifying changes:** run `cabal build` inside the affected `packages/<name>/`
-directory. The toolchain (GHC, cabal, ghcid, HLS, hlint, fourmolu/ormolu) is
-available globally in my shell, not via a per-package dev shell — so plain
-`cabal build`/`cabal repl`/`ghcid` work from the package dir. Do *not* reach for
-the slow `nixosConfigurations…toplevel` build just to check that Haskell code
-compiles.
-
-**Effect system:** the code is built around the **bluefin** effect system
-(`Bluefin.Eff`, `effIO`, `Bluefin.EarlyReturn`, etc.), with the experimental
-`bluefin-reflex` package adding reflex/reflex-dom on top. Prefer bluefin idioms
-over `mtl`/raw `IO` plumbing when extending this code. The prelude is `relude`
-(modules use `NoImplicitPrelude` + `import Relude`). Other recurring tools:
-`optics`, `string-interpolate` (`[i|…|]`), `shh` (shell), `aeson`.
-
-**Formatting & linting are authoritative — don't fight them.** Haskell is
-formatted with fourmolu/ormolu and must stay hlint-clean (config in
-`fourmolu.yaml` and `.hlint.yaml`). The code targets `GHC2024` with a shared set
-of default extensions declared per-cabal-file — rely on those rather than
-scattering per-module pragmas. See [Linting](#linting) for how to run the checks.
 
 ## Version control
 
