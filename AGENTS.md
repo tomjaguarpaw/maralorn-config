@@ -17,38 +17,14 @@ This repo is hosted on my self-hosted forgejo code.maralorn.de not on github.
   them into the flake.
 - `nixpkgs/` — nixpkgs overlay glue.
 
-## Working with Nix
+## Generated files — do not hand-edit
 
-Build a machine's full system (slow; use as a final check, not the inner loop):
-
-```
-nix build .\#nixosConfigurations.<hostname>.config.system.build.toplevel
-```
-
-CI (`.forgejo/workflows/test.yaml`) evaluates `ci.nix` and builds every machine
-plus `check-pre-commit`.
-
-**Generated files — do not hand-edit:** `packages/*/default.nix` and
-`hardware-configuration.nix` are generated (cabal2nix runs as a pre-commit hook).
-They're in the `generated_nix_files` exclude list. Edit the `.cabal` file instead
-and let cabal2nix regenerate the `default.nix`.
+`packages/*/default.nix` and `hardware-configuration.nix` are generated (cabal2nix
+runs as a pre-commit hook). They're in the `generated_nix_files` exclude list. Edit
+the `.cabal` file instead and let cabal2nix regenerate the `default.nix`.
 
 ## Version control
 
 This repo is colocated with **jj (jujutsu)** — use `jj` commands (`jj status`,
 `jj log`, `jj diff`, `jj new`, etc.) rather than `git` for inspecting and
 committing. Bookmarks (not git branches) track work; `main` is the trunk.
-
-## Linting
-
-Lint and format **all languages** (Haskell, Nix, shell, …) by running the
-pre-commit hooks directly:
-
-```
-pre-commit run --hook-stage pre-push -a
-```
-
-This is the authoritative check for any change — run it before claiming a change
-is done. The hooks (configured in `flake-module.nix`) are: hlint, nixfmt,
-cabal2nix, nil, deadnix, statix, fourmolu, shellcheck, cabal-gild. They normally
-fire on `git push`; CI runs the same set as `check-pre-commit`.
