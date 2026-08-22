@@ -1,6 +1,14 @@
-module Habitica.Json (OrEmpty, orEmpty) where
+module Habitica.Json (OrEmpty, orEmpty, singleFieldOptions) where
 
-import Data.Aeson (FromJSON (..))
+import Data.Aeson
+  ( FromJSON (..)
+  , Options
+  , SumEncoding (ObjectWithSingleField)
+  , camelTo2
+  , constructorTagModifier
+  , defaultOptions
+  , sumEncoding
+  )
 import Relude
 
 {- | A field that stands in for 'mempty' when its JSON key is absent. Needed
@@ -17,3 +25,13 @@ instance (FromJSON a, Monoid a) ⇒ FromJSON (OrEmpty a) where
 -- | The wrapped value, i.e. 'mempty' if the key was absent.
 orEmpty ∷ OrEmpty a → a
 orEmpty (MkOrEmpty value) = value
+
+{- | Encodes a sum type as @{"constructor": contents}@ with a lowercased tag, so
+that a variant reads as one attribute in the Nix that generates the config.
+-}
+singleFieldOptions ∷ Options
+singleFieldOptions =
+  defaultOptions
+    { sumEncoding = ObjectWithSingleField
+    , constructorTagModifier = camelTo2 '_'
+    }

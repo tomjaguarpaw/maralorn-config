@@ -12,6 +12,7 @@ module Habitica
   , HabiticaError (..)
   , createGroupTodo
   , assignTask
+  , groupTodos
   )
 where
 
@@ -43,7 +44,7 @@ import Data.Aeson
 import Data.Aeson.Optics (key)
 import Data.String.Interpolate (i)
 import Data.Time (Day)
-import Network.Wreq (Options, defaults, header, postWith, responseBody)
+import Network.Wreq (Options, defaults, getWith, header, postWith, responseBody)
 import Optics
 import Relude hiding (Handle)
 
@@ -149,27 +150,47 @@ the credentials to be its leader’s or a manager’s.
 -}
 createGroupTodo ∷ e :> es ⇒ Habitica e → GroupId → NewTodo → Eff es Task
 createGroupTodo habitica (MkGroupId groupId) todo =
-  post habitica [i|/tasks/group/#{groupId}|] (toJSON todo) >>= toTask habitica
+  post habitica [i|/tasks/group/#{groupId}|] (toJSON todo) >>= decodeData habitica
 
-{- | Assign a group task to users, replacing the current assignees. Requires the
-credentials to be the group leader’s or a manager’s.
+{- | Add users to the assignees of a group task; already assigned users stay.
+Requires the credentials to be the group leader’s or a manager’s.
 -}
 assignTask ∷ e :> es ⇒ Habitica e → TaskId → [UserId] → Eff es Task
 assignTask habitica (MkTaskId task) users =
-  post habitica [i|/tasks/#{task}/assign|] (toJSON users) >>= toTask habitica
+  post habitica [i|/tasks/#{task}/assign|] (toJSON users) >>= decodeData habitica
+
+{- | The todos of a group that are still open. A todo assigned to several users
+counts as done, and thus drops out, only once all of them have completed it.
+-}
+groupTodos ∷ e :> es ⇒ Habitica e → GroupId → Eff es [Task]
+groupTodos habitica (MkGroupId groupId) =
+  fetch habitica [i|/tasks/group/#{groupId}?type=todos|] >>= decodeData habitica
 
 -- | POST a body to a path below 'apiUrl' and return the response’s @data@ field.
 post ∷ e :> es ⇒ Habitica e → Text → Value → Eff es Value
 post habitica path body = do
   response ← effIO habitica.io $ postWith (options habitica.credentials) [i|#{apiUrl}#{path}|] (encode body)
-  envelope ← either (throw habitica . toText) pure $ eitherDecode' @Value (response ^. lensVL responseBody)
+  dataField habitica (response ^. lensVL responseBody)
+
+{- | GET a path below 'apiUrl', query string included, and return the response’s
+@data@ field.
+-}
+fetch ∷ e :> es ⇒ Habitica e → Text → Eff es Value
+fetch habitica path = do
+  response ← effIO habitica.io $ getWith (options habitica.credentials) [i|#{apiUrl}#{path}|]
+  dataField habitica (response ^. lensVL responseBody)
+
+-- | Unwrap the envelope every endpoint answers with.
+dataField ∷ e :> es ⇒ Habitica e → LByteString → Eff es Value
+dataField habitica body = do
+  envelope ← either (throw habitica . toText) pure $ eitherDecode' @Value body
   maybe (throw habitica [i|response without data field: #{encode envelope}|]) pure (envelope ^? key "data")
 
--- | Interpret a task object from a response.
-toTask ∷ e :> es ⇒ Habitica e → Value → Eff es Task
-toTask habitica raw = case fromJSON raw of
-  Success task → pure task
-  Error message → throw habitica [i|unexpected task object (#{message}): #{encode raw}|]
+-- | Interpret the @data@ field of a response.
+decodeData ∷ (e :> es, FromJSON a) ⇒ Habitica e → Value → Eff es a
+decodeData habitica raw = case fromJSON raw of
+  Success value → pure value
+  Error message → throw habitica [i|unexpected response data (#{message}): #{encode raw}|]
 
 throw ∷ e :> es ⇒ Habitica e → Text → Eff es a
 throw habitica = effIO habitica.io . throwIO . MkHabiticaError

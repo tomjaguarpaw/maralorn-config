@@ -51,10 +51,16 @@ library
   exposed-modules:
     Habitica
     Habitica.Json
+    Habitica.Matrix
+    Habitica.Schedule
     Habitica.Systemd
     Habitica.Webhook
 
   hs-source-dirs: lib
+  build-depends:
+    http-client,
+    matrix-client,
+    random,
 
 executable habitica-webhook-receiver
   import: common-config
@@ -64,15 +70,14 @@ executable habitica-webhook-receiver
   build-depends:
     containers,
     habitica,
-    http-client,
     http-types,
-    matrix-client,
-    random,
     wai,
     warp,
 
-executable habitica-weekly-todos
+executable habitica-todos
   import: common-config
   main-is: Main.hs
-  hs-source-dirs: exe/weekly-todos
-  build-depends: habitica
+  hs-source-dirs: exe/todos
+  build-depends:
+    containers,
+    habitica,
