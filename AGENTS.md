@@ -76,10 +76,10 @@ scattering per-module pragmas. See [Linting](#linting) for how to run the checks
 
 **Haddock style**:
 
-- Most functions should have Haddocks, but they should be as short as possible.
-- Function haddocks should never talk about or explain the implementation.
-- Instead function haddocks should only if non-obvious describe for what purpose the function exists and which invariants inputs have to fulfill and outputs will fulfill.
-- Record fields and Sumtype constructors should nearly always have a Haddock description about their intended meaning.
+- Default to no Haddock; write one only where the purpose or the invariants are not evident from the name and the type.
+- Haddocks should be as short as possible and should never talk about or explain the implementation.
+- Instead a Haddock should describe for what purpose the function exists and which invariants inputs have to fulfill and outputs will fulfill.
+- Record fields and Sumtype constructors are the most valuable place to document and get an easier bar: describe their intended meaning whenever it is worth stating.
 
 ## Version control
 
