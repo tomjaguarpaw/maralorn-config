@@ -349,6 +349,7 @@
         "__pycache__"
         ".hledger-web_client_session_key.aes"
         ".nix-gc-roots"
+        ".agents/" # Local agent state: roadmap, plans, project info; see the coordinate skill
         "hls.json"
         "result"
       ];

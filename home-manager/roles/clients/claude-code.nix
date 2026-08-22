@@ -86,5 +86,10 @@ in
         command = "${statusLineScript}";
       };
     };
+    # Multi-agent workflow: the coordinate skill is the coordinator playbook, the four
+    # agents are the roles it delegates to. Planners write briefs to <repo>/.plans/, which
+    # programs.git.ignores keeps out of every snapshot.
+    skills.coordinate = ./claude-code/skills/coordinate/SKILL.md;
+    agentsDir = ./claude-code/agents;
   };
 }
