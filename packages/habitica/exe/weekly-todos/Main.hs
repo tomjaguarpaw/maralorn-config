@@ -1,7 +1,8 @@
 module Main (main) where
 
 import Bluefin.Eff (runEff)
-import Data.Aeson (FromJSON (..), eitherDecodeFileStrict', withObject, (.:), (.:?))
+import Data.Aeson (defaultOptions, eitherDecodeFileStrict')
+import Data.Aeson.TH (deriveFromJSON)
 import Habitica
   ( Credentials (..)
   , GroupId
@@ -12,6 +13,7 @@ import Habitica
   , createGroupTodo
   , runHabitica
   )
+import Habitica.Json (OrEmpty, orEmpty)
 import Habitica.Systemd (loadCredential)
 import Relude
 import System.Environment qualified as Environment
@@ -34,24 +36,13 @@ data TodoSpec = MkTodoSpec
   -- ^ Description shown below the title.
   , priority ∷ Maybe Double
   -- ^ Difficulty, one of 0.1, 1, 1.5 or 2.
-  , assignees ∷ [UserId]
+  , assignees ∷ OrEmpty [UserId]
   -- ^ Users the todo is assigned to; empty means it stays unassigned.
   }
 
-instance FromJSON Config where
-  parseJSON = withObject "Config" \object' → do
-    userId ← object' .: "userId"
-    groupId ← object' .: "groupId"
-    weeklyTodos ← object' .: "weeklyTodos"
-    pure MkConfig{userId, groupId, weeklyTodos}
+$(deriveFromJSON defaultOptions ''TodoSpec)
 
-instance FromJSON TodoSpec where
-  parseJSON = withObject "TodoSpec" \object' → do
-    text ← object' .: "text"
-    notes ← object' .:? "notes"
-    priority ← object' .:? "priority"
-    assignees ← object' .:? "assignees"
-    pure MkTodoSpec{text, notes, priority, assignees = fromMaybe [] assignees}
+$(deriveFromJSON defaultOptions ''Config)
 
 -- | Errors propagate, so systemd sees a failed unit instead of a silent no-op.
 main ∷ IO ()
@@ -62,7 +53,8 @@ main = do
     runHabitica io MkCredentials{userId = config.userId, apiToken} \habitica →
       for_ config.weeklyTodos \todo → do
         task ← createGroupTodo habitica config.groupId (toNewTodo todo)
-        unless (null todo.assignees) $ void $ assignTask habitica task.taskId todo.assignees
+        let assignees = orEmpty todo.assignees
+        unless (null assignees) $ void $ assignTask habitica task.taskId assignees
 
 loadConfig ∷ IO Config
 loadConfig =

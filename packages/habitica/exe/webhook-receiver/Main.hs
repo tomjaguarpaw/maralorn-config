@@ -1,11 +1,13 @@
 module Main (main) where
 
 import Control.Exception (Handler (..), catches, throwIO)
-import Data.Aeson (FromJSON (..), eitherDecode', eitherDecodeFileStrict', withObject, (.:), (.:?))
+import Data.Aeson (defaultOptions, eitherDecode', eitherDecodeFileStrict')
+import Data.Aeson.TH (deriveFromJSON)
 import Data.Map.Strict qualified as Map
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Habitica (GroupId, Task (..), UserId (..))
+import Habitica.Json (OrEmpty, orEmpty)
 import Habitica.Systemd (loadCredential)
 import Habitica.Webhook (GroupChat (..), TaskActivity (..), WebhookEvent (..))
 import Network.HTTP.Client qualified as HTTP
@@ -27,18 +29,11 @@ data Config = MkConfig
   -- ^ Internal id of the room the notifications go to.
   , groupId ∷ GroupId
   -- ^ Only completions of tasks in this group are reported.
-  , userNames ∷ Map UserId Text
+  , userNames ∷ OrEmpty (Map UserId Text)
   -- ^ Display names for Habitica users, since the payloads only carry ids.
   }
 
-instance FromJSON Config where
-  parseJSON = withObject "Config" \object' → do
-    port ← object' .: "port"
-    server ← object' .: "server"
-    room ← object' .: "room"
-    groupId ← object' .: "groupId"
-    userNames ← object' .:? "userNames"
-    pure MkConfig{port, server, room, groupId, userNames = fromMaybe mempty userNames}
+$(deriveFromJSON defaultOptions ''Config)
 
 -- | A message in both the plain text and the HTML representation Matrix wants.
 type MessageText = (Text, Text)
@@ -104,7 +99,7 @@ unquote = Text.dropAround (== '`')
 actorName ∷ Config → TaskActivity → Text
 actorName config activity = fromMaybe "Somebody" do
   actor ← activity.actor
-  Map.lookup actor config.userNames <|> Just (coerce actor)
+  Map.lookup actor (orEmpty config.userNames) <|> Just (coerce actor)
 
 sendMessage ∷ Matrix.ClientSession → Text → MessageText → IO ()
 sendMessage session room (text, html) = do

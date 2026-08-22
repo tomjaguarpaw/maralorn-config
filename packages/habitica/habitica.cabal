@@ -50,6 +50,7 @@ library
   -- cabal-gild: discover lib
   exposed-modules:
     Habitica
+    Habitica.Json
     Habitica.Systemd
     Habitica.Webhook
 
