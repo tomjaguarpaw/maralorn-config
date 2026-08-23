@@ -6,20 +6,10 @@
   ...
 }:
 let
+  eww = lib.getExe config.programs.eww.package;
   restartSec = 10;
   status-listen = pkgs.writeShellScriptBin "status-listen" ''
     while true; do socat -u "UNIX-CONNECT:/run/user/1000/status/$1" -; sleep 1s; done
-  '';
-  open-bars = pkgs.writeShellScript "open-bars" ''
-    open-bars () {
-      if [[ "$(wlr-randr --json | jq 'map(select(.enabled)) | length')" == "2" ]]; then
-        eww open-many topbar-0 topbar-1
-      else
-        eww open topbar-0
-      fi
-    }
-
-    open-bars
   '';
 in
 {
@@ -56,8 +46,10 @@ in
         ]
       }";
       ExecStart = pkgs.writeShellScript "run-eww-with-bars" ''
-        ${open-bars} &
-        ${lib.getExe config.programs.eww.package} daemon --no-daemonize --restart
+        # eww remembers a window it could not place and reopens it when a monitor appears, so
+        # asking for topbar-1 without a second output is what makes plugging one in later work.
+        ${eww} open-many topbar-0 topbar-1 &
+        ${eww} daemon --no-daemonize --restart
       '';
       ExecStartPost = [ ];
       Restart = "always";
