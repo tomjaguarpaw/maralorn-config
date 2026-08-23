@@ -16,3 +16,8 @@ home.packages = builtins.attrValues { inherit (pkgs) meld diffedit3 kdiff3; };
 ```
 
 This gives better error messages and LSP support than a `with` expression.
+
+## Verifying changes
+
+Formatting and linting are authoritative — don't fight them (nixfmt, deadnix, statix, nil). Before
+you finish a Nix edit, run the check in the `building-and-validation` skill.
