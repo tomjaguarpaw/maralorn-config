@@ -31,18 +31,10 @@ in
       Environment = "PATH=${
         lib.makeBinPath [
           pkgs.coreutils
-          pkgs.jq
           pkgs.socat
           pkgs.bash
-          pkgs.curl
-          pkgs.gitMinimal
-          pkgs.lix
-          pkgs.jaq
-          pkgs.wlr-randr
-          pkgs.ripgrep
           status-listen
           config.programs.eww.package
-          config.programs.rbw.package
         ]
       }";
       ExecStart = pkgs.writeShellScript "run-eww-with-bars" ''
