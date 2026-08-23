@@ -1,6 +1,6 @@
 ---
 name: building-and-validation
-description: "TRIGGER: load BEFORE running any build, lint, format or test command in this repository, and BEFORE stating that a change builds, passes or is done. This repo's commands are not the obvious ones: never guess one, never skip this because the change is small, and never call a change finished without it."
+description: "TRIGGER: load BEFORE ending a turn or handing back a report after editing any file in this repository, BEFORE committing, and BEFORE any build, lint, format or test command. Never guess one, and never skip this because the change is small: commits here run no hooks."
 ---
 
 # Building and validating this repo
@@ -16,7 +16,8 @@ pre-commit run --hook-stage pre-push -a
 
 This is the authoritative check for any change — run it before claiming a change is done. The hooks
 (configured in `flake-module.nix`) are: hlint, nixfmt, cabal2nix, nil, deadnix, statix, fourmolu,
-shellcheck, cabal-gild. They normally fire on `git push`.
+shellcheck, cabal-gild. They are installed as a git `pre-push` hook only, and `jj` runs no git
+hooks — so in a jj workflow nothing between your edit and CI runs them.
 
 ## Building a machine
 
