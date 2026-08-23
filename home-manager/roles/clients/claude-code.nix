@@ -89,8 +89,8 @@ in
     # My comment/documentation conventions, loaded before any comment is written or edited.
     skills.commenting = ./claude-code/skills/commenting/SKILL.md;
     # Multi-agent workflow: the coordinate skill is the coordinator playbook, the four
-    # agents are the roles it delegates to. Planners write briefs to <repo>/.plans/, which
-    # programs.git.ignores keeps out of every snapshot.
+    # agents are the roles it delegates to. Planners write briefs to <repo>/.agents/plans/,
+    # which programs.git.ignores keeps out of every snapshot.
     skills.coordinate = ./claude-code/skills/coordinate/SKILL.md;
     agentsDir = ./claude-code/agents;
   };

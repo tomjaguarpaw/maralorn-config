@@ -27,6 +27,10 @@ Build a machine's full system (slow; use as a final check, not the inner loop):
 nix build .\#nixosConfigurations.<hostname>.config.system.build.toplevel
 ```
 
+A role directory that is not named after a host can feed several machines, so build every machine
+that imports it — `home-manager/machines.nix` maps home-manager roles to hosts, and each
+`nixos/machines/<host>/configuration.nix` lists that host's NixOS roles.
+
 Haskell has a much faster inner loop — see the `haskell` skill.
 
 ## CI

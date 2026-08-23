@@ -28,5 +28,5 @@ shell — so plain `cabal build`/`cabal repl`/`ghcid` work from the package dir.
 the slow `nixosConfigurations…toplevel` build just to check that Haskell code compiles.
 
 Formatting and linting are authoritative — don't fight them. Haskell is formatted with
-fourmolu/ormolu and must stay hlint-clean (config in `fourmolu.yaml` and `.hlint.yaml`). The
-`building-and-validation` skill has the command that runs them.
+fourmolu/ormolu and must stay hlint-clean (config in `fourmolu.yaml` and `.hlint.yaml`). Before you
+finish a Haskell edit, run the check in the `building-and-validation` skill.
