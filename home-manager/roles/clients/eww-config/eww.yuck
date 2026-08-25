@@ -154,7 +154,10 @@
   (box :class "overlay" :orientation "vertical" :space-evenly false
     (box :class "systray-row" :halign "center" :space-evenly false
       (systray :orientation "horizontal" :space-evenly false :spacing 5 :icon-size 20))
-    (box :orientation "horizontal" :halign "center" :valign "start" :vexpand true :space-evenly false :spacing 40
+    ; Homogeneous: GTK3 splits this box's allocation into thirds and ignores what a column asks
+    ; for, while the halign "center" boxes inside keep a sparse column narrow. Labels that can
+    ; hold long text need :wrap true, or they overdraw the neighbouring column.
+    (box :orientation "horizontal" :halign "center" :valign "start" :vexpand true :space-evenly true :spacing 40
       (centerbox :orientation "vertical"
         (box :halign "center" :orientation "vertical" :space-evenly false
           (for network in networks
@@ -169,7 +172,7 @@
             (box :class "component" :orientation "vertical" :space-evenly false
               (box :style "padding-bottom: 10px;" :space-evenly false
                 (icon "󰃭")
-                (label :halign "center" :hexpand true :justify "left" :text {appointment.title})
+                (label :wrap true :halign "center" :hexpand true :justify "left" :text {appointment.title})
               )
               (label :wrap true :halign "start" :hexpand true :justify "left" :text
                 "${appointment.start_date != "" ? "${appointment.start_date} ":""}${appointment.start_time} → ${appointment.end}${appointment.location != "" ? "
