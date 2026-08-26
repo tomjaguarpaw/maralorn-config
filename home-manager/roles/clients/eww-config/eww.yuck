@@ -154,9 +154,6 @@
   (box :class "overlay" :orientation "vertical" :space-evenly false
     (box :class "systray-row" :halign "center" :space-evenly false
       (systray :orientation "horizontal" :space-evenly false :spacing 5 :icon-size 20))
-    ; Homogeneous: GTK3 splits this box's allocation into thirds and ignores what a column asks
-    ; for, while the halign "center" boxes inside keep a sparse column narrow. Labels that can
-    ; hold long text need :wrap true, or they overdraw the neighbouring column.
     (box :orientation "horizontal" :halign "center" :valign "start" :vexpand true :space-evenly true :spacing 40
       (centerbox :orientation "vertical"
         (box :halign "center" :orientation "vertical" :space-evenly false
