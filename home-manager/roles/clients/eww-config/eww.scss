@@ -54,14 +54,16 @@ window {
   margin: 1px 2px;
 }
 
+// The map alternates value at every level of nesting: the monitor is a readout
+// plate like any other instrument on this bar, the workspaces are dark blocks
+// sitting on it, and the windows are lit cells inside those. Each boundary is a
+// full value flip (15:1 both times) rather than a step along one axis, so the
+// groups read before the states do.
 .monitor {
-  background-color: rgba(#000000, 0.5);
+  @include readout($accent);
   border-radius: 3px;
   padding: 1px 3px;
   margin: 1px 6px;
-  box-shadow:
-    inset 0 1px 2px rgba(#000000, 0.9),
-    0 1px 0 rgba($rim, 0.5);
 }
 
 .workspace {
@@ -69,9 +71,13 @@ window {
   padding: 1px 0px 0px 1px;
   margin-right: 2px;
   min-width: 5px;
-  background-color: $rim;
+  background-color: $chassis;
 }
 
+// State is a whole-cell fill. Nothing here is marked by an edge: a 2px edge on
+// a 16px cell is a 12% mark and does not survive a glance across the room.
+// Focus and ordinary are both on the light end and so only 1.47:1 apart -- the
+// price of putting the flip at the monitor rather than at the workspace.
 .window {
   border-radius: 1px;
   margin: 0px 1px 1px 0px;
@@ -80,18 +86,17 @@ window {
 }
 
 .window-Focused {
-  background-color: $accent;
-  box-shadow: 0 0 4px rgba($accent, 0.9);
+  background-color: $readout-hi;
 }
 
 .window-Urgent {
   background-color: $alert;
-  box-shadow: 0 0 4px rgba($alert, 0.9);
 }
 
+// The divider sits on the dark workspace block, so it stays light.
 .floating-windows {
   padding-left: 1px;
-  border-left: 1px solid rgba($readout, 0.5);
+  border-left: 1px solid rgba($readout, 0.6);
 }
 
 .floating-window {
