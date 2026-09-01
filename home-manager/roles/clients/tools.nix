@@ -17,6 +17,7 @@
       typstyle
       poppler-utils
       pdftk
+      qpdf
       ;
   };
 }
