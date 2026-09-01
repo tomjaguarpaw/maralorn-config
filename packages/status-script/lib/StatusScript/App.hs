@@ -17,6 +17,7 @@ import StatusScript.Mode qualified as Mode
 import StatusScript.Modules.Audio qualified as Audio
 import StatusScript.Modules.Calendar qualified as Calendar
 import StatusScript.Modules.GitHub qualified as GitHub
+import StatusScript.Modules.Habitica qualified as Habitica
 import StatusScript.Modules.IdleState qualified as IdleState
 import StatusScript.Modules.Klog qualified as Klog
 import StatusScript.Modules.Mail (delayWarnings)
@@ -115,6 +116,7 @@ publishSockets = runWithEnv \env → do
   publishJson' env "warninggroups" (warningGroups <$> warnings_dyn)
   publishJson env "players" =<< Player.playerModule env
   publishJson env "calendar" =<< Calendar.calendar env
+  publishJson' env "habitica" =<< Habitica.habiticaState env
   publishJson' env "idle_state" =<< IdleState.idleState env
   publishJson env "timers" =<< Timer.timers env
   publishJson env "networks" =<< Network.networkState env

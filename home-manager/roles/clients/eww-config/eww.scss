@@ -152,6 +152,13 @@ window {
   color: rgba($ink, 0.45);
 }
 
+// Indented past the daily icon it belongs under, and a shade lighter than its
+// title, so the daily reads as the row and its open checklist entries as detail.
+.checklist-entry {
+  color: rgba($ink, 0.7);
+  padding-left: 18px;
+}
+
 // 2px meters. Adwaita's default is 4px and the previous value here was 3px;
 // at this size the bar is a level indicator, not a surface, so it only needs
 // to be thick enough to see the fill boundary.
@@ -176,6 +183,13 @@ progress {
 circular-progress {
   color: $accent;
   background-color: rgba($ink, 0.3);
+}
+
+// The accent bar reads identically at 5% and at 95%, so low health — the one thing on this
+// panel that has to survive a glance — gets the alert hue instead. Threshold is ours, not
+// Habitica's.
+.critical progress {
+  background-image: linear-gradient(to bottom, lighten($alert, 18%), $alert);
 }
 
 .chassis {

@@ -7,6 +7,7 @@
 (deflisten networks          :initial "[]" "status-listen networks")
 (deflisten monitors          :initial "[]" "status-listen workspaces")
 (deflisten idle_state        :initial "{\"at\":1000000000000000,\"idle\":false}" "status-listen idle_state")
+(deflisten habitica          :initial "[]" "status-listen habitica")
 
 (defpoll host :interval "1440m" :initial "unknown" "cat /etc/hostname")
 (defvar disks '{"hephaistos":["/","/efi"],"zeus":["/","/efi"],"unknown":[]}')
@@ -60,7 +61,7 @@
 
 (defwidget icon-bar []
   (box :space-evenly false
-    (label :text "${warnings}${warninggroups}}${players}${networks}" :visible false)
+    (label :text "${warnings}${warninggroups}}${players}${networks}${habitica}" :visible false)
     (box :space-evenly false (for group in warninggroups
         (box :class "chip" :space-evenly false
           (icon {group.name})
@@ -131,6 +132,113 @@
     ))
 )
 
+(defwidget habitica-character [character]
+  (box :class "component ${character.sleeping ? "disabled" : ""}" :orientation "vertical" :space-evenly false
+    (box :space-evenly false :spacing 10
+      (label :halign "start" :hexpand true :text {character.name})
+      (icon "󰓎")
+      (label :halign "end" :text "${character.level}")
+    )
+    (box :space-evenly false :spacing 10
+      (icon "󰋑")
+      (label :halign "start" :hexpand true :text "${round(character.hp,0)} / ${round(character.maxHp,0)}")
+    )
+    (progress :class {character.hp / character.maxHp < 0.3 ? "critical" : ""} :value {100 * character.hp / character.maxHp})
+    (box :space-evenly false :spacing 10
+      (icon "󰫢")
+      (label :halign "start" :hexpand true :text "${round(character.exp,0)} / ${round(character.toNextLevel,0)}")
+    )
+    (progress :value {100 * character.exp / character.toNextLevel})
+    (for mana in {character.mana}
+      (box :orientation "vertical" :space-evenly false
+        (box :space-evenly false :spacing 10
+          (icon "󰉁")
+          (label :halign "start" :hexpand true :text "${round(mana.mp,0)} / ${round(mana.maxMp,0)}")
+        )
+        (progress :value {100 * mana.mp / mana.maxMp})
+      )
+    )
+  )
+)
+
+(defwidget habitica-panel []
+  (box :orientation "vertical" :space-evenly false (for state in habitica
+    (box :class "chassis" :halign "center" :orientation "vertical" :space-evenly false
+      (box :class "chassis-header" (label :halign "start" :hexpand true :text "HABITICA"))
+      (for character in {state.solo}
+        (habitica-character :character character))
+      (for party in {state.party}
+        (box :orientation "vertical" :space-evenly false
+          (box :class "component" :orientation "vertical" :space-evenly false
+            (box :space-evenly false :spacing 10
+              (icon "󰡉")
+              (label :halign "start" :hexpand true :text {party.name})
+            )
+            (for quest in {party.quest}
+              (box :orientation "vertical" :space-evenly false
+                (box :space-evenly false :spacing 10
+                  (icon "󰠗")
+                  (label :halign "start" :hexpand true :wrap true :text {quest.name})
+                )
+                (for boss in {quest.boss}
+                  (box :orientation "vertical" :space-evenly false
+                    (box :space-evenly false :spacing 10
+                      (icon "󰓥")
+                      (label :halign "start" :hexpand true :wrap true :text {boss.name})
+                    )
+                    (box :space-evenly false :spacing 10
+                      (icon "󰋑")
+                      (box :space-evenly false :spacing 5 :halign "start" :hexpand true
+                        (label :text "${round(boss.hp,0)}")
+                        (for max in {boss.maxHp}
+                          (label :text "/ ${round(max,0)}"))
+                      )
+                    )
+                    (for max in {boss.maxHp}
+                      (progress :value {100 * boss.hp / max}))
+                  )
+                )
+                (for item in {quest.collected}
+                  (box :space-evenly false :spacing 10
+                    (icon "󰜦")
+                    (label :halign "start" :hexpand true :wrap true :text {item.name})
+                    (box :space-evenly false :spacing 5 :halign "end"
+                      (label :text "${item.count}")
+                      (for required in {item.required}
+                        (label :text "/ ${required}"))
+                    )
+                  )
+                )
+                (label :halign "start" :hexpand true :text "↑${round(quest.damageDealt,1)} ↓${round(quest.damageTaken,1)}")
+              )
+            )
+          )
+          (for member in {party.members}
+            (habitica-character :character member))
+        )
+      )
+      (when :if {state.dailies != []}
+        (box :class "component" :orientation "vertical" :space-evenly false
+          (for daily in {state.dailies}
+            (box :orientation "vertical" :space-evenly false
+              (box :spacing 10 :space-evenly false :hexpand true
+                (box :valign "start" (icon ""))
+                (label :wrap true :hexpand true :halign "start" :text {daily.text})
+              )
+              (for entry in {daily.checklist}
+                (box :class "checklist-entry" :spacing 10 :space-evenly false :hexpand true
+                  (label :valign "start" :text "·")
+                  (label :wrap true :hexpand true :halign "start" :text entry)
+                )
+              )
+            )
+          )
+        )
+      )
+    )
+  ))
+)
+
 (defwidget topbar [monitor]
   (centerbox :class "topbar"
     (players-bar)
@@ -156,18 +264,21 @@
       (systray :orientation "horizontal" :space-evenly false :spacing 5 :icon-size 20))
     (box :orientation "horizontal" :halign "center" :valign "start" :vexpand true :space-evenly true :spacing 40
       (centerbox :orientation "vertical"
-        (when :if {networks != []}
-          (box :class "chassis" :halign "center" :orientation "vertical" :space-evenly false
-            (box :class "chassis-header" (label :halign "start" :hexpand true :text "NETWORK"))
-            (box :orientation "vertical" :space-evenly false
-              (for network in networks
-                (box :class "component" :spacing 10 :space-evenly false
-                  (icon "󰲝")
-                  network
+        (box :halign "center" :orientation "vertical" :space-evenly false
+          (when :if {networks != []}
+            (box :class "chassis" :halign "center" :orientation "vertical" :space-evenly false
+              (box :class "chassis-header" (label :halign "start" :hexpand true :text "NETWORK"))
+              (box :orientation "vertical" :space-evenly false
+                (for network in networks
+                  (box :class "component" :spacing 10 :space-evenly false
+                    (icon "󰲝")
+                    network
+                  )
                 )
               )
             )
           )
+          (habitica-panel)
         )
         (box :class "chassis" :halign "center" :orientation "vertical" :space-evenly false
           (box :class "chassis-header" (label :halign "start" :hexpand true :text "STARDATE"))

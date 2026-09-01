@@ -1,9 +1,9 @@
 { mkDerivation, aeson, aeson-schemas, async, base, bluefin
-, bytestring, directory, exceptions, extra, filepath, fsnotify
-, github, lib, network, nonempty-containers, optics, reflex, relude
-, safe-exceptions, say, shh, stm, string-interpolate
-, template-haskell, time, typed-process, uuid, vikunja-tools, which
-, witherable, wreq
+, bytestring, containers, directory, exceptions, extra, filepath
+, fsnotify, github, lib, network, nonempty-containers, optics
+, reflex, relude, safe-exceptions, say, shh, stm
+, string-interpolate, template-haskell, time, typed-process, uuid
+, vikunja-tools, which, witherable, wreq
 }:
 mkDerivation {
   pname = "status-script";
@@ -13,15 +13,15 @@ mkDerivation {
   isExecutable = true;
   enableSeparateDataOutput = true;
   libraryHaskellDepends = [
-    aeson aeson-schemas async base bluefin bytestring directory
-    exceptions extra filepath fsnotify github network
+    aeson aeson-schemas async base bluefin bytestring containers
+    directory exceptions extra filepath fsnotify github network
     nonempty-containers optics reflex relude safe-exceptions say shh
     stm string-interpolate template-haskell time typed-process uuid
     vikunja-tools which witherable wreq
   ];
   executableHaskellDepends = [
-    aeson aeson-schemas async base bluefin bytestring directory
-    exceptions extra filepath fsnotify github network
+    aeson aeson-schemas async base bluefin bytestring containers
+    directory exceptions extra filepath fsnotify github network
     nonempty-containers optics reflex relude safe-exceptions say shh
     stm string-interpolate template-haskell time typed-process uuid
     vikunja-tools which witherable wreq
