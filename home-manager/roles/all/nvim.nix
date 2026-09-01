@@ -104,21 +104,8 @@ let
   };
 in
 {
-  home.packages = [
-    pkgs.markdownlint-cli2
-    (pkgs.writeShellScriptBin "vim-ai" ''
-      root=$(${lib.getExe pkgs.jujutsu} root --ignore-working-copy 2>/dev/null)
-      if [ -z "$root" ]; then
-        echo "vim-ai: not inside a jj repository; refusing to start AI nvim." >&2
-        exit 1
-      fi
-      if [ ! -e "$root/AGENTS.md" ]; then
-        echo "vim-ai: no AGENTS.md at workspace root ($root); refusing to start AI nvim." >&2
-        exit 1
-      fi
-      exec env NVIM_AI=1 nvim "$@"
-    '')
-  ];
+  # vim-ai lives in roles/clients/claude-sandbox.nix, which wraps it in the agent sandbox.
+  home.packages = [ pkgs.markdownlint-cli2 ];
   programs.neovim = {
     enable = true;
     viAlias = true;

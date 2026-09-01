@@ -75,6 +75,7 @@
         ".cache/hie-bios"
         ".cache/ghcide"
         ".cache/monatskonto"
+        ".local/state/claude-sandbox" # Per-workspace nix, nvim and direnv state of claude-sandbox
         ".local/state/nix-output-monitor"
         ".local/state/wireplumber" # For volume levels
         ".config/chromium" # Save state for connect app
