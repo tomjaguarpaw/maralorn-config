@@ -1,5 +1,12 @@
 { config, ... }:
+let
+  always-visible = {
+    default-timeout = 15000;
+    invisible = 0;
+  };
+in
 {
+
   status-script.env = [ config.services.mako.package ];
   services.mako = {
     enable = true;
@@ -16,22 +23,12 @@
       font = "B612";
       text-color = "#4c4f69";
       "mode=default".invisible = 1;
-      # Two exceptions, frequent enough to be noise if they pile up. Both
-      # criteria have to start with "mode=default" so that they sort *after*
+      # always-visible exceptions:
+      # Criteria have to start with "mode=default" so that they sort *after*
       # "mode=default" in the generated file and thus override its invisible=1
-      # -- mako applies criteria in file order, last match wins, and the
-      # home-manager module emits sections in attribute-name order.
-      # Claude Code arrives via kitty's OSC-99, so app-name is plain "kitty"
-      # for every OSC-99 sender; only the summary identifies it.
-      "mode=default app-name=kitty summary=\"Claude Code\"" = {
-        default-timeout = 15000;
-        invisible = 0;
-      };
-      # Matched on desktop-entry because nm-applet's app-name is translated.
-      "mode=default desktop-entry=org.freedesktop.network-manager-applet" = {
-        default-timeout = 15000;
-        invisible = 0;
-      };
+      "mode=default app-name=niri summary=\"Screenshot captured\"" = always-visible;
+      "mode=default app-name=kitty summary=\"Claude Code\"" = always-visible;
+      "mode=default desktop-entry=org.freedesktop.network-manager-applet" = always-visible;
       "mode=show".invisible = 0;
       # mako is urgency-blind by default; eww-config/eww.scss's $alert is this
       # repo's urgent colour.
