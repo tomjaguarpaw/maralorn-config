@@ -1,0 +1,362 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  home = config.home.homeDirectory;
+
+  # jj signs with an ssh key held by the agent in $XDG_RUNTIME_DIR, which the sandbox hides,
+  # and without the agent even `jj git init` fails. jj reads every *.toml in a $JJ_CONFIG
+  # directory in name order, so this layers overrides on top of the real user config;
+  # sign the commits on the host with `jj sign` once you have reviewed them.
+  # The author name marks the commit as the agent's while the address stays maralorn's, so
+  # forgejo still attributes it to the account and the allowed-signers entry keeps matching.
+  jjConfig = pkgs.runCommand "jj-sandbox-config" { } ''
+    mkdir $out
+    ln -s ${home}/.config/jj/config.toml $out/10-user.toml
+    cat > $out/90-sandbox.toml <<EOF
+    [user]
+    name = "Claude (via maralorn)"
+    email = "mail@maralorn.de"
+
+    [signing]
+    behavior = "drop"
+    EOF
+  '';
+
+  # Reading the clipboard is a capability, not a convenience: hotkeys.nix pipes passwords
+  # through wl-copy, so whatever can read the clipboard can read those too. The sandbox
+  # therefore gets no compositor socket; `wl-paste` inside it is the shim below, which asks a
+  # broker on the host, and the broker puts every read in front of a human first. Listing the
+  # offered mime types is answered unprompted: type names are not content, and claude-code
+  # probes for an image before every paste, so asking there too would mean two dialogs per
+  # ctrl+v. Nothing shims wl-copy — claude-code emits the clipboard as an OSC 52 escape
+  # sequence whatever tool it finds, and kitty acts on that, so copying out needs no host
+  # access at all.
+  # The socket lives in a directory of its own because the sandbox binds that directory, not
+  # the socket: a bind mount pins an inode, so a sandbox that outlived a restart of the socket
+  # unit would be holding the deleted one. Binding $XDG_RUNTIME_DIR itself is not an option —
+  # that is where the ssh agent and the session bus are.
+  clipboardDir = "claude-sandbox";
+  clipboardSocket = "${clipboardDir}/clipboard.sock";
+
+  clipboardBroker = pkgs.writeShellApplication {
+    name = "claude-sandbox-clipboard-broker";
+    runtimeInputs = builtins.attrValues {
+      inherit (pkgs)
+        coreutils
+        fuzzel
+        wl-clipboard
+        ;
+    };
+    text = ''
+      # stdin and stdout are the accepted connection, so stdout carries the answer and nothing
+      # else; anything meant for a human goes to stderr and from there to the journal.
+      read -r verb selection type || exit 0
+      case "$selection" in
+        clipboard) selection_args=() ;;
+        primary) selection_args=(--primary) ;;
+        *)
+          echo "refusing a request for the unknown selection $selection" >&2
+          exit 1
+          ;;
+      esac
+
+      if [ "$verb" = list ]; then
+        wl-paste "''${selection_args[@]}" --list-types
+        exit 0
+      fi
+      if [ "$verb" != read ]; then
+        echo "refusing the unknown request $verb" >&2
+        exit 1
+      fi
+      case "$type" in
+        */*) ;;
+        *)
+          echo "refusing a request for the unknown type $type" >&2
+          exit 1
+          ;;
+      esac
+
+      content=$(mktemp)
+      trap 'rm -f "$content"' EXIT
+      wl-paste "''${selection_args[@]}" --type "$type" --no-newline >"$content"
+      bytes=$(stat -c %s "$content")
+      case "$type" in
+        # An image cannot be previewed in a menu entry, and text is exactly what may be a
+        # password, so it is cut down to one printable line instead of shown in full.
+        text/*) preview=$(tr '\n\t' '  ' <"$content" | tr -dc '[:print:]' | cut -c 1-80) ;;
+        *) preview="$bytes bytes" ;;
+      esac
+
+      # --index keeps the answer independent of the preview text, and deny comes first so that
+      # the preselected entry, a cancelled dialog and a timeout all mean the same thing.
+      answer=$(printf 'deny\nallow: %s\n' "$preview" |
+        timeout 120 fuzzel --dmenu --index --lines=2 \
+          --prompt "give claude the $selection ($type, $bytes B)? " || true)
+      echo "$verb $selection $type, $bytes B: answer=''${answer:-cancelled}" >&2
+      if [ "$answer" = 1 ]; then
+        cat "$content"
+      fi
+    '';
+  };
+
+  # claude-code asks `wl-paste -l` whether the clipboard holds an image and then fetches it
+  # with `wl-paste --type <mime>`; a bare `wl-paste` is its text paste and middle click adds
+  # --primary. Those are the only calls this has to understand.
+  clipboardShim = pkgs.writeShellApplication {
+    name = "wl-paste";
+    runtimeInputs = builtins.attrValues {
+      inherit (pkgs)
+        coreutils
+        socat
+        ;
+    };
+    text = ''
+      # The quotes are for shellcheck, which reads a bare read= as a botched assignment.
+      verb="read"
+      selection=clipboard
+      type=text/plain
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          -l | --list-types) verb=list; shift ;;
+          -p | --primary) selection=primary; shift ;;
+          -t | --type) type="$2"; shift 2 ;;
+          --type=*) type="''${1#--type=}"; shift ;;
+          *) shift ;;
+        esac
+      done
+
+      socket="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/${clipboardSocket}"
+      if [ ! -S "$socket" ]; then
+        echo "wl-paste: no clipboard broker at $socket, so there is no clipboard here." >&2
+        exit 1
+      fi
+
+      answer=$(mktemp)
+      trap 'rm -f "$answer"' EXIT
+      # The broker only answers once a human has decided, so -t has to outlive the dialog: it
+      # is how long socat keeps reading after sending the request and closing its own end.
+      printf '%s %s %s\n' "$verb" "$selection" "$type" |
+        socat -t 300 - "UNIX-CONNECT:$socket" >"$answer"
+      # A refusal and an empty clipboard both come back as no bytes at all, and both have to
+      # look like failure, or claude-code saves a zero-byte file and calls it a pasted image.
+      [ -s "$answer" ] || exit 1
+      cat "$answer"
+    '';
+  };
+
+  # An agent must not be reachable under its bare name outside the sandbox, so `claude` and
+  # `vim-ai` re-exec themselves through it. `unsandboxed` is a store path rather than a name in
+  # PATH, so the wrapper cannot call itself; CLAUDE_SANDBOX, set inside, ends the recursion.
+  sandboxWrapper =
+    name: unsandboxed:
+    pkgs.writeShellApplication {
+      inherit name;
+      runtimeInputs = builtins.attrValues {
+        inherit (pkgs)
+          git
+          jujutsu
+          ;
+      };
+      text = ''
+        if [ -n "''${CLAUDE_SANDBOX-}" ]; then
+          exec ${unsandboxed} "$@"
+        fi
+        root=$(jj workspace root 2>/dev/null || git rev-parse --show-toplevel 2>/dev/null || true)
+        if [ -z "$root" ]; then
+          echo "${name}: not inside a jj or git workspace, so there is nothing to sandbox to." >&2
+          exit 1
+        fi
+        exec ${lib.getExe claude-sandbox} -C "$root" -- ${unsandboxed} "$@"
+      '';
+    };
+
+  vim-ai = pkgs.writeShellApplication {
+    name = "vim-ai-inner";
+    runtimeInputs = builtins.attrValues { inherit (pkgs) jujutsu; };
+    text = ''
+      root=$(jj root --ignore-working-copy 2>/dev/null || true)
+      if [ -z "$root" ]; then
+        echo "vim-ai: not inside a jj repository; refusing to start AI nvim." >&2
+        exit 1
+      fi
+      if [ ! -e "$root/AGENTS.md" ]; then
+        echo "vim-ai: no AGENTS.md at workspace root ($root); refusing to start AI nvim." >&2
+        exit 1
+      fi
+      exec env NVIM_AI=1 nvim "$@"
+    '';
+  };
+
+  claude-sandbox = pkgs.writeShellApplication {
+    name = "claude-sandbox";
+    runtimeInputs = builtins.attrValues {
+      inherit (pkgs)
+        bubblewrap
+        coreutils
+        git
+        jujutsu
+        ;
+    };
+    text = ''
+      usage() {
+        cat >&2 <<EOF
+      usage: claude-sandbox [-C DIR] [COMMAND [ARGS...]]
+
+      Run COMMAND (default: an interactive zsh) in a sandbox whose only writable project
+      directory is DIR, defaulting to the jj or git workspace root of the current directory.
+      The rest of \$HOME — ssh keys, gnupg, Maildir, keyrings, the password manager, every
+      other repo — is not mounted. Commits made inside are unsigned; sign them on the host.
+      EOF
+      }
+
+      root=""
+      while [ $# -gt 0 ]; do
+        case "$1" in
+          -C)
+            if [ $# -lt 2 ]; then
+              usage
+              exit 1
+            fi
+            root="$2"
+            shift 2
+            ;;
+          -h | --help) usage; exit 0 ;;
+          --) shift; break ;;
+          *) break ;;
+        esac
+      done
+      if [ $# -eq 0 ]; then
+        set -- ${lib.getExe pkgs.zsh}
+      fi
+
+      if [ -z "$root" ]; then
+        root=$(jj workspace root 2>/dev/null || git rev-parse --show-toplevel 2>/dev/null || pwd)
+      fi
+      root=$(realpath "$root")
+      runtime="/run/user/$(id -u)"
+      if [ ! -d "$root" ]; then
+        echo "claude-sandbox: not a directory: $root" >&2
+        exit 1
+      fi
+
+      # Anything the sandbox can write must never be read back by a tool running outside it:
+      # a planted nvim plugin, direnv allow-entry or nix eval-cache entry would execute on the
+      # host. So editor state, direnv state and the nix cache get a per-workspace copy instead
+      # of the real one, which also keeps them warm across runs of the same workspace. The
+      # exception is share-nvim/site, where home-manager installs lazy.nvim: nvim cannot start
+      # without it, so it is bound back in read-only below.
+      state="$HOME/.local/state/claude-sandbox/$(echo "$root" | tr / _)"
+      mkdir -p "$state/cache-nix" "$state/share-nvim" "$state/state-nvim" "$state/share-direnv"
+
+      # claude and vim-ai are routinely started from a subdirectory, and only the workspace root
+      # can be the sandbox root, so the two are tracked separately.
+      chdir="$root"
+      cwd=$(realpath "$PWD")
+      case "$cwd/" in "$root"/*) chdir="$cwd" ;; esac
+
+      # /bin/sh and /usr/bin/env are single NixOS-provided symlinks into the store, but plenty
+      # of things reach for them by absolute path — node's child_process.exec, which claude-code
+      # uses for the statusline, always spawns /bin/sh -c and silently renders nothing without it.
+      #
+      # Unsetting WAYLAND_DISPLAY and DISPLAY is what keeps the shimmed wl-paste in play:
+      # claude-code only reaches for wl-copy or for its own native clipboard code when it sees
+      # one of them, and neither can work through a sandbox that has no compositor socket.
+      #
+      # ZDOTDIR normally comes from ~/.zshenv, a home-manager symlink that the tmpfs over $HOME
+      # hides, and without it zsh reads no user config at all — no starship prompt, no aliases.
+      exec bwrap \
+        --ro-bind /nix/store /nix/store \
+        --ro-bind /nix/var/nix/daemon-socket /nix/var/nix/daemon-socket \
+        --ro-bind /nix/var/nix/profiles /nix/var/nix/profiles \
+        --ro-bind /etc /etc \
+        --ro-bind /bin /bin \
+        --ro-bind /usr/bin /usr/bin \
+        --ro-bind /run/current-system /run/current-system \
+        --ro-bind /run/nscd /run/nscd \
+        --ro-bind /run/systemd/resolve /run/systemd/resolve \
+        --proc /proc \
+        --dev /dev \
+        --tmpfs /tmp \
+        --tmpfs "$runtime" \
+        --ro-bind-try "$runtime/${clipboardDir}" "$runtime/${clipboardDir}" \
+        --tmpfs "$HOME" \
+        --tmpfs "$HOME/.persist" \
+        --ro-bind "$HOME/.config/git" "$HOME/.config/git" \
+        --ro-bind "$HOME/.config/jj" "$HOME/.config/jj" \
+        --ro-bind "$HOME/.config/nvim" "$HOME/.config/nvim" \
+        --ro-bind "$HOME/.config/zsh" "$HOME/.config/zsh" \
+        --bind "$HOME/.claude" "$HOME/.claude" \
+        --bind "$state/cache-nix" "$HOME/.cache/nix" \
+        --bind "$state/share-direnv" "$HOME/.local/share/direnv" \
+        --bind "$state/share-nvim" "$HOME/.local/share/nvim" \
+        --ro-bind "$HOME/.local/share/nvim/site" "$HOME/.local/share/nvim/site" \
+        --bind "$state/state-nvim" "$HOME/.local/state/nvim" \
+        --bind "$root" "$root" \
+        --setenv CLAUDE_SANDBOX "$root" \
+        --setenv JJ_CONFIG ${jjConfig} \
+        --setenv PATH "${clipboardShim}/bin:$PATH" \
+        --setenv ZDOTDIR "$HOME/.config/zsh" \
+        --unsetenv DBUS_SESSION_BUS_ADDRESS \
+        --unsetenv DISPLAY \
+        --unsetenv KITTY_LISTEN_ON \
+        --unsetenv SSH_AUTH_SOCK \
+        --unsetenv WAYLAND_DISPLAY \
+        --unshare-cgroup \
+        --unshare-ipc \
+        --unshare-pid \
+        --unshare-uts \
+        --die-with-parent \
+        --chdir "$chdir" \
+        "$@"
+    '';
+  };
+in
+{
+  # A sandbox for coding agents: the workspace and ~/.claude are writable, the nix daemon is
+  # reachable so `nix build` and `nix develop` work, and nothing else of $HOME exists inside.
+  # Handing out the daemon socket is only safe because this user is not in nix.settings
+  # trusted-users: an untrusted client cannot pass `--option sandbox false`, so it cannot get
+  # the daemon to build a derivation that reads the parts of $HOME hidden here.
+  home.packages = [
+    claude-sandbox
+    (sandboxWrapper "vim-ai" (lib.getExe vim-ai))
+    # programs.claude-code puts its own bin/claude in the same profile; hiPrio settles that
+    # collision in favour of the wrapper.
+    (lib.hiPrio (sandboxWrapper "claude" (lib.getExe config.programs.claude-code.finalPackage)))
+  ];
+
+  # Socket activation is the point: the broker exists only for as long as one request takes,
+  # so no daemon sits on the clipboard, and the sandbox is handed a single socket rather than
+  # anything it could enumerate the session with.
+  # Only the handler needs a compositor, so the socket itself is tied to nothing graphical:
+  # sockets.target is already up when home-manager activates, which is what makes a new socket
+  # start there and then, and a request made without a session is denied rather than answered.
+  systemd.user.sockets.claude-sandbox-clipboard = {
+    Unit.Description = "clipboard broker for claude-sandbox";
+    Socket = {
+      ListenStream = "%t/${clipboardSocket}";
+      SocketMode = "0600";
+      RuntimeDirectory = clipboardDir;
+      RuntimeDirectoryMode = "0700";
+      # Without this the directory, and with it the sandbox's bind mount, goes when the socket
+      # unit stops.
+      RuntimeDirectoryPreserve = "yes";
+      Accept = true;
+    };
+    Install.WantedBy = [ "sockets.target" ];
+  };
+
+  systemd.user.services."claude-sandbox-clipboard@" = {
+    Unit.Description = "a clipboard request from claude-sandbox";
+    Service = {
+      ExecStart = lib.getExe clipboardBroker;
+      StandardInput = "socket";
+      StandardOutput = "socket";
+      StandardError = "journal";
+    };
+  };
+}

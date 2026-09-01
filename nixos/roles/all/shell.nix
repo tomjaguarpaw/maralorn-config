@@ -13,6 +13,14 @@
       settings = {
         add_newline = false;
         right_format = "$cmd_duration$direnv$nix_shell$haskell$time";
+        # $all covers every module not named in format, so this only moves env_var to the front.
+        # claude-sandbox is the only thing that sets CLAUDE_SANDBOX and env_var renders nothing
+        # when its variable is unset, so the badge marks a sandboxed shell and no other.
+        format = "$env_var$all";
+        env_var.CLAUDE_SANDBOX = {
+          variable = "CLAUDE_SANDBOX";
+          format = "[󰚩](bold yellow) ";
+        };
         time.disabled = false;
         line_break.disabled = true;
         nix_shell.disabled = true;

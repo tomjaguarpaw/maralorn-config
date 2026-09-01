@@ -54,6 +54,20 @@ window {
   margin: 1px 2px;
 }
 
+// The topbar window is 20px. After its 1px bottom border and a chip's 1px
+// top/bottom margin, a chip gets exactly 17px of content -- and a Nerd Font
+// icon at 12px is exactly 17px tall, so any chip that stacks something under
+// its icon row pushes the whole bar taller. The audio chip is the only one
+// that stacks, so it runs its own smaller type: icon 10px (14px tall), text
+// 11px (14px tall), 2px meter underneath -- 16px, one pixel of slack.
+.audio {
+  font-size: 11px;
+}
+
+.audio .icon {
+  font-size: 10px;
+}
+
 // The map alternates value at every level of nesting: the monitor is a readout
 // plate like any other instrument on this bar, the workspaces are dark blocks
 // sitting on it, and the windows are lit cells inside those. Each boundary is a
@@ -120,6 +134,9 @@ window {
   margin: 5px;
 }
 
+// No vertical padding or margin: those cost 8px, which is half the budget.
+// The plate fills the chip's full height instead, which reads as a nested
+// strip rather than a floating card.
 .lighter {
   background-color: $readout-lo;
   background-image: none;
@@ -127,25 +144,32 @@ window {
   box-shadow:
     inset 0 1px 2px rgba($ink, 0.35),
     inset 0 -1px 0 rgba(#ffffff, 0.6);
-  padding: 2px 4px;
-  margin: 2px;
+  padding: 0px 4px;
+  margin: 0px 2px;
 }
 
 .disabled {
   color: rgba($ink, 0.45);
 }
 
+// 2px meters. Adwaita's default is 4px and the previous value here was 3px;
+// at this size the bar is a level indicator, not a surface, so it only needs
+// to be thick enough to see the fill boundary.
+progressbar {
+  min-height: 2px;
+}
+
 progressbar > trough {
   min-width: 10px;
-  min-height: 3px;
-  border-radius: 2px;
+  min-height: 2px;
+  border-radius: 1px;
   background-color: rgba($ink, 0.2);
   box-shadow: inset 0 1px 1px rgba($ink, 0.4);
 }
 
 progress {
-  min-height: 3px;
-  border-radius: 2px;
+  min-height: 2px;
+  border-radius: 1px;
   background-image: linear-gradient(to bottom, lighten($accent, 18%), $accent);
 }
 

@@ -102,7 +102,7 @@
 
 (defwidget pipewire-bar []
   (box :halign "start" :space-evenly false (for endpoint in audio
-      (box :class "chip ${endpoint.mute ? "disabled" : ""}" :space-evenly false
+      (box :class "chip audio ${endpoint.mute ? "disabled" : ""}" :space-evenly false
         (box :orientation "vertical" :valign "center" :space-evenly false
           (box :space-evenly false
             (icon {endpoint.icons})
