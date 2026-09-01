@@ -20,7 +20,7 @@ in
   virtualisation.oci-containers = {
     backend = "podman";
     containers.habitica = {
-      image = "docker.io/awinterstein/habitica-server:5.48.7";
+      image = "docker.io/awinterstein/habitica-server:5.50.0";
       environment = {
         NODE_DB_URI = "mongodb://127.0.0.1:27017/habitica?replicaSet=rs";
         BASE_URL = "https://${domain}";
