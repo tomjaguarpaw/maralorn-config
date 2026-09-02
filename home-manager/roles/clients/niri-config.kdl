@@ -79,6 +79,11 @@ window-rule {
     open-floating true
 }
 
+window-rule {
+    match app-id="^monatskonto$"
+    default-column-width { fixed 1080; }
+}
+
 layer-rule {
     match namespace="^notifications$"
     match namespace="^gtk-layer-shell$"
