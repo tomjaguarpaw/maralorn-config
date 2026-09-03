@@ -24,6 +24,11 @@ $alert:      #ff5577;
     0 0 18px rgba($glow, 0.4);
 }
 
+@mixin bar {
+  background-color: $accent;
+  background-image: linear-gradient(to bottom, $accent 0%, darken($accent, 25%) 100%);
+}
+
 * {
   font-family: "B612";
 }
@@ -36,8 +41,7 @@ window {
 }
 
 .topbar {
-  background-color: $chassis;
-  background-image: linear-gradient(to bottom, $chassis-hi 0%, $chassis 100%);
+  @include bar;
   color: $readout;
   border-bottom: 1px solid $void;
   box-shadow:
@@ -204,13 +208,16 @@ circular-progress {
     0 4px 12px rgba(#000000, 0.7);
 }
 
-// Light-on-dark is fine here: short, uppercase, spaced-out chrome, never body text.
+// Light-on-dark is fine here: short, spaced-out small-caps chrome, never body text. B612 ships no
+// smcp feature, so Pango synthesises the small capitals by scaling -- the label text must be
+// mixed case, not shouted, or there is nothing left for it to shrink.
 .chassis-header {
+  @include bar;
   color: $readout-hi;
-  background-image: linear-gradient(to bottom, $accent 0%, darken($accent, 25%) 100%);
   border-bottom: 1px solid darken($accent, 40%);
   border-radius: 4px 4px 0px 0px;
-  font-size: 11px;
+  font-size: 16px;
+  font-variant: small-caps;
   font-weight: bold;
   letter-spacing: 2px;
   padding: 2px 8px;
