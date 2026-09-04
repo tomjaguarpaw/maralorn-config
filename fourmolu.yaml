@@ -9,6 +9,7 @@ single-constraint-parens: never
 single-deriving-parens: never
 unicode: detect
 respectful: false
+haddock-style: single-line
 fixities:
   - infixr 0 $
   - infixl 1 &
