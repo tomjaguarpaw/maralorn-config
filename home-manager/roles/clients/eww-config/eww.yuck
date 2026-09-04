@@ -260,8 +260,10 @@
 
 (defwidget info-overlay []
   (box :class "overlay" :orientation "vertical" :space-evenly false
+    ; :height equals :icon-size so the empty tray already reserves the icons' height; without it
+    ; the row grows from 12px to 32px when the icons arrive and shifts the columns below.
     (box :class "systray-row" :halign "center" :space-evenly false
-      (systray :orientation "horizontal" :space-evenly false :spacing 5 :icon-size 20))
+      (systray :orientation "horizontal" :space-evenly false :spacing 5 :icon-size 20 :height 20))
     ; A homogeneous row plus halign "center" on every column is how GTK3 says "at most a third of
     ; the screen, but narrower while the column is sparse". Long text must therefore carry :wrap,
     ; and a section must not carry a halign, or it stops matching its neighbours' width.
