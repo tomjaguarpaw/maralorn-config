@@ -56,9 +56,8 @@ data TodoSpec = MkTodoSpec
   , deadlineDays ∷ Maybe Integer
   -- ^ Days from the creation day to the due date; no due date when absent.
   , rotation ∷ OrEmpty [[Text]]
-  {- ^ Assignees by their 'userNames' name, one slot per turn; empty leaves the
-  todo unassigned.
-  -}
+  -- ^ Assignees by their 'userNames' name, one slot per turn; empty leaves the
+  --   todo unassigned.
   }
 
 -- | A todo to create today, with the turn already worked out.
@@ -75,10 +74,9 @@ $(deriveFromJSON defaultOptions ''TodoSpec)
 
 $(deriveFromJSON defaultOptions ''Config)
 
-{- | Errors propagate, so systemd sees a failed unit instead of a silent no-op.
-The todos are created before any notice goes out, so an unreachable homeserver
-costs notifications rather than todos.
--}
+-- | Errors propagate, so systemd sees a failed unit instead of a silent no-op.
+-- The todos are created before any notice goes out, so an unreachable homeserver
+-- costs notifications rather than todos.
 main ∷ IO ()
 main = do
   config ← loadConfig
@@ -109,10 +107,9 @@ loadConfig =
     [path] → eitherDecodeFileStrict' path >>= either (Exit.die . ("unusable config: " <>)) pure
     _ → Exit.die "usage: habitica-todos CONFIG_FILE"
 
-{- | Habitica ids by the name their user is configured under, i.e. 'userNames'
-the other way round. One name standing for several ids would make a rotation
-ambiguous, so it is rejected rather than resolved arbitrarily.
--}
+-- | Habitica ids by the name their user is configured under, i.e. 'userNames'
+-- the other way round. One name standing for several ids would make a rotation
+-- ambiguous, so it is rejected rather than resolved arbitrarily.
 userIndex ∷ Config → Either Text (Map Text UserId)
 userIndex config
   | null ambiguous = Right (Map.mapMaybe listToMaybe byName)
@@ -122,12 +119,11 @@ userIndex config
   ambiguous = Map.keys (Map.filter ((> 1) . length) byName)
   shown = Text.intercalate ", " ambiguous
 
-{- | Every rotation name that 'userNames' does not list, with the todo it appears
-in. Reported for the todos that are not to be created today, so that a typo
-shows up in the log now rather than on the todo's next creation day, which for a
-monthly todo can be weeks away. For the todos that /are/ to be created today the
-same problem is fatal instead, see 'plan'.
--}
+-- | Every rotation name that 'userNames' does not list, with the todo it appears
+-- in. Reported for the todos that are not to be created today, so that a typo
+-- shows up in the log now rather than on the todo's next creation day, which for a
+-- monthly todo can be weeks away. For the todos that /are/ to be created today the
+-- same problem is fatal instead, see 'plan'.
 unknownNames ∷ Map Text UserId → [TodoSpec] → [Text]
 unknownNames users todos =
   [ unknownName spec.text name
@@ -139,10 +135,9 @@ unknownNames users todos =
 unknownName ∷ Text → Text → Text
 unknownName title name = [i|rotation of “#{title}” names “#{name}”, which userNames does not list|]
 
-{- | Work out whose turn a todo is, failing on a name 'userNames' does not list.
-The API silently ignores an unknown assignee, which would leave a todo nobody
-can complete, blocking the entry every period after that.
--}
+-- | Work out whose turn a todo is, failing on a name 'userNames' does not list.
+-- The API silently ignores an unknown assignee, which would leave a todo nobody
+-- can complete, blocking the entry every period after that.
 plan ∷ Map Text UserId → Day → TodoSpec → Either Text Planned
 plan users today spec = do
   assignees ← traverse resolve names
@@ -151,10 +146,9 @@ plan users today spec = do
   names = rotationSlot spec.schedule today (orEmpty spec.rotation)
   resolve name = maybe (Left (unknownName spec.text name)) Right (Map.lookup name users)
 
-{- | Create one todo unless a todo of the same title is still open, collecting
-the notice to post for it. Carries the titles that are taken, so that two specs
-landing on the same day cannot both create the same todo.
--}
+-- | Create one todo unless a todo of the same title is still open, collecting
+-- the notice to post for it. Carries the titles that are taken, so that two specs
+-- landing on the same day cannot both create the same todo.
 create
   ∷ e :> es
   ⇒ Habitica e

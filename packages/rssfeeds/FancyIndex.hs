@@ -126,9 +126,8 @@ data FeedInfo = MkFeedInfo
   , time ∷ UTCTime
   }
 
-{- | Scrape an nginx fancy index.
-| Create one RSS feed for every subfolder of the given folder.
--}
+-- | Scrape an nginx fancy index.
+-- | Create one RSS feed for every subfolder of the given folder.
 main ∷ IO ()
 main = do
   hSetBuffering stdout LineBuffering

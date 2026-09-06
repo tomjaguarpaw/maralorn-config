@@ -330,12 +330,11 @@ ensureSubscriptions pr_key author missing_subscriptions = do
       m ("Because you are following user " <> author <> " I subscribed you to the pull request ")
         <> msg
 
-{- | This function
- | 1. Looks if a commit is a known merge commit, and marks as arrived.
- | 2. Sees if the commit itself looks like a merge commit for a known PR, creates a merge entry, marks as arrived and asks github if bases don‘t match.
- | 3. Asks github, if we are currently looking for unmerged PRs and the commit doesn‘t seem to belong to any known PRs, then it marks as arrived, if known
- | 4. If any of the before happened for a subscribed PR, return the subscriptions.
--}
+-- | This function
+--  | 1. Looks if a commit is a known merge commit, and marks as arrived.
+--  | 2. Sees if the commit itself looks like a merge commit for a known PR, creates a merge entry, marks as arrived and asks github if bases don‘t match.
+--  | 3. Asks github, if we are currently looking for unmerged PRs and the commit doesn‘t seem to belong to any known PRs, then it marks as arrived, if known
+--  | 4. If any of the before happened for a subscribed PR, return the subscriptions.
 findSubscribedPRsInCommitList ∷ Text → [Commit] → [Commit] → App [Persist.Key PullRequest]
 findSubscribedPRsInCommitList branch possible_new_merge_commits =
   fmap join . mapM \change →

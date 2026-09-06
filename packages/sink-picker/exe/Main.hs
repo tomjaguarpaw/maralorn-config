@@ -1,13 +1,12 @@
 {-# LANGUAGE Arrows #-}
 
-{- | @sink-picker@ — discover the currently-available audio outputs, let the user
-pick one, then activate it and tear everything else down.
-
-An \"output\" is heterogeneous: local card ports (internal speakers,
-headphones, HDMI/DisplayPort displays), paired Bluetooth devices that are only
-materialised once connected, and a PulseAudio tunnel to a remote server. The
-tool unifies them behind a single 'Bluefin.Dialog' selection.
--}
+-- | @sink-picker@ — discover the currently-available audio outputs, let the user
+-- pick one, then activate it and tear everything else down.
+--
+-- An \"output\" is heterogeneous: local card ports (internal speakers,
+-- headphones, HDMI/DisplayPort displays), paired Bluetooth devices that are only
+-- materialised once connected, and a PulseAudio tunnel to a remote server. The
+-- tool unifies them behind a single 'Bluefin.Dialog' selection.
 module Main (main) where
 
 import Bluefin.Dialog (App, Prompt (..), effectIO, select)
@@ -29,9 +28,8 @@ import Shh qualified
 
 -- * Static, machine-independent configuration
 
-{- | Known Bluetooth audio devices as @(label, MAC)@. Offered when the device is
-paired (whether or not it is currently connected).
--}
+-- | Known Bluetooth audio devices as @(label, MAC)@. Offered when the device is
+-- paired (whether or not it is currently connected).
 knownBluetooth ∷ [(Text, Text)]
 knownBluetooth =
   [ ("Earplugs", "B0:38:E2:FD:A3:74")
@@ -43,10 +41,9 @@ tunnelServer, tunnelLabel ∷ Text
 tunnelServer = "athene"
 tunnelLabel = "Boxen"
 
-{- | Substring → friendly-label table, shared in spirit with the @aliases@ list in
-@status-script@'s @StatusScript.Modules.Audio@. Matched against
-@\<card description\> \<port description\>@.
--}
+-- | Substring → friendly-label table, shared in spirit with the @aliases@ list in
+-- @status-script@'s @StatusScript.Modules.Audio@. Matched against
+-- @\<card description\> \<port description\>@.
 aliases ∷ [(Text, Text)]
 aliases =
   [ ("Q30", "Overears")
@@ -140,9 +137,8 @@ quiet p = p Shh.&> Shh.devNull Shh.&!> Shh.devNull
 runIgnore ∷ Text → [Text] → IO ()
 runIgnore c args = Shh.ignoreFailure (quiet (cmd c args))
 
-{- | Capture stdout, decoding the JSON document or returning @[]@ on failure
-(a non-zero exit or unparseable output).
--}
+-- | Capture stdout, decoding the JSON document or returning @[]@ on failure
+-- (a non-zero exit or unparseable output).
 captureJSON ∷ FromJSON a ⇒ Text → [Text] → IO [a]
 captureJSON c args = do
   out ← try @SomeException (cmd c args |> Shh.captureTrim ∷ IO LByteString)
@@ -217,9 +213,8 @@ atheneReachable = do
 
 -- * Activation
 
-{- | Make the chosen output the default sink, move every running stream to it,
-then tear down all other outputs.
--}
+-- | Make the chosen output the default sink, move every running stream to it,
+-- then tear down all other outputs.
 activate ∷ Output → IO ()
 activate target =
   materialize target >>= \case
@@ -245,10 +240,9 @@ materialize = \case
     runIgnore "pactl" ["unload-module", "module-tunnel-sink"]
     withNewSink (runIgnore "pactl" ["load-module", "module-tunnel-sink", "server=" <> server])
 
-{- | Disconnect other Bluetooth devices, unload a now-unused tunnel, and switch
-every now-unused local output card (internal analog, HDMI/DisplayPort, …) off,
-so only the chosen output is left producing sound.
--}
+-- | Disconnect other Bluetooth devices, unload a now-unused tunnel, and switch
+-- every now-unused local output card (internal analog, HDMI/DisplayPort, …) off,
+-- so only the chosen output is left producing sound.
 teardown ∷ Output → IO ()
 teardown target = do
   forM_ knownBluetooth \(_, m) →
@@ -291,9 +285,8 @@ findBluezSink m = do
   let prefix = "bluez_output." <> Text.replace ":" "_" m
   pure ((.name) <$> find (\s → prefix `Text.isPrefixOf` s.name) sinks)
 
-{- | Run an action, then poll (100 ms steps, ~10 s) for a sink that did not exist
-before — used for connection/module loads whose sink name we cannot predict.
--}
+-- | Run an action, then poll (100 ms steps, ~10 s) for a sink that did not exist
+-- before — used for connection/module loads whose sink name we cannot predict.
 withNewSink ∷ IO () → IO (Maybe Text)
 withNewSink act = do
   before ← Set.fromList . map (.name) <$> listSinks

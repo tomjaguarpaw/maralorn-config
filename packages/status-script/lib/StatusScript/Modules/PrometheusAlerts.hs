@@ -35,9 +35,8 @@ newtype AlertStatus = AlertStatus
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically AlertStatus)
 
-{- | Alert states as they appear in the Prometheus/Grafana API
-Note: "active" in the JSON corresponds to "Firing" in Prometheus terminology
--}
+-- | Alert states as they appear in the Prometheus/Grafana API
+-- Note: "active" in the JSON corresponds to "Firing" in Prometheus terminology
 data AlertState = Active | Pending | Suppressed
   deriving stock (Eq, Show, Generic)
 

@@ -65,9 +65,8 @@ handleEvent config session body = case eitherDecode' body of
   Left problem → putTextLn [i|Ignoring undecodable payload (#{problem}): #{decodeUtf8 body ∷ Text}|]
   Right event → traverse_ (sendMessageLogging session config.room) (message config event)
 
-{- | The notification an event is worth, if any. Repeats the filtering of the
-registrations, which live outside this repository and can drift.
--}
+-- | The notification an event is worth, if any. Repeats the filtering of the
+-- registrations, which live outside this repository and can drift.
 message ∷ Config → WebhookEvent → Maybe MessageText
 message config = \case
   TaskActivityEvent activity

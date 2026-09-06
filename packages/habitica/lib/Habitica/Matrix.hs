@@ -34,9 +34,8 @@ newtype MatrixFailure = MkMatrixFailure Text
 openSession ∷ Text → Text → IO Session
 openSession server token = MkSession <$> Matrix.createSession server (Matrix.MatrixToken token)
 
-{- | Post a notice to a room and echo it to the log. Throws 'MatrixFailure' or
-@HttpException@, so a one-shot job fails visibly rather than going quiet.
--}
+-- | Post a notice to a room and echo it to the log. Throws 'MatrixFailure' or
+-- @HttpException@, so a one-shot job fails visibly rather than going quiet.
 sendMessage ∷ Session → Text → MessageText → IO ()
 sendMessage (MkSession session) room (text, html) = do
   putTextLn text

@@ -11,9 +11,8 @@ import Habitica (GroupId (..), Task (..), UserId (..))
 import Optics
 import Relude
 
-{- | A payload posted by a Habitica webhook. Unknown types decode to
-'OtherEvent' rather than failing.
--}
+-- | A payload posted by a Habitica webhook. Unknown types decode to
+-- 'OtherEvent' rather than failing.
 data WebhookEvent
   = TaskActivityEvent TaskActivity
   | GroupChatEvent GroupChat

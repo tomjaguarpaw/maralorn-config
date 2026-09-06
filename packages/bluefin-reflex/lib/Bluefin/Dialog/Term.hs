@@ -50,11 +50,10 @@ runTermDialog io = \clear app → effIO io do
     let MkReflexAction act = runWidget' (runApp io clear prompts app)
      in runEffReader r act
 
-{- | Run queued prompts on a dedicated thread, off the reflex host thread, so a
-blocking prompt never stalls the reflex runtime. Prompts are run in the order
-they are enqueued; since each question only resolves once the previous one is
-answered, they never overlap.
--}
+-- | Run queued prompts on a dedicated thread, off the reflex host thread, so a
+-- blocking prompt never stalls the reflex runtime. Prompts are run in the order
+-- they are enqueued; since each question only resolves once the previous one is
+-- answered, they never overlap.
 supervisePrompts ∷ TChan (IO ()) → IO ()
 supervisePrompts prompts = forever (join (atomically (readTChan prompts)))
 
@@ -81,11 +80,10 @@ runApp io clear prompts = \app → runKleisliProgram interpret app ()
 
 -- TODO: This can certainly be done more elegantly.
 
-{- | Run a single question on the supervisor thread: draw the prompt and wait for
-either an answer or a fresh value from the prompt 'Dynamic'. A fresh value kills
-the in-flight prompt thread and redraws, so the terminal always reflects the
-latest state.
--}
+-- | Run a single question on the supervisor thread: draw the prompt and wait for
+-- either an answer or a fresh value from the prompt 'Dynamic'. A fresh value kills
+-- the in-flight prompt thread and redraws, so the terminal always reflects the
+-- latest state.
 runPromptSession
   ∷ Bool
   -- ^ Clear the screen before every (re)draw.
@@ -121,20 +119,18 @@ runPrompt = \input (MkPrompt msg opts) →
     InputText → let (initial, suggestions) = opts in textInput msg initial suggestions
     InputEditor → editorInput msg opts
 
-{- | Render typst source to a PNG and show it inline via the kitty protocol. If
-typst fails (e.g. a prompt referencing a missing/moving image), fall back to a
-plain-text rendering via @pandoc@, and to the raw source if that fails too — a
-prompt is never allowed to crash the session.
--}
+-- | Render typst source to a PNG and show it inline via the kitty protocol. If
+-- typst fails (e.g. a prompt referencing a missing/moving image), fall back to a
+-- plain-text rendering via @pandoc@, and to the raw source if that fails too — a
+-- prompt is never allowed to crash the session.
 renderTypst ∷ Text → IO ()
 renderTypst = \src →
   typstPNG src >>= \case
     Right img → showImage img >> putTextLn ""
     Left _ → typstPlain src >>= \fallback → putTextLn (fromMaybe src fallback)
 
-{- | Small closed set: render the options (with auto-assigned single-key hints)
-into the prompt image and read one key.
--}
+-- | Small closed set: render the options (with auto-assigned single-key hints)
+-- into the prompt image and read one key.
 selectInput ∷ Text → Seq (Text, a) → IO a
 selectInput = \msg opts → do
   let keyed = assignKeys (toList opts)
@@ -167,10 +163,9 @@ selectInput = \msg opts → do
         Just (_, (_, x)) → pure x
         Nothing → go keyed
 
-{- | Assign each option a single-key hint, preferring an (alphanumeric) character
-taken from its own label so hints are mnemonic (e.g. @[y] Yes@, @[n] No@).
-Collisions and label-less options fall back to the generic 'keyHints' pool.
--}
+-- | Assign each option a single-key hint, preferring an (alphanumeric) character
+-- taken from its own label so hints are mnemonic (e.g. @[y] Yes@, @[n] No@).
+-- Collisions and label-less options fall back to the generic 'keyHints' pool.
 assignKeys ∷ [(Text, a)] → [(Char, (Text, a))]
 assignKeys = go []
  where
@@ -194,11 +189,10 @@ ctpBlue, ctpSurface2 ∷ Text
 ctpBlue = "rgb(\"#1e66f5\")"
 ctpSurface2 = "rgb(\"#acb0be\")"
 
-{- | Large closed set: pipe the labels through @fzf@ and map the choice back to
-its value. A cancel or unrecognised selection just re-launches @fzf@, since the
-prompt has to yield an answer. @--height@ keeps fzf off the alternate screen so
-the prompt image rendered above it stays visible.
--}
+-- | Large closed set: pipe the labels through @fzf@ and map the choice back to
+-- its value. A cancel or unrecognised selection just re-launches @fzf@, since the
+-- prompt has to yield an answer. @--height@ keeps fzf off the alternate screen so
+-- the prompt image rendered above it stays visible.
 searchInput ∷ Text → Seq (Text, a) → IO a
 searchInput = \msg opts → do
   renderTypst msg
@@ -217,9 +211,8 @@ searchInput = \msg opts → do
           ExitFailure _ → liftIO $ fail "searchInput: Aborted by user"
   go
 
-{- | Free text: prefill the initial value and offer the suggestions as Tab
-completions (not shown in the prompt image).
--}
+-- | Free text: prefill the initial value and offer the suggestions as Tab
+-- completions (not shown in the prompt image).
 textInput ∷ Text → Text → Seq Text → IO Text
 textInput = \msg initial suggestions → do
   renderTypst msg
@@ -233,11 +226,10 @@ textInput = \msg initial suggestions → do
   res ← runInputT settings $ getInputLineWithInitial "> " (toString initial, "")
   pure $ maybe initial toText res
 
-{- | Multiline input: open @$VISUAL@/@$EDITOR@ on a temp file seeded with the
-initial contents. A terminal editor takes over the alternate screen, so the
-typst image can't be shown alongside it; instead the message is written as a
-comment-style header above a separator and stripped back out of the result.
--}
+-- | Multiline input: open @$VISUAL@/@$EDITOR@ on a temp file seeded with the
+-- initial contents. A terminal editor takes over the alternate screen, so the
+-- typst image can't be shown alongside it; instead the message is written as a
+-- comment-style header above a separator and stripped back out of the result.
 editorInput ∷ Text → Text → IO Text
 editorInput = \msg initial → do
   mVisual ← lookupEnv "VISUAL"

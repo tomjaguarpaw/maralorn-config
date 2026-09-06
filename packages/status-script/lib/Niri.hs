@@ -100,73 +100,66 @@ data KeyboardLayouts = KeyboardLayouts
   deriving stock (Eq, Show, Generic)
   deriving FromJSON via (SnakeCaseJSON KeyboardLayouts)
 
-{- | Position- and size-related properties of a Window.
-
-Optional properties will be unset for some windows, do not rely on them being present.
-Whether some optional properties are present or absent for certain window types may
-change across niri releases.
-
-All sizes and positions are in logical pixels unless stated otherwise. Logical sizes
-may be fractional. For example, at 1.25 monitor scale, a 2-physical-pixel-wide window
-border is 1.6 logical pixels wide.
-
-This struct contains positions and sizes both for full tiles ('tileSize', 'tilePosInWorkspaceView')
-and the window geometry ('windowSize', 'windowOffsetInTile'). For visual displays, use the
-tile properties, as they correspond to what the user visually considers "window". The window
-properties on the other hand are mainly useful when you need to know the underlying Wayland
-window sizes, e.g. for application debugging.
--}
+-- | Position- and size-related properties of a Window.
+--
+-- Optional properties will be unset for some windows, do not rely on them being present.
+-- Whether some optional properties are present or absent for certain window types may
+-- change across niri releases.
+--
+-- All sizes and positions are in logical pixels unless stated otherwise. Logical sizes
+-- may be fractional. For example, at 1.25 monitor scale, a 2-physical-pixel-wide window
+-- border is 1.6 logical pixels wide.
+--
+-- This struct contains positions and sizes both for full tiles ('tileSize', 'tilePosInWorkspaceView')
+-- and the window geometry ('windowSize', 'windowOffsetInTile'). For visual displays, use the
+-- tile properties, as they correspond to what the user visually considers "window". The window
+-- properties on the other hand are mainly useful when you need to know the underlying Wayland
+-- window sizes, e.g. for application debugging.
 data WindowLayout = WindowLayout
   { posInScrollingLayout ∷ Maybe (Word, Word)
-  {- ^ Location of a tiled window within a workspace: (column index, tile index in column).
-
-  The indices are 1-based, i.e. the leftmost column is at index 1 and the topmost tile
-  in a column is at index 1. This is consistent with Action::FocusColumn and Action::FocusWindowInColumn.
-
-  @pos_in_scrolling_layout@
-  -}
+  -- ^ Location of a tiled window within a workspace: (column index, tile index in column).
+  --
+  --   The indices are 1-based, i.e. the leftmost column is at index 1 and the topmost tile
+  --   in a column is at index 1. This is consistent with Action::FocusColumn and Action::FocusWindowInColumn.
+  --
+  --   @pos_in_scrolling_layout@
   , tileSize ∷ (Double, Double)
-  {- ^ Size of the tile this window is in, including decorations like borders.
-
-  @tile_size@
-  -}
+  -- ^ Size of the tile this window is in, including decorations like borders.
+  --
+  --   @tile_size@
   , windowSize ∷ (Int32, Int32)
-  {- ^ Size of the window's visual geometry itself.
-
-  Does not include niri decorations like borders.
-
-  Currently, Wayland toplevel windows can only be integer-sized in logical pixels,
-  even though it doesn't necessarily align to physical pixels.
-
-  @window_size@
-  -}
+  -- ^ Size of the window's visual geometry itself.
+  --
+  --   Does not include niri decorations like borders.
+  --
+  --   Currently, Wayland toplevel windows can only be integer-sized in logical pixels,
+  --   even though it doesn't necessarily align to physical pixels.
+  --
+  --   @window_size@
   , tilePosInWorkspaceView ∷ Maybe (Double, Double)
-  {- ^ Tile position within the current view of the workspace.
-
-  This is the same "workspace view" as in gradients' relative-to in the niri config.
-
-  @tile_pos_in_workspace_view@
-  -}
+  -- ^ Tile position within the current view of the workspace.
+  --
+  --   This is the same "workspace view" as in gradients' relative-to in the niri config.
+  --
+  --   @tile_pos_in_workspace_view@
   , windowOffsetInTile ∷ (Double, Double)
-  {- ^ Location of the window's visual geometry within its tile.
-
-  This includes things like border sizes. For fullscreened fixed-size windows this
-  includes the distance from the corner of the black backdrop to the corner of the
-  (centered) window contents.
-
-  @window_offset_in_tile@
-  -}
+  -- ^ Location of the window's visual geometry within its tile.
+  --
+  --   This includes things like border sizes. For fullscreened fixed-size windows this
+  --   includes the distance from the corner of the black backdrop to the corner of the
+  --   (centered) window contents.
+  --
+  --   @window_offset_in_tile@
   }
   deriving stock (Eq, Show, Generic)
   deriving FromJSON via (SnakeCaseJSON WindowLayout)
 
 -- | Event (custom JSON handling)
 data Event
-  = {- | The workspace configuration has changed.
-
-    The new workspace configuration completely replaces the previous configuration.
-    If any workspaces are missing from here, then they were deleted.
-    -}
+  = -- | The workspace configuration has changed.
+    --
+    --     The new workspace configuration completely replaces the previous configuration.
+    --     If any workspaces are missing from here, then they were deleted.
     WorkspacesChanged {workspaces ∷ [Workspace]}
   | -- | The workspace urgency changed.
     WorkspaceUrgencyChanged
@@ -175,19 +168,17 @@ data Event
       , urgent ∷ Bool
       -- ^ Whether this workspace has an urgent window
       }
-  | {- | A workspace was activated on an output.
-
-    This doesn't always mean the workspace became focused, just that it's now
-    the active workspace on its output. All other workspaces on the same output become inactive.
-    -}
+  | -- | A workspace was activated on an output.
+    --
+    --     This doesn't always mean the workspace became focused, just that it's now
+    --     the active workspace on its output. All other workspaces on the same output become inactive.
     WorkspaceActivated
       { id ∷ Word64
       -- ^ Id of the newly active workspace
       , focused ∷ Bool
-      {- ^ Whether this workspace also became focused.
-      If true, this is now the single focused workspace.
-      All other workspaces are no longer focused, but they may remain active on their respective outputs.
-      -}
+      -- ^ Whether this workspace also became focused.
+      --       If true, this is now the single focused workspace.
+      --       All other workspaces are no longer focused, but they may remain active on their respective outputs.
       }
   | -- | An active window changed on a workspace.
     WorkspaceActiveWindowChanged
@@ -196,16 +187,14 @@ data Event
       , activeWindowId ∷ Maybe Word64
       -- ^ Id of the new active window, if any
       }
-  | {- | The window configuration has changed.
-
-    The new window configuration completely replaces the previous configuration.
-    If any windows are missing from here, then they were closed.
-    -}
+  | -- | The window configuration has changed.
+    --
+    --     The new window configuration completely replaces the previous configuration.
+    --     If any windows are missing from here, then they were closed.
     WindowsChanged {windows ∷ [Window]}
-  | {- | A new toplevel window was opened, or an existing toplevel window changed.
-
-    If the window is focused, all other windows are no longer focused.
-    -}
+  | -- | A new toplevel window was opened, or an existing toplevel window changed.
+    --
+    --     If the window is focused, all other windows are no longer focused.
     WindowOpenedOrChanged {window ∷ Window}
   | -- | A toplevel window was closed.
     WindowClosed
@@ -241,17 +230,15 @@ data Event
       { isOpen ∷ Bool
       -- ^ The new state of the overview
       }
-  | {- | The configuration was reloaded.
-
-    You will always receive this event when connecting to the event stream,
-    indicating the last config load attempt.
-    -}
+  | -- | The configuration was reloaded.
+    --
+    --     You will always receive this event when connecting to the event stream,
+    --     indicating the last config load attempt.
     ConfigLoaded
       { failed ∷ Bool
-      {- ^ Whether the loading failed.
-
-      For example, the config file couldn't be parsed.
-      -}
+      -- ^ Whether the loading failed.
+      --
+      --       For example, the config file couldn't be parsed.
       }
   deriving (Eq, Show, Generic)
 

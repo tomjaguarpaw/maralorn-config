@@ -1,44 +1,43 @@
-{- | A small, backend-agnostic DSL for asking the user a sequence of questions.
-
-You describe a dialog as a 'Dialog' \/ 'App' arrow that threads each answer into
-the next question and, finally, into whatever you want to do with the results.
-The same description can then be run by different backends:
-
-* "Bluefin.Dialog.Term" — 'Bluefin.Dialog.Term.runTermDialog' renders prompts as
-  inline terminal images (typst → PNG) and collects answers with single-key
-  selects, @fzf@, @haskeline@ and @$EDITOR@.
-* "Bluefin.Dialog.ReflexDom" — renders the same dialog in the browser.
-
-== A complete example
-
-Enable @-XArrows@ and write the dialog with @proc@ notation. Each question is a
-'select' \/ 'search' \/ 'text' \/ 'editor' arrow fed a
-'Prompt', and 'effect' \/ 'effectIO' splice in plain effects.
-
-@
-{\-\# LANGUAGE Arrows \#-\}
-import "Bluefin.Dialog"
-import Bluefin.Dialog.Term (runTermDialog)
-import "Bluefin.Eff"
-import "Bluefin.IO"
-import qualified Data.Sequence as Seq
-import qualified Reflex
-
-data Paradigm = Functional | Imperative deriving stock Show
-
-app ∷ Reflex.'Reflex.Reflex' t ⇒ 'Bluefin.IO.IOE' e → 'App' e t
-app io = proc () → do
-  paradigm ← 'select' ⤙ MkPrompt{msg = "Pick a *paradigm*", opts = Seq.fromList [("Functional", Functional), ("Imperative", Imperative)]}
-  name     ← 'text' ⤙ MkPrompt{msg = "What is your *name*?", opts = ("Alonzo", Seq.fromList ["Ada", "Grace"])}
-  'effectIO' io putTextLn ⤙ "Hi " <> name <> ", you picked " <> show paradigm
-
-main ∷ IO ()
-main = 'runEff' \\io → 'runTermDialog' io (app io)
-@
-
-Because a 'Dialog' is an ordinary 'Control.Arrow.Arrow' you can also build it
-point-free with @('>>>')@, branch with 'Control.Arrow.ArrowChoice', etc.
--}
+-- | A small, backend-agnostic DSL for asking the user a sequence of questions.
+--
+-- You describe a dialog as a 'Dialog' \/ 'App' arrow that threads each answer into
+-- the next question and, finally, into whatever you want to do with the results.
+-- The same description can then be run by different backends:
+--
+-- * "Bluefin.Dialog.Term" — 'Bluefin.Dialog.Term.runTermDialog' renders prompts as
+--   inline terminal images (typst → PNG) and collects answers with single-key
+--   selects, @fzf@, @haskeline@ and @$EDITOR@.
+-- * "Bluefin.Dialog.ReflexDom" — renders the same dialog in the browser.
+--
+-- == A complete example
+--
+-- Enable @-XArrows@ and write the dialog with @proc@ notation. Each question is a
+-- 'select' \/ 'search' \/ 'text' \/ 'editor' arrow fed a
+-- 'Prompt', and 'effect' \/ 'effectIO' splice in plain effects.
+--
+-- @
+-- {\-\# LANGUAGE Arrows \#-\}
+-- import "Bluefin.Dialog"
+-- import Bluefin.Dialog.Term (runTermDialog)
+-- import "Bluefin.Eff"
+-- import "Bluefin.IO"
+-- import qualified Data.Sequence as Seq
+-- import qualified Reflex
+--
+-- data Paradigm = Functional | Imperative deriving stock Show
+--
+-- app ∷ Reflex.'Reflex.Reflex' t ⇒ 'Bluefin.IO.IOE' e → 'App' e t
+-- app io = proc () → do
+--   paradigm ← 'select' ⤙ MkPrompt{msg = "Pick a *paradigm*", opts = Seq.fromList [("Functional", Functional), ("Imperative", Imperative)]}
+--   name     ← 'text' ⤙ MkPrompt{msg = "What is your *name*?", opts = ("Alonzo", Seq.fromList ["Ada", "Grace"])}
+--   'effectIO' io putTextLn ⤙ "Hi " <> name <> ", you picked " <> show paradigm
+--
+-- main ∷ IO ()
+-- main = 'runEff' \\io → 'runTermDialog' io (app io)
+-- @
+--
+-- Because a 'Dialog' is an ordinary 'Control.Arrow.Arrow' you can also build it
+-- point-free with @('>>>')@, branch with 'Control.Arrow.ArrowChoice', etc.
 module Bluefin.Dialog
   ( -- * Programs
     Dialog
@@ -76,17 +75,15 @@ import Data.Profunctor (lmap)
 import Reflex (Dynamic, Reflex, constDyn)
 import Relude hiding (Handle)
 
-{- $instructions
+-- $instructions
+--
+-- The raw 'Cmd' constructors are re-exported for backend authors and for the
+-- rare program that needs to construct instructions by hand. Everyday dialogs
+-- only need the combinators above.
 
-The raw 'Cmd' constructors are re-exported for backend authors and for the
-rare program that needs to construct instructions by hand. Everyday dialogs
-only need the combinators above.
--}
-
-{- | Ask the question described by the 'Prompt' and return the answer. The 'Input'
-tag fixes both the widget shown and the type of the prompt's 'opts'; the
-'select' family are the ready-made specialisations.
--}
+-- | Ask the question described by the 'Prompt' and return the answer. The 'Input'
+-- tag fixes both the widget shown and the type of the prompt's 'opts'; the
+-- 'select' family are the ready-made specialisations.
 query ∷ Reflex t ⇒ Input opts res → Dialog e t (Prompt opts) res
 query input = lmap constDyn (queryDyn input)
 
@@ -100,18 +97,16 @@ select = query InputSelect
 selectDyn ∷ Reflex t ⇒ Dialog e t (Dynamic t (Prompt (Seq (Text, a)))) a
 selectDyn = queryDyn InputSelect
 
-{- | Ask the user to pick one value from a large set of @(label, value)@ options,
-filtered interactively.
--}
+-- | Ask the user to pick one value from a large set of @(label, value)@ options,
+-- filtered interactively.
 search ∷ Reflex t ⇒ Dialog e t (Prompt (Seq (Text, a))) a
 search = query InputSearch
 
 searchDyn ∷ Reflex t ⇒ Dialog e t (Dynamic t (Prompt (Seq (Text, a)))) a
 searchDyn = queryDyn InputSearch
 
-{- | Ask the user for a line of text. The 'opts' are an initial value and a set of
-completion suggestions.
--}
+-- | Ask the user for a line of text. The 'opts' are an initial value and a set of
+-- completion suggestions.
 text ∷ Reflex t ⇒ Dialog e t (Prompt (Text, Seq Text)) Text
 text = query InputText
 
@@ -124,10 +119,9 @@ editor = query InputEditor
 
 -- editorDyn is currently not implemented because the editor widget is not dynamic in the terminal backend.
 
-{- | Splice an arbitrary reflex effect into the dialog. The most general effect
-combinator; 'effectEff' and 'effectIO' are usually more convenient. The supplied
-function must work for /any/ handle @h@.
--}
+-- | Splice an arbitrary reflex effect into the dialog. The most general effect
+-- combinator; 'effectEff' and 'effectIO' are usually more convenient. The supplied
+-- function must work for /any/ handle @h@.
 effect ∷ (∀ h. Handle (h t) ⇒ i → ReflexAction h t e o) → Dialog e t i o
 effect f = op (Run f)
 

@@ -1,9 +1,8 @@
-{- | Debugging and introspection helpers for 'Program' from
-"Control.Arrow.Operational".
-
-'countInsts' bounds how many instructions a (possibly infinite) program
-contains, while 'arrowStats' \/ 'arrowStatsBy' collect structural statistics.
--}
+-- | Debugging and introspection helpers for 'Program' from
+-- "Control.Arrow.Operational".
+--
+-- 'countInsts' bounds how many instructions a (possibly infinite) program
+-- contains, while 'arrowStats' \/ 'arrowStatsBy' collect structural statistics.
 module Control.Arrow.Operational.Debug
   ( countInsts
   , Stats (..)
@@ -17,16 +16,15 @@ import Data.Map.Strict qualified as Map
 import Data.String.Interpolate (i)
 import Relude
 
-{- | Count the number of instructions ('Cmd' nodes) in a program, giving up with
-an error message once the given limit is exceeded.
-
-Each 'Cmd' counts as exactly one instruction; the 'InstFirst' \/ 'InstLeft'
-wrappers do not. 'InstUnleft' sub-programs are recursed into and share the same
-budget. The limit is checked incrementally, so this terminates even on an
-infinite (self-referential) program.
-
-A program consisting solely of 'Pure' yields @'Right' 0@.
--}
+-- | Count the number of instructions ('Cmd' nodes) in a program, giving up with
+-- an error message once the given limit is exceeded.
+--
+-- Each 'Cmd' counts as exactly one instruction; the 'InstFirst' \/ 'InstLeft'
+-- wrappers do not. 'InstUnleft' sub-programs are recursed into and share the same
+-- budget. The limit is checked incrementally, so this terminates even on an
+-- infinite (self-referential) program.
+--
+-- A program consisting solely of 'Pure' yields @'Right' 0@.
 countInsts ∷ ∀ inst i o. Natural → Program inst i o → Either Text Natural
 countInsts limit = go 0
  where
@@ -45,19 +43,18 @@ countInsts limit = go 0
     InstLeft x → goInst n x
     InstUnleft p → go n p
 
-{- | Structural statistics about a 'Program', accumulated across the whole tree
-(recursing into 'InstUnleft' sub-programs).
-
-Each 'Cmd' is a single instruction, classified by its core as either a base
-'Inst' ('baseInsts') or an 'InstUnleft' ('unlefts'). The surrounding
-'InstFirst' \/ 'InstLeft' wrappers are not separate instructions, but their
-nesting depth is recorded via 'firsts', 'lefts' and the 'stackDepths'
-histogram. 'ids' \/ 'arrs' tally the 'AdjoinId' carried by every 'Cmd' and the
-terminal 'Pure'.
-
-@label@ holds the result of an optional labelling function applied to each base
-instruction (see 'arrowStatsBy'); 'labels' is empty when no labeller is given.
--}
+-- | Structural statistics about a 'Program', accumulated across the whole tree
+-- (recursing into 'InstUnleft' sub-programs).
+--
+-- Each 'Cmd' is a single instruction, classified by its core as either a base
+-- 'Inst' ('baseInsts') or an 'InstUnleft' ('unlefts'). The surrounding
+-- 'InstFirst' \/ 'InstLeft' wrappers are not separate instructions, but their
+-- nesting depth is recorded via 'firsts', 'lefts' and the 'stackDepths'
+-- histogram. 'ids' \/ 'arrs' tally the 'AdjoinId' carried by every 'Cmd' and the
+-- terminal 'Pure'.
+--
+-- @label@ holds the result of an optional labelling function applied to each base
+-- instruction (see 'arrowStatsBy'); 'labels' is empty when no labeller is given.
 data Stats label = Stats
   { instructions ∷ Natural
   -- ^ total number of instructions ('Cmd' nodes)
@@ -70,9 +67,8 @@ data Stats label = Stats
   , lefts ∷ Natural
   -- ^ total 'InstLeft' wrappers seen
   , stackDepths ∷ Map Natural Natural
-  {- ^ histogram mapping wrapper-stack depth to the number of instructions with
-  that depth
-  -}
+  -- ^ histogram mapping wrapper-stack depth to the number of instructions with
+  --   that depth
   , ids ∷ Natural
   -- ^ 'Id' 'AdjoinId' nodes
   , arrs ∷ Natural
@@ -110,20 +106,18 @@ instance Ord label ⇒ Monoid (Stats label) where
       , labels = Map.empty
       }
 
-{- | Collect 'Stats' about a program without labelling instructions.
-
-Note: unlike 'countInsts' this is unbounded and will not terminate on an
-infinite program.
--}
+-- | Collect 'Stats' about a program without labelling instructions.
+--
+-- Note: unlike 'countInsts' this is unbounded and will not terminate on an
+-- infinite program.
 arrowStats ∷ Program inst i o → Stats Void
 arrowStats = statsWith (const Nothing)
 
-{- | Collect 'Stats' about a program, additionally counting the different kinds
-of base instructions as classified by the given labelling function.
-
-Note: unlike 'countInsts' this is unbounded and will not terminate on an
-infinite program.
--}
+-- | Collect 'Stats' about a program, additionally counting the different kinds
+-- of base instructions as classified by the given labelling function.
+--
+-- Note: unlike 'countInsts' this is unbounded and will not terminate on an
+-- infinite program.
 arrowStatsBy ∷ Ord label ⇒ (∀ a b. inst a b → label) → Program inst i o → Stats label
 arrowStatsBy label = statsWith (Just . label)
 

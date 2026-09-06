@@ -22,11 +22,10 @@ import Reflex.Dom.Core qualified as Dom
 import Relude
 import Typst (typstHTML, typstPlain)
 
-{- | Interpret the dialog program into a 'Widget'. 'Run' yields its result
-immediately (@Left@); 'Query' renders the question via 'renderQuery' (@Right@),
-and 'hideOnFire' removes the whole prompt once the user commits an answer. The
-'Widget' monad then replaces it with the continuation.
--}
+-- | Interpret the dialog program into a 'Widget'. 'Run' yields its result
+-- immediately (@Left@); 'Query' renders the question via 'renderQuery' (@Right@),
+-- and 'hideOnFire' removes the whole prompt once the user commits an answer. The
+-- 'Widget' monad then replaces it with the continuation.
 runApp ∷ ∀ t e. IOE e → App e t → Widget Dom t e ()
 runApp io = \app → runKleisliProgram interpret app ()
  where
@@ -35,18 +34,16 @@ runApp io = \app → runKleisliProgram interpret app ()
     Run f → \i' → MkWidget $ Left <$> f i'
     Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ renderQuery io input prompt
 
-{- | Render a question that tracks the prompt 'Dynamic': on every update the
-inner widget is torn down and rebuilt from the fresh 'Prompt' (via 'dynEffEv'),
-and the answer event follows the current build.
--}
+-- | Render a question that tracks the prompt 'Dynamic': on every update the
+-- inner widget is torn down and rebuilt from the fresh 'Prompt' (via 'dynEffEv'),
+-- and the answer event follows the current build.
 renderQuery ∷ e :> es ⇒ IOE e → Input opts res → Dynamic t (Prompt opts) → ReflexAction Dom t es (Event t res)
 renderQuery io = \input prompt → MkReflexAction $ effReader $ \r →
   withReflex r $ dynEffEv r $ ffor prompt (renderPrompt io input)
 
-{- | Render one snapshot of the prompt: the typst 'msg' as HTML (so its text is
-selectable) above the input widget that collects the answer. The typst source is
-recompiled on every rebuild.
--}
+-- | Render one snapshot of the prompt: the typst 'msg' as HTML (so its text is
+-- selectable) above the input widget that collects the answer. The typst source is
+-- recompiled on every rebuild.
 renderPrompt ∷ e :> es ⇒ IOE e → Input opts res → Prompt opts → ReflexAction Dom t es (Event t res)
 renderPrompt io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r → withReflex r $ do
   rendered ← effIO io $ typstHTML msg
@@ -61,10 +58,9 @@ renderPrompt io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r
         Dom.elClass "pre" "p-2" $ Dom.text plain
         renderInput input opts
 
-{- | Extract the @\<body>@ contents of a typst HTML-export document, since typst
-emits a whole @\<!DOCTYPE html>…@ page but 'elDynHtmlAttr'' sets the innerHTML of a
-single @div@. Falls back to the whole document if no body is found.
--}
+-- | Extract the @\<body>@ contents of a typst HTML-export document, since typst
+-- emits a whole @\<!DOCTYPE html>…@ page but 'elDynHtmlAttr'' sets the innerHTML of a
+-- single @div@. Falls back to the whole document if no body is found.
 bodyContent ∷ Text → Text
 bodyContent = \html →
   let afterOpen = Text.drop 1 $ Text.dropWhile (/= '>') $ snd $ Text.breakOn "<body" html
@@ -79,9 +75,8 @@ renderInput = \input opts →
     InputText → let (initial, suggestions) = opts in textWidget initial suggestions
     InputEditor → editorWidget opts
 
-{- | Small closed set: one button per option, the value fires on click. Mirrors
-the Term backend's single-key select, but in the browser we just offer buttons.
--}
+-- | Small closed set: one button per option, the value fires on click. Mirrors
+-- the Term backend's single-key select, but in the browser we just offer buttons.
 selectWidget ∷ DomBuilder t m ⇒ Seq (Text, a) → m (Event t a)
 selectWidget = \opts → do
   evs ← forM (toList opts) $ \(label, val) → do
@@ -89,10 +84,9 @@ selectWidget = \opts → do
     pure (val <$ ev)
   pure (leftmost evs)
 
-{- | Large closed set: a text field filters the options by case-insensitive
-substring (the browser analogue of the Term backend's @fzf@); the matches are
-shown as clickable buttons, and pressing Enter selects the top match.
--}
+-- | Large closed set: a text field filters the options by case-insensitive
+-- substring (the browser analogue of the Term backend's @fzf@); the matches are
+-- shown as clickable buttons, and pressing Enter selects the top match.
 searchWidget ∷ (MonadWidget t m, MonadReflex t m) ⇒ Seq (Text, a) → m (Event t a)
 searchWidget = \opts → do
   inp ←
@@ -114,10 +108,9 @@ searchWidget = \opts → do
       enterSel = fmapMaybe (fmap snd . viaNonEmpty head) (current hits <@ enterEv)
   pure (leftmost [evClick, enterSel])
 
-{- | Free text: an input prefilled with the initial value, offering the
-suggestions as a @\<datalist\>@. The current value fires when the user clicks OK
-or presses Enter.
--}
+-- | Free text: an input prefilled with the initial value, offering the
+-- suggestions as a @\<datalist\>@. The current value fires when the user clicks OK
+-- or presses Enter.
 textWidget ∷ MonadWidget t m ⇒ Text → Seq Text → m (Event t Text)
 textWidget = \initial suggestions → do
   Dom.elAttr "datalist" ("id" =: suggestionListId) $
@@ -136,15 +129,13 @@ textWidget = \initial suggestions → do
       enterEv = keypress Enter (_inputElement_element inp)
   pure (current val <@ leftmost [ok, enterEv])
 
-{- | A fixed id for the free-text suggestion list. Only one prompt is on screen
-at a time, so a single shared id is enough.
--}
+-- | A fixed id for the free-text suggestion list. Only one prompt is on screen
+-- at a time, so a single shared id is enough.
 suggestionListId ∷ Text
 suggestionListId = "dialog-suggestions"
 
-{- | Multiline input: a textarea prefilled with the initial contents. The current
-value fires on OK (Enter is left to insert newlines).
--}
+-- | Multiline input: a textarea prefilled with the initial contents. The current
+-- value fires on OK (Enter is left to insert newlines).
 editorWidget ∷ MonadWidget t m ⇒ Text → m (Event t Text)
 editorWidget = \initial → do
   ta ←

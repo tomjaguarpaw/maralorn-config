@@ -72,9 +72,8 @@ data Credentials = MkCredentials
   -- ^ The secret API token belonging to 'userId'.
   }
 
-{- | Raised when a response does not have its documented shape. Failing requests
-surface as the @HttpException@ wreq throws for non-2xx responses instead.
--}
+-- | Raised when a response does not have its documented shape. Failing requests
+-- surface as the @HttpException@ wreq throws for non-2xx responses instead.
 newtype HabiticaError = MkHabiticaError Text
   deriving stock Show
   deriving anyclass Exception
@@ -114,9 +113,8 @@ instance FromJSON Task where
     text ← object' .: "text"
     pure MkTask{taskId, text, raw = Object object'}
 
-{- | A todo to be created. Use 'newTodo' instead of the constructor to get the
-optional fields defaulted.
--}
+-- | A todo to be created. Use 'newTodo' instead of the constructor to get the
+-- optional fields defaulted.
 data NewTodo = MkNewTodo
   { text ∷ Text
   -- ^ Title of the todo.
@@ -145,23 +143,20 @@ instance ToJSON NewTodo where
 newTodo ∷ Text → NewTodo
 newTodo text = MkNewTodo{text, notes = Nothing, date = Nothing, priority = Nothing}
 
-{- | Create a todo owned by a group. Requires the group to have a group plan and
-the credentials to be its leader’s or a manager’s.
--}
+-- | Create a todo owned by a group. Requires the group to have a group plan and
+-- the credentials to be its leader’s or a manager’s.
 createGroupTodo ∷ e :> es ⇒ Habitica e → GroupId → NewTodo → Eff es Task
 createGroupTodo habitica (MkGroupId groupId) todo =
   post habitica [i|/tasks/group/#{groupId}|] (toJSON todo) >>= decodeData habitica
 
-{- | Add users to the assignees of a group task; already assigned users stay.
-Requires the credentials to be the group leader’s or a manager’s.
--}
+-- | Add users to the assignees of a group task; already assigned users stay.
+-- Requires the credentials to be the group leader’s or a manager’s.
 assignTask ∷ e :> es ⇒ Habitica e → TaskId → [UserId] → Eff es Task
 assignTask habitica (MkTaskId task) users =
   post habitica [i|/tasks/#{task}/assign|] (toJSON users) >>= decodeData habitica
 
-{- | The todos of a group that are still open. A todo assigned to several users
-counts as done, and thus drops out, only once all of them have completed it.
--}
+-- | The todos of a group that are still open. A todo assigned to several users
+-- counts as done, and thus drops out, only once all of them have completed it.
 groupTodos ∷ e :> es ⇒ Habitica e → GroupId → Eff es [Task]
 groupTodos habitica (MkGroupId groupId) =
   fetch habitica [i|/tasks/group/#{groupId}?type=todos|] >>= decodeData habitica
@@ -172,9 +167,8 @@ post habitica path body = do
   response ← effIO habitica.io $ postWith (options habitica.credentials) [i|#{apiUrl}#{path}|] (encode body)
   dataField habitica (response ^. lensVL responseBody)
 
-{- | GET a path below 'apiUrl', query string included, and return the response’s
-@data@ field.
--}
+-- | GET a path below 'apiUrl', query string included, and return the response’s
+-- @data@ field.
 fetch ∷ e :> es ⇒ Habitica e → Text → Eff es Value
 fetch habitica path = do
   response ← effIO habitica.io $ getWith (options habitica.credentials) [i|#{apiUrl}#{path}|]

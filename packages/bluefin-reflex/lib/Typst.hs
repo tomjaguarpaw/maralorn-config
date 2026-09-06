@@ -10,11 +10,10 @@ import System.Process.Typed (byteStringInput, proc, readProcess, setStdin)
 typstHeader ∷ Text
 typstHeader = $$(bindCode (liftIO $ decodeUtf8 <$> readFileBS "lib/typst-header.typ") liftTyped)
 
-{- | Compile a typst document (the given @header@ prepended to @input@) to the
-format selected by @args@. A non-zero exit (e.g. a prompt referencing a
-missing/moving image) is returned as 'Left' with typst's stderr, so callers can
-fall back gracefully rather than crash.
--}
+-- | Compile a typst document (the given @header@ prepended to @input@) to the
+-- format selected by @args@. A non-zero exit (e.g. a prompt referencing a
+-- missing/moving image) is returned as 'Left' with typst's stderr, so callers can
+-- fall back gracefully rather than crash.
 typst ∷ Text → [String] → Text → IO (Either Text ByteString)
 typst = \header args input → do
   let document ∷ Text = unlines [header, input]
@@ -32,18 +31,16 @@ typstPNG = typst typstHeader ["--format", "png", "--ppi", "96"]
 typstSVG ∷ Text → IO (Either Text Text)
 typstSVG = fmap (fmap decodeUtf8) . typst typstHeader ["--format", "svg"]
 
-{- | Render to HTML via typst's in-development HTML export. The output reflows, so
-the paged 'typstHeader' is dropped. Note: typst currently omits math from HTML
-export.
--}
+-- | Render to HTML via typst's in-development HTML export. The output reflows, so
+-- the paged 'typstHeader' is dropped. Note: typst currently omits math from HTML
+-- export.
 typstHTML ∷ Text → IO (Either Text Text)
 typstHTML = fmap (fmap decodeUtf8) . typst "" ["--features", "html", "--format", "html"]
 
-{- | Best-effort plain-text rendering of typst source via @pandoc@. Used as a
-graceful fallback when compilation to an image fails, and to show readable prompt
-text (e.g. in the editor header). 'Nothing' when pandoc rejects the source
-(genuinely malformed), so callers fall back to the raw source.
--}
+-- | Best-effort plain-text rendering of typst source via @pandoc@. Used as a
+-- graceful fallback when compilation to an image fails, and to show readable prompt
+-- text (e.g. in the editor header). 'Nothing' when pandoc rejects the source
+-- (genuinely malformed), so callers fall back to the raw source.
 typstPlain ∷ Text → IO (Maybe Text)
 typstPlain = \input → do
   let pc =

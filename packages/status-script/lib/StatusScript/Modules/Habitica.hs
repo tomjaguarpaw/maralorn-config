@@ -20,10 +20,9 @@ import System.Directory qualified as Directory
 import System.Environment qualified as Environment
 import System.Timeout (timeout)
 
-{- | Base URL of the self-hosted Habitica instance's REST API, without a trailing slash.
-Duplicated from @packages/habitica@ on purpose: that package's client is Bluefin-shaped and
-models none of the state this module needs.
--}
+-- | Base URL of the self-hosted Habitica instance's REST API, without a trailing slash.
+-- Duplicated from @packages/habitica@ on purpose: that package's client is Bluefin-shaped and
+-- models none of the state this module needs.
 apiUrl ∷ Text
 apiUrl = "https://habitica.maralorn.de/api/v3"
 
@@ -34,30 +33,26 @@ tokenPath = "/run/agenix/habitica/api_token"
 pollInterval ∷ Int
 pollInterval = 60_000_000
 
-{- | Wall-clock bound on resolving one quest key against @\/content@. That happens on a cache
-miss only — about once per quest, since a party changes quest every few days — so this is not a
-per-poll cost. Nothing sets a response timeout on top of it: the phase is a single request, so
-http-client's own 30 s default could only ever fire later than this bound does.
--}
+-- | Wall-clock bound on resolving one quest key against @\/content@. That happens on a cache
+-- miss only — about once per quest, since a party changes quest every few days — so this is not a
+-- per-poll cost. Nothing sets a response timeout on top of it: the phase is a single request, so
+-- http-client's own 30 s default could only ever fire later than this bound does.
 contentBudget ∷ Int
 contentBudget = 30_000_000
 
-{- | One line on the @habitica@ socket. Published as a list of at most one element:
-eww cannot index into a JSON @null@, so every optional value on this socket — including
-the document itself — is a list, and every reader is a @for@. The list is empty until the
-first successful poll.
--}
+-- | One line on the @habitica@ socket. Published as a list of at most one element:
+-- eww cannot index into a JSON @null@, so every optional value on this socket — including
+-- the document itself — is a list, and every reader is a @for@. The list is empty until the
+-- first successful poll.
 data HabiticaState = MkHabiticaState
   { solo ∷ [Character]
-  {- ^ The user's own character, drawn on its own. At most one element, and non-empty exactly when
-  'party' is empty: with a party the user is the first row of the roster instead. A party fetch that
-  *fails* publishes nothing at all, so it can never move the panel into this state.
-  -}
+  -- ^ The user's own character, drawn on its own. At most one element, and non-empty exactly when
+  --   'party' is empty: with a party the user is the first row of the roster instead. A party fetch that
+  --   *fails* publishes nothing at all, so it can never move the panel into this state.
   , dailies ∷ [DailyState]
-  {- ^ The dailies that are due today and not yet done, in the order the API returns them,
-  which is the user's own ordering. Self-only: @\/tasks\/user@ describes no one else, so no party
-  member can have one.
-  -}
+  -- ^ The dailies that are due today and not yet done, in the order the API returns them,
+  --   which is the user's own ordering. Self-only: @\/tasks\/user@ describes no one else, so no party
+  --   member can have one.
   , party ∷ [PartyState]
   -- ^ At most one element; empty when the user is in no party.
   }
@@ -69,12 +64,11 @@ data DailyState = MkDailyState
   { text ∷ Text
   -- ^ Title of the daily.
   , checklist ∷ [Text]
-  {- ^ Titles of the checklist entries still unchecked, in the user's own order; ticked ones are
-  dropped, so the list shrinks over the day. Cron clears every entry of a daily that was completed
-  or missed, so on a daily in this list these are today's remaining work and not yesterday's
-  leftovers. Ticking every entry does not complete the daily, so an empty list here does not mean
-  the daily is done.
-  -}
+  -- ^ Titles of the checklist entries still unchecked, in the user's own order; ticked ones are
+  --   dropped, so the list shrinks over the day. Cron clears every entry of a daily that was completed
+  --   or missed, so on a daily in this list these are today's remaining work and not yesterday's
+  --   leftovers. Ticking every entry does not complete the daily, so an empty list here does not mean
+  --   the daily is done.
   }
   deriving stock (Eq, Show, Generic)
   deriving Aeson.ToJSON via (Generically DailyState)
@@ -96,9 +90,8 @@ data PartyState = MkPartyState
   , quest ∷ [QuestState]
   -- ^ At most one element; empty when no quest is running.
   , members ∷ [Character]
-  {- ^ Never empty: the user's own character first, everyone else after it sorted by name so the
-  list does not reshuffle between polls.
-  -}
+  -- ^ Never empty: the user's own character first, everyone else after it sorted by name so the
+  --   list does not reshuffle between polls.
   }
   deriving stock (Eq, Show, Generic)
   deriving Aeson.ToJSON via (Generically PartyState)
@@ -106,9 +99,8 @@ data PartyState = MkPartyState
 -- | The running quest. A quest is either a boss fight or a collection, never both.
 data QuestState = MkQuestState
   { name ∷ Text
-  {- ^ Display name of the quest. Falls back to the content key, e.g. @"basilist"@, when
-  @\/content@ could not be read.
-  -}
+  -- ^ Display name of the quest. Falls back to the content key, e.g. @"basilist"@, when
+  --   @\/content@ could not be read.
   , boss ∷ [BossState]
   -- ^ At most one element. Empty for a collection quest.
   , collected ∷ [QuestItem]
@@ -124,16 +116,14 @@ data QuestState = MkQuestState
 -- | The boss of a running boss quest.
 data BossState = MkBossState
   { name ∷ Text
-  {- ^ Display name of the boss. Falls back to the quest's own name when the quest key did not
-  resolve against @\/content@, which is also the only case in which this whole record is built
-  from the group document's shape alone.
-  -}
+  -- ^ Display name of the boss. Falls back to the quest's own name when the quest key did not
+  --   resolve against @\/content@, which is also the only case in which this whole record is built
+  --   from the group document's shape alone.
   , hp ∷ Double
   -- ^ Health the boss has left.
   , maxHp ∷ [Double]
-  {- ^ At most one element: the boss's health at full, which is the denominator of the bar. Empty
-  when the quest key did not resolve, which is the only case in which no bar is drawn.
-  -}
+  -- ^ At most one element: the boss's health at full, which is the denominator of the bar. Empty
+  --   when the quest key did not resolve, which is the only case in which no bar is drawn.
   }
   deriving stock (Eq, Show, Generic)
   deriving Aeson.ToJSON via (Generically BossState)
@@ -141,9 +131,8 @@ data BossState = MkBossState
 -- | One kind of quest item and how many of it the party has gathered.
 data QuestItem = MkQuestItem
   { name ∷ Text
-  {- ^ Display name of the item. Falls back to its content key, e.g. @"fireCoral"@, when
-  @\/content@ could not be read.
-  -}
+  -- ^ Display name of the item. Falls back to its content key, e.g. @"fireCoral"@, when
+  --   @\/content@ could not be read.
   , count ∷ Int
   -- ^ How many the party has gathered so far.
   , required ∷ [Int]
@@ -152,10 +141,9 @@ data QuestItem = MkQuestItem
   deriving stock (Eq, Show, Generic)
   deriving Aeson.ToJSON via (Generically QuestItem)
 
-{- | One Habitica character as the panel draws it: the user, or one party member. The user's own
-character is described by both endpoints; it is always built from @\/user@, whose fields are not
-subject to the party query's @.lean()@ projection.
--}
+-- | One Habitica character as the panel draws it: the user, or one party member. The user's own
+-- character is described by both endpoints; it is always built from @\/user@, whose fields are not
+-- subject to the party query's @.lean()@ projection.
 data Character = MkCharacter
   { name ∷ Text
   -- ^ Profile name.
@@ -167,9 +155,8 @@ data Character = MkCharacter
   , toNextLevel ∷ Double
   -- ^ Experience the current level costs in total, so the bar is @exp \/ toNextLevel@. Never 0.
   , mana ∷ [ManaState]
-  {- ^ At most one element; empty when the class system does not apply to this character, which is
-  the only case in which mana does not exist.
-  -}
+  -- ^ At most one element; empty when the class system does not apply to this character, which is
+  --   the only case in which mana does not exist.
   , sleeping ∷ Bool
   -- ^ Resting in the inn, so this character takes no damage at cron.
   }
@@ -203,9 +190,8 @@ newtype UserFlags = MkUserFlags
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically UserFlags)
 
-{- | The user's @party@ block. Absence of 'partyId' is how a partyless account looks, and it
-is what gates the two extra requests.
--}
+-- | The user's @party@ block. Absence of 'partyId' is how a partyless account looks, and it
+-- is what gates the two extra requests.
 data UserParty = MkUserParty
   { partyId ∷ Maybe Text
   -- ^ The party's uuid, from the @_id@ key, which cannot be a record field name here.
@@ -233,10 +219,9 @@ data UserQuestProgress = MkUserQuestProgress
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically UserQuestProgress)
 
-{- | The @stats@ block of a user or of a party member. 'maxHealth', 'maxMP' and 'toNextLevel' are
-the fields the server only computes when the request carried no @userFields@ parameter — for a
-party member, when it carried @includeAllPublicFields=true@ instead.
--}
+-- | The @stats@ block of a user or of a party member. 'maxHealth', 'maxMP' and 'toNextLevel' are
+-- the fields the server only computes when the request carried no @userFields@ parameter — for a
+-- party member, when it carried @includeAllPublicFields=true@ instead.
 data UserStats = MkUserStats
   { hp ∷ Double
   , maxHealth ∷ Double
@@ -251,10 +236,9 @@ data UserStats = MkUserStats
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically UserStats)
 
-{- | A daily as @GET \/tasks\/user?type=dailys@ returns it. 'isDue' is a stored column that
-the server only recomputes when the request carries a @dueDate@ parameter, so this type is
-only meaningful for a response to such a request.
--}
+-- | A daily as @GET \/tasks\/user?type=dailys@ returns it. 'isDue' is a stored column that
+-- the server only recomputes when the request carries a @dueDate@ parameter, so this type is
+-- only meaningful for a response to such a request.
 data Daily = MkDaily
   { text ∷ Text
   -- ^ Title of the daily.
@@ -262,25 +246,22 @@ data Daily = MkDaily
   , completed ∷ Bool
   -- ^ Already ticked off for the current day; reset by cron at the day rollover.
   , checklist ∷ Maybe [ChecklistItem]
-  {- ^ Absent for a daily last written before the field existed: the query is @.lean()@, so no
-  schema default is applied on read. Absence and an empty array mean the same thing here.
-  -}
+  -- ^ Absent for a daily last written before the field existed: the query is @.lean()@, so no
+  --   schema default is applied on read. Absence and an empty array mean the same thing here.
   }
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically Daily)
 
-{- | One entry of a daily's checklist. Both fields are required for the reason 'Daily'\'s
-'checklist' is not: an entry can only exist because the array was written, and a write applies the
-schema defaults. Any further field an entry carries — its @id@, or the @linkId@ of an entry
-inherited from a challenge — is ignored.
--}
+-- | One entry of a daily's checklist. Both fields are required for the reason 'Daily'\'s
+-- 'checklist' is not: an entry can only exist because the array was written, and a write applies the
+-- schema defaults. Any further field an entry carries — its @id@, or the @linkId@ of an entry
+-- inherited from a challenge — is ignored.
 data ChecklistItem = MkChecklistItem
   { text ∷ Text
   -- ^ Title of the entry; the empty string when the user left it blank.
   , completed ∷ Bool
-  {- ^ Ticked off for the current day. Scoring the daily does not touch this, and ticking every
-  entry does not complete the daily; cron clears it together with its daily.
-  -}
+  -- ^ Ticked off for the current day. Scoring the daily does not touch this, and ticking every
+  --   entry does not complete the daily; cron clears it together with its daily.
   }
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically ChecklistItem)
@@ -293,9 +274,8 @@ data Group = MkGroup
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically Group)
 
-{- | The shared quest. The block stays populated after a quest ends, so 'active' is what
-decides whether there is anything to show.
--}
+-- | The shared quest. The block stays populated after a quest ends, so 'active' is what
+-- decides whether there is anything to show.
 data GroupQuest = MkGroupQuest
   { key ∷ Maybe Text
   , active ∷ Bool
@@ -306,20 +286,18 @@ data GroupQuest = MkGroupQuest
 
 data GroupQuestProgress = MkGroupQuestProgress
   { hp ∷ Maybe Double
-  {- ^ Boss health remaining. Ending a quest resets it to @0@ instead of dropping it, and
-  starting a collection quest does not touch it, so only an empty 'collect' makes it mean
-  anything.
-  -}
+  -- ^ Boss health remaining. Ending a quest resets it to @0@ instead of dropping it, and
+  --   starting a collection quest does not touch it, so only an empty 'collect' makes it mean
+  --   anything.
   , collect ∷ Maybe (Map Text Int)
   -- ^ Collected counts per item key; absent or empty on a boss quest.
   }
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically GroupQuestProgress)
 
-{- | The part of @GET \/content@ the panel reads. The document describes the whole game in
-2.8 MB; everything outside 'quests' is dropped here rather than by a @?filter=@ parameter,
-which is an exclusion list and would have to name the 55 other top-level keys.
--}
+-- | The part of @GET \/content@ the panel reads. The document describes the whole game in
+-- 2.8 MB; everything outside 'quests' is dropped here rather than by a @?filter=@ parameter,
+-- which is an exclusion list and would have to name the 55 other top-level keys.
 newtype Content = MkContent
   { quests ∷ Map Text QuestContent
   -- ^ Keyed by the same quest keys the group document names.
@@ -327,10 +305,9 @@ newtype Content = MkContent
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically Content)
 
-{- | One quest's content entry. Every string is already resolved to the language of the
-account the token belongs to — the server localizes before serializing, so no request
-parameter is involved and no i18n object ever reaches the decoder.
--}
+-- | One quest's content entry. Every string is already resolved to the language of the
+-- account the token belongs to — the server localizes before serializing, so no request
+-- parameter is involved and no i18n object ever reaches the decoder.
 data QuestContent = MkQuestContent
   { text ∷ Text
   -- ^ Display name of the quest, e.g. @"Lunar Battle, Part 2: Stop the Overshadowing Stress"@.
@@ -342,9 +319,8 @@ data QuestContent = MkQuestContent
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically QuestContent)
 
-{- | A quest boss. A rage boss also carries a @rage@ block here describing a second meter;
-the panel does not draw it, so such a boss looks like any other.
--}
+-- | A quest boss. A rage boss also carries a @rage@ block here describing a second meter;
+-- the panel does not draw it, so such a boss looks like any other.
 data QuestBossContent = MkQuestBossContent
   { name ∷ Text
   -- ^ Display name of the boss, e.g. @"Overshadowing Stress"@.
@@ -364,21 +340,19 @@ data QuestCollectContent = MkQuestCollectContent
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically QuestCollectContent)
 
-{- | Quest content resolved so far, for the lifetime of the process. A key mapped to
-'Nothing' is one the content document was read for and did not describe; caching that is
-what stops a key the server does not know from refetching 2.8 MB on every poll. A key with
-no entry has not been resolved yet, which is also how a failed read leaves it. Polls never
-overlap — 'StatusScript.ReflexUtil.performEventThreaded' runs them on one thread — so this
-needs no locking.
--}
+-- | Quest content resolved so far, for the lifetime of the process. A key mapped to
+-- 'Nothing' is one the content document was read for and did not describe; caching that is
+-- what stops a key the server does not know from refetching 2.8 MB on every poll. A key with
+-- no entry has not been resolved yet, which is also how a failed read leaves it. Polls never
+-- overlap — 'StatusScript.ReflexUtil.performEventThreaded' runs them on one thread — so this
+-- needs no locking.
 type QuestContentCache = IORef (Map Text (Maybe QuestContent))
 
-{- | A party member from @GET \/groups\/party\/members?includeAllPublicFields=true@. Without that
-query the projection is names only; with it the server computes @maxHealth@, @maxMP@ and
-@toNextLevel@ into 'stats' and returns 'preferences' and 'flags'. The query is @.lean()@, so
-anything mongo does not store is simply absent; the fields that are not optional here are the ones
-the server computes or writes at signup.
--}
+-- | A party member from @GET \/groups\/party\/members?includeAllPublicFields=true@. Without that
+-- query the projection is names only; with it the server computes @maxHealth@, @maxMP@ and
+-- @toNextLevel@ into 'stats' and returns 'preferences' and 'flags'. The query is @.lean()@, so
+-- anything mongo does not store is simply absent; the fields that are not optional here are the ones
+-- the server computes or writes at signup.
 data Member = MkMember
   { id ∷ Text
   -- ^ Copied from @_id@ by the server on every response, so it is present even under @.lean()@.
@@ -386,9 +360,8 @@ data Member = MkMember
   , stats ∷ UserStats
   , preferences ∷ Preferences
   , flags ∷ Maybe UserFlags
-  {- ^ The projection selects two flags only, so an account that has set neither has no @flags@
-  object at all. Absence reads as "no class picked", which is what hides the mana bar.
-  -}
+  -- ^ The projection selects two flags only, so an account that has set neither has no @flags@
+  --   object at all. Absence reads as "no class picked", which is what hides the mana bar.
   }
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically Member)
@@ -409,9 +382,8 @@ data Preferences = MkPreferences
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically Preferences)
 
-{- | The account the token belongs to. Needed twice: for the auth header, and to tell the user's own
-row out of the party roster.
--}
+-- | The account the token belongs to. Needed twice: for the auth header, and to tell the user's own
+-- row out of the party roster.
 userId ∷ IO Text
 userId = toText <$> Environment.getEnv "HABITICA_USER_ID"
 
@@ -433,11 +405,10 @@ fetch options path = do
     Left err → fail [i|Failed to parse #{path}: #{err}|]
     Right envelope → pure envelope.payload
 
-{- | The content entry for one quest key, resolved at most once per process. Nothing retries inside
-the bound: the retry is simply the next poll. A read that fails or runs out of budget yields
-'Nothing' and is not cached, so the panel falls back to the raw keys for this poll and tries again
-on the next one — hp, level, dailies and party publish either way.
--}
+-- | The content entry for one quest key, resolved at most once per process. Nothing retries inside
+-- the bound: the retry is simply the next poll. A read that fails or runs out of budget yields
+-- 'Nothing' and is not cached, so the panel falls back to the raw keys for this poll and tries again
+-- on the next one — hp, level, dailies and party publish either way.
 questContent ∷ Wreq.Options → QuestContentCache → Text → IO (Maybe QuestContent)
 questContent options cache key = do
   cached ← Map.lookup key <$> readIORef cache
@@ -454,10 +425,9 @@ questContent options cache key = do
  where
   report err = Nothing <$ sayErr [i|Reading the quest content failed, falling back to content keys. Error: #{displayException err}|]
 
-{- | The user's character and, when there is one, the whole party's. Yields the empty list until
-the first poll succeeds; a failing request is retried rather than published, so the panel keeps its
-last value.
--}
+-- | The user's character and, when there is one, the whole party's. Yields the empty list until
+-- the first poll succeeds; a failing request is retried rather than published, so the panel keeps its
+-- last value.
 habiticaState ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t [HabiticaState])
 habiticaState env = do
   liftIO (Directory.doesFileExist tokenPath) >>= \case
@@ -575,10 +545,9 @@ mkQuestState options cache userQuest groupQuest = case groupQuest.key of
           , damageTaken = fromMaybe 0 (userProgress >>= (.down))
           }
 
-{- | Mana exists only where Habitica's own client draws a mana bar. Transcribed from
-@website\/common\/script\/libs\/hasClass.js@, because the API cannot answer the question: it
-computes a maximum of at least 30 for every account, including one that has no class.
--}
+-- | Mana exists only where Habitica's own client draws a mana bar. Transcribed from
+-- @website\/common\/script\/libs\/hasClass.js@, because the API cannot answer the question: it
+-- computes a maximum of at least 30 for every account, including one that has no class.
 mkManaState ∷ UserStats → Maybe UserFlags → Preferences → [ManaState]
 mkManaState stats flags preferences
   | stats.lvl >= 10

@@ -71,14 +71,13 @@ instance e <: es ⇒ OneWayCoercible (Headless t e) (Headless t es) where
 
 --- Everything below this point is basically copied from Reflex.Host.Headless
 
-{- |
-This is a copy of Reflex.Host.Headless.runHeadlessApp just with a non-type-class type signature
-
-Run a headless FRP network. Inside the action, you will most probably use
-the capabilities provided by the 'TriggerEvent' and 'PerformEvent' type
-classes to interface the FRP network with the outside world. Useful for
-testing. Each headless network runs on its own spider timeline.
--}
+-- |
+-- This is a copy of Reflex.Host.Headless.runHeadlessApp just with a non-type-class type signature
+--
+-- Run a headless FRP network. Inside the action, you will most probably use
+-- the capabilities provided by the 'TriggerEvent' and 'PerformEvent' type
+-- classes to interface the FRP network with the outside world. Useful for
+-- testing. Each headless network runs on its own spider timeline.
 runHeadlessApp
   ∷ ( ∀ x
        . HasSpiderTimeline x
@@ -90,9 +89,8 @@ runHeadlessApp
           )
           (Event (SpiderTimeline x) a)
     )
-  {- ^ The action to be run in the headless FRP network. The FRP network is
-  closed at the first occurrence of the resulting 'Event'.
-  -}
+  -- ^ The action to be run in the headless FRP network. The FRP network is
+  --   closed at the first occurrence of the resulting 'Event'.
   → IO a
 runHeadlessApp guest =
   -- We are using the 'Spider' implementation of reflex. Running the host

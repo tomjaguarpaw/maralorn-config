@@ -28,9 +28,8 @@ instance ToJSON Notification where
 
 data NotificationData = MkNotificationData
   { notification_icon ∷ Text
-  {- ^ e.g. "mdi:list-status" See: https://pictogrammers.com/library/mdi/
-  | To replace or update
-  -}
+  -- ^ e.g. "mdi:list-status" See: https://pictogrammers.com/library/mdi/
+  --   | To replace or update
   , tag ∷ Text
   , subject ∷ Text
   -- ^ A summary displayed for collapsed message

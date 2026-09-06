@@ -38,10 +38,9 @@ isToCreate day = \case
  where
   (year, month, _) = toGregorian day
 
-{- | The slot whose turn it is on the given day, empty when there are none. The
-turn follows the calendar rather than the previous creation, so a period skipped
-because the last todo was still open passes the turn on.
--}
+-- | The slot whose turn it is on the given day, empty when there are none. The
+-- turn follows the calendar rather than the previous creation, so a period skipped
+-- because the last todo was still open passes the turn on.
 rotationSlot ∷ Schedule → Day → [[a]] → [a]
 rotationSlot schedule day slots
   | null slots = []
@@ -53,10 +52,9 @@ periodName = \case
   Weekly _ → "diese Woche"
   Monthly _ → "diesen Monat"
 
-{- | Counts the periods this day falls into. Increases by exactly one from one
-creation day to the next, and unlike an ISO week number it does not restart at
-the turn of the year.
--}
+-- | Counts the periods this day falls into. Increases by exactly one from one
+-- creation day to the next, and unlike an ISO week number it does not restart at
+-- the turn of the year.
 periodIndex ∷ Schedule → Day → Int
 periodIndex schedule day = case schedule of
   Weekly _ → fromInteger (toModifiedJulianDay day `div` 7)
