@@ -58,6 +58,26 @@
         "url": "ssh://git@git.darmstadt.ccc.de/cdark.net/hosts.git"
       }
     },
+    "codebase-memory-mcp": {
+      "inputs": {
+        "nixpkgs": [
+          "nixos-stable"
+        ]
+      },
+      "locked": {
+        "lastModified": 1788852901,
+        "narHash": "sha256-/Xa2LcmZY5OcC5E4gJSo5ryLWOhAkEDrVb07tbxFnmM=",
+        "owner": "DeusData",
+        "repo": "codebase-memory-mcp",
+        "rev": "161df2bdb1f4e28734f326a73f6e7989418f1288",
+        "type": "github"
+      },
+      "original": {
+        "owner": "DeusData",
+        "repo": "codebase-memory-mcp",
+        "type": "github"
+      }
+    },
     "disko": {
       "inputs": {
         "nixpkgs": [
@@ -577,6 +597,7 @@
     },
     "root": {
       "inputs": {
+        "codebase-memory-mcp": "codebase-memory-mcp",
         "disko": "disko",
         "flake-parts": "flake-parts",
         "git-hooks": "git-hooks",

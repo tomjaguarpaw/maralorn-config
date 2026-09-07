@@ -71,21 +71,37 @@ in
   # work well with .claude.json being a bind-mounted file.
   home.sessionVariables.CLAUDE_CONFIG_DIR = "${config.home.homeDirectory}/.claude";
 
+  # The hook rewrites commands to a bare `rtk`, so it must be on PATH.
+  home.packages = builtins.attrValues { inherit (pkgs) rtk; };
+
   programs.claude-code = {
     enable = true;
     settings = {
       theme = "light-daltonized";
       awaySummaryEnabled = false;
+      disableClaudeAiConnectors = true;
       permissions.allow = [
         "mcp__ide__getDiagnostics"
         "WebSearch"
       ];
       env.CLAUDE_CODE_AUTO_CONNECT_IDE = "true";
+      hooks.PreToolUse = [
+        {
+          matcher = "Bash";
+          hooks = [
+            {
+              type = "command";
+              command = "${lib.getExe pkgs.rtk} hook claude";
+            }
+          ];
+        }
+      ];
       statusLine = {
         type = "command";
         command = "${statusLineScript}";
       };
     };
+    memory.source = ./claude-code/memory.md;
     # My comment/documentation conventions, loaded before any comment is written or edited.
     skills.commenting = ./claude-code/skills/commenting/SKILL.md;
     # Multi-agent workflow: the coordinate skill is the coordinator playbook, the four
@@ -93,5 +109,68 @@ in
     # which programs.git.ignores keeps out of every snapshot.
     skills.coordinate = ./claude-code/skills/coordinate/SKILL.md;
     agentsDir = ./claude-code/agents;
+    # Started at every session, unlike the lazily-spawned lspServers.
+    mcpServers = {
+      nixos.command = lib.getExe pkgs.mcp-nixos;
+      codebase-memory.command = lib.getExe pkgs.codebase-memory-mcp;
+    };
+    # Bare commands, not `lib.getExe`: claude-code resolves them against the spawning
+    # process's PATH, so a devshell copy wins over the one in the global profile.
+    lspServers = {
+      nix = {
+        command = "nil";
+        extensionToLanguage.".nix" = "nix";
+      };
+      haskell = {
+        command = "haskell-language-server-wrapper";
+        args = [ "--lsp" ];
+        extensionToLanguage.".hs" = "haskell";
+      };
+      typescript = {
+        command = "typescript-language-server";
+        args = [ "--stdio" ];
+        extensionToLanguage = {
+          ".ts" = "typescript";
+          ".tsx" = "typescriptreact";
+          ".js" = "javascript";
+          ".jsx" = "javascriptreact";
+        };
+      };
+      python = {
+        command = "pylsp";
+        extensionToLanguage.".py" = "python";
+      };
+      lua = {
+        command = "lua-language-server";
+        extensionToLanguage.".lua" = "lua";
+      };
+      latex = {
+        command = "texlab";
+        extensionToLanguage = {
+          ".tex" = "latex";
+          ".bib" = "bibtex";
+        };
+      };
+      toml = {
+        command = "taplo";
+        args = [
+          "lsp"
+          "stdio"
+        ];
+        extensionToLanguage.".toml" = "toml";
+      };
+      yaml = {
+        command = "yaml-language-server";
+        args = [ "--stdio" ];
+        extensionToLanguage = {
+          ".yaml" = "yaml";
+          ".yml" = "yaml";
+        };
+      };
+      rust = {
+        command = "rust-analyzer";
+        extensionToLanguage.".rs" = "rust";
+      };
+    };
   };
 }

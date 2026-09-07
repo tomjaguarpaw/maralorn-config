@@ -250,7 +250,8 @@ let
       # exception is share-nvim/site, where home-manager installs lazy.nvim: nvim cannot start
       # without it, so it is bound back in read-only below.
       state="$HOME/.local/state/claude-sandbox/$(echo "$root" | tr / _)"
-      mkdir -p "$state/cache-nix" "$state/share-nvim" "$state/state-nvim" "$state/share-direnv"
+      mkdir -p "$state/cache-nix" "$state/share-nvim" "$state/state-nvim" "$state/share-direnv" \
+        "$state/cache-hie-bios" "$state/cache-ghcide" "$state/cache-codebase-memory"
 
       # claude and vim-ai are routinely started from a subdirectory, and only the workspace root
       # can be the sandbox root, so the two are tracked separately.
@@ -291,12 +292,16 @@ let
         --ro-bind "$HOME/.config/zsh" "$HOME/.config/zsh" \
         --bind "$HOME/.claude" "$HOME/.claude" \
         --bind "$state/cache-nix" "$HOME/.cache/nix" \
+        --bind "$state/cache-hie-bios" "$HOME/.cache/hie-bios" \
+        --bind "$state/cache-ghcide" "$HOME/.cache/ghcide" \
+        --bind "$state/cache-codebase-memory" "$HOME/.cache/codebase-memory-mcp" \
         --bind "$state/share-direnv" "$HOME/.local/share/direnv" \
         --bind "$state/share-nvim" "$HOME/.local/share/nvim" \
         --ro-bind "$HOME/.local/share/nvim/site" "$HOME/.local/share/nvim/site" \
         --bind "$state/state-nvim" "$HOME/.local/state/nvim" \
         --bind "$root" "$root" \
         --setenv CLAUDE_SANDBOX "$root" \
+        --setenv CBM_ALLOWED_ROOT "$root" \
         --setenv JJ_CONFIG ${jjConfig} \
         --setenv PATH "${clipboardShim}/bin:$PATH" \
         --setenv ZDOTDIR "$HOME/.config/zsh" \

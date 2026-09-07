@@ -5,6 +5,7 @@ final: prev: {
   };
   unstableHaskellPackages = final.unstable.haskellPackages;
   nix-output-monitor = prev.flake-inputs'.nix-output-monitor.packages.default;
+  codebase-memory-mcp = prev.flake-inputs'.codebase-memory-mcp.packages.default;
   inherit (final.unstable)
     github-copilot-cli
     copilot-language-server
