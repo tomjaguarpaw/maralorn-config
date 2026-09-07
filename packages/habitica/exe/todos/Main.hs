@@ -173,14 +173,14 @@ toNewTodo spec date = MkNewTodo{text = spec.text, notes = spec.notes, priority =
 -- | What to post about a todo that was just created.
 createdNotice ∷ Planned → Maybe Day → Matrix.MessageText
 createdNotice planned deadline =
-  Matrix.escaped planned.spec.text <> case catMaybes [assigneeNote, deadlineNote] of
+  Matrix.escaped ("Neue Aufgabe " <> planned.spec.text) <> case catMaybes [assigneeNote, deadlineNote] of
     [] → mempty
-    details → Matrix.literal " — " <> Matrix.intercalateMsgPlain ", " details
+    details → Matrix.literal " — " <> Matrix.intercalateMsgPlain " " details
  where
   assigneeNote =
     guard (not (null planned.assigneeNames))
-      $> Matrix.escaped (Text.intercalate ", " planned.assigneeNames)
-  deadlineNote = deadline <&> \day → Matrix.literal [i|fällig #{show day ∷ Text}|]
+      $> Matrix.escaped ("zugewiesen an " <> Text.intercalate ", " planned.assigneeNames)
+  deadlineNote = deadline <&> \day → Matrix.literal [i|zu erledigen bis #{show day ∷ Text}|]
 
 -- | What to post instead when the previous todo of the same title is still open.
 stillOpenNotice ∷ TodoSpec → Matrix.MessageText
