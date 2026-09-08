@@ -10,12 +10,7 @@ in
 {
   environment.systemPackages = [ pkgs.rust-synapse-compress-state ];
   systemd.services = {
-    # use jemalloc to improve the memory situation with synapse
-    matrix-synapse.environment = {
-      LD_PRELOAD = "${pkgs.jemalloc}/lib/libjemalloc.so";
-      SYNAPSE_CACHE_FACTOR = "1.0";
-      LimitNOFILE = "4096";
-    };
+    matrix-synapse.serviceConfig.LimitNOFILE = 4096;
     synapse-cleanup.serviceConfig = {
       ExecStart = pkgs.writers.writeHaskell "synapse-cleanup" {
         libraries = builtins.attrValues pkgs.myHaskellScriptPackages;
@@ -85,6 +80,14 @@ in
           media_retention.remote_media_lifetime = "30d";
           forgotten_room_retention_period = "28d";
           dynamic_thumbnails = true;
+          caches = {
+            global_factor = 1.0;
+            cache_autotuning = {
+              max_cache_memory_usage = "1G";
+              target_cache_memory_usage = "768M";
+              min_cache_ttl = "5m";
+            };
+          };
           #turn_shared_secret = config.services.coturn.static-auth-secret;
           #turn_uris = let
           #  turns = "turns:${config.services.coturn.realm}:${
