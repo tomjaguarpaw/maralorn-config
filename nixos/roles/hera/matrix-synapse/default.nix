@@ -50,6 +50,9 @@ in
           proxy_set_header X-Forwarded-For $remote_addr;
           proxy_set_header X-Forwarded-Proto https;'';
       };
+      "synapse-admin.${server_name}".root = pkgs.synapse-admin.override {
+        baseUrl = "https://${hostName}";
+      };
     };
 
     # Postgres

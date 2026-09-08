@@ -76,6 +76,7 @@ in
             "matrix"
             "rpg"
             "rspamd"
+            "synapse-admin"
             "hera.id"
           ];
           athene = [
