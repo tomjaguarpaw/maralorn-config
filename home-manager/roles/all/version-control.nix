@@ -349,7 +349,8 @@
         "__pycache__"
         ".hledger-web_client_session_key.aes"
         ".nix-gc-roots"
-        ".agents/" # Local agent state: roadmap, plans, project info; see the coordinate skill
+        # No trailing slash, so the pattern also covers a symlink, which jj would track for good.
+        ".agents"
         "hls.json"
         "result"
       ];

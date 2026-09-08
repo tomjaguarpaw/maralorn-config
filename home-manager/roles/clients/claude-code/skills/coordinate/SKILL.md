@@ -16,21 +16,21 @@ the session stays responsive and can run long.
 | **Coordinator** | you, the main session | one (it's you) |
 | **Explorer** | `explorer` | many in parallel |
 | **Planner** | `planner` | many in parallel |
-| **Editor** | `editor` | **exactly one at a time** |
+| **Editor** | `editor` | **exactly one per workspace** |
 | **Reviewer** | `reviewer` | many in parallel |
 
-Why that is safe: **editors serialize** because they alone write tracked source, into one shared
-working copy. Everything the other roles write lands under `.agents/`, which never enters a
+Why that is safe: **an editor has its working copy to itself**, being the only role that writes
+tracked source there. Everything the other roles write lands under `.agents/`, which never enters a
 snapshot. **Reviewers** read only the committed change — never the working copy the next editor is
 mutating — and run no formatter that could rewrite tracked files underneath it.
 
 ## The loop
 
 1. **Own the queue.** Triage every new request into the durable queue at
-   `<repo-root>/.agents/roadmap.md` rather than acting on impulse; create it if absent.
-   With two or more items queued or in flight, tracking them in the task tools is **required**: one
-   task per work item, created on intake, moved to in-progress when an agent starts it and to
-   completed when it lands and is verified. For a single task in isolation it is optional.
+   `<repo-root>/.agents/queue/<hostname>/` — one file per work item, plus an `index.md` listing the
+   open ones — rather than acting on impulse; create it if absent. The files on disk are the source
+   of truth, so the task tools track only what is in flight in *this* session and a single task in
+   isolation needs no entry in them at all.
 2. **Discover by delegating.** Whenever you would otherwise search the codebase yourself — "where
    is X / how does Y work / what's the state of Z" — launch an **explorer** instead, eagerly and
    often, several in parallel. Relay only its pointer-first findings into your context.
@@ -70,15 +70,21 @@ free to talk to the user.
 - **Version control is jj.** In a git-only repo, substitute the obvious equivalents (a commit per
   step, `git show`/`git diff` for review) and say so once.
 - **All agent state lives under `<repo-root>/.agents/`**, globally ignored and never entering a
-  snapshot. Every role may read it; who may write is strict:
-  - `.agents/roadmap.md` — the durable queue. Yours alone.
+  snapshot. It is a bind mount of a per-repo store, so **every workspace of this repo shares it**
+  and you may not be the only coordinator working in it. Every role may read it; who may write is
+  strict:
+  - `.agents/queue/<hostname>/` — the durable queue, one file per item plus `index.md`. Yours
+    alone. Claim an item by setting its `owner:` to your workspace name before working it, and
+    never take one another workspace already owns.
   - `.agents/plans/<kebab-task-name>.md` — one ephemeral brief per task, written by planners.
-  - `.agents/info/*.md` — the durable high-level picture, written by you and explorers.
+  - `.agents/info/*.md` — the durable high-level picture, written by you and explorers. Shared
+    across machines as well as workspaces.
 
 ## Invariants (do not violate)
 
-1. **One editor at a time.** The working copy is shared; concurrent edits corrupt each other. (Path
-   to parallel editors, if ever needed: give each `isolation: worktree`.)
+1. **One editor per workspace.** A working copy takes one editor; two in the same one corrupt each
+   other's edits. Parallel editors therefore mean parallel workspaces (`jj workspace add`), each on
+   its own bookmark — a workspace is the isolation this invariant used to only gesture at.
 2. **Every step is small and self-contained**, is its own change with a written description, and
    builds + passes tests + lints clean on its own. Larger only when a refactor must stay atomic to
    build.

@@ -253,6 +253,51 @@ let
       mkdir -p "$state/cache-nix" "$state/share-nvim" "$state/state-nvim" "$state/share-direnv" \
         "$state/cache-hie-bios" "$state/cache-ghcide" "$state/cache-codebase-memory"
 
+      # Key on the repo, not the workspace, so every workspace shares one queue. .jj/repo is a
+      # directory in the primary workspace but a file holding a .jj-relative path in a secondary one.
+      agents_repo="$root/.jj/repo"
+      if [ -d "$agents_repo" ]; then
+        agents_repo=$(realpath "$agents_repo")
+      elif [ -f "$agents_repo" ]; then
+        agents_repo=$(realpath "$root/.jj/$(cat "$agents_repo")")
+      else
+        agents_repo=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)
+      fi
+      agents_primary=$(dirname "$(dirname "$agents_repo")")
+
+      # ~/git/config -> ~/git/agent-state/config; the ?* keeps a repo at ~/git itself out.
+      case "$agents_primary" in
+        "$HOME"/git/?*) agents_key=''${agents_primary#"$HOME"/git/} ;;
+        *) agents_key="_elsewhere/$(printf %s "''${agents_primary#/}" | tr / _)" ;;
+      esac
+
+      # Refuse the store itself: it would nest, and hand the agent the .git these binds withhold.
+      case "$agents_key" in
+        agent-state | agent-state/*)
+          echo "claude-sandbox: $agents_primary is the agent state store itself; refusing." >&2
+          exit 1
+          ;;
+      esac
+      agents="$HOME/git/agent-state/$agents_key"
+      mkdir -p "$agents"
+
+      # bwrap would create the mountpoint, but $root is a real bind so it would land on disk and
+      # look like an empty store from outside.
+      mkdir -p "$root/.agents"
+      if [ ! -e "$root/.agents/README" ]; then
+        echo "Mountpoint. Inside claude-sandbox this is $agents; outside it is empty." \
+          > "$root/.agents/README"
+      fi
+
+      # Without this, jj in a secondary workspace fails: its .jj/repo points outside $root. Writable
+      # because jj writes the operation log. The primary working copy stays unbound so that the two
+      # working copies remain isolated while sharing history.
+      repo_bind=()
+      case "$agents_repo/" in
+        "$root"/*) ;;
+        *) repo_bind=(--bind "$agents_repo" "$agents_repo") ;;
+      esac
+
       # claude and vim-ai are routinely started from a subdirectory, and only the workspace root
       # can be the sandbox root, so the two are tracked separately.
       chdir="$root"
@@ -300,6 +345,8 @@ let
         --ro-bind "$HOME/.local/share/nvim/site" "$HOME/.local/share/nvim/site" \
         --bind "$state/state-nvim" "$HOME/.local/state/nvim" \
         --bind "$root" "$root" \
+        --bind "$agents" "$root/.agents" \
+        "''${repo_bind[@]}" \
         --setenv CLAUDE_SANDBOX "$root" \
         --setenv CBM_ALLOWED_ROOT "$root" \
         --setenv JJ_CONFIG ${jjConfig} \
