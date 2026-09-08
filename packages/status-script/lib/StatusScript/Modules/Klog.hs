@@ -154,13 +154,13 @@ getRecords work_mode = runEff_ $ \io → withEarlyReturn $ \r → do
           . (.entries)
   let klog_today = fromMaybe (MkKlogDay (MkDate today) 0 0 "0m!" []) $ Map.lookup (MkDate today) entries
   let total_mins_today = fromIntegral klog_today.total_mins
-  let msg =
-        barWarning $
-          if total_mins_today >= goal_today
-            then "Feierabend!"
-            else
-              formatTime "Feierabend: %-H:%02M" $
-                timeOfDayToTime local_now.localTimeOfDay + secondsToDiffTime (fromIntegral $ 60 * (goal_today - total_mins_today))
+  let msg
+        | total_mins_today >= goal_today = barWarning "Feierabend!"
+        | otherwise =
+            mkWarning None $
+              one $
+                formatTime "Feierabend: %-H:%02M" $
+                  timeOfDayToTime local_now.localTimeOfDay + secondsToDiffTime (fromIntegral $ 60 * (goal_today - total_mins_today))
   let today_entry
         | isRunning klog_today && work_mode /= Working =
             Just $ barWarning "Timetracking ohne Arbeitsmodus!"
