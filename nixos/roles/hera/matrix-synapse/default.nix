@@ -88,7 +88,6 @@ in
           inherit server_name;
           public_baseurl = "https://${hostName}";
           url_preview_enabled = true;
-          database_type = "psycopg2";
           max_upload_size = "30M";
           dynamic_thumbnails = true;
           #turn_shared_secret = config.services.coturn.static-auth-secret;
@@ -138,12 +137,6 @@ in
               level: WARN
               handlers: [journal]
           '';
-          database_args = {
-            user = "matrix-synapse";
-            database = "matrix-synapse";
-            cp_min = 5;
-            cp_max = 10;
-          };
           report_stats = true;
           listeners = [
             {
