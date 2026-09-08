@@ -10,7 +10,7 @@ let
   store = "${config.home.homeDirectory}/git/agent-state";
 
   # Must stay private: agent state quotes the repos it describes, including the secrets flake.
-  remote = "git@code.maralorn.de:maralorn/agent-state.git";
+  remote = "forgejo@code.maralorn.de:maralorn/agent-state.git";
 
   snapshot = pkgs.writeShellApplication {
     name = "agent-state-snapshot";
