@@ -28,12 +28,11 @@ import Network.HTTP
   , HeaderName (HdrAuthorization)
   , RequestMethod (DELETE)
   , Request_String
-  , Response (rspBody, rspReason)
+  , Response (rspBody)
   , getRequest
   , insertHeaders
   , postRequestWithBody
   , rqMethod
-  , rspCode
   , simpleHTTP
   )
 import Relude
@@ -43,11 +42,19 @@ newtype PurgeResult = PurgeResult {purge_id :: Text}
   deriving stock Generic
   deriving anyclass FromJSON
 
+newtype DeleteResult = DeleteResult {delete_id :: Text}
+  deriving stock Generic
+  deriving anyclass FromJSON
+
 newtype Status = Status {status :: Text}
   deriving stock Generic
   deriving anyclass FromJSON
 
-apiUrl = [i|http://localhost:8008/_synapse/admin/v1|] :: Text
+adminUrl = "http://localhost:8008/_synapse/admin" :: Text
+
+apiUrl = [i|#{adminUrl}/v1|] :: Text
+
+apiUrlV2 = [i|#{adminUrl}/v2|] :: Text
 
 daysOld = 30
 
@@ -66,22 +73,22 @@ getToken conn = extractFromList <$> query_ conn queryString
   extractFromList = fromMaybe (error "No admin token in database") . viaNonEmpty head . fmap fromOnly
   queryString = "SELECT token FROM access_tokens JOIN users ON user_id=name WHERE admin=1 ORDER BY id DESC LIMIT 1"
 
-waitForPurge :: Text -> Text -> IO ()
-waitForPurge token purgeId = do
+waitForTask :: Text -> String -> IO ()
+waitForTask token statusUrl = do
   result <- go 1
-  say [i|Purge result: #{result}|]
+  say [i|Task result: #{result}|]
  where
   handeResponse timeout =
     either
-      (\e -> pure [i|purge failed with error: #{e}|])
+      (\e -> pure [i|task failed with error: #{e}|])
       ( \resp -> do
-          let res = maybe [i|couldn‘t parse purge response #{rspBody resp}|] status (decode . encodeUtf8 . rspBody $ resp)
-          if res == "active" then go (min (timeout * 2) 60) else pure res
+          let res = maybe [i|couldn‘t parse task response #{rspBody resp}|] status (decode . encodeUtf8 . rspBody $ resp)
+          if res `elem` ["scheduled", "active"] then go (min (timeout * 2) 60) else pure res
       )
   go timeout = do
-    say [i|purge #{purgeId} is going on waiting #{timeout} seconds|]
+    say [i|task #{statusUrl} is going on waiting #{timeout} seconds|]
     threadDelay (timeout * 1000000)
-    handeResponse timeout =<< (simpleHTTP . giveToken token . getRequest) [i|#{apiUrl}/purge_history_status/#{purgeId}|]
+    handeResponse timeout =<< (simpleHTTP . giveToken token . getRequest) statusUrl
 
 queryLastKeptEvent :: PSQL.Connection -> Text -> IO (Maybe (Text, UTCTime))
 queryLastKeptEvent conn roomId =
@@ -111,7 +118,9 @@ purgeUpToEvent token roomId upToTime (eventName, eventTime) =
       ( \resp ->
           maybe
             (sayErr [i|Could not parse purge result: #{rspBody resp}|])
-            ( \(purge_id -> purgeResult) -> say [i|Purging with id #{purgeResult} for room #{roomId}.|] >> waitForPurge token purgeResult
+            ( \(purge_id -> purgeResult) ->
+                say [i|Purging with id #{purgeResult} for room #{roomId}.|]
+                  >> waitForTask token [i|#{apiUrl}/purge_history_status/#{purgeResult}|]
             )
             (decode . encodeUtf8 . rspBody $ resp)
       )
@@ -122,9 +131,16 @@ purgeRoom token roomID = do
   handleResponse
     =<< (simpleHTTP . giveToken token . \x -> x{rqMethod = DELETE}) (postRequestWithBody url contentType "{}")
  where
-  url = [i|#{apiUrl}/rooms/#{roomID}|]
-  handleResponse = either printErr (\x -> say [i|#{rspCode x}: #{rspReason x}\n#{rspBody x}|])
-  printErr e = sayErr [i|Could not purge room #{roomID}. Error #{e}|]
+  url = [i|#{apiUrlV2}/rooms/#{roomID}|]
+  handleResponse =
+    either
+      (\e -> sayErr [i|Could not delete room #{roomID}. Error #{e}|])
+      ( \resp ->
+          maybe
+            (sayErr [i|Could not parse delete response: #{rspBody resp}|])
+            (\(delete_id -> deleteId) -> waitForTask token [i|#{apiUrlV2}/rooms/delete_status/#{deleteId}|])
+            (decode . encodeUtf8 . rspBody $ resp)
+      )
 
 processRoom :: Text -> PSQL.Connection -> UTCTime -> Text -> IO ()
 processRoom token conn upToTime roomId =
