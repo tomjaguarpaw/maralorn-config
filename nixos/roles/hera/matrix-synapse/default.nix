@@ -6,7 +6,6 @@
 let
   server_name = "maralorn.de";
   hostName = "matrix.${server_name}";
-  syncHostName = "matrix-syncv3.${server_name}";
 in
 {
   environment.systemPackages = [ pkgs.rust-synapse-compress-state ];
@@ -42,10 +41,7 @@ in
           '';
         "/.well-known/matrix/client".extraConfig =
           let
-            client = {
-              "m.homeserver".base_url = "https://${hostName}";
-              "org.matrix.msc3575.proxy".url = "https://${syncHostName}";
-            };
+            client."m.homeserver".base_url = "https://${hostName}";
           in
           ''
             add_header Content-Type application/json;
@@ -58,9 +54,6 @@ in
         extraConfig = ''
           proxy_set_header X-Forwarded-For $remote_addr;
           proxy_set_header X-Forwarded-Proto https;'';
-      };
-      ${syncHostName}.locations."~* ^/(client/|_matrix/client/unstable/org.matrix.msc3575/sync)" = {
-        proxyPass = "http://localhost:8007";
       };
     };
 
