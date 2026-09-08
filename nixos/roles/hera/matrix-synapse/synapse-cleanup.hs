@@ -31,7 +31,6 @@ import Network.HTTP
   , Response (rspBody, rspReason)
   , getRequest
   , insertHeaders
-  , postRequest
   , postRequestWithBody
   , rqMethod
   , rspCode
@@ -142,7 +141,6 @@ main = do
   hSetBuffering stdout LineBuffering
 
   upToTime <- addUTCTime ((-1) * realToFrac daysOld * nominalDay) <$> getCurrentTime
-  let upToTimeStamp = floor . (* 1000) . utcTimeToPOSIXSeconds $ upToTime
 
   conn <- connectPostgreSQL "dbname='matrix-synapse'"
   token <- getToken conn
@@ -156,7 +154,4 @@ main = do
   say "Purging history of large rooms ..."
   largeRoomIds <- fromOnly @Text <<$>> query conn largeRoomsQuery (Only minUsersToPurgeRoom)
   mapM_ (processRoom token conn upToTime) largeRoomIds
-
-  say "Pruning remote media ..."
-  _ <- simpleHTTP . giveToken token . postRequest $ [i|#{apiUrl}/purge_media_cache/?before_ts=#{upToTimeStamp}|]
   say "Finished"

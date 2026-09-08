@@ -82,6 +82,8 @@ in
           public_baseurl = "https://${hostName}";
           url_preview_enabled = true;
           max_upload_size = "30M";
+          media_retention.remote_media_lifetime = "30d";
+          forgotten_room_retention_period = "28d";
           dynamic_thumbnails = true;
           #turn_shared_secret = config.services.coturn.static-auth-secret;
           #turn_uris = let
