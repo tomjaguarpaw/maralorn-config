@@ -101,7 +101,7 @@ in
         command = "${statusLineScript}";
       };
     };
-    memory.source = ./claude-code/memory.md;
+    context = ./claude-code/memory.md;
     # My comment/documentation conventions, loaded before any comment is written or edited.
     skills.commenting = ./claude-code/skills/commenting/SKILL.md;
     # Multi-agent workflow: the coordinate skill is the coordinator playbook, the four
