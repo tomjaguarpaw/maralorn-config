@@ -1,7 +1,6 @@
 {
   pkgs,
   config,
-  lib,
   ...
 }:
 let
@@ -19,31 +18,18 @@ in
       LimitNOFILE = "4096";
     };
     synapse-cleanup.serviceConfig = {
-      ExecStart =
-        pkgs.writers.writeHaskell "synapse-cleanup"
-          { libraries = builtins.attrValues pkgs.myHaskellScriptPackages; }
-          (
-            builtins.replaceStrings
-              [
-                "\"synapse_compress_state\" -- NIX_BIN"
-                "\"cat\" -- NIX_BIN"
-                "\"psql\" -- NIX_BIN"
-                "\"rm\" -- NIX_BIN"
-              ]
-              [
-                "\"${lib.getExe' pkgs.rust-synapse-compress-state "synapse_compress_state"}\""
-                "\"${lib.getExe' pkgs.coreutils "cat"}\""
-                "\"${lib.getExe' config.services.postgresql.package "psql"}\""
-                "\"${lib.getExe' pkgs.coreutils "rm"}\""
-              ]
-
-              (builtins.readFile ./synapse-cleanup.hs)
-          );
+      ExecStart = pkgs.writers.writeHaskell "synapse-cleanup" {
+        libraries = builtins.attrValues pkgs.myHaskellScriptPackages;
+      } (builtins.readFile ./synapse-cleanup.hs);
       User = "matrix-synapse";
       Type = "oneshot";
     };
   };
   services = {
+    synapse-auto-compressor = {
+      enable = true;
+      startAt = "daily";
+    };
     nginx.virtualHosts = {
       ${server_name}.locations = {
         "/.well-known/matrix/server".extraConfig =

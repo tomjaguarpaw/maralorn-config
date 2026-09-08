@@ -6,7 +6,6 @@
 {-# LANGUAGE PartialTypeSignatures #-}
 {-# LANGUAGE QuasiQuotes #-}
 {-# LANGUAGE ScopedTypeVariables #-}
-{-# LANGUAGE TemplateHaskell #-}
 {-# LANGUAGE TypeApplications #-}
 {-# LANGUAGE ViewPatterns #-}
 {-# LANGUAGE NoImplicitPrelude #-}
@@ -40,16 +39,6 @@ import Network.HTTP
   )
 import Relude
 import Say (say, sayErr)
-import Shh (ExecReference (Absolute), load, (|>))
-
--- Executables used.
-load
-  Absolute
-  [ "synapse_compress_state" -- NIX_BIN
-  , "cat" -- NIX_BIN
-  , "psql" -- NIX_BIN
-  , "rm" -- NIX_BIN
-  ]
 
 newtype PurgeResult = PurgeResult {purge_id :: Text}
   deriving stock Generic
@@ -66,8 +55,6 @@ daysOld = 30
 lastMessages = 500
 
 minUsersToPurgeRoom = 5
-
-filename = "/var/lib/matrix-synapse/tmp-storage-compression.sql"
 
 contentType = "application/json"
 
@@ -141,18 +128,8 @@ purgeRoom token roomID = do
   printErr e = sayErr [i|Could not purge room #{roomID}. Error #{e}|]
 
 processRoom :: Text -> PSQL.Connection -> UTCTime -> Text -> IO ()
-processRoom token conn upToTime roomId = do
+processRoom token conn upToTime roomId =
   whenJustM (queryLastKeptEvent conn roomId) (purgeUpToEvent token roomId upToTime)
-  say [i|Compressing state in room #{roomId} ...|]
-  synapse'_compress'_state
-    "-o"
-    filename
-    "-p"
-    "host=/run/postgresql user=matrix-synapse dbname=matrix-synapse"
-    "-r"
-    (toString roomId)
-  cat filename |> psql "matrix-synapse"
-  rm filename
 
 locallyUnjoinedRoomsQuery =
   "SELECT r.room_id FROM rooms AS r LEFT JOIN (SELECT room_id FROM local_current_membership WHERE membership = 'join' GROUP BY room_id) AS l ON l.room_id = r.room_id WHERE l.room_id IS NULL"
@@ -162,7 +139,6 @@ largeRoomsQuery =
 
 main :: IO ()
 main = do
-  _ <- missingExecutables
   hSetBuffering stdout LineBuffering
 
   upToTime <- addUTCTime ((-1) * realToFrac daysOld * nominalDay) <$> getCurrentTime
@@ -176,10 +152,8 @@ main = do
   obsoleteRoomIds <- fromOnly @Text <<$>> query conn locallyUnjoinedRoomsQuery ()
   mapM_ (purgeRoom token) obsoleteRoomIds
 
-  -- Get large rooms and then
-  -- 1. only keep max(last 30 days, 500 events) of history
-  -- 2. compress state events
-  say "Compressing large rooms ..."
+  -- Only keep max(last 30 days, 500 events) of history in large rooms
+  say "Purging history of large rooms ..."
   largeRoomIds <- fromOnly @Text <<$>> query conn largeRoomsQuery (Only minUsersToPurgeRoom)
   mapM_ (processRoom token conn upToTime) largeRoomIds
 
