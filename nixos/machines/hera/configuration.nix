@@ -86,7 +86,7 @@ in
   services = {
     postgresql = {
       enable = true;
-      package = pkgs.postgresql_14;
+      package = pkgs.postgresql_18;
     };
     borgbackup.jobs = backupJobs;
     syncthing = {

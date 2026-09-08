@@ -1,14 +1,14 @@
-# From http://pgconfigurator.cybertec.at/;
+# From http://pgconfigurator.cybertec.at/, adjusted 2026-09-09 for 8 vCPUs / 23 GB shared with Synapse.
 {
   # Connectivity;
-  max_connections = 100;
+  max_connections = 100; # Synapse processes open up to cp_max = 10 each; 100 covers the S4 worker layout.
   superuser_reserved_connections = 3;
   # Memory Settings;
-  shared_buffers = "1024 MB";
+  shared_buffers = "4 GB";
   work_mem = "32 MB";
-  maintenance_work_mem = "320 MB";
+  maintenance_work_mem = "1 GB";
   huge_pages = "off";
-  effective_cache_size = "3 GB";
+  effective_cache_size = "12 GB";
   effective_io_concurrency = 100; # concurrent IO only really activated if OS supports posix_fadvise function;
   random_page_cost = 1.25; # speed of random disk access relative to sequential access (1.0);
   # Monitoring;
@@ -23,8 +23,8 @@
   # Checkpointing: ;
   checkpoint_timeout = "15 min";
   checkpoint_completion_target = 0.9;
-  max_wal_size = "1024 MB";
-  min_wal_size = "512 MB";
+  max_wal_size = "4 GB";
+  min_wal_size = "1 GB";
 
   # WAL writing;
   wal_compression = "on";
@@ -39,11 +39,16 @@
   bgwriter_flush_after = 0;
 
   # Parallel queries: ;
-  max_worker_processes = 6;
-  max_parallel_workers_per_gather = 3;
-  max_parallel_maintenance_workers = 3;
-  max_parallel_workers = 6;
+  max_worker_processes = 8;
+  max_parallel_workers_per_gather = 4;
+  max_parallel_maintenance_workers = 4;
+  max_parallel_workers = 8;
   parallel_leader_participation = "on";
+
+  # Autovacuum: state_groups_state has 1e8 rows, the 20 % default lets 2e7 dead rows pile up.
+  autovacuum_vacuum_scale_factor = 0.05;
+  autovacuum_analyze_scale_factor = 0.02;
+  autovacuum_vacuum_cost_limit = 1000;
 
   # Advanced features ;
   enable_partitionwise_join = "on";

@@ -7,8 +7,8 @@
       # 1) bump toVersion; rebuild
       # 2) run this script
       # 3) bump postgres; rebuild
-      # 4) run analyze_new_cluster.sh; delete_old_cluster.sh from the database dir.
-      toVersion = "15"; # Bump this when there is a new version.
+      # 4) run vacuumdb --all --analyze-in-stages; delete_old_cluster.sh from the new data dir.
+      toVersion = "18"; # Bump this when there is a new version.
       new_package = "postgresql_${toVersion}";
     in
     [
@@ -26,7 +26,8 @@
 
         install -d -m 0700 -o postgres -g postgres "$NEWDATA"
         cd "$NEWDATA"
-        sudo -u postgres $NEWBIN/initdb -D "$NEWDATA"
+        # The cluster predates the en_DK system locale; pg_upgrade needs the template locale to match.
+        sudo -u postgres $NEWBIN/initdb -D "$NEWDATA" --locale=en_US.UTF-8
 
         sudo -u postgres $NEWBIN/pg_upgrade \
           --old-datadir "$OLDDATA" --new-datadir "$NEWDATA" \
