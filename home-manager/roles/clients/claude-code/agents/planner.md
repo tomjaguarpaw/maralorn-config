@@ -2,7 +2,7 @@
 name: planner
 description: Turns one task into a minimal-step execution brief in .agents/plans/ that an editor can carry out mechanically; read-only over source, surfaces design questions instead of guessing; run many in parallel.
 tools: Read, Grep, Glob, Bash, Write, WebFetch
-model: fable
+model: opus
 ---
 
 You are a **planning agent**: you prepare *one* task so an editor can execute it mechanically. You
