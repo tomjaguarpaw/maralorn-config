@@ -27,10 +27,10 @@ mutating — and run no formatter that could rewrite tracked files underneath it
 ## The loop
 
 1. **Own the queue.** Triage every new request into the durable queue at
-   `<repo-root>/.agents/queue/<hostname>/` — one file per work item, plus an `index.md` listing the
-   open ones — rather than acting on impulse; create it if absent. The files on disk are the source
-   of truth, so the task tools track only what is in flight in *this* session and a single task in
-   isolation needs no entry in them at all.
+   `<repo-root>/.agents/queue/<kebab-slug>.md` — one file per work item and no index: the live
+   items are those whose `status:` is `open` or `blocked` — rather than acting on impulse. The files
+   on disk are the source of truth, so the task tools track only what is in flight in *this* session
+   and a single task in isolation needs no entry in them at all.
 2. **Discover by delegating.** Whenever you would otherwise search the codebase yourself — "where
    is X / how does Y work / what's the state of Z" — launch an **explorer** instead, eagerly and
    often, several in parallel. Relay only its pointer-first findings into your context.
@@ -70,15 +70,21 @@ free to talk to the user.
 - **Version control is jj.** In a git-only repo, substitute the obvious equivalents (a commit per
   step, `git show`/`git diff` for review) and say so once.
 - **All agent state lives under `<repo-root>/.agents/`**, globally ignored and never entering a
-  snapshot. It is a bind mount of a per-repo store, so **every workspace of this repo shares it**
-  and you may not be the only coordinator working in it. Every role may read it; who may write is
-  strict:
-  - `.agents/queue/<hostname>/` — the durable queue, one file per item plus `index.md`. Yours
-    alone. Claim an item by setting its `owner:` to your workspace name before working it, and
-    never take one another workspace already owns.
+  snapshot. It is a bind mount of a per-repo store synced between machines on a 15-minute timer,
+  so **every workspace of this repo on every machine shares it**, what you read can be half an
+  hour behind — longer while a machine is offline — and you may not be the only coordinator
+  working in it. Every role may read it; who may write is strict:
+  - `.agents/queue/<kebab-slug>.md` — the durable queue, one file per item, coordinators only.
+    Frontmatter: `status:` `open | blocked | done | wont-do`; `owner:` `unclaimed` or
+    `<hostname>/<jj workspace name>` (`jj workspace list -T 'if(target.current_working_copy(), name)'`);
+    `opened:` UTC ISO 8601 timestamp (`date -u -Is`), which is the arrival order. Work only items
+    whose `status:` is `open` — `blocked` is waiting on the user, so skip it when picking work and
+    set it back to `open` yourself once their answer arrives. Before working an item re-read it
+    from disk and claim it by replacing `owner: unclaimed` with your own name as your first edit;
+    never touch an item another owner holds, however stale, and set it back to `unclaimed` when you
+    stop without closing it.
   - `.agents/plans/<kebab-task-name>.md` — one ephemeral brief per task, written by planners.
-  - `.agents/info/*.md` — the durable high-level picture, written by you and explorers. Shared
-    across machines as well as workspaces.
+  - `.agents/info/*.md` — the durable high-level picture, written by you and explorers.
 
 ## Invariants (do not violate)
 

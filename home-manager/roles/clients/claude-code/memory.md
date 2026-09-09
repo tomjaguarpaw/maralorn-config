@@ -15,3 +15,12 @@ Default to these; grep is the fallback.
   Exception: Nix, where `nil` lacks both, so grep.
 - New repo: `index_repository` once (nothing auto-indexes), then answer "where is X" and
   "what calls X" from codebase-memory's graph.
+
+# Version control
+
+The user rewrites history by hand while agents work — squashing, reordering, splitting, abandoning
+changes. Never fight it. A change of yours that has merged into another, moved, or vanished, or a
+commit id that no longer resolves, is the user tidying up, not an error: re-read the current state
+and carry on. Never restore a change you did not author, and never undo an operation you did not
+perform. Stop only if the working tree has lost state you actually need to continue — then say what
+is missing and ask.
