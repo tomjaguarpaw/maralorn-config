@@ -175,7 +175,7 @@ createdNotice ∷ Planned → Maybe Day → Matrix.MessageText
 createdNotice planned deadline =
   Matrix.escaped ("Neue Aufgabe " <> planned.spec.text) <> case catMaybes [assigneeNote, deadlineNote] of
     [] → mempty
-    details → Matrix.literal " — " <> Matrix.intercalateMsgPlain " " details
+    details → Matrix.literal " " <> Matrix.intercalateMsgPlain " " details
  where
   assigneeNote =
     guard (not (null planned.assigneeNames))
