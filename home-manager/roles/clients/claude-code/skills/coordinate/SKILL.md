@@ -69,20 +69,12 @@ free to talk to the user.
   A repo whose commands are undeclared is worth fixing at the source — add them to its skill.
 - **Version control is jj.** In a git-only repo, substitute the obvious equivalents (a commit per
   step, `git show`/`git diff` for review) and say so once.
-- **All agent state lives under `<repo-root>/.agents/`**, globally ignored and never entering a
-  snapshot. It is a bind mount of a per-repo store synced between machines on a 15-minute timer,
-  so **every workspace of this repo on every machine shares it**, what you read can be half an
-  hour behind — longer while a machine is offline — and you may not be the only coordinator
-  working in it. Every role may read it; who may write is strict:
+- **All agent state lives under `<repo-root>/.agents/`**, globally ignored, never in a snapshot,
+  shared by every workspace of this repo. Every role reads it; who writes is strict:
   - `.agents/queue/<kebab-slug>.md` — the durable queue, one file per item, coordinators only.
-    Frontmatter: `status:` `open | blocked | done | wont-do`; `owner:` `unclaimed` or
-    `<hostname>/<jj workspace name>` (`jj workspace list -T 'if(target.current_working_copy(), name)'`);
-    `opened:` UTC ISO 8601 timestamp (`date -u -Is`), which is the arrival order. Work only items
-    whose `status:` is `open` — `blocked` is waiting on the user, so skip it when picking work and
-    set it back to `open` yourself once their answer arrives. Before working an item re-read it
-    from disk and claim it by replacing `owner: unclaimed` with your own name as your first edit;
-    never touch an item another owner holds, however stale, and set it back to `unclaimed` when you
-    stop without closing it.
+    Frontmatter: `status:` `open | blocked | done | wont-do`; `opened:` UTC ISO 8601
+    (`date -u -Is`), the arrival order. Work only `open` items — `blocked` waits on the user, so
+    skip it and set it back to `open` once they answer.
   - `.agents/plans/<kebab-task-name>.md` — one ephemeral brief per task, written by planners.
   - `.agents/info/*.md` — the durable high-level picture, written by you and explorers.
 
