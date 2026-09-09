@@ -263,7 +263,8 @@ let
       else
         agents_repo=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)
       fi
-      agents_primary=$(dirname "$(dirname "$agents_repo")")
+      agents_primary=''${agents_repo%/.jj/repo}
+      agents_primary=''${agents_primary%/.git}
 
       # ~/git/config -> ~/git/agent-state/config; the ?* keeps a repo at ~/git itself out.
       case "$agents_primary" in
@@ -289,7 +290,8 @@ let
           > "$root/.agents/README"
       fi
 
-      # Without this, jj in a secondary workspace fails: its .jj/repo points outside $root. Writable
+      # Without this, jj in a secondary workspace fails: its .jj/repo points outside $root, and so
+      # does the .git of a colocated repo, which store/git_target names relative to store/. Writable
       # because jj writes the operation log. The primary working copy stays unbound so that the two
       # working copies remain isolated while sharing history.
       repo_bind=()
@@ -297,6 +299,13 @@ let
         "$root"/*) ;;
         *) repo_bind=(--bind "$agents_repo" "$agents_repo") ;;
       esac
+      if [ -f "$agents_repo/store/git_target" ]; then
+        git_store=$(cd "$agents_repo/store" && realpath "$(cat git_target)")
+        case "$git_store/" in
+          "$root"/* | "$agents_repo"/*) ;;
+          *) repo_bind+=(--bind "$git_store" "$git_store") ;;
+        esac
+      fi
 
       # claude and vim-ai are routinely started from a subdirectory, and only the workspace root
       # can be the sandbox root, so the two are tracked separately.
