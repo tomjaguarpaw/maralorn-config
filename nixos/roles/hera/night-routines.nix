@@ -40,13 +40,17 @@
     enable = true;
     configurations.hera = {
       source_directories = [
+        "/etc/machine-id"
+        "/etc/ssh"
         "/media"
+        "/root/.ssh"
         "/var/lib/acme"
         "/var/lib/forgejo"
         "/var/lib/mailman"
         "/var/lib/mailman-web"
         "/var/lib/matrix-synapse"
         "/var/lib/nextcloud"
+        "/var/lib/nixos" # systemd's uid/gid allocation map; without it a restore onto a reinstalled hera gets the wrong owners
         "/var/lib/opendkim"
         "/var/lib/private/foundryvtt/data"
         "/var/vmail"
