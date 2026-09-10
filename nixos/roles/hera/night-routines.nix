@@ -79,7 +79,7 @@
           count_tolerance_percentage = 10;
           data_sample_percentage = 1;
           data_tolerance_percentage = 0.5;
-          xxh64sum_command = "${lib.getExe' pkgs.xxHash "xxhsum"} -H1"; # nixpkgs ships no xxh64sum symlink
+          xxh64sum_command = "${lib.getExe' pkgs.xxhash "xxhsum"} -H1"; # nixpkgs ships no xxh64sum symlink
         }
       ];
       postgresql_databases = [
