@@ -16,9 +16,9 @@
             set -x
             set +e
             ${start} synapse-cleanup
-            ${start} borgmatic
             ${start} nix-gc
             ${start} nix-optimise
+            ${start} borgmatic
           '';
         serviceConfig = {
           Type = "oneshot";
