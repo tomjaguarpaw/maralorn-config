@@ -68,7 +68,6 @@ in
         };
         aliases = {
           hera = [
-            "analytics"
             "blog"
             "cloud"
             "code"
