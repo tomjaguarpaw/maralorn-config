@@ -1,13 +1,9 @@
 flake-inputs:
 {
   config,
-  pkgs,
   mylib,
   ...
 }:
-let
-  inherit (import ../../common.nix { inherit pkgs; }) syncthing;
-in
 {
   imports = [
     (flake-inputs.secrets.lib.vpn "zeus")
@@ -22,20 +18,12 @@ in
     ./../../roles/metal
   ];
 
+  myOptions.local.syncthing.root = "/disk/persist/home/maralorn/media";
+
   services.syncthing = {
-    enable = true;
-    group = "users";
-    user = "maralorn";
-    openDefaultPorts = true;
     configDir = "/disk/persist/syncthing";
     cert = config.age.secrets."syncthing/zeus/cert.pem".path;
     key = config.age.secrets."syncthing/zeus/key.pem".path;
-    settings = syncthing.declarativeWith [
-      "hera"
-      "pegasus"
-      "hephaistos"
-      "athene"
-    ] "/disk/persist/home/maralorn/media";
   };
 
   system.stateVersion = "21.05";

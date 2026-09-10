@@ -5,9 +5,6 @@ _:
   mylib,
   ...
 }:
-let
-  inherit (import ../../common.nix { inherit pkgs; }) syncthing;
-in
 {
   imports = [
     (import ../../roles/folder-size-exporter.nix {
@@ -39,20 +36,13 @@ in
       package = pkgs.postgresql_18;
     };
     syncthing = {
-      enable = true;
       group = "nginx";
-      user = "maralorn";
-      openDefaultPorts = true;
       cert = config.age.secrets."syncthing/hera/cert.pem".path;
       key = config.age.secrets."syncthing/hera/key.pem".path;
-      settings = syncthing.declarativeWith [
-        "zeus"
-        "pegasus"
-        "hephaistos"
-        "athene"
-      ] "/media";
     };
   };
+  myOptions.local.syncthing.root = "/media";
+
   systemd.tmpfiles.rules = [ "Z /media 0770 maralorn nginx - -" ];
 
   users.users = {

@@ -10,7 +10,6 @@ flake-inputs:
     ../../roles/impermanent
     ../../roles/servers
     ../../roles/metal
-    ../../roles/new-sync
   ];
 
   systemd.tmpfiles.rules = [
@@ -24,12 +23,24 @@ flake-inputs:
 
   networking.hostName = "athene";
 
+  myOptions.local.syncthing = {
+    root = "/home/maralorn/media";
+    versioning = {
+      type = "staggered";
+      params = {
+        cleanInterval = "3600";
+        maxAge = "7776000";
+      };
+    };
+  };
+
   services = {
     borgbackup.repos.hera = {
       path = "/backup/hera-borg-repo";
       authorizedKeys = pkgs.privateValue [ "dummy-key" ] "backup-ssh-keys";
     };
     fstrim.enable = true;
+    syncthing.dataDir = "/home/maralorn/media";
     snapper = {
       configs.persist = {
         SUBVOLUME = "/disk/persist";

@@ -14,13 +14,15 @@ flake-inputs:
     ../../roles/impermanent
     ../../roles/beefs
     ../../roles/metal
-    ../../roles/new-sync
   ];
 
   networking = {
     hostName = "hephaistos";
     hostId = "f593e579";
   };
+
+  myOptions.local.syncthing.root = "/home/maralorn/media";
+  services.syncthing.dataDir = "/home/maralorn/media";
 
   system.stateVersion = "23.05";
 }
