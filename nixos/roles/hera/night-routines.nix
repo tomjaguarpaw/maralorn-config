@@ -64,7 +64,24 @@
       keep_daily = 28;
       keep_weekly = 48;
       keep_monthly = -1;
-      skip_actions = [ "check" ];
+      checks = [
+        {
+          name = "repository";
+          frequency = "1 month";
+        }
+        {
+          name = "archives";
+          frequency = "1 month";
+        }
+        {
+          name = "spot";
+          frequency = "1 month";
+          count_tolerance_percentage = 10;
+          data_sample_percentage = 1;
+          data_tolerance_percentage = 0.5;
+          xxh64sum_command = "${lib.getExe' pkgs.xxHash "xxhsum"} -H1"; # nixpkgs ships no xxh64sum symlink
+        }
+      ];
       postgresql_databases = [
         {
           name = "all";
