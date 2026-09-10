@@ -93,8 +93,8 @@ let
           h = cmd "hera via vpn" (ssh "hera.vpn.maralorn.de");
           a = cmd "athene via vpn" (ssh "athene.vpn.maralorn.de");
           z = cmd "zeus via vpn" (ssh "zeus.vpn.maralorn.de");
-          r = cmd "remote-builder" (ssh "phoibe.cased.de");
-          b = cmd "backup-server" (ssh "borg.cased.de");
+          r = cmd "remote-builder" (ssh "remote.builder");
+          b = cmd "backup-server-alpha" (ssh "backup-server-alpha");
           e = cmd "shells" (ssh "shells");
           v = cmd "bach (ved)" (ssh "bach.vocalensemble-darmstadt.de");
           n = cmd "nixbuild.net" "${pkgs.rlwrap}/bin/rlwrap ssh eu.nixbuild.net shell";

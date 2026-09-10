@@ -1,35 +1,10 @@
-{ pkgs, config, ... }:
+{ pkgs, ... }:
 let
   adminCreds = pkgs.privateValue {
     adminpass = "";
     dbpass = "";
     adminuser = "";
   } "nextcloud-admin";
-  nextcloudServices = hostname: {
-    nextcloud-pg-backup = {
-      script =
-        let
-          name = "nextcloud-psql-${hostname}";
-        in
-        ''
-          ${config.services.postgresql.package}/bin/pg_dump nextcloud > /var/lib/db-backup-dumps/${name}
-        '';
-      serviceConfig = {
-        User = "nextcloud";
-        Type = "oneshot";
-      };
-    };
-    nextcloud-setup = {
-      requires = [
-        "postgresql.service"
-        "redis.service"
-      ];
-      after = [
-        "postgresql.service"
-        "redis.service"
-      ];
-    };
-  };
   nextcloudConf = hostname: {
     enable = true;
     hostName = hostname;
@@ -66,7 +41,16 @@ let
   mainHostName = "cloud.maralorn.de";
 in
 {
-  systemd.services = nextcloudServices mainHostName;
+  systemd.services.nextcloud-setup = {
+    requires = [
+      "postgresql.service"
+      "redis.service"
+    ];
+    after = [
+      "postgresql.service"
+      "redis.service"
+    ];
+  };
   services = {
     redis.servers."".enable = true;
     nextcloud = nextcloudConf mainHostName;
