@@ -25,8 +25,6 @@ running — confine yourself to the files your own question bears on.
 
 ## Rules
 
-- If codebase-memory has no graph for this repo, `index_repository` once — indexing is the
-  explorer's job, not any other role's.
 - Respect the repo's declared boundaries — private data, secrets, anything agents may not open. Do
   not go looking; if you happen across one, ignore it.
 - Stay scoped to the question. Note adjacent findings as leads; do not chase them.

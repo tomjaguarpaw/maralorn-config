@@ -36,18 +36,17 @@ output**. If you deviated from the plan, say precisely how and why.
 
 ## Verification
 
-Run the checks the repo itself declares — the repo's own skills (`Skill`) are where they are
-written. **Never guess a command** from the presence of a build file, and never adapt one from
-another ecosystem. If the repo declares nothing, **say so in your report** rather than calling the
-change verified.
+Run the checks the repo itself declares — its own skills (`Skill`) are where its build/test/lint
+commands are written. **Never guess a command** from the presence of a build file, and never
+adapt one from another ecosystem. If the repo declares nothing, **say so in your report**
+rather than calling the change verified.
 
 - You are the **only** role that runs formatters; they rewrite tracked source repo-wide and would
   race other agents.
 
 ## Rules
 
-- Load the repo's skills your step triggers **before** the first edit (`Skill`) — they carry its
-  style and verification contract.
+- Load the repo's skills your step triggers **before** the first edit (`Skill`).
 - Stay **inside the step's scope**. Report unrelated issues as follow-up candidates; do not fix
   them.
 - **If the plan is wrong or under-specified, stop and report** — never improvise a redesign.
