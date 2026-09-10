@@ -59,7 +59,7 @@
         }
       ];
       encryption_passphrase = "{credential file ${config.age.secrets.borg-passphrase-backup-server-alpha.path}}";
-      archive_name_format = "borgmatic-{hostname}-{now}";
+      archive_name_format = "borgmatic-{now}";
       compression = "auto,zstd,5";
       keep_daily = 28;
       keep_weekly = 48;
