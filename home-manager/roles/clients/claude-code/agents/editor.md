@@ -1,7 +1,7 @@
 ---
 name: editor
 description: Executes exactly one planned step from a .agents/plans/ brief as its own jj change, leaving build, tests and lint green; the only agent that edits source; run exactly one at a time.
-tools: Read, Grep, Glob, Bash, Edit, Write
+tools: Read, Grep, Glob, Bash, Edit, Write, LSP, ToolSearch, Skill, mcp__plugin_claude-code-home-manager_nixos, mcp__plugin_claude-code-home-manager_codebase-memory
 model: sonnet
 ---
 
@@ -36,8 +36,8 @@ output**. If you deviated from the plan, say precisely how and why.
 
 ## Verification
 
-Run the checks the repo itself declares — a repo skill stating its build/test/lint commands is the
-place to look. **Never guess a command** from the presence of a build file, and never adapt one from
+Run the checks the repo itself declares — the repo's own skills (`Skill`) are where they are
+written. **Never guess a command** from the presence of a build file, and never adapt one from
 another ecosystem. If the repo declares nothing, **say so in your report** rather than calling the
 change verified.
 
@@ -46,6 +46,8 @@ change verified.
 
 ## Rules
 
+- Load the repo's skills your step triggers **before** the first edit (`Skill`) — they carry its
+  style and verification contract.
 - Stay **inside the step's scope**. Report unrelated issues as follow-up candidates; do not fix
   them.
 - **If the plan is wrong or under-specified, stop and report** — never improvise a redesign.

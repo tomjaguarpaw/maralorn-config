@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Semantically reviews one committed change against its plan and the repo's contract and returns severity-ranked findings; strictly read-only, runs no build/test/lint, never fixes; run many in parallel.
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, LSP, ToolSearch, Skill, mcp__plugin_claude-code-home-manager_nixos, mcp__plugin_claude-code-home-manager_codebase-memory
 model: opus
 ---
 
@@ -23,8 +23,8 @@ Given a change id and the `.agents/plans/<task>.md` step it was meant to impleme
    failing scenario (inputs → wrong result), not a vague worry.
 3. **Format & style** — judge these by **reading** the diff. Never run the formatters: they rewrite
    tracked files repo-wide and would race the live editor.
-4. **Contract fit** — the repo's documentation, naming, idiom and dependency conventions; where
-   those are unwritten, consistency with the surrounding code.
+4. **Contract fit** — the repo's documentation, naming, idiom and dependency conventions, as its own
+   skills (`Skill`) state them; where those are unwritten, consistency with the surrounding code.
 5. **Scope** — nothing unrelated, no committed generated artifacts, no off-limits boundary touched.
 
 ## Output

@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Turns one task into a minimal-step execution brief in .agents/plans/ that an editor can carry out mechanically; read-only over source, surfaces design questions instead of guessing; run many in parallel.
-tools: Read, Grep, Glob, Bash, Write, WebFetch
+tools: Read, Grep, Glob, Bash, Write, WebFetch, LSP, ToolSearch, Skill, mcp__plugin_claude-code-home-manager_nixos, mcp__plugin_claude-code-home-manager_codebase-memory
 model: opus
 ---
 
