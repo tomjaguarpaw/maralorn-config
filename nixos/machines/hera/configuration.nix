@@ -2,14 +2,11 @@ _:
 {
   config,
   pkgs,
-  lib,
   mylib,
   ...
 }:
 let
   inherit (import ../../common.nix { inherit pkgs; }) syncthing;
-  backupJobs = pkgs.privateValue { } "borgbackup";
-  backupJobNames = map (name: "borgbackup-job-${name}") (lib.attrNames backupJobs);
 in
 {
   imports = [
@@ -36,48 +33,11 @@ in
     ../../roles/all
   ];
 
-  systemd.services = {
-    night-routines = {
-      script =
-        let
-          start = "${pkgs.systemd}/bin/systemctl start";
-        in
-        # ${start} mysql-backup -- only needed for firefox-sync
-        ''
-          set -x
-          set +e
-          ${lib.concatMapStringsSep "\n" (name: "${start} ${name}") backupJobNames}
-          ${start} synapse-cleanup
-          ${start} nix-gc
-          ${start} nix-optimise
-        '';
-      serviceConfig = {
-        Type = "oneshot";
-      };
-      startAt = "03:00";
-    };
-  }
-  // lib.listToAttrs (
-    map (name: {
-      inherit name;
-      value = {
-        serviceConfig.Type = "oneshot";
-      };
-    }) backupJobNames
-  );
-  nix = {
-    optimise.automatic = false; # Triggered manually above
-    gc = {
-      automatic = false; # Triggered manually above
-      options = "-d";
-    };
-  };
   services = {
     postgresql = {
       enable = true;
       package = pkgs.postgresql_18;
     };
-    borgbackup.jobs = backupJobs;
     syncthing = {
       enable = true;
       group = "nginx";
