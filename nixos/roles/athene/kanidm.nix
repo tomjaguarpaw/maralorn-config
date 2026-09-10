@@ -20,6 +20,10 @@ in
           domain = "id.maralorn.de";
           tls_chain = "${certDir}/fullchain.pem";
           tls_key = "${certDir}/key.pem";
+          online_backup = {
+            versions = 3;
+            schedule = "00 22 * * *";
+          };
         };
       };
       client = {

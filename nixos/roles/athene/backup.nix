@@ -1,0 +1,127 @@
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  sourceDirectories = [
+    "/disk/persist/etc/ssh"
+    "/disk/persist/machine-id"
+    "/disk/persist/var/lib/nixos"
+    "/disk/persist/var/lib/acme"
+    "/disk/persist/root/.ssh"
+    "/disk/persist/var/lib/kanidm/backups"
+    "/disk/persist/var/lib/outline"
+    "/disk/persist/var/www/rss"
+    "/disk/persist/var/lib/private/gitea-runner/athene"
+    "/disk/persist/var/lib/private/gitea-runner/forgejo-runner-key"
+    "/disk/persist/home-assistant"
+    "/disk/persist/home/maralorn/media"
+  ];
+
+  # Every persisted path that is not in sourceDirectories, with the reason. The assertion below
+  # fails the build if a persisted path appears in neither list, so adding a stateful service to
+  # athene forces a backup decision here instead of being noticed years later.
+  deliberatelyUnbacked = {
+    "/disk/persist/etc/NetworkManager/system-connections" =
+      "NetworkManager does not run on athene; the entry comes from the shared impermanent role";
+    "/disk/persist/var/lib/bluetooth" =
+      "no bluetooth on athene; likewise from the shared impermanent role";
+    "/disk/persist/var/lib/postgresql" = "dumped logically via postgresql_databases";
+    "/disk/persist/var/db/mongodb" = "dumped logically via mongodb_databases";
+    "/disk/persist/var/lib/private/nixpkgs-bot" =
+      "state.sqlite is dumped via sqlite_databases; the rest is a nixpkgs clone";
+    "/disk/persist/var/lib/kanidm" =
+      "kanidm.db is live sqlite; the online_backup dumps under backups/ go in instead";
+    "/disk/persist/var/lib/prometheus2" = "no Prometheus history wanted (user, 2026-09-04)";
+    "/disk/persist/var/lib/rss-bridge" = "cache";
+    "/disk/persist/var/lib/private/five-e-tools" = "downloaded static content";
+    "/disk/persist/root/.config/borg" = "key material, and useless inside the repository it unlocks";
+  };
+
+  # Scope note: this checks only the system-level persist lists. The per-user list in
+  # nixos/roles/impermanent/user-dirs.nix is shared across all impermanent hosts and is out of
+  # scope wholesale except for media (user, 2026-09-10), so it forces no per-entry decision here.
+  snapshoted = config.environment.persistence.snapshoted;
+  persistedPaths =
+    map (d: "${d.persistentStoragePath}${d.directory}") snapshoted.directories
+    ++ map (f: "${f.persistentStoragePath}${f.file}") snapshoted.files
+    ++ [
+      "/disk/persist/home-assistant" # written directly, outside impermanence
+      "/disk/persist/machine-id"
+    ];
+  unaccountedPaths = lib.subtractLists (
+    sourceDirectories ++ lib.attrNames deliberatelyUnbacked
+  ) persistedPaths;
+in
+{
+  environment.persistence = {
+    unsnapshoted.directories = [ "/root/.cache/borg" ];
+    snapshoted.directories = [ "/root/.config/borg" ];
+  };
+
+  assertions = [
+    {
+      assertion = unaccountedPaths == [ ];
+      message = ''
+        athene persists ${toString unaccountedPaths}, which nixos/roles/athene/backup.nix lists
+        neither in sourceDirectories nor in deliberatelyUnbacked. Add it to one of them.
+      '';
+    }
+  ];
+
+  services.borgmatic = {
+    enable = true;
+    configurations.athene = {
+      source_directories = sourceDirectories;
+      exclude_patterns = [
+        # Dumped via sqlite_databases below; the live file is not consistent to copy.
+        "/disk/persist/home-assistant/home-assistant_v2.db*"
+      ];
+      repositories = [
+        {
+          path = "ssh://maralorn@backup-server-alpha/srv/cube/maralorn/athene-borg-repo";
+          label = "backup-server-alpha";
+        }
+      ];
+      encryption_passphrase = "{credential file ${config.age.secrets.borg-passphrase-athene-backup-server-alpha.path}}";
+      archive_name_format = "borgmatic-{now}";
+      compression = "auto,zstd,5";
+      keep_daily = 28;
+      keep_weekly = 48;
+      keep_monthly = -1;
+      skip_actions = [ "check" ];
+      postgresql_databases = [
+        {
+          name = "all";
+          format = "plain";
+          username = "postgres";
+        }
+        {
+          name = "all";
+          label = "globals";
+          options = "--globals-only";
+          username = "postgres";
+        }
+      ];
+      mongodb_databases = [
+        {
+          name = "all";
+          mongodump_command = "${pkgs.mongodb-tools}/bin/mongodump";
+          mongorestore_command = "${pkgs.mongodb-tools}/bin/mongorestore";
+        }
+      ];
+      sqlite_databases = [
+        {
+          name = "nixpkgs-bot";
+          path = "/var/lib/private/nixpkgs-bot/state.sqlite";
+        }
+        {
+          name = "home-assistant";
+          path = "/disk/persist/home-assistant/home-assistant_v2.db";
+        }
+      ];
+    };
+  };
+}

@@ -14,8 +14,7 @@ flake-inputs:
   ];
 
   systemd.tmpfiles.rules = [
-    "d /backup 700 borg borg - -"
-    "d /disk/persist/maralorn 700 maralorn users - -"
+    "d /backup 700 borg borg - -" # revival planned in .agents/queue/athene-usb-pool.md, once the USB enclosure's cable arrives
     "d /home/maralorn/.config 700 maralorn users - -"
     "z / 755 - - - -"
     "Z /home/maralorn - maralorn users - -"
