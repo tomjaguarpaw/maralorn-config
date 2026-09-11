@@ -52,6 +52,7 @@
         ".vdirsyncer"
         ".vscode"
         ".weechat"
+        ".wine"
         ".zoom"
         ".zotero/zotero"
         "Games"
@@ -69,7 +70,6 @@
       ];
       maralorn.directories = [
         "Videos"
-        ".wine"
         ".cache/nix"
         ".cache/hie-bios"
         ".cache/ghcide"
