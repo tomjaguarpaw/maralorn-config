@@ -30,6 +30,7 @@ let
       "no bluetooth on athene; likewise from the shared impermanent role";
     "/disk/persist/var/lib/postgresql" = "dumped logically via postgresql_databases";
     "/disk/persist/var/db/mongodb" = "dumped logically via mongodb_databases";
+    "/disk/persist/var/lib/mysql" = "dumped logically via mariadb_databases";
     "/disk/persist/var/lib/private/nixpkgs-bot" =
       "state.sqlite is dumped via sqlite_databases; the rest is a nixpkgs clone";
     "/disk/persist/var/lib/kanidm" =
@@ -105,6 +106,7 @@ in
           username = "postgres";
         }
       ];
+      mariadb_databases = [ { name = "all"; } ];
       mongodb_databases = [
         {
           name = "all";
