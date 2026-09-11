@@ -12,6 +12,7 @@ flake-inputs:
     ../../roles/not-home
     ../../roles/all
     ../../roles/impermanent
+    ../../roles/zfs
     ../../roles/beefs
     ../../roles/metal
   ];
