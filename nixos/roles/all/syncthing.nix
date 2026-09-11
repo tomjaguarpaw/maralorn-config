@@ -22,6 +22,10 @@ let
     audiobooks = everywhere;
     books = hosts;
     documents = hosts;
+    gamesaves = [
+      "zeus"
+      "athene"
+    ];
     images = hosts;
     science = hosts;
     seedvault = [
