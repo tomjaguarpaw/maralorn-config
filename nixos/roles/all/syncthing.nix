@@ -8,6 +8,7 @@ let
     athene = "7EMUMTN-NQATI52-B67EUJP-DVB6OLE-KQSM5LJ-2HI3KX5-UJAKUTL-PAV6HQ3";
     hephaistos = "M6QOG65-2VIL4IF-IP2IGHW-QAT7VSC-3V3244M-UQ7Y5A6-T2TJEAL-BP427QR";
     hera = "TJHVUM6-RTB6V3D-JF4GIB2-TVDF2ST-5MTN6N2-ZDIWGF7-XZUCCFG-EQG5WA6";
+    kalliope = "6HOHQUZ-4LPRYH3-GGR3SYD-5YMTA3H-5IG5WU5-FYMGGL7-4454HAI-YQR45Q3";
     pegasus = "KU4PMKZ-SERHQSU-IBAYPO4-NNBXS36-GCPWJ3I-7WXMSKT-IJSHEWI-PIJTAAC";
     zeus = "5BUZIS5-ESTYAJO-IQQD7EA-O3VGONJ-E74OHUJ-ZSLF4JK-6HS3UHG-4CQ5OAO";
   };
@@ -19,13 +20,14 @@ let
     "zeus"
   ];
   phones = [ "pegasus" ];
+  readers = [ "kalliope" ];
 
   # Which devices carry which folder. Everything else follows: a host configures exactly the
   # folders it is listed in, and offers each of them to the other devices listed there.
   membership = {
     audio = hosts ++ phones;
     audiobooks = hosts ++ phones;
-    books = hosts;
+    books = hosts ++ readers;
     documents = hosts;
     gamesaves = [
       "zeus"
