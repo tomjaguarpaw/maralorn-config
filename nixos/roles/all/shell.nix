@@ -204,12 +204,12 @@
         zle -N fzf-directory-search
         bindkey '^S' fzf-directory-search
 
-        fzf-helix-search() {
+        fzf-file-search() {
          LBUFFER=$( fd -t f | fzf |  sed -E 's/\\/\\\\/g;s/^/vim /')
          zle redisplay
         }
-        zle -N fzf-helix-search
-        bindkey '^H' fzf-helix-search
+        zle -N fzf-file-search
+        bindkey '^H' fzf-file-search
 
         fzf-git-checkout() {
          LBUFFER=$( git branch --list | fzf |  sed -E 's/ \* //;s/^/git checkout /')

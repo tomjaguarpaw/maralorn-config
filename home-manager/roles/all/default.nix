@@ -62,6 +62,9 @@
     };
     sessionVariables = {
       SSH_AUTH_SOCK = "/run/user/1000/ssh-agent";
+      EDITOR = "vim";
+      VISUAL = "vim";
+      PAGER = "less -FRX";
       MANPAGER = "less -R --use-color -Dd+b -Du+m";
       MANROFFOPT = "-P -c";
     };
