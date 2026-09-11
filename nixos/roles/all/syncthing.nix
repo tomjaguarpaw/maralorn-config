@@ -12,14 +12,19 @@ let
     zeus = "5BUZIS5-ESTYAJO-IQQD7EA-O3VGONJ-E74OHUJ-ZSLF4JK-6HS3UHG-4CQ5OAO";
   };
 
-  everywhere = lib.attrNames deviceIds;
-  hosts = lib.remove "pegasus" everywhere;
+  hosts = [
+    "athene"
+    "hephaistos"
+    "hera"
+    "zeus"
+  ];
+  phones = [ "pegasus" ];
 
   # Which devices carry which folder. Everything else follows: a host configures exactly the
   # folders it is listed in, and offers each of them to the other devices listed there.
   membership = {
-    audio = everywhere;
-    audiobooks = everywhere;
+    audio = hosts ++ phones;
+    audiobooks = hosts ++ phones;
     books = hosts;
     documents = hosts;
     gamesaves = [
@@ -32,7 +37,7 @@ let
       "pegasus"
       "athene"
     ];
-    tmp = everywhere;
+    tmp = hosts ++ phones;
     video = hosts;
   };
 
