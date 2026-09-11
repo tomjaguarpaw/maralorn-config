@@ -11,19 +11,19 @@ in
   environment.systemPackages = [ pkgs.rust-synapse-compress-state ];
   systemd.services = {
     matrix-synapse.serviceConfig.LimitNOFILE = 4096;
-    synapse-cleanup.serviceConfig = {
-      ExecStart = pkgs.writers.writeHaskell "synapse-cleanup" {
-        libraries = builtins.attrValues pkgs.myHaskellScriptPackages;
-      } (builtins.readFile ./synapse-cleanup.hs);
-      User = "matrix-synapse";
-      Type = "oneshot";
+    synapse-cleanup = {
+      serviceConfig = {
+        ExecStart = pkgs.writers.writeHaskell "synapse-cleanup" {
+          libraries = builtins.attrValues pkgs.myHaskellScriptPackages;
+        } (builtins.readFile ./synapse-cleanup.hs);
+        User = "matrix-synapse";
+        Type = "oneshot";
+      };
+      startAt = "02:00"; # an hour ahead of borgmatic, so the backup still sees the cleaned state
     };
   };
   services = {
-    synapse-auto-compressor = {
-      enable = true;
-      startAt = "daily";
-    };
+    synapse-auto-compressor.enable = true;
     nginx.virtualHosts = {
       ${server_name}.locations = {
         "/.well-known/matrix/server".extraConfig =

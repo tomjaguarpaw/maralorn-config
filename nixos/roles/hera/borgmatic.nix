@@ -6,35 +6,12 @@
 }:
 {
   systemd = {
-    services = {
-      night-routines = {
-        script =
-          let
-            start = "${pkgs.systemd}/bin/systemctl start";
-          in
-          ''
-            set -x
-            set +e
-            ${start} synapse-cleanup
-            ${start} nix-gc
-            ${start} nix-optimise
-            ${start} borgmatic
-          '';
-        serviceConfig = {
-          Type = "oneshot";
-        };
-        startAt = "03:00";
-      };
-      borgmatic.serviceConfig.ExecStartPre = lib.mkForce [ "" ]; # drop the packaged unit's sleep 1m; the empty string is what renders the resetting `ExecStartPre=` into the drop-in
-    };
-    timers.borgmatic.wantedBy = lib.mkForce [ ]; # disarm the module's own timer trigger; night-routines is the only trigger
-  };
-  nix = {
-    optimise.automatic = false; # Triggered manually above
-    gc = {
-      automatic = false; # Triggered manually above
-      options = "-d";
-    };
+    # 03:00 is late enough that synapse-cleanup at 02:00 is done first. The empty value resets the
+    # packaged OnCalendar=daily; without it the drop-in would add a second schedule.
+    timers.borgmatic.timerConfig.OnCalendar = [
+      ""
+      "03:00"
+    ];
   };
   services.borgmatic = {
     enable = true;
