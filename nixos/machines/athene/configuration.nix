@@ -21,7 +21,10 @@ flake-inputs:
     "d /tmp/scans/scans 777 ftp ftp - -"
   ];
 
-  networking.hostName = "athene";
+  networking = {
+    hostName = "athene";
+    hostId = "33ca7d62";
+  };
 
   myOptions.local.syncthing = {
     root = "/home/maralorn/media";

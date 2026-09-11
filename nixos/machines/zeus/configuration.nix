@@ -18,6 +18,8 @@ flake-inputs:
     ./../../roles/metal
   ];
 
+  networking.hostId = "2275621a";
+
   myOptions.local.syncthing.root = "/disk/persist/home/maralorn/media";
 
   services.syncthing = {
