@@ -26,7 +26,6 @@
         ".config/teamviewer" # Save user login
         ".config/github-copilot" # Save login state for copilot-language-server
         ".contacts" # Cache synced addressbook
-        ".factorio" # Factorio save games and login
         ".gnupg"
         ".local/share/Emote" # To avoid first-start popup on every reboot for pkgs.emote
         ".local/share/Mumble"
