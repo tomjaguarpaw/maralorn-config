@@ -24,6 +24,10 @@ let
     documents = hosts;
     images = hosts;
     science = hosts;
+    seedvault = [
+      "pegasus"
+      "athene"
+    ];
     tmp = everywhere;
     video = hosts;
   };
