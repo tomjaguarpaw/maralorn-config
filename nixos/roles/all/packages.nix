@@ -13,7 +13,6 @@
       compsize
       curl
       entr
-      bcachefs-tools
       eza
       fd
       file

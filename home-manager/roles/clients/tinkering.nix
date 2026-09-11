@@ -3,7 +3,6 @@
   home = {
     packages = builtins.attrValues {
       inherit (pkgs)
-        meld
         gparted
         httpie
         forgejo-cli

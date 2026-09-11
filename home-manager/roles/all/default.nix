@@ -44,7 +44,6 @@
     packages = builtins.attrValues {
       inherit (pkgs)
         mpc
-        ncmpcpp
         magic-wormhole
         upterm
         ledger
