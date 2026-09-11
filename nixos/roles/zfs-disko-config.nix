@@ -1,12 +1,17 @@
 {
+  hostName,
+  device,
+  swapSize,
+}:
+{
   fileSystems = {
     "/disk/persist".neededForBoot = true;
     "/disk/volatile".neededForBoot = true;
   };
   disko.devices = {
-    disk.nixos-hephaistos = {
+    disk."nixos-${hostName}" = {
       type = "disk";
-      device = "/dev/disk/by-id/nvme-KXG8AZNV1T02_LA_KIOXIA_84UFC2O5FV6P";
+      inherit device;
       content = {
         type = "gpt";
         partitions = {
@@ -27,7 +32,7 @@
           swap = {
             priority = 2;
             type = "8200"; # Linux swap
-            size = "32G";
+            size = swapSize;
             content = {
               type = "swap";
               randomEncryption = true;
@@ -58,10 +63,8 @@
         compression = "zstd";
         "com.sun:auto-snapshot" = "false";
       };
-
       mountpoint = "/";
       postCreateHook = "zfs list -t snapshot -H -o name | grep -E '^zroot@blank$' || zfs snapshot zroot@blank";
-
       datasets = {
         zfs_nix = {
           type = "zfs_fs";
@@ -77,7 +80,6 @@
           mountpoint = "/disk/volatile";
         };
       };
-
     };
   };
 }
