@@ -21,6 +21,7 @@ let
   ];
   phones = [ "pegasus" ];
   readers = [ "kalliope" ];
+  everywhere = hosts ++ phones ++ readers;
 
   # Which devices carry which folder. Everything else follows: a host configures exactly the
   # folders it is listed in, and offers each of them to the other devices listed there.
@@ -34,6 +35,7 @@ let
       "athene"
     ];
     images = hosts;
+    noten = everywhere;
     science = hosts;
     seedvault = [
       "pegasus"
