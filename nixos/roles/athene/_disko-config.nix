@@ -39,6 +39,7 @@
               # LUKS2 defaults on nixos are sane and use argon2id
               name = "crypted-root-fs";
               extraOpenArgs = [ "--allow-discards" ];
+              settings.allowDiscards = true;
               content = {
                 type = "btrfs";
                 subvolumes = {
