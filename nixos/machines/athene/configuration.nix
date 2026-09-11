@@ -37,7 +37,7 @@ flake-inputs:
   services = {
     borgbackup.repos.hera = {
       path = "/backup/hera-borg-repo";
-      authorizedKeys = pkgs.privateValue [ "dummy-key" ] "backup-ssh-keys";
+      authorizedKeys = pkgs.privateValue "backup-ssh-keys";
     };
     fstrim.enable = true;
     syncthing.dataDir = "/home/maralorn/media";

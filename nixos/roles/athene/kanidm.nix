@@ -7,7 +7,7 @@
 let
   domain = config.myOptions.local.virtualHosts."athene.id";
   certDir = config.security.acme.certs.${domain}.directory;
-  users = pkgs.privateValue { } "kani-users";
+  users = pkgs.privateValue "kani-users";
 in
 {
   services = {

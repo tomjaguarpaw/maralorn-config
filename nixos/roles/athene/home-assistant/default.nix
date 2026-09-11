@@ -85,7 +85,7 @@ in
             ];
           };
         };
-        homeassistant = pkgs.privateValue { } "homeassistant-home";
+        homeassistant = pkgs.privateValue "homeassistant-home";
         frontend.themes.ourdefault.modes.dark.primary-color = colors.primary;
         timer.block_heating_schlafzimmer = { };
         input_select = {

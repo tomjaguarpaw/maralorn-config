@@ -5,13 +5,7 @@
   ...
 }:
 let
-  habitica = pkgs.privateValue {
-    userId = "";
-    groupId = "";
-    matrixRoom = "";
-    userNames = { };
-    todos = [ ];
-  } "habitica";
+  habitica = pkgs.privateValue "habitica";
   configFile = builtins.toFile "config.json" (
     builtins.toJSON {
       server = "https://matrix.maralorn.de";

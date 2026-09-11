@@ -7,8 +7,8 @@
 }:
 let
   restartSec = 60;
-  addressbooks = pkgs.privateValue [ ] "addressbooks";
-  calendars = pkgs.privateValue [ ] "calendars";
+  addressbooks = pkgs.privateValue "addressbooks";
+  calendars = pkgs.privateValue "calendars";
   mkConfig =
     config:
     (pkgs.formats.ini { }).generate "vdirsyncer-config" (

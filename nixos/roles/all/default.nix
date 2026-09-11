@@ -53,7 +53,7 @@
   };
 
   programs.ssh = {
-    extraConfig = pkgs.privateValue "" "ssh-config";
+    extraConfig = pkgs.privateValue "ssh-config";
     startAgent = true;
   };
 }

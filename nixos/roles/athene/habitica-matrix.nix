@@ -8,11 +8,7 @@
 let
   restartSec = 15;
   port = 3797;
-  habitica = pkgs.privateValue {
-    groupId = "";
-    matrixRoom = "";
-    userNames = { };
-  } "habitica";
+  habitica = pkgs.privateValue "habitica";
   configFile = builtins.toFile "config.json" (
     builtins.toJSON {
       inherit port;

@@ -69,7 +69,7 @@ in
       };
     };
     postfix = {
-      virtual = lib.mkForce (pkgs.privateValue "" "mail/virtual-regex");
+      virtual = lib.mkForce (pkgs.privateValue "mail/virtual-regex");
       virtualMapType = "regexp";
       settings.main = {
         mynetworks = [
@@ -107,7 +107,7 @@ in
       "choreutes.de"
       "lists.maralorn.de"
     ];
-    accounts = pkgs.privateValue { } "mail/users";
+    accounts = pkgs.privateValue "mail/users";
     hierarchySeparator = "/";
     x509 = {
       certificateFile = "${certPath}/fullchain.pem";

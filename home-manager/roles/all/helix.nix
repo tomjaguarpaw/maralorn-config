@@ -40,8 +40,8 @@
       EDITOR = "vim";
       PAGER = "less -FRX";
       VISUAL = "vim";
-      #      COPILOT_API_KEY = pkgs.privateValue "" "copilot-api-key";
-      #      GITHUB_COPILOT_TOKEN = pkgs.privateValue "" "copilot-api-key";
+      #      COPILOT_API_KEY = pkgs.privateValue "copilot-api-key";
+      #      GITHUB_COPILOT_TOKEN = pkgs.privateValue "copilot-api-key";
       #      HANDLER = "copilot";
     };
   };

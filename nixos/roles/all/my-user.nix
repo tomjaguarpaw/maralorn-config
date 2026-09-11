@@ -5,7 +5,7 @@
   ...
 }:
 let
-  openssh.authorizedKeys.keys = pkgs.privateValue [ ] "ssh-keys";
+  openssh.authorizedKeys.keys = pkgs.privateValue "ssh-keys";
   hashedPasswordFile = lib.mkDefault config.age.secrets.pam-long-password.path;
 in
 {

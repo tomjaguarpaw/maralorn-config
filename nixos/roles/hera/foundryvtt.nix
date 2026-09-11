@@ -65,7 +65,7 @@ in
                      add_header Set-Cookie "password=$1; path=/; Max-Age=${toString (365 * 24 * 60 * 60)}; Secure";
                      return 303 /;
                   }
-                  if ($http_cookie !~ "password=${pkgs.privateValue "" "foundry-pw"}") {
+                  if ($http_cookie !~ "password=${pkgs.privateValue "foundry-pw"}") {
                      return 303 /logout;
                   }
                 '';

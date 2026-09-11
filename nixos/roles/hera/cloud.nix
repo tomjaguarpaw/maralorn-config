@@ -1,10 +1,6 @@
 { pkgs, ... }:
 let
-  adminCreds = pkgs.privateValue {
-    adminpass = "";
-    dbpass = "";
-    adminuser = "";
-  } "nextcloud-admin";
+  adminCreds = pkgs.privateValue "nextcloud-admin";
   nextcloudConf = hostname: {
     enable = true;
     hostName = hostname;

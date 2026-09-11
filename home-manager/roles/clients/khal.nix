@@ -1,6 +1,6 @@
 { pkgs, ... }:
 let
-  calendars = pkgs.privateValue [ ] "calendars";
+  calendars = pkgs.privateValue "calendars";
 in
 {
   home.packages = [ pkgs.khal ];

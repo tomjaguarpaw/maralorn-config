@@ -3,7 +3,7 @@ let
   conf = {
     homeserverUrl = "https://matrix.maralorn.de";
     userID = "@marabot:maralorn.de";
-    accessToken = pkgs.privateValue "" "matrix/marabot-token";
+    accessToken = pkgs.privateValue "matrix/marabot-token";
     roomID = "!MOUlKTKyWKUMyHkUEd:maralorn.de";
   };
 in
