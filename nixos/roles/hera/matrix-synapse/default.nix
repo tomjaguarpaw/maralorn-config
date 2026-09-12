@@ -66,6 +66,7 @@ in
     matrix-synapse = {
       enable = true;
       extraConfigFiles = [ config.age.secrets.synapse-secrets.path ];
+      log.root.level = "WARNING";
       settings = {
         enable_metrics = true;
         serve_server_wellknown = true;
@@ -100,37 +101,6 @@ in
         #];
         #turn_user_lifetime = "24h";
         #allow_guest_access = true;
-        logConfig = ''
-          version: 1
-
-          formatters:
-            journal_fmt:
-              format: '%(name)s: [%(request)s] %(message)s'
-
-          filters:
-            context:
-              (): synapse.util.logcontext.LoggingContextFilter
-              request: ""
-
-          handlers:
-            journal:
-              class: systemd.journal.JournalHandler
-              formatter: journal_fmt
-              filters: [context]
-              SYSLOG_IDENTIFIER: synapse
-
-          disable_existing_loggers: True
-
-          loggers:
-            synapse:
-              level: WARN
-            synapse.storage.SQL:
-              level: WARN
-
-          root:
-            level: WARN
-            handlers: [journal]
-        '';
         report_stats = true;
         listeners = [
           {
