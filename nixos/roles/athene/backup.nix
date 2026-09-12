@@ -143,4 +143,9 @@ in
       ];
     };
   };
+
+  # sqlite3 .dump must create state.sqlite-shm inside nixpkgs-bot's DynamicUser StateDirectory,
+  # which is 0700 and owned by a transient uid; upstream's bounding set lets root only read there.
+  systemd.services.borgmatic.serviceConfig.CapabilityBoundingSet =
+    lib.mkForce "CAP_DAC_READ_SEARCH CAP_NET_RAW CAP_SETUID CAP_SETGID CAP_DAC_OVERRIDE";
 }
