@@ -80,11 +80,19 @@ in
       theme = "light-daltonized";
       awaySummaryEnabled = false;
       disableClaudeAiConnectors = true;
+      skipWebFetchPreflight = true;
       permissions.allow = [
         "mcp__ide__getDiagnostics"
         "WebSearch"
       ];
-      env.CLAUDE_CODE_AUTO_CONNECT_IDE = "true";
+      permissions.defaultMode = "auto";
+      env = {
+        CLAUDE_CODE_AUTO_CONNECT_IDE = "true";
+        # Presence-only switch: "0" and "false" disable the traffic just as "1" does, so the
+        # only way back is deleting the line.
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
+        CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL = "1";
+      };
       hooks.PreToolUse = [
         {
           matcher = "Bash";
