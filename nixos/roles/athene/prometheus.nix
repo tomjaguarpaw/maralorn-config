@@ -55,6 +55,19 @@ let
         host = "code.maralorn.de";
       }
     ]
+    ++
+      map
+        (worker: {
+          name = "matrix-synapse ${worker.name} on hera";
+          metrics_path = "/_synapse/metrics";
+          host = "hera:${toString worker.port}";
+        })
+        [
+          {
+            name = "federation-sender";
+            port = 9149;
+          }
+        ]
     ++ hostJobs "hephaistos" true
     ++ hostJobs "zeus" true
     ++ [
