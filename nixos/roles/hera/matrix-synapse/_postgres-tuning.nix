@@ -1,7 +1,7 @@
 # From http://pgconfigurator.cybertec.at/, adjusted 2026-09-09 for 8 vCPUs / 23 GB shared with Synapse.
 {
   # Connectivity;
-  max_connections = 100; # Synapse processes open up to cp_max = 10 each; 100 covers the S4 worker layout.
+  max_connections = 100; # Synapse leaves cp_min/cp_max unset, so Twisted's adbapi defaults (3/5) apply; five Synapse processes need 25.
   superuser_reserved_connections = 3;
   # Memory Settings;
   shared_buffers = "4 GB";
