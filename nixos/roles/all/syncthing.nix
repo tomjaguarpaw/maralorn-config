@@ -72,7 +72,7 @@ in
       settings = {
         devices = lib.genAttrs myPeers (name: {
           id = deviceIds.${name};
-          addresses = [ "tcp://${name}.vpn.maralorn.de" ];
+          addresses = if lib.elem name hosts then [ "tcp://${name}.vpn.maralorn.de" ] else [ "dynamic" ];
         });
         folders = lib.mapAttrs (name: members: {
           path = "${syncthing.root}/${name}";
