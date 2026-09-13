@@ -99,7 +99,10 @@ in
             "rss-intern"
             "syncthing-athene"
           ];
-          zeus = [ "syncthing-zeus" ];
+          zeus = [
+            "llama"
+            "syncthing-zeus"
+          ];
           hephaistos = [
             "syncthing-hephaistos"
             "arbtt"
