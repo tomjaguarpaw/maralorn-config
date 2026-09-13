@@ -6,6 +6,15 @@
 let
   server_name = "maralorn.de";
   hostName = "matrix.${server_name}";
+  vpnAddress = config.myOptions.global.vpnPeers.hera.address;
+
+  metricsListener = port: {
+    type = "metrics";
+    inherit port;
+    bind_addresses = [ vpnAddress ];
+    resources = [ ];
+    tls = false;
+  };
 in
 {
   environment.systemPackages = [ pkgs.rust-synapse-compress-state ];
@@ -103,13 +112,7 @@ in
         #allow_guest_access = true;
         report_stats = true;
         listeners = [
-          {
-            type = "metrics";
-            port = 9148;
-            bind_addresses = [ "${config.myOptions.global.vpnPeers.hera.address}" ];
-            resources = [ ];
-            tls = false;
-          }
+          (metricsListener 9148)
           {
             port = 8008;
             bind_addresses = [ "::1" ];
@@ -126,8 +129,21 @@ in
             x_forwarded = true;
             tls = false;
           }
+          {
+            # Replication to the workers. services.matrix-synapse.settings.instance_map.main
+            # points at this socket, but the module only adds the listener to the *default*
+            # value of settings.listeners, which this list replaces.
+            path = "/run/matrix-synapse/main_replication.sock";
+            resources = [
+              {
+                compress = false;
+                names = [ "replication" ];
+              }
+            ];
+          }
         ];
       };
+      configureRedisLocally = true;
     };
   };
 }
