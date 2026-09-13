@@ -7,7 +7,7 @@ flake-inputs:
 {
   imports = [
     (flake-inputs.secrets.lib.vpn "zeus")
-    "${flake-inputs.nixos-hardware}/common/gpu/amd/sea-islands"
+    flake-inputs.nixos-hardware.nixosModules.common-gpu-amd
   ]
   ++ mylib.nixFromDirs [
     ./../../roles/all
