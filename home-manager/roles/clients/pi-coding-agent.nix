@@ -8,6 +8,14 @@
     sessionVariables.PI_OFFLINE = "1";
 
     file = {
+      ".pi/agent/settings.json".text = builtins.toJSON {
+        theme = "light";
+        quietStartup = true;
+        # Pins the changelog pi would otherwise consider new, so a hands-off startup does not try
+        # to write this read-only file.
+        lastChangelogVersion = pkgs.pi-coding-agent.version;
+      };
+
       ".pi/agent/models.json".text = builtins.toJSON {
         providers.zeus = {
           baseUrl = "https://llama.maralorn.de/v1";
