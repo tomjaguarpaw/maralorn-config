@@ -155,16 +155,11 @@ let
         v = cmd "Watchfeeds" (run-or-raise-term "watchfeeds" "watchfeeds");
       };
 
-      e = submenu "Passmenu" (
-        let
-          copy-password = cmd: shell "${cmd} | wl-copy";
-        in
-        {
-          u = cmd "Unlock" (copy-password "rbw get bitwarden");
-          p = cmd "Password" (term "copy-password" (copy-password "rbw-fzf"));
-          o = cmd "OTP" (term "copy-password" (copy-password "rbw-totp-fzf"));
-        }
-      );
+      e = submenu "Passmenu" {
+        u = cmd "Unlock" "${type-master-password}";
+        p = cmd "Password" "rofi-rbw --selector fuzzel --target password";
+        o = cmd "OTP" "rofi-rbw --selector fuzzel --target totp";
+      };
 
       c = submenu "Communication" {
         m = cmd "Matrix" "element-desktop";
@@ -223,6 +218,12 @@ let
       set-timer Recording now
       wf-recorder -g "$AREA" -f "$OUTPUT_FILE"
     fi
+  '';
+
+  type-master-password = pkgs.writeShellScript "type-master-password" ''
+    ${lib.getExe config.programs.rbw.package} get bitwarden \
+      | ${lib.getExe' pkgs.coreutils "tr"} -d '\n' \
+      | ${lib.getExe pkgs.wtype} -
   '';
 
 in
