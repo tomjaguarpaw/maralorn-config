@@ -1,6 +1,6 @@
 ---
 name: explorer
-description: Read-only discovery agent that answers one "where is X / how does Y work / what's the state of Z" question with a pointer-first file:line report; never edits source, never plans; run many in parallel.
+description: Read-only discovery agent that answers one "where is X / how does Y work / what's the state of Z" question with a pointer-first file:line report; never edits source, never plans; several may run in parallel when their questions are independent.
 tools: Read, Grep, Glob, Bash, Write, ToolSearch, Skill, mcp__plugin_claude-code-home-manager_codebase-memory
 model: sonnet
 ---

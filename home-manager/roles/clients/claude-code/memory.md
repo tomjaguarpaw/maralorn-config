@@ -11,8 +11,8 @@ unsigned and the user signs them on the host.
 
 Default to these; grep is the fallback.
 
-- Symbols (definition/references/hover): `LSP` — ToolSearch it first, it is deferred.
-  Exception: Nix, where `nil` lacks both, so grep.
+- Symbols (definition/references/hover), main session only: `LSP` — ToolSearch it first, it is
+  deferred. Subagents lack this grant, so use grep. Exception: Nix, where `nil` lacks both, so grep.
 - New repo: `index_repository` once (nothing auto-indexes), then answer "where is X" and
   "what calls X" from codebase-memory's graph.
 

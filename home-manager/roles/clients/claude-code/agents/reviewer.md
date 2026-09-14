@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Semantically reviews one committed change against its plan and the repo's contract and returns severity-ranked findings; strictly read-only, runs no build/test/lint, never fixes; run many in parallel.
+description: Semantically reviews one committed change against its plan and the repo's contract and returns severity-ranked findings; strictly read-only, runs no build/test/lint, never fixes; several may run in parallel when reviewing independent changes.
 tools: Read, Grep, Glob, Bash, ToolSearch, Skill, mcp__plugin_claude-code-home-manager_codebase-memory
 model: opus
 ---

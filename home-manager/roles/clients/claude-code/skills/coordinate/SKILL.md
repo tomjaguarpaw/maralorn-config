@@ -20,17 +20,17 @@ session stays responsive and can run long.
 | **Reviewer** | `reviewer` | several in parallel, if independent |
 
 Why that is safe: **an editor has its working copy to itself** — the only role writing tracked
-source there. Everything else lands under `.agents/`, never in a snapshot. **Reviewers** read only
-the committed change, never the working copy the next editor is mutating, and run no formatter that
-could rewrite tracked files underneath it.
+source there. Everything the other roles write lands under `.agents/`, never in a snapshot.
+**Reviewers** read only the committed change, never the working copy the next editor is mutating,
+and run no formatter that could rewrite tracked files underneath it.
 
 ## The loop
 
 1. **Own the queue.** Triage every new request into the durable queue at
    `<repo-root>/.agents/queue/<kebab-slug>.md` — one file per work item and no index: the live
-   items are those whose `status:` is `open` or `blocked`. The files on disk are the source of
-   truth; the task tools track only what is in flight in *this* session, so a single isolated task
-   needs no entry there.
+   items are those whose `status:` is `open` or `blocked` — rather than acting on impulse. The
+   files on disk are the source of truth; the task tools track only what is in flight in *this*
+   session, so a single isolated task needs no entry there.
 2. **Discover by delegating.** Whenever you would otherwise search the codebase yourself — "where
    is X / how does Y work / what's the state of Z" — launch an **explorer** instead. Several in
    parallel only when the questions are independent. Relay only its pointer-first findings into
@@ -53,18 +53,20 @@ could rewrite tracked files underneath it.
 9. **Triage findings** back into the queue: a blocker becomes the next editor step, a nit is noted.
    Loop until the queue drains.
 
-At any moment: **several explorers, planners and reviewers in flight if independent, at most one
-editor**, with you free to talk to the user. Delegation trades subagent tokens for your own context
-leanness, so launch an agent only to answer a question actually blocking progress.
+At any moment: **several explorers and reviewers in flight if independent, one planner by default
+(several only if independent), at most one editor**, with you free to talk to the user. Delegation
+trades subagent tokens for your own context leanness, so launch an agent only to answer a question
+actually blocking progress.
 
 ## Adapting to the repo
 
 - **The repo declares its own contract** — style, naming, safety boundaries, build/test/lint
   commands. A repo skill is the place for it; a written `AGENTS.md`/`CLAUDE.md` is the fallback.
-  Where undeclared, agents infer idioms from the surrounding code and flag the guess.
+  Where the contract goes undeclared, agents infer idioms from the surrounding code and flag the
+  guess.
 - **Verification is declared, never guessed.** The editor runs the commands the repo states and
-  reports exactly what it ran; if none are declared, it says so instead of inventing one — worth
-  fixing at the source by adding them to its skill.
+  reports exactly what it ran; if none are declared, it says so instead of inventing one — a repo
+  whose commands are undeclared is worth fixing at the source by adding them to its skill.
 - **Version control is jj.** In a git-only repo, substitute the obvious equivalents (a commit per
   step, `git show`/`git diff` for review) and say so once.
 - **All agent state lives under `<repo-root>/.agents/`**, globally ignored, never in a snapshot,
