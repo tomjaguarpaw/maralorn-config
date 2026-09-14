@@ -18,6 +18,53 @@ let
     resources = [ ];
     tls = false;
   };
+
+  # Worker HTTP listeners; nginx on this host is their only client. Each port is read here and
+  # in the nginx locations below, so this binding is what keeps the two in sync.
+  workerPorts = {
+    federation = 8009;
+  };
+
+  httpListener = port: names: {
+    inherit port;
+    bind_addresses = [ "::1" ];
+    resources = [
+      {
+        compress = false;
+        inherit names;
+      }
+    ];
+    x_forwarded = true;
+    tls = false;
+  };
+
+  # docs/workers.md @ synapse 1.159.0, "### `synapse.app.generic_worker`",
+  # the "Federation requests" and "Inbound federation transaction request" groups.
+  # Re-check on every synapse upgrade: the list is version-specific.
+  federationRoutes = [
+    "^/_matrix/federation/v1/version$"
+    "^/_matrix/federation/v1/event/"
+    "^/_matrix/federation/v1/state/"
+    "^/_matrix/federation/v1/state_ids/"
+    "^/_matrix/federation/v1/backfill/"
+    "^/_matrix/federation/v1/get_missing_events/"
+    "^/_matrix/federation/v1/publicRooms"
+    "^/_matrix/federation/v1/query/"
+    "^/_matrix/federation/v1/make_join/"
+    "^/_matrix/federation/v1/make_leave/"
+    "^/_matrix/federation/(v1|v2)/send_join/"
+    "^/_matrix/federation/(v1|v2)/send_leave/"
+    "^/_matrix/federation/v1/make_knock/"
+    "^/_matrix/federation/v1/send_knock/"
+    "^/_matrix/federation/(v1|v2)/invite/"
+    "^/_matrix/federation/v1/event_auth/"
+    "^/_matrix/federation/v1/timestamp_to_event/"
+    "^/_matrix/federation/v1/exchange_third_party_invite/"
+    "^/_matrix/federation/v1/user/devices/"
+    "^/_matrix/key/v2/query"
+    "^/_matrix/federation/v1/hierarchy/"
+    "^/_matrix/federation/v1/send/"
+  ];
 in
 {
   environment.systemPackages = [ pkgs.rust-synapse-compress-state ];
@@ -66,12 +113,36 @@ in
             return 200 '${builtins.toJSON client}';
           '';
       };
-      ${hostName}.locations."/" = {
-        proxyPass = "http://[::1]:8008";
-        extraConfig = ''
-          proxy_set_header X-Forwarded-For $remote_addr;
-          proxy_set_header X-Forwarded-Proto https;'';
-      };
+      ${hostName}.locations =
+        let
+          proxyTo = port: {
+            proxyPass = "http://[::1]:${toString port}";
+            extraConfig = ''
+              proxy_set_header X-Forwarded-For $remote_addr;
+              proxy_set_header X-Forwarded-Proto https;'';
+          };
+          # nginx picks the first matching regex location in file order; the module emits
+          # them sorted by `priority` then by attribute name. The patterns below are mutually
+          # exclusive, so only the ordering against the "/" prefix location matters, but the
+          # explicit priority keeps that independent of how the names happen to sort.
+          workerLocations =
+            port: patterns:
+            builtins.listToAttrs (
+              map (
+                pattern:
+                lib.nameValuePair "~ ${pattern}" (
+                  proxyTo port
+                  // {
+                    priority = 100;
+                  }
+                )
+              ) patterns
+            );
+        in
+        {
+          "/" = proxyTo 8008;
+        }
+        // workerLocations workerPorts.federation federationRoutes;
       "synapse-admin.${server_name}".root = pkgs.synapse-admin.override {
         baseUrl = "https://${hostName}";
       };
@@ -168,6 +239,13 @@ in
           # Synapse merges config files shallowly, replacing whole top-level sections, so this
           # replaces the shared `caches` block rather than merging into it. Without it this
           # worker would inherit main's `global_factor = 1.0` instead of upstream's default of 0.5.
+          caches.global_factor = 0.5;
+        };
+        federation = {
+          worker_listeners = [
+            (httpListener workerPorts.federation [ "federation" ])
+            (metricsListener 9150)
+          ];
           caches.global_factor = 0.5;
         };
       };

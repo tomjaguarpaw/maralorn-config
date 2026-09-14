@@ -67,6 +67,10 @@ let
             name = "federation-sender";
             port = 9149;
           }
+          {
+            name = "federation";
+            port = 9150;
+          }
         ]
     ++ hostJobs "hephaistos" true
     ++ hostJobs "zeus" true
