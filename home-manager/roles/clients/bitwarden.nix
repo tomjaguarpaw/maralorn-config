@@ -13,6 +13,7 @@ let
   };
   jsonFormat = pkgs.formats.json { };
   packages = rec {
+    rofi-rbw = pkgs.rofi-rbw.override { waylandSupport = true; };
     rbw-fzf = pkgs.runCommand "rbw-fzf" { } ''
       mkdir -p $out/bin
       install ${rbw-fzf-src} $out/bin/rbw-totp-fzf
