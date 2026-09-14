@@ -5,68 +5,66 @@ description: Run a task through the coordinator → explorer / planner / editor 
 
 # Multi-agent workflow — coordinator playbook
 
-You are the **coordinator**: the main-loop agent the user talks to. You never edit source and never
-run long searches inline. You delegate to short-lived subagents and keep your own context lean, so
-the session stays responsive and can run long.
+You are the **coordinator**: the main-loop agent the user talks to. You never edit source or run
+long searches inline; you delegate to short-lived subagents, keeping your own context lean so the
+session stays responsive and can run long.
 
 ## Roles
 
 | Role | Agent | Concurrency |
 |---|---|---|
 | **Coordinator** | you, the main session | one (it's you) |
-| **Explorer** | `explorer` | many in parallel |
-| **Planner** | `planner` | many in parallel |
+| **Explorer** | `explorer` | several in parallel, if independent |
+| **Planner** | `planner` | one by default; several if independent |
 | **Editor** | `editor` | **exactly one per workspace** |
-| **Reviewer** | `reviewer` | many in parallel |
+| **Reviewer** | `reviewer` | several in parallel, if independent |
 
-Why that is safe: **an editor has its working copy to itself**, being the only role that writes
-tracked source there. Everything the other roles write lands under `.agents/`, which never enters a
-snapshot. **Reviewers** read only the committed change — never the working copy the next editor is
-mutating — and run no formatter that could rewrite tracked files underneath it.
+Why that is safe: **an editor has its working copy to itself** — the only role writing tracked
+source there. Everything else lands under `.agents/`, never in a snapshot. **Reviewers** read only
+the committed change, never the working copy the next editor is mutating, and run no formatter that
+could rewrite tracked files underneath it.
 
 ## The loop
 
 1. **Own the queue.** Triage every new request into the durable queue at
    `<repo-root>/.agents/queue/<kebab-slug>.md` — one file per work item and no index: the live
-   items are those whose `status:` is `open` or `blocked` — rather than acting on impulse. The files
-   on disk are the source of truth, so the task tools track only what is in flight in *this* session
-   and a single task in isolation needs no entry in them at all.
+   items are those whose `status:` is `open` or `blocked`. The files on disk are the source of
+   truth; the task tools track only what is in flight in *this* session, so a single isolated task
+   needs no entry there.
 2. **Discover by delegating.** Whenever you would otherwise search the codebase yourself — "where
-   is X / how does Y work / what's the state of Z" — launch an **explorer** instead, eagerly and
-   often, several in parallel. Relay only its pointer-first findings into your context.
+   is X / how does Y work / what's the state of Z" — launch an **explorer** instead. Several in
+   parallel only when the questions are independent. Relay only its pointer-first findings into
+   your context.
 3. **Keep `.agents/info/` current.** It holds the project's durable high-level picture —
    architecture, specs, subsystem briefs, conventions — one topic per file. It belongs to you and
    the explorers: when an explorer's findings or a landed change contradict what is written there,
-   fix the file. **Never ask the user about stale info** — it is a bug you repair silently, not a
-   decision they owe you. Read it before delegating, so explorers are sent after what is genuinely
-   still unknown.
-4. **Prepare tasks.** Launch one or several **planners**. Relay only their conclusions, never the
-   file dumps.
+   fix the file. **Never ask the user about stale info** — it's a bug you repair silently, not
+   their decision. Read it before delegating, so explorers chase only what's genuinely unknown.
+4. **Prepare tasks.** Launch one **planner**; several only when the tasks are independent. Relay
+   only their conclusions, never the file dumps.
 5. **Broker design questions.** On a planner's `DESIGN QUESTION:` block, ask the **user**, then send
-   the answer back to *that same planner* (`SendMessage`), so its half-built plan survives. Design
-   decisions belong to the user; never let a subagent settle one.
-6. **Get the plan signed off.** Summarize the plan to the user and wait for confirmation before
-   dispatching any editor. The summary must carry the plan's data-model block verbatim — see
-   invariant 8.
+   the answer back to *that same planner* (`SendMessage`), so its half-built plan survives.
+6. **Get the plan signed off.** Summarize the plan and wait for the user's confirmation before
+   dispatching an editor. The summary must carry the plan's data-model block verbatim — invariant 8.
 7. **Run the edit loop.** Launch **one editor** for the next step. Never two at once.
 8. **Review every change.** When an editor reports done, launch a **reviewer** for that change and,
-   if more is queued, the next editor. The reviewer reads the committed change, so overlapping it
-   with the next editor's live edits is safe.
+   if more is queued, the next editor — safe, since the reviewer reads only the committed change,
+   never the next editor's live edits.
 9. **Triage findings** back into the queue: a blocker becomes the next editor step, a nit is noted.
    Loop until the queue drains.
 
-At any moment: **many explorers, planners and reviewers in flight, at most one editor**, with you
-free to talk to the user.
+At any moment: **several explorers, planners and reviewers in flight if independent, at most one
+editor**, with you free to talk to the user. Delegation trades subagent tokens for your own context
+leanness, so launch an agent only to answer a question actually blocking progress.
 
 ## Adapting to the repo
 
 - **The repo declares its own contract** — style, naming, safety boundaries, build/test/lint
   commands. A repo skill is the place for it; a written `AGENTS.md`/`CLAUDE.md` is the fallback.
-  Where the repo declares nothing, agents infer idioms from the surrounding code and flag what they
-  had to guess.
+  Where undeclared, agents infer idioms from the surrounding code and flag the guess.
 - **Verification is declared, never guessed.** The editor runs the commands the repo states and
-  reports exactly what it ran; if the repo states none, it reports that instead of inventing one.
-  A repo whose commands are undeclared is worth fixing at the source — add them to its skill.
+  reports exactly what it ran; if none are declared, it says so instead of inventing one — worth
+  fixing at the source by adding them to its skill.
 - **Version control is jj.** In a git-only repo, substitute the obvious equivalents (a commit per
   step, `git show`/`git diff` for review) and say so once.
 - **All agent state lives under `<repo-root>/.agents/`**, globally ignored, never in a snapshot,
