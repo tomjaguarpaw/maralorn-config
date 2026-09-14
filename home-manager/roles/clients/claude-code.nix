@@ -80,6 +80,18 @@ in
       theme = "light-daltonized";
       awaySummaryEnabled = false;
       subagentModel = "sonnet";
+      skillOverrides = {
+        dataviz = "off";
+        "code-review" = "user-invocable-only";
+        simplify = "user-invocable-only";
+        init = "user-invocable-only";
+        "security-review" = "user-invocable-only";
+        loop = "user-invocable-only";
+        schedule = "user-invocable-only";
+        "update-config" = "user-invocable-only";
+        "keybindings-help" = "user-invocable-only";
+        "fewer-permission-prompts" = "user-invocable-only";
+      };
       disableClaudeAiConnectors = true;
       skipWebFetchPreflight = true;
       permissions.allow = [
