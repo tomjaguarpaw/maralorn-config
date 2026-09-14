@@ -71,6 +71,10 @@ let
             name = "federation";
             port = 9150;
           }
+          {
+            name = "client";
+            port = 9151;
+          }
         ]
     ++ hostJobs "hephaistos" true
     ++ hostJobs "zeus" true

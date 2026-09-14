@@ -23,6 +23,7 @@ let
   # in the nginx locations below, so this binding is what keeps the two in sync.
   workerPorts = {
     federation = 8009;
+    client = 8010;
   };
 
   httpListener = port: names: {
@@ -64,6 +65,67 @@ let
     "^/_matrix/key/v2/query"
     "^/_matrix/federation/v1/hierarchy/"
     "^/_matrix/federation/v1/send/"
+  ];
+
+  # Same section, the "Sync requests", "Client API requests", "Admin API requests",
+  # "Encryption requests", "Registration/login requests", "Event sending requests",
+  # "User directory search requests" and "Unstable MSC4140 support" groups, plus the
+  # pagination endpoint. The GET-only group is deliberately omitted -- see the plan.
+  clientRoutes = [
+    "^/_matrix/client/(r0|v3)/sync$"
+    "^/_matrix/client/(api/v1|r0|v3)/events$"
+    "^/_matrix/client/(api/v1|r0|v3)/initialSync$"
+    "^/_matrix/client/(api/v1|r0|v3)/rooms/[^/]+/initialSync$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/createRoom$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/publicRooms$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/rooms/.*/joined_members$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/rooms/.*/context/.*$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/rooms/.*/members$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/rooms/.*/state$"
+    "^/_matrix/client/v1/rooms/.*/hierarchy$"
+    "^/_matrix/client/(v1|unstable)/rooms/.*/relations/"
+    "^/_matrix/client/v1/rooms/.*/threads$"
+    "^/_matrix/client/unstable/im.nheko.summary/summary/.*$"
+    "^/_matrix/client/v1/room_summary/.*$"
+    "^/_matrix/client/(r0|v3|unstable)/account/3pid$"
+    "^/_matrix/client/(r0|v3|unstable)/account/whoami$"
+    "^/_matrix/client/(r0|v3|unstable)/account/deactivate$"
+    "^/_matrix/client/(r0|v3)/delete_devices$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/devices(/|$)"
+    "^/_matrix/client/versions$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/voip/turnServer$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/rooms/.*/event/"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/joined_rooms$"
+    "^/_matrix/client/v1/rooms/.*/timestamp_to_event$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable/.*)/rooms/.*/aliases"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/search$"
+    "^/_matrix/client/(r0|v3|unstable)/user/.*/filter(/|$)"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/directory/room/.*$"
+    "^/_matrix/client/(r0|v3|unstable)/capabilities$"
+    "^/_matrix/client/(r0|v3|unstable)/notifications$"
+    "^/_synapse/admin/v1/rooms/[^/]+$"
+    "^/_matrix/client/(r0|v3|unstable)/keys/query$"
+    "^/_matrix/client/(r0|v3|unstable)/keys/changes$"
+    "^/_matrix/client/(r0|v3|unstable)/keys/claim$"
+    "^/_matrix/client/(r0|v3|unstable)/room_keys/"
+    "^/_matrix/client/(r0|v3|unstable)/keys/upload"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/keys/device_signing/upload$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/keys/signatures/upload$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/login$"
+    "^/_matrix/client/(r0|v3|unstable)/register$"
+    "^/_matrix/client/(r0|v3|unstable)/register/available$"
+    "^/_matrix/client/v1/register/m.login.registration_token/validity$"
+    "^/_matrix/client/(r0|v3|unstable)/password_policy$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/rooms/.*/redact"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/rooms/.*/send"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/rooms/.*/state/"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/rooms/.*/(join|invite|leave|ban|unban|kick)$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/join/"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/knock/"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/profile/"
+    "^/_matrix/client/(r0|v3|unstable)/user_directory/search$"
+    "^/_matrix/client/unstable/org.matrix.msc4140/delayed_events(/.*/restart)?$"
+    "^/_matrix/client/(api/v1|r0|v3|unstable)/rooms/.*/messages$"
   ];
 in
 {
@@ -142,7 +204,8 @@ in
         {
           "/" = proxyTo 8008;
         }
-        // workerLocations workerPorts.federation federationRoutes;
+        // workerLocations workerPorts.federation federationRoutes
+        // workerLocations workerPorts.client clientRoutes;
       "synapse-admin.${server_name}".root = pkgs.synapse-admin.override {
         baseUrl = "https://${hostName}";
       };
@@ -245,6 +308,13 @@ in
           worker_listeners = [
             (httpListener workerPorts.federation [ "federation" ])
             (metricsListener 9150)
+          ];
+          caches.global_factor = 0.5;
+        };
+        client = {
+          worker_listeners = [
+            (httpListener workerPorts.client [ "client" ])
+            (metricsListener 9151)
           ];
           caches.global_factor = 0.5;
         };
