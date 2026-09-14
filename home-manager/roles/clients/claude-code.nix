@@ -79,6 +79,7 @@ in
     settings = {
       theme = "light-daltonized";
       awaySummaryEnabled = false;
+      subagentModel = "sonnet";
       disableClaudeAiConnectors = true;
       skipWebFetchPreflight = true;
       permissions.allow = [
