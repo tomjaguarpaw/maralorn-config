@@ -7,6 +7,7 @@
 let
   server_name = "maralorn.de";
   hostName = "matrix.${server_name}";
+  rtcHostName = config.myOptions.local.virtualHosts."matrix-rtc";
   vpnAddress = config.myOptions.global.vpnPeers.hera.address;
 
   # Metrics listener on the VPN address, scraped by athene; see
@@ -179,7 +180,15 @@ in
           '';
         "/.well-known/matrix/client".extraConfig =
           let
-            client."m.homeserver".base_url = "https://${hostName}";
+            client = {
+              "m.homeserver".base_url = "https://${hostName}";
+              "org.matrix.msc4143.rtc_foci" = [
+                {
+                  type = "livekit";
+                  livekit_service_url = "https://${rtcHostName}/livekit/jwt";
+                }
+              ];
+            };
           in
           ''
             add_header Content-Type application/json;
@@ -233,6 +242,16 @@ in
         media_retention.remote_media_lifetime = "30d";
         forgotten_room_retention_period = "28d";
         dynamic_thumbnails = true;
+        experimental_features.msc4222_enabled = true;
+        max_event_delay_duration = "24h";
+        rc_message = {
+          per_second = 0.5;
+          burst_count = 30;
+        };
+        rc_delayed_event_mgmt = {
+          per_second = 1;
+          burst_count = 20;
+        };
         caches = {
           global_factor = 1.0;
           cache_autotuning = {
