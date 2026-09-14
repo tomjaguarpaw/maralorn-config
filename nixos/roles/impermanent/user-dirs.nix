@@ -46,6 +46,7 @@
         ".local/state/mpv" # To save watch later
         ".minecraft"
         ".mozilla/firefox"
+        ".pi" # Pi sessions, project-trust decisions and auth state
         ".ssh"
         ".steam"
         ".task"
