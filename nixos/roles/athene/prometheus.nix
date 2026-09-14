@@ -75,6 +75,10 @@ let
             name = "client";
             port = 9151;
           }
+          {
+            name = "media";
+            port = 9152;
+          }
         ]
     ++ hostJobs "hephaistos" true
     ++ hostJobs "zeus" true

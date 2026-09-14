@@ -24,6 +24,7 @@ let
   workerPorts = {
     federation = 8009;
     client = 8010;
+    media = 8011;
   };
 
   httpListener = port: names: {
@@ -133,6 +134,19 @@ let
     "^/_matrix/client/unstable/org.matrix.msc4140/delayed_events(/.*/restart)?$"
     "^/_matrix/client/(api/v1|r0|v3|unstable)/rooms/.*/messages$"
   ];
+
+  # docs/workers.md @ synapse 1.159.0, "### `synapse.app.media_repository`".
+  mediaRoutes = [
+    "^/_matrix/media/"
+    "^/_matrix/client/v1/media/"
+    "^/_matrix/federation/v1/media/"
+    "^/_synapse/admin/v1/purge_media_cache$"
+    "^/_synapse/admin/v1/room/.*/media.*$"
+    "^/_synapse/admin/v1/user/.*/media.*$"
+    "^/_synapse/admin/v1/media/.*$"
+    "^/_synapse/admin/v1/quarantine_media/.*$"
+    "^/_synapse/admin/v1/users/.*/media$"
+  ];
 in
 {
   environment.systemPackages = [ pkgs.rust-synapse-compress-state ];
@@ -211,7 +225,8 @@ in
           "/" = proxyTo 8008;
         }
         // workerLocations workerPorts.federation federationRoutes
-        // workerLocations workerPorts.client clientRoutes;
+        // workerLocations workerPorts.client clientRoutes
+        // workerLocations workerPorts.media mediaRoutes;
       "synapse-admin.${server_name}".root = pkgs.synapse-admin.override {
         baseUrl = "https://${hostName}";
       };
@@ -265,6 +280,8 @@ in
         #allow_guest_access = true;
         report_stats = true;
         federation_sender_instances = [ "federation-sender" ];
+        enable_media_repo = false;
+        media_instance_running_background_jobs = "media";
         listeners = [
           (metricsListener 9148)
           {
@@ -321,6 +338,14 @@ in
           worker_listeners = [
             (httpListener workerPorts.client [ "client" ])
             (metricsListener 9151)
+          ];
+          caches.global_factor = 0.5;
+        };
+        media = {
+          worker_app = "synapse.app.media_repository";
+          worker_listeners = [
+            (httpListener workerPorts.media [ "media" ])
+            (metricsListener 9152)
           ];
           caches.global_factor = 0.5;
         };
