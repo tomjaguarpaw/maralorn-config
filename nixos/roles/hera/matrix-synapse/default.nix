@@ -71,13 +71,15 @@ let
   # Same section, the "Sync requests", "Client API requests", "Admin API requests",
   # "Encryption requests", "Registration/login requests", "Event sending requests",
   # "User directory search requests" and "Unstable MSC4140 support" groups, plus the
-  # pagination endpoint. The GET-only group is deliberately omitted -- see the plan.
+  # pagination endpoint. The GET-only group is deliberately omitted: routing it wholesale
+  # would send PUT/POST to a worker that can't serve them, and splitting by method needs
+  # an nginx `if` or `map` -- not worth the shape for these cheap endpoints.
   clientRoutes = [
     "^/_matrix/client/(r0|v3)/sync$"
     # Not in the upstream route list for 1.159.0, deliberately added: Element X syncs through
     # this endpoint and nothing else. SlidingSyncRestServlet is registered unconditionally in the
     # `client` servlet group (synapse/rest/client/sync.py:1246-1249) and SlidingSyncStore is part
-    # of GenericWorkerStore (synapse/app/generic_worker.py:171), so a generic worker serves it.
+    # of GenericWorkerStore (synapse/app/generic_worker.py:170), so a generic worker serves it.
     # Re-check on every synapse upgrade, and revert this line first if sync misbehaves.
     "^/_matrix/client/unstable/org.matrix.simplified_msc3575/sync$"
     "^/_matrix/client/(api/v1|r0|v3)/events$"
@@ -203,10 +205,12 @@ in
               proxy_set_header X-Forwarded-For $remote_addr;
               proxy_set_header X-Forwarded-Proto https;'';
           };
-          # nginx picks the first matching regex location in file order; the module emits
-          # them sorted by `priority` then by attribute name. The patterns below are mutually
-          # exclusive, so only the ordering against the "/" prefix location matters, but the
-          # explicit priority keeps that independent of how the names happen to sort.
+          # nginx evaluates regex locations in config order and takes the first match; the "/"
+          # prefix location is only a fallback used when no regex matches, so its position in
+          # the file never matters. The three pattern groups are mutually exclusive (verified
+          # mechanically), so order among the regexes doesn't matter either. `priority = 100`
+          # only groups the regexes ahead of "/" in the generated file for readability, not
+          # for correctness.
           workerLocations =
             port: patterns:
             builtins.listToAttrs (
