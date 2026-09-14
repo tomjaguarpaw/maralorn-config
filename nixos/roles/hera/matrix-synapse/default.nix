@@ -73,6 +73,12 @@ let
   # pagination endpoint. The GET-only group is deliberately omitted -- see the plan.
   clientRoutes = [
     "^/_matrix/client/(r0|v3)/sync$"
+    # Not in the upstream route list for 1.159.0, deliberately added: Element X syncs through
+    # this endpoint and nothing else. SlidingSyncRestServlet is registered unconditionally in the
+    # `client` servlet group (synapse/rest/client/sync.py:1246-1249) and SlidingSyncStore is part
+    # of GenericWorkerStore (synapse/app/generic_worker.py:171), so a generic worker serves it.
+    # Re-check on every synapse upgrade, and revert this line first if sync misbehaves.
+    "^/_matrix/client/unstable/org.matrix.simplified_msc3575/sync$"
     "^/_matrix/client/(api/v1|r0|v3)/events$"
     "^/_matrix/client/(api/v1|r0|v3)/initialSync$"
     "^/_matrix/client/(api/v1|r0|v3)/rooms/[^/]+/initialSync$"
