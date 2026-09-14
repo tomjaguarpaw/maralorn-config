@@ -19,8 +19,7 @@ let
     tls = false;
   };
 
-  # Worker HTTP listeners; nginx on this host is their only client. Each port is read here and
-  # in the nginx locations below, so this binding is what keeps the two in sync.
+  # Shared with the nginx locations below; keep both in sync.
   workerPorts = {
     federation = 8009;
     client = 8010;
@@ -40,9 +39,7 @@ let
     tls = false;
   };
 
-  # docs/workers.md @ synapse 1.159.0, "### `synapse.app.generic_worker`",
-  # the "Federation requests" and "Inbound federation transaction request" groups.
-  # Re-check on every synapse upgrade: the list is version-specific.
+  # docs/workers.md @ synapse 1.159.0, synapse.app.generic_worker federation route groups.
   federationRoutes = [
     "^/_matrix/federation/v1/version$"
     "^/_matrix/federation/v1/event/"
@@ -68,19 +65,12 @@ let
     "^/_matrix/federation/v1/send/"
   ];
 
-  # Same section, the "Sync requests", "Client API requests", "Admin API requests",
-  # "Encryption requests", "Registration/login requests", "Event sending requests",
-  # "User directory search requests" and "Unstable MSC4140 support" groups, plus the
-  # pagination endpoint. The GET-only group is deliberately omitted: routing it wholesale
-  # would send PUT/POST to a worker that can't serve them, and splitting by method needs
-  # an nginx `if` or `map` -- not worth the shape for these cheap endpoints.
+  # docs/workers.md @ synapse 1.159.0, synapse.app.generic_worker client route groups. The
+  # GET-only group is omitted: it would send PUT/POST to a worker that can't serve them.
   clientRoutes = [
     "^/_matrix/client/(r0|v3)/sync$"
-    # Not in the upstream route list for 1.159.0, deliberately added: Element X syncs through
-    # this endpoint and nothing else. SlidingSyncRestServlet is registered unconditionally in the
-    # `client` servlet group (synapse/rest/client/sync.py:1246-1249) and SlidingSyncStore is part
-    # of GenericWorkerStore (synapse/app/generic_worker.py:170), so a generic worker serves it.
-    # Re-check on every synapse upgrade, and revert this line first if sync misbehaves.
+    # Not in the upstream route list for 1.159.0; added deliberately because Element X
+    # syncs only through this endpoint.
     "^/_matrix/client/unstable/org.matrix.simplified_msc3575/sync$"
     "^/_matrix/client/(api/v1|r0|v3)/events$"
     "^/_matrix/client/(api/v1|r0|v3)/initialSync$"
@@ -205,25 +195,12 @@ in
               proxy_set_header X-Forwarded-For $remote_addr;
               proxy_set_header X-Forwarded-Proto https;'';
           };
-          # nginx evaluates regex locations in config order and takes the first match; the "/"
-          # prefix location is only a fallback used when no regex matches, so its position in
-          # the file never matters. The three pattern groups are mutually exclusive (verified
-          # mechanically), so order among the regexes doesn't matter either. `priority = 100`
-          # only groups the regexes ahead of "/" in the generated file for readability, not
-          # for correctness.
+          # nginx tries regex locations in file order and uses the first match; "/" is only
+          # the prefix fallback when none match. The three route groups don't overlap
+          # (verified mechanically), so their relative order doesn't matter.
           workerLocations =
             port: patterns:
-            builtins.listToAttrs (
-              map (
-                pattern:
-                lib.nameValuePair "~ ${pattern}" (
-                  proxyTo port
-                  // {
-                    priority = 100;
-                  }
-                )
-              ) patterns
-            );
+            builtins.listToAttrs (map (pattern: lib.nameValuePair "~ ${pattern}" (proxyTo port)) patterns);
         in
         {
           "/" = proxyTo 8008;
@@ -236,14 +213,12 @@ in
       };
     };
 
-    # Postgres
     postgresql = {
       enable = true;
       settings = import ./_postgres-tuning.nix;
       ensureDatabases = [ "matrix-synapse" ];
     };
 
-    # Synapse
     matrix-synapse = {
       enable = true;
       extraConfigFiles = [ config.age.secrets.synapse-secrets.path ];
@@ -305,9 +280,9 @@ in
             tls = false;
           }
           {
-            # Replication to the workers. services.matrix-synapse.settings.instance_map.main
-            # points at this socket, but the module only adds the listener to the *default*
-            # value of settings.listeners, which this list replaces.
+            # services.matrix-synapse.settings.instance_map.main points at this socket, but
+            # the module only adds this listener to the *default* settings.listeners value,
+            # which this list replaces.
             path = "/run/matrix-synapse/main_replication.sock";
             resources = [
               {
