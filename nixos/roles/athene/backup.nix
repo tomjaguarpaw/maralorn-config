@@ -33,8 +33,7 @@ let
     "/disk/persist/var/lib/mysql" = "dumped logically via mariadb_databases";
     "/disk/persist/var/lib/private/nixpkgs-bot" =
       "state.sqlite is dumped via sqlite_databases; the rest is a nixpkgs clone";
-    "/disk/persist/var/lib/kanidm" =
-      "kanidm.db is live sqlite; the online_backup dumps under backups/ go in instead";
+    "/disk/persist/var/lib/kanidm" = "covered by the online_backup dumps under backups/";
     "/disk/persist/var/lib/prometheus2" = "no Prometheus history wanted (user, 2026-09-04)";
     "/disk/persist/var/lib/rss-bridge" = "cache";
     "/disk/persist/var/lib/private/five-e-tools" = "downloaded static content";
@@ -76,8 +75,9 @@ in
     enable = true;
     configurations.athene = {
       source_directories = sourceDirectories;
+      btrfs.btrfs_command = lib.getExe pkgs.btrfs-progs;
       exclude_patterns = [
-        # Dumped via sqlite_databases below; the live file is not consistent to copy.
+        # Dumped via sqlite_databases below.
         "/disk/persist/home-assistant/home-assistant_v2.db*"
       ];
       repositories = [
@@ -146,6 +146,7 @@ in
 
   # sqlite3 .dump must create state.sqlite-shm inside nixpkgs-bot's DynamicUser StateDirectory,
   # which is 0700 and owned by a transient uid; upstream's bounding set lets root only read there.
+  # Deleting the btrfs hook's snapshot (BTRFS_IOC_SNAP_DESTROY) needs CAP_SYS_ADMIN.
   systemd.services.borgmatic.serviceConfig.CapabilityBoundingSet =
-    lib.mkForce "CAP_DAC_READ_SEARCH CAP_NET_RAW CAP_SETUID CAP_SETGID CAP_DAC_OVERRIDE";
+    lib.mkForce "CAP_DAC_READ_SEARCH CAP_NET_RAW CAP_SETUID CAP_SETGID CAP_DAC_OVERRIDE CAP_SYS_ADMIN";
 }
