@@ -45,11 +45,17 @@
                 subvolumes = {
                   "/disk" = { };
                   "/disk/persist" = {
-                    mountOptions = [ "compress=zstd" ];
+                    mountOptions = [
+                      "compress=zstd"
+                      "noatime"
+                    ];
                     mountpoint = "/disk/persist";
                   };
                   "/disk/volatile" = {
-                    mountOptions = [ "compress=zstd" ];
+                    mountOptions = [
+                      "compress=zstd"
+                      "noatime"
+                    ];
                     mountpoint = "/disk/volatile";
                   };
                   "/nix" = {
