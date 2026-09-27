@@ -61,6 +61,13 @@ groups:
           severity: warning
         annotations:
           description: "mountpoint {{ $labels.mountpoint }} on {{ $labels.name }} out of inodes."
+      - alert: btrfs_device_errors
+        expr: node_btrfs_device_errors_total > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          description: "btrfs device {{ $labels.device }} on {{ $labels.name }} has {{ $value }} {{ $labels.type }} errors."
 
       # postfix (mail queue)
       - alert: mailq
