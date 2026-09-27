@@ -13,6 +13,7 @@ let
     "/disk/persist/root/.ssh"
     "/disk/persist/var/lib/kanidm/backups"
     "/disk/persist/var/lib/outline"
+    "/disk/persist/var/lib/audiobookshelf"
     "/disk/persist/var/www/rss"
     "/disk/persist/var/lib/private/gitea-runner/athene"
     "/disk/persist/var/lib/private/gitea-runner/forgejo-runner-key"
@@ -79,6 +80,7 @@ in
       exclude_patterns = [
         # Dumped via sqlite_databases below.
         "/disk/persist/home-assistant/home-assistant_v2.db*"
+        "/disk/persist/var/lib/audiobookshelf/config/absdatabase.sqlite*"
       ];
       repositories = [
         {
@@ -139,6 +141,10 @@ in
         {
           name = "home-assistant";
           path = "/disk/persist/home-assistant/home-assistant_v2.db";
+        }
+        {
+          name = "audiobookshelf";
+          path = "/disk/persist/var/lib/audiobookshelf/config/absdatabase.sqlite";
         }
       ];
     };

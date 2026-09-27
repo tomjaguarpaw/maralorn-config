@@ -86,6 +86,7 @@ in
             "ai"
             "alerts"
             "athene.id"
+            "audiobooks"
             "cache"
             "firefox-sync"
             "graphs"
