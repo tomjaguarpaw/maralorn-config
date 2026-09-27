@@ -55,6 +55,7 @@ in
             "athene.id"
             "habitica"
             "notes"
+            "books"
           ];
           hera = [
             "blog"

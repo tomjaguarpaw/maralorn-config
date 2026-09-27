@@ -7,6 +7,7 @@ let
     "notes"
     "home"
     "habitica"
+    "books"
   ];
 in
 {
