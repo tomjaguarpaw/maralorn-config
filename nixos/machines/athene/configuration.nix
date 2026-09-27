@@ -42,6 +42,7 @@ flake-inputs:
       path = "/backup/hera-borg-repo";
       authorizedKeys = pkgs.privateValue "backup-ssh-keys";
     };
+    btrfs.autoScrub.enable = true;
     fstrim.enable = true;
     syncthing.dataDir = "/home/maralorn/media";
     snapper = {
