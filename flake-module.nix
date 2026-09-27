@@ -10,6 +10,7 @@
     ./nixos/flake-module.nix
     ./packages/flake-module.nix
     ./nixpkgs/flake-module.nix
+    ./dns/flake-module.nix
   ];
   systems = [ "x86_64-linux" ];
   flake = {
