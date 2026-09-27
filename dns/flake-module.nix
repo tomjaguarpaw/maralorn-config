@@ -1,6 +1,6 @@
 _: {
   perSystem =
-    { pkgs, ... }:
+    { pkgs, lib, ... }:
     let
       creds = pkgs.writeText "dnscontrol-creds.json" (
         builtins.toJSON {
@@ -13,8 +13,12 @@ _: {
           none.TYPE = "NONE";
         }
       );
+      zone = pkgs.linkFarm "dnsconfig" { "dnsconfig.js" = ./dnsconfig.js; };
     in
     {
+      checks.dnsconfig = pkgs.runCommand "dnsconfig" { } ''
+        ${lib.getExe pkgs.dnscontrol} print-ir --pretty --config ${zone}/dnsconfig.js --out $out
+      '';
       apps.dns = {
         program = pkgs.writeShellApplication {
           name = "dns";
@@ -29,7 +33,8 @@ _: {
             shift || true
             case "$action" in
               get-zones) login; exec dnscontrol get-zones --creds ${creds} "$@" inwx maralorn.de ;;
-              *) echo "usage: dns get-zones [dnscontrol options]" >&2; exit 1 ;;
+              preview|push) login; exec dnscontrol "$action" --creds ${creds} --config ${zone}/dnsconfig.js "$@" ;;
+              *) echo "usage: dns get-zones|preview|push [dnscontrol options]" >&2; exit 1 ;;
             esac
           '';
         };
