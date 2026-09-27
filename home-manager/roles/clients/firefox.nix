@@ -4,7 +4,6 @@
   programs.firefox = {
     enable = true;
     nativeMessagingHosts = [ pkgs.firefoxpwa ];
-    configPath = "~/.mozilla/firefox"; # Legacy since hm 26.05 but I have no nerve to migrate it.
   };
 
   home.sessionVariables = {
