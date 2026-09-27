@@ -1,6 +1,6 @@
 { config, ... }:
 let
-  domain = config.myOptions.local.virtualHosts."audiobooks";
+  domain = config.myOptions.local.virtualHosts."books";
   clientId = "audiobookshelf";
 in
 {
