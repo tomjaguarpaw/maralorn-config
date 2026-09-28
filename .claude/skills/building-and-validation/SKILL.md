@@ -8,16 +8,20 @@ description: "TRIGGER: load BEFORE ending a turn or handing back a report after 
 ## Lint and format — authoritative
 
 Lint and format **all languages** (Haskell, Nix, shell, …) by running the pre-commit hooks
-directly:
+directly on the files your change touches:
 
 ```
-pre-commit run --hook-stage pre-push -a
+pre-commit run --hook-stage pre-push --files $(jj diff --name-only -r @)
 ```
+
+For a stack of changes use `-r 'trunk()..@'`. All hooks are per-file, so this is as strict as `-a`
+for your change; use `-a` only when asked for a full-tree check.
 
 This is the authoritative check for any change — run it before claiming a change is done. The hooks
 (configured in `flake-module.nix`) are: hlint, nixfmt, cabal2nix, nil, deadnix, statix, fourmolu,
 shellcheck, cabal-gild. They are installed as a git `pre-push` hook only, and `jj` runs no git
-hooks — so in a jj workflow nothing between your edit and CI runs them.
+hooks. The user's `jj pr` / `jj push` aliases run them over the pushed range via `jj-pre-push`, but
+that moves the working copy, so do not call it yourself.
 
 ## Building a machine
 
