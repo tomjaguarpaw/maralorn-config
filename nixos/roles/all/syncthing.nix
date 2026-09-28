@@ -27,7 +27,6 @@ let
   # folders it is listed in, and offers each of them to the other devices listed there.
   membership = {
     audio = hosts ++ phones;
-    audiobooks = hosts ++ phones;
     books = hosts ++ readers;
     documents = hosts;
     gamesaves = [
