@@ -1,287 +1,218 @@
-$void:       #01040f;
-$chassis:    #0b1440;
-$chassis-hi: #1b2a70;
-$rim:        #4257c8;
+@import "nightwatch";
 
-$readout:    #e8ecfd;
-$readout-hi: #ffffff;
-$readout-lo: #cbd4f4;
-$ink:        #111a52;
+$alert: #ff5577;
 
-$accent:     #3344ff;
-$icon:       #2035c8;
-$alert:      #ff5577;
-
-@mixin readout($glow: $accent) {
-  background-color: $readout;
-  background-image: linear-gradient(to bottom, $readout-hi 0%, $readout 45%, $readout-lo 100%);
+menu {
+  background-color: $slate;
   color: $ink;
-  box-shadow:
-    inset 0 1px 0 rgba(#ffffff, 0.9),
-    inset 0 -1px 0 rgba($ink, 0.2),
-    0 0 0 1px rgba($void, 0.85),
-    0 2px 5px rgba($void, 0.7),
-    0 0 18px rgba($glow, 0.4);
+  border-top: 2px solid $signal;
+  padding: 4px 0;
 }
 
-@mixin bar {
-  background-color: $accent;
-  background-image: linear-gradient(to bottom, $accent 0%, darken($accent, 25%) 100%);
+menu separator {
+  background-color: $slate-line;
+  min-height: 1px;
 }
 
-* {
-  font-family: "B612";
+menuitem {
+  padding: 4px 12px;
 }
 
-// eww windows must stay transparent; otherwise the GTK theme paints a solid
-// window background behind the topbar/overlay (the systray popup menus are
-// separate windows and keep their own themed background).
-window {
-  background-color: transparent;
+menuitem check,
+menuitem radio,
+menuitem arrow {
+  min-width: 12px;
+  min-height: 12px;
 }
 
-.topbar {
-  @include bar;
-  color: $readout;
-  border-bottom: 1px solid $void;
-  box-shadow:
-    inset 0 1px 0 rgba($rim, 0.8),
-    0 2px 6px rgba(#000000, 0.6);
-  font-size: 12px;
-  padding: 0px 4px;
+menuitem:hover {
+  background-color: $signal-deep;
+  color: $on-signal;
 }
 
-.chip {
-  @include readout($accent);
-  border-radius: 3px;
-  padding: 0px 5px;
-  margin: 1px 2px;
+menuitem:disabled {
+  color: $ink-muted;
 }
 
-// The topbar window is 20px. After its 1px bottom border and a chip's 1px
-// top/bottom margin, a chip gets exactly 17px of content -- and a Nerd Font
-// icon at 12px is exactly 17px tall, so any chip that stacks something under
-// its icon row pushes the whole bar taller. The audio chip is the only one
-// that stacks, so it runs its own smaller type: icon 10px (14px tall), text
-// 11px (14px tall), 2px meter underneath -- 16px, one pixel of slack.
-.audio {
-  font-size: 11px;
+.topbar > * {
+  margin-right: 0;
 }
 
-.audio .icon {
-  font-size: 10px;
+.topbar .cap-l,
+.topbar .seg,
+.topbar .fill {
+  margin-right: 3px;
 }
 
-// The map alternates value at every level of nesting: the monitor is a readout
-// plate like any other instrument on this bar, the workspaces are dark blocks
-// sitting on it, and the windows are lit cells inside those. Each boundary is a
-// full value flip (15:1 both times) rather than a step along one axis, so the
-// groups read before the states do.
-.monitor {
-  @include readout($accent);
-  border-radius: 3px;
-  padding: 1px 3px;
-  margin: 1px 6px;
+.topbar .cap-l,
+.topbar .cap-r {
+  min-width: 20px;
+  min-height: 20px;
+}
+
+.topbar .seg,
+.topbar .fill {
+  min-height: 20px;
+}
+
+// 192px: 10% of an assumed 1920px-wide monitor. GTK CSS has no percentage unit,
+// and this repo records no exact hephaistos/zeus resolution to compute from.
+.topbar .fill {
+  min-width: 192px;
+}
+
+.seg .icon {
+  color: $ink-link;
+  margin-right: 6px;
+}
+
+.seg progressbar trough,
+.seg progressbar progress {
+  min-height: 2px;
+  min-width: 0;
+}
+
+.seg progressbar trough {
+  background-color: $slate-sunk;
+}
+
+.seg progressbar progress {
+  background-color: $signal-deep;
+}
+
+.seg .client {
+  margin-left: 8px;
 }
 
 .workspace {
-  border-radius: 1px;
-  padding: 1px 0px 0px 1px;
+  background-color: $signal-deep;
   margin-right: 2px;
+  padding: 1px 0 0 1px;
   min-width: 5px;
-  background-color: $chassis;
 }
 
-// State is a whole-cell fill. Nothing here is marked by an edge: a 2px edge on
-// a 16px cell is a 12% mark and does not survive a glance across the room.
-// Focus and ordinary are both on the light end and so only 1.47:1 apart -- the
-// price of putting the flip at the monitor rather than at the workspace.
 .window {
-  border-radius: 1px;
-  margin: 0px 1px 1px 0px;
+  background-color: $slate-sunk;
+  margin: 0 1px 1px 0;
   min-width: 6px;
-  background-color: $readout-lo;
 }
 
 .window-Focused {
-  background-color: $readout-hi;
+  background-color: $slate-well;
 }
 
 .window-Urgent {
   background-color: $alert;
 }
 
-// The divider sits on the dark workspace block, so it stays light.
 .floating-windows {
   padding-left: 1px;
-  border-left: 1px solid rgba($readout, 0.6);
+  border-left: 1px solid $slate;
 }
 
 .floating-window {
-  border-radius: 50%;
+  border-radius: 999px;
+}
+
+.topbar .seg.disabled,
+.disabled,
+.disabled .slate-row {
+  color: $ink-muted;
 }
 
 .icon {
   font-size: 12px;
-  color: $icon;
-  text-shadow: 0 0 5px rgba($icon, 0.4);
-  padding-right: 6px;
-  padding-left: 3px;
-}
-
-.component {
-  @include readout($accent);
-  border-left: 3px solid $accent;
-  border-radius: 1px 7px 7px 1px;
-  font-size: 12px;
-  padding: 4px 8px 4px 6px;
-  margin: 5px;
-}
-
-// No vertical padding or margin: those cost 8px, which is half the budget.
-// The plate fills the chip's full height instead, which reads as a nested
-// strip rather than a floating card.
-.lighter {
-  background-color: $readout-lo;
-  background-image: none;
-  border-radius: 2px;
-  box-shadow:
-    inset 0 1px 2px rgba($ink, 0.35),
-    inset 0 -1px 0 rgba(#ffffff, 0.6);
-  padding: 0px 4px;
-  margin: 0px 2px;
-}
-
-.disabled {
-  color: rgba($ink, 0.45);
 }
 
 // Indented past the daily icon it belongs under, and a shade lighter than its
 // title, so the daily reads as the row and its open checklist entries as detail.
 .checklist-entry {
-  color: rgba($ink, 0.7);
+  color: $ink-muted;
   padding-left: 18px;
-}
-
-// 2px meters. Adwaita's default is 4px and the previous value here was 3px;
-// at this size the bar is a level indicator, not a surface, so it only needs
-// to be thick enough to see the fill boundary.
-progressbar {
-  min-height: 2px;
-}
-
-progressbar > trough {
-  min-width: 10px;
-  min-height: 2px;
-  border-radius: 1px;
-  background-color: rgba($ink, 0.2);
-  box-shadow: inset 0 1px 1px rgba($ink, 0.4);
-}
-
-progress {
-  min-height: 2px;
-  border-radius: 1px;
-  background-image: linear-gradient(to bottom, lighten($accent, 18%), $accent);
-}
-
-circular-progress {
-  color: $accent;
-  background-color: rgba($ink, 0.3);
 }
 
 // The accent bar reads identically at 5% and at 95%, so low health — the one thing on this
 // panel that has to survive a glance — gets the alert hue instead. Threshold is ours, not
 // Habitica's.
-.critical progress {
-  background-image: linear-gradient(to bottom, lighten($alert, 18%), $alert);
-}
-
-.chassis {
-  background-color: $chassis;
-  background-image: linear-gradient(to bottom, $chassis-hi 0%, $chassis 100%);
-  border-radius: 4px;
-  margin: 6px;
-  box-shadow:
-    inset 0 1px 0 rgba($rim, 0.9),
-    inset 0 -1px 0 rgba(#000000, 0.8),
-    0 0 0 1px rgba(#000000, 0.85),
-    0 4px 12px rgba(#000000, 0.7);
+progressbar.meter.critical progress {
+  background-color: $alert;
 }
 
 // Light-on-dark is fine here: short, spaced-out small-caps chrome, never body text. B612 ships no
-// smcp feature, so Pango synthesises the small capitals by scaling -- the label text must be
-// mixed case, not shouted, or there is nothing left for it to shrink.
-.chassis-header {
-  @include bar;
-  color: $readout-hi;
-  border-bottom: 1px solid darken($accent, 40%);
-  border-radius: 4px 4px 0px 0px;
+// smcp feature, so Pango synthesises the small capitals by scaling -- the title text in yuck must
+// stay mixed case, not shouted, or there is nothing left for it to shrink.
+.band {
   font-size: 16px;
   font-variant: small-caps;
-  font-weight: bold;
   letter-spacing: 2px;
-  padding: 2px 8px;
-  text-shadow: 0 1px 1px rgba(#000000, 0.45);
 }
 
-// GtkCalendar paints its own background; let the plate underneath show instead.
-calendar {
+.panel {
+  margin-bottom: $panel-gap;
   background-color: transparent;
+}
+
+.meter .label {
+  font-variant: small-caps;
+}
+
+.disks .slate-row:first-child,
+.quest .slate-row:first-child {
+  border-top: 1px solid $slate-line;
+}
+
+.boss + .slate-row {
+  border-top: 1px solid $slate-line;
+}
+
+calendar {
   color: $ink;
+  padding: 6px 12px;
 }
 
 calendar.header {
-  background-color: transparent;
-  border-bottom: 1px solid rgba($ink, 0.25);
+  border-bottom: 1px solid $slate-line;
 }
 
 calendar.button {
-  color: $icon;
+  color: $ink-link;
 }
 
 calendar.highlight {
-  color: rgba($ink, 0.55);
+  color: $ink-muted;
+}
+
+calendar:indeterminate {
+  color: $ink-muted;
 }
 
 calendar:selected {
-  background-color: $accent;
-  color: $void;
-  border-radius: 2px;
+  background-color: $signal-deep;
+  color: $on-signal;
 }
 
 .overlay {
-  background-color: rgba($void, 0.82);
-  background-image: radial-gradient(ellipse farthest-corner at center,
-      rgba(#5aa8ff, 0.12) 0%,
-      rgba($void, 0.0) 40%,
-      rgba(#000000, 0.6) 100%);
+  background-color: rgba($hull, 0.6);
 }
 
 .systray-row {
-  background-color: $chassis;
-  background-image: linear-gradient(to bottom, $chassis-hi, $chassis);
-  border-radius: 0px 0px 8px 8px;
-  box-shadow:
-    inset 0 1px 0 rgba($rim, 0.9),
-    0 3px 6px rgba($void, 0.8);
-  padding: 6px 14px;
-  margin: 0px 0px 8px 0px;
+  background-color: $slate;
+  border-top: 2px solid $signal;
+  padding: 4px 12px;
+  margin-bottom: $panel-gap;
 }
 
 @keyframes blinking {
   0% {
-    background-color: $readout;
-    box-shadow: none;
+    background-color: $slate;
   }
 
   50% {
     background-color: $alert;
-    box-shadow: 0 0 10px rgba($alert, 0.8);
   }
 
   100% {
-    background-color: $readout;
-    box-shadow: none;
+    background-color: $slate;
   }
 }
 

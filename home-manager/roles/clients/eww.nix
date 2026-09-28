@@ -54,4 +54,6 @@ in
     yuckConfig = builtins.readFile ./eww-config/eww.yuck;
     scssConfig = builtins.readFile ./eww-config/eww.scss;
   };
+
+  xdg.configFile."eww/_nightwatch.scss".source = ./eww-config/_nightwatch.scss;
 }

@@ -15,7 +15,7 @@
 (defwidget workspaces [monitor]
   (box :space-evenly false
     (for monitor in monitors
-      (box :class "monitor" :space-evenly false
+      (box :class "seg monitor" :space-evenly false
         (icon {monitor.icon})
         (box :space-evenly false
           (for workspace in {monitor.workspaces}
@@ -48,8 +48,10 @@
 )
 
 (defwidget time []
-  (box :class "chip" {formattime(EWW_TIME, " ${host}   %F KW%V %a   %H:%M:%S ")})
-)
+  (box :space-evenly false
+    (label :class "seg" :text host)
+    (label :class "seg mono" :text {formattime(EWW_TIME, "%F · KW%V · %a")})
+    (label :class "seg mono" :text {formattime(EWW_TIME, "%H:%M:%S")})))
 
 (defwidget icon []
   (box :class "icon" (children))
@@ -63,23 +65,23 @@
   (box :space-evenly false
     (label :text "${warnings}${warninggroups}}${players}${networks}${habitica}" :visible false)
     (box :space-evenly false (for group in warninggroups
-        (box :class "chip" :space-evenly false
+        (box :class "seg" :space-evenly false
           (icon {group.name})
           "${group.count > 1 ? group.count : "" }"
           {group.msg ?: ""}
         )
       ))
     (box :space-evenly false (for timer in timers
-        (box :class "chip ${EWW_TIME >= timer.at ? "blink" :""}" :space-evenly false
+        (box :class "seg ${EWW_TIME >= timer.at ? "blink" :""}" :space-evenly false
           (icon "󰀠")
           {"${timer.name} ${formattime(EWW_TIME < timer.at ? timer.at - EWW_TIME : EWW_TIME - timer.at,(EWW_TIME < timer.at ? timer.at - EWW_TIME : EWW_TIME - timer.at) > 60*60 ? "%H:%M:%S": "%M:%S","UTC")}"}
         )
       ))
     (box :space-evenly false (for battery in {((EWW_BATTERY ?: {}).BAT0  ?: "") != "" && EWW_BATTERY.BAT0.status != "Charging" && EWW_BATTERY.BAT0.status != "Not charging" && EWW_BATTERY.BAT0.status != "Full"  ? [EWW_BATTERY.BAT0] : []}
-        (box :class "chip" (icon "󱊡") "${battery.capacity}%")
+        (box :class "seg" (icon "󱊡") "${battery.capacity}%")
       ))
     (box :space-evenly false (for ramwarning in {EWW_RAM.used_mem_perc > 70 ? [1] : []}
-        (box :class "chip ${EWW_RAM.used_mem_perc > 85 ? "blink" : ""}" :space-evenly false
+        (box :class "seg ${EWW_RAM.used_mem_perc > 85 ? "blink" : ""}" :space-evenly false
           (box (icon "󰍛") "${round(EWW_RAM.used_mem_perc,0)}%")
         )
       ))
@@ -88,7 +90,7 @@
 
 (defwidget idle-bar []
   (box :space-evenly false (for x in {idle_state.tag != "Active" ? [""] : []}
-      (box :class "chip" :space-evenly false :orientation "horizontal"
+      (box :class "seg" :space-evenly false :orientation "horizontal"
         (icon {idle_state.tag == "Idle" ? "󰔟" : "󱦠"})
         (box :halign "end" :hexpand true {idle_state.tag == "Idle" ? formattime(EWW_TIME - idle_state.contents,"%M:%S","UTC") : ""})
       )
@@ -96,14 +98,14 @@
 )
 
 (defwidget calendar-bar []
-  (box :spacing 5 :space-evenly false (for appointment in calendar
-      (box :class "chip" (label :text "${appointment.start_time} ${appointment.title}"))
+  (box :space-evenly false (for appointment in calendar
+      (box :class "seg" (label :text "${appointment.start_time} ${appointment.title}"))
     ))
 )
 
 (defwidget pipewire-bar []
   (box :halign "start" :space-evenly false (for endpoint in audio
-      (box :class "chip audio ${endpoint.mute ? "disabled" : ""}" :space-evenly false
+      (box :class "seg audio ${endpoint.mute ? "disabled" : ""}" :space-evenly false
         (box :orientation "vertical" :valign "center" :space-evenly false
           (box :space-evenly false
             (icon {endpoint.icons})
@@ -112,7 +114,7 @@
           (progress :value {endpoint.volume})
         )
         (for client in {endpoint.clients}
-          (box :class "lighter ${client.mute ? "disabled" : ""}" :orientation "vertical" :space-evenly false
+          (box :class "client ${client.mute ? "disabled" : ""}" :orientation "vertical" :space-evenly false
             (label :text {client.name})
             (progress :value {client.volume})
           )
@@ -123,39 +125,55 @@
 
 (defwidget players-bar []
   (box :halign "end" (for player in {jq(players,"map(select(.status==\"Playing\"))")}
-      (box :class "chip" :space-evenly false :spacing 5
+      (box :class "seg" :space-evenly false :spacing 5
         (box  :space-evenly false :spacing 5
           (icon {player.icon})
-          (label :wrap true :text "${player.name} | ${player.title}")
+          (label :text "${player.name} | ${player.title}")
         )
       )
     ))
 )
 
+(defwidget panel [title]
+  (box :class "panel" :orientation "h" :space-evenly false
+    (box :class "elbow")
+    (box :orientation "v" :space-evenly false :hexpand true
+      (box :class "panel-bar" :space-evenly false
+        (label :class "band" :hexpand true :xalign 0 :text title)
+        (box :class "cap"))
+      (box :class "panel-body" :orientation "v" :space-evenly false
+        (children)))))
+
+(defwidget meter [name percent foot]
+  (box :class "meter" :orientation "v" :space-evenly false
+    (box :space-evenly false
+      (label :class "label" :hexpand true :xalign 0 :text name)
+      (label :class "mono" :xalign 1 :text "${round(percent,1)}%"))
+    (progress :value percent)
+    (label :class "meter-foot" :xalign 0 :text foot)))
+
 (defwidget habitica-character [character]
-  (box :class "component ${character.sleeping ? "disabled" : ""}" :orientation "vertical" :space-evenly false
-    (box :space-evenly false :spacing 10
-      (label :halign "start" :hexpand true :text {character.name})
+  (box :class "slate ${character.sleeping ? "disabled" : ""}" :orientation "vertical" :space-evenly false
+    (box :class "slate-row" :space-evenly false :spacing 10
+      (label :class "strong" :halign "start" :hexpand true :text {character.name})
       (icon "󰓎")
-      (label :halign "end" :text "${character.level}")
+      (label :class "mono" :halign "end" :text "${character.level}")
     )
-    (box :space-evenly false :spacing 10
+    (box :class "slate-row" :space-evenly false :spacing 10
       (icon "󰋑")
-      (label :halign "start" :hexpand true :text "${round(character.hp,0)} / ${round(character.maxHp,0)}")
+      (label :class "mono" :xalign 0 :width 90 :text "${round(character.hp,0)} / ${round(character.maxHp,0)}")
+      (progress :class "meter ${character.hp / character.maxHp < 0.3 ? "critical" : ""}" :hexpand true :valign "center" :value {100 * character.hp / character.maxHp})
     )
-    (progress :class {character.hp / character.maxHp < 0.3 ? "critical" : ""} :value {100 * character.hp / character.maxHp})
-    (box :space-evenly false :spacing 10
+    (box :class "slate-row" :space-evenly false :spacing 10
       (icon "󰫢")
-      (label :halign "start" :hexpand true :text "${round(character.exp,0)} / ${round(character.toNextLevel,0)}")
+      (label :class "mono" :xalign 0 :width 90 :text "${round(character.exp,0)} / ${round(character.toNextLevel,0)}")
+      (progress :class "meter" :hexpand true :valign "center" :value {100 * character.exp / character.toNextLevel})
     )
-    (progress :value {100 * character.exp / character.toNextLevel})
     (for mana in {character.mana}
-      (box :orientation "vertical" :space-evenly false
-        (box :space-evenly false :spacing 10
-          (icon "󰉁")
-          (label :halign "start" :hexpand true :text "${round(mana.mp,0)} / ${round(mana.maxMp,0)}")
-        )
-        (progress :value {100 * mana.mp / mana.maxMp})
+      (box :class "slate-row" :space-evenly false :spacing 10
+        (icon "󰉁")
+        (label :class "mono" :xalign 0 :width 90 :text "${round(mana.mp,0)} / ${round(mana.maxMp,0)}")
+        (progress :class "meter" :hexpand true :valign "center" :value {100 * mana.mp / mana.maxMp})
       )
     )
   )
@@ -163,72 +181,73 @@
 
 (defwidget habitica-panel []
   (box :orientation "vertical" :space-evenly false (for state in habitica
-    (box :class "chassis" :orientation "vertical" :space-evenly false
-      (box :class "chassis-header" (label :halign "start" :hexpand true :text "Habitica"))
-      (for character in {state.solo}
-        (habitica-character :character character))
-      (for party in {state.party}
-        (box :orientation "vertical" :space-evenly false
-          (box :class "component" :orientation "vertical" :space-evenly false
-            (box :space-evenly false :spacing 10
-              (icon "󰡉")
-              (label :halign "start" :hexpand true :text {party.name})
-            )
-            (for quest in {party.quest}
-              (box :orientation "vertical" :space-evenly false
-                (box :space-evenly false :spacing 10
-                  (icon "󰠗")
-                  (label :halign "start" :hexpand true :wrap true :text {quest.name})
-                )
-                (for boss in {quest.boss}
-                  (box :orientation "vertical" :space-evenly false
-                    (box :space-evenly false :spacing 10
-                      (icon "󰓥")
-                      (label :halign "start" :hexpand true :wrap true :text {boss.name})
+    (panel :title "Habitica"
+      (box :orientation "vertical" :space-evenly false :spacing 8
+        (for character in {state.solo}
+          (habitica-character :character character))
+        (for party in {state.party}
+          (box :orientation "vertical" :space-evenly false :spacing 8
+            (box :class "slate" :orientation "vertical" :space-evenly false
+              (box :class "slate-row" :space-evenly false :spacing 10
+                (icon "󰡉")
+                (label :class "strong" :halign "start" :hexpand true :text {party.name})
+              )
+              (for quest in {party.quest}
+                (box :class "quest" :orientation "vertical" :space-evenly false
+                  (box :class "slate-row" :space-evenly false :spacing 10
+                    (icon "󰠗")
+                    (label :halign "start" :hexpand true :wrap true :text {quest.name})
+                  )
+                  (for boss in {quest.boss}
+                    (box :class "boss" :orientation "vertical" :space-evenly false
+                      (box :class "slate-row" :space-evenly false :spacing 10
+                        (icon "󰓥")
+                        (label :halign "start" :hexpand true :wrap true :text {boss.name})
+                      )
+                      (box :class "slate-row" :space-evenly false :spacing 10
+                        (icon "󰋑")
+                        (box :space-evenly false :spacing 5 :halign "start" :hexpand true
+                          (label :text "${round(boss.hp,0)}")
+                          (for max in {boss.maxHp}
+                            (label :text "/ ${round(max,0)}"))
+                        )
+                      )
+                      (for max in {boss.maxHp}
+                        (progress :class "meter" :value {100 * boss.hp / max}))
                     )
-                    (box :space-evenly false :spacing 10
-                      (icon "󰋑")
-                      (box :space-evenly false :spacing 5 :halign "start" :hexpand true
-                        (label :text "${round(boss.hp,0)}")
-                        (for max in {boss.maxHp}
-                          (label :text "/ ${round(max,0)}"))
+                  )
+                  (for item in {quest.collected}
+                    (box :class "slate-row muted" :space-evenly false :spacing 10
+                      (icon "󰜦")
+                      (label :halign "start" :hexpand true :wrap true :text {item.name})
+                      (box :space-evenly false :spacing 5 :halign "end"
+                        (label :text "${item.count}")
+                        (for required in {item.required}
+                          (label :text "/ ${required}"))
                       )
                     )
-                    (for max in {boss.maxHp}
-                      (progress :value {100 * boss.hp / max}))
                   )
+                  (label :class "slate-row muted" :xalign 0 :hexpand true :text "↑${round(quest.damageDealt,1)} ↓${round(quest.damageTaken,1)}")
                 )
-                (for item in {quest.collected}
-                  (box :space-evenly false :spacing 10
-                    (icon "󰜦")
-                    (label :halign "start" :hexpand true :wrap true :text {item.name})
-                    (box :space-evenly false :spacing 5 :halign "end"
-                      (label :text "${item.count}")
-                      (for required in {item.required}
-                        (label :text "/ ${required}"))
-                    )
-                  )
-                )
-                (label :halign "start" :hexpand true :text "↑${round(quest.damageDealt,1)} ↓${round(quest.damageTaken,1)}")
               )
             )
+            (for member in {party.members}
+              (habitica-character :character member))
           )
-          (for member in {party.members}
-            (habitica-character :character member))
         )
-      )
-      (when :if {state.dailies != []}
-        (box :class "component" :orientation "vertical" :space-evenly false
-          (for daily in {state.dailies}
-            (box :orientation "vertical" :space-evenly false
-              (box :spacing 10 :space-evenly false :hexpand true
-                (box :valign "start" (icon ""))
-                (label :wrap true :hexpand true :halign "start" :text {daily.text})
-              )
-              (for entry in {daily.checklist}
-                (box :class "checklist-entry" :spacing 10 :space-evenly false :hexpand true
-                  (label :valign "start" :text "·")
-                  (label :wrap true :hexpand true :halign "start" :text entry)
+        (when :if {state.dailies != []}
+          (box :class "slate" :orientation "vertical" :space-evenly false
+            (for daily in {state.dailies}
+              (box :class "slate-row" :orientation "vertical" :space-evenly false
+                (box :spacing 10 :space-evenly false :hexpand true
+                  (box :valign "start" (icon ""))
+                  (label :wrap true :hexpand true :halign "start" :text {daily.text})
+                )
+                (for entry in {daily.checklist}
+                  (box :class "checklist-entry" :spacing 10 :space-evenly false :hexpand true
+                    (label :valign "start" :text "·")
+                    (label :wrap true :hexpand true :halign "start" :text entry)
+                  )
                 )
               )
             )
@@ -241,19 +260,24 @@
 
 (defwidget topbar [monitor]
   (centerbox :class "topbar"
-    (players-bar)
-    (centerbox
-      (workspaces :monitor monitor)
-      (time)
-      (box :space-evenly false :spacing 5
-        (icon-bar)
-        (idle-bar)
+    (box)
+    (box :space-evenly false
+      (box :class "cap-l")
+      (box :class "fill")
+      (players-bar)
+      (centerbox
+        (workspaces :monitor monitor)
+        (time)
+        (box :space-evenly false
+          (icon-bar)
+          (idle-bar)
+        )
       )
-    )
-    (box :halign "start" :space-evenly false :spacing 5
       (pipewire-bar)
       (calendar-bar)
-    )
+      (box :class "fill")
+      (box :class "cap-r"))
+    (box)
   )
 )
 
@@ -270,11 +294,10 @@
     (box :orientation "horizontal" :halign "center" :valign "start" :vexpand true :space-evenly true :spacing 40
       (box :orientation "vertical" :halign "center" :space-evenly false
         (when :if {networks != []}
-          (box :class "chassis" :orientation "vertical" :space-evenly false
-            (box :class "chassis-header" (label :halign "start" :hexpand true :text "Network"))
-            (box :orientation "vertical" :space-evenly false
+          (panel :title "Network"
+            (box :class "slate" :orientation "vertical" :space-evenly false
               (for network in networks
-                (box :class "component" :spacing 10 :space-evenly false
+                (box :class "slate-row" :spacing 10 :space-evenly false
                   (icon "󰲝")
                   network
                 )
@@ -283,48 +306,50 @@
           )
         )
         (habitica-panel)
-        (box :class "chassis" :orientation "vertical" :space-evenly false
-          (box :class "chassis-header" (label :halign "start" :hexpand true :text "Stardate"))
-          (box :class "component" (calendar)))
+        (panel :title "Stardate"
+          (box :class "slate" (calendar)))
         (when :if {calendar != []}
-        (box :class "chassis" :orientation "vertical" :space-evenly false
-          (box :class "chassis-header" (label :halign "start" :hexpand true :text "Schedule"))
-          (box :orientation "vertical" :space-evenly false (for appointment in calendar
-            (box :class "component" :orientation "vertical" :space-evenly false
-              (box :style "padding-bottom: 10px;" :space-evenly false
-                (icon "󰃭")
-                (label :wrap true :halign "center" :hexpand true :justify "left" :text {appointment.title})
-              )
-              (label :wrap true :halign "start" :hexpand true :justify "left" :text
-                "${appointment.start_date != "" ? "${appointment.start_date} ":""}${appointment.start_time} → ${appointment.end}${appointment.location != "" ? "
+          (panel :title "Schedule"
+            (box :class "slate" :orientation "vertical" :space-evenly false
+              (for appointment in calendar
+                (box :class "slate-row" :orientation "vertical" :space-evenly false
+                  (box :space-evenly false
+                    (icon "󰃭")
+                    (label :wrap true :hexpand true :xalign 0 :justify "left" :text {appointment.title})
+                  )
+                  (label :wrap true :halign "start" :hexpand true :justify "left" :text
+                    "${appointment.start_date != "" ? "${appointment.start_date} ":""}${appointment.start_time} → ${appointment.end}${appointment.location != "" ? "
                 ${appointment.location}":""}${appointment.description != "" ? "
                 ${appointment.description}":""}"
+                  )
+                  (label :halign "end" :hexpand true :justify "right" :text {appointment.calendar})
+                )
               )
-              (label :halign "end" :hexpand true :justify "right" :text {appointment.calendar})
             )
-          ))))
+          )
+        )
       )
       (box :orientation "vertical" :halign "center" :space-evenly false
         ; eww re-inserts a for's children into their parent on every update, so two bare fors in
         ; one box trade places as the data changes. A box per for pins each section's slot.
         (box :orientation "vertical" :space-evenly false
           (for battery in {((EWW_BATTERY ?: {}).BAT0  ?: "") != "" ? [EWW_BATTERY.BAT0] : []}
-            (box :class "chassis" :orientation "vertical" :space-evenly false
-              (box :class "chassis-header" (label :halign "start" :hexpand true :text "Power"))
-              (box :class "component" :space-evenly false
-                (icon "󰁹")
-                (label :hexpand true :halign "center" :text "${battery.capacity}% ${battery.status}")
+            (panel :title "Power"
+              (box :class "slate" :orientation "vertical" :space-evenly false
+                (box :class "slate-row" :space-evenly false
+                  (icon "󰁹")
+                  (label :hexpand true :xalign 0 :text "${battery.capacity}% ${battery.status}")
+                )
               )
             )
           )
         )
         (box :orientation "vertical" :space-evenly false
           (for warningsection in warnings
-            (box :class "chassis" :orientation "vertical" :space-evenly false
-              (box :class "chassis-header" (label :hexpand true :halign "start" :text {warningsection[0].heading}))
-              (box :class "component" :orientation "vertical" :space-evenly false
+            (panel :title {warningsection[0].heading}
+              (box :class "slate" :orientation "vertical" :space-evenly false
                 (for warning in {warningsection}
-                  (box :spacing 10 :space-evenly false :hexpand true
+                  (box :class "slate-row" :spacing 10 :space-evenly false :hexpand true
                     (box :valign "start" (icon {warning.group}))
                     (when :if {(warning.subgroup ?: "") != ""} (box :valign "start" (icon {warning.subgroup})))
                     (box :orientation "vertical" :space-evenly false
@@ -337,50 +362,33 @@
           )
         )
         (when :if {players != []}
-          (box :class "chassis" :orientation "vertical" :space-evenly false
-            (box :class "chassis-header" (label :halign "start" :hexpand true :text "Media"))
-            (box :orientation "vertical" :space-evenly false (for player in players
-              (box :class "component" :orientation "vertical" :space-evenly false :spacing 10
+          (panel :title "Media"
+            (box :class "slate" :orientation "vertical" :space-evenly false (for player in players
+              (box :class "slate-row" :orientation "vertical" :space-evenly false :spacing 10
                 (box  :space-evenly false :spacing 10
                   (icon {player.icon})
-                  (label :hexpand true :halign "center" :text {player.name})
+                  (label :hexpand true :xalign 0 :text {player.name})
                 )
-                (label :wrap true :hexpand true :halign "center" :text {player.title})
+                (label :class "muted" :wrap true :hexpand true :halign "start" :text {player.title})
               )
-            )))
+            ))
+          )
         )
       )
       (box :orientation "vertical" :halign "center" :space-evenly false
-        (box :class "chassis" :orientation "vertical" :space-evenly false
-          (box :class "chassis-header" (label :halign "start" :hexpand true :text "System"))
-          (box :class "component" :spacing 10 :space-evenly false
-            (icon "󰍛")
-            "ram"
-            "${round(EWW_RAM.used_mem/1024/1024/1024,1)}GB / ${round(EWW_RAM.total_mem/1024/1024/1024,1)}GB"
-            (overlay :halign "end" :hexpand true
-              (circular-progress :start-at 75 :width 60 :height 60 :thickness 7 :value {EWW_RAM.used_mem_perc})
-              "${round(EWW_RAM.used_mem_perc,1)}%"
-            )
-          )
-          (box :class "component" :spacing 10 :space-evenly false
-            (icon "")
-            "swap"
-            "${round((EWW_RAM.total_swap - EWW_RAM.free_swap)/1024/1024/1024,1)}GB / ${round(EWW_RAM.total_swap/1024/1024/1024,1)}GB"
-            (overlay :halign "end" :hexpand true
-              (circular-progress :start-at 75 :width 60 :height 60 :thickness 7 :value {100 * (EWW_RAM.total_swap - EWW_RAM.free_swap)/EWW_RAM.total_swap})
-              "${round(100 * (EWW_RAM.total_swap - EWW_RAM.free_swap)/EWW_RAM.total_swap,1)}%"
-            )
-          )
-          (box :orientation "vertical" :space-evenly false
-            (for disk in {disks[host]}
-              (box :class "component" :spacing 10 :space-evenly false
-                (icon "")
-                {disk}
-                "${round(EWW_DISK[disk].used/1024/1024/1024,1)}GB / ${round(EWW_DISK[disk].total/1024/1024/1024,1)}GB"
-                (overlay :halign "end" :hexpand true
-                  (circular-progress :start-at 75 :width 60 :height 60 :thickness 7 :value {EWW_DISK[disk].used_perc})
-                  "${round(EWW_DISK[disk].used_perc,1)}%"
-                )
+        (panel :title "System"
+          (box :class "slate" :orientation "vertical" :space-evenly false
+            (box :class "slate-row"
+              (meter :name "ram" :percent {EWW_RAM.used_mem_perc}
+                :foot "${round(EWW_RAM.used_mem/1024/1024/1024,1)} / ${round(EWW_RAM.total_mem/1024/1024/1024,1)} GB"))
+            (box :class "slate-row"
+              (meter :name "swap" :percent {100 * (EWW_RAM.total_swap - EWW_RAM.free_swap)/EWW_RAM.total_swap}
+                :foot "${round((EWW_RAM.total_swap - EWW_RAM.free_swap)/1024/1024/1024,1)} / ${round(EWW_RAM.total_swap/1024/1024/1024,1)} GB"))
+            (box :class "disks" :orientation "vertical" :space-evenly false
+              (for disk in {disks[host]}
+                (box :class "slate-row"
+                  (meter :name disk :percent {EWW_DISK[disk].used_perc}
+                    :foot "${round(EWW_DISK[disk].used/1024/1024/1024,1)} / ${round(EWW_DISK[disk].total/1024/1024/1024,1)} GB"))
               )
             )
           )
