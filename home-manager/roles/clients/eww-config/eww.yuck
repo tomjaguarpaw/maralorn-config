@@ -50,10 +50,10 @@
 (defwidget date []
   (box :space-evenly false
     (label :class "seg" :text host)
-    (label :class "seg mono" :text {formattime(EWW_TIME, "%F · KW%V · %a")})))
+    (label :class "seg" :text {formattime(EWW_TIME, "%F · KW%V · %a")})))
 
 (defwidget clock []
-  (label :class "seg mono" :text {formattime(EWW_TIME, "%H:%M:%S")}))
+  (label :class "seg" :text {formattime(EWW_TIME, "%H:%M:%S")}))
 
 (defwidget icon []
   (box :class "icon" (children))
@@ -150,7 +150,7 @@
   (box :class "meter" :orientation "v" :space-evenly false
     (box :space-evenly false
       (label :class "label" :hexpand true :xalign 0 :text name)
-      (label :class "mono" :xalign 1 :text "${round(percent,1)}%"))
+      (label :xalign 1 :text "${round(percent,1)}%"))
     (progress :value percent)
     (label :class "meter-foot" :xalign 0 :text foot)))
 
@@ -159,22 +159,22 @@
     (box :class "slate-row" :space-evenly false :spacing 10
       (label :class "strong" :halign "start" :hexpand true :text {character.name})
       (icon "󰓎")
-      (label :class "mono" :halign "end" :text "${character.level}")
+      (label :halign "end" :text "${character.level}")
     )
     (box :class "slate-row" :space-evenly false :spacing 10
       (icon "󰋑")
-      (label :class "mono" :xalign 0 :width 90 :text "${round(character.hp,0)} / ${round(character.maxHp,0)}")
+      (label :xalign 0 :width 90 :text "${round(character.hp,0)} / ${round(character.maxHp,0)}")
       (progress :class "meter ${character.hp / character.maxHp < 0.3 ? "critical" : ""}" :hexpand true :valign "center" :value {100 * character.hp / character.maxHp})
     )
     (box :class "slate-row" :space-evenly false :spacing 10
       (icon "󰫢")
-      (label :class "mono" :xalign 0 :width 90 :text "${round(character.exp,0)} / ${round(character.toNextLevel,0)}")
+      (label :xalign 0 :width 90 :text "${round(character.exp,0)} / ${round(character.toNextLevel,0)}")
       (progress :class "meter" :hexpand true :valign "center" :value {100 * character.exp / character.toNextLevel})
     )
     (for mana in {character.mana}
       (box :class "slate-row" :space-evenly false :spacing 10
         (icon "󰉁")
-        (label :class "mono" :xalign 0 :width 90 :text "${round(mana.mp,0)} / ${round(mana.maxMp,0)}")
+        (label :xalign 0 :width 90 :text "${round(mana.mp,0)} / ${round(mana.maxMp,0)}")
         (progress :class "meter" :hexpand true :valign "center" :value {100 * mana.mp / mana.maxMp})
       )
     )
