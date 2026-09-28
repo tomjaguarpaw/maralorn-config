@@ -20,6 +20,7 @@
         ".config/gh" # Save user login
         ".config/heroic" # Save user login
         ".config/klog"
+        ".config/mozilla/firefox"
         ".config/remmina" # RDP Client
         ".config/tea" # Save user login
         ".config/jj/repos" # Save repo states
@@ -45,7 +46,6 @@
         ".local/state/.copilot" # GitHub Copilot CLI state
         ".local/state/mpv" # To save watch later
         ".minecraft"
-        ".mozilla/firefox"
         ".pi" # Pi sessions, project-trust decisions and auth state
         ".ssh"
         ".steam"

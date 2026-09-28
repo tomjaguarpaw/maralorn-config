@@ -1,8 +1,9 @@
-{ pkgs, ... }:
+{ pkgs, config, ... }:
 {
   home.packages = [ pkgs.firefoxpwa ];
   programs.firefox = {
     enable = true;
+    configPath = "${config.xdg.configHome}/mozilla/firefox"; # New default since hm 26.05 (required by old stateVersion)
     nativeMessagingHosts = [ pkgs.firefoxpwa ];
   };
 
