@@ -66,10 +66,11 @@ menuitem:disabled {
   margin-right: 6px;
 }
 
+// GTK3 ignores a zero min-width on the trough and falls back to its 150px default.
 .seg progressbar trough,
 .seg progressbar progress {
   min-height: 2px;
-  min-width: 0;
+  min-width: 1px;
 }
 
 .seg progressbar trough {

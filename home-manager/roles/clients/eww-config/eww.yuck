@@ -47,11 +47,13 @@
   )
 )
 
-(defwidget time []
+(defwidget date []
   (box :space-evenly false
     (label :class "seg" :text host)
-    (label :class "seg mono" :text {formattime(EWW_TIME, "%F · KW%V · %a")})
-    (label :class "seg mono" :text {formattime(EWW_TIME, "%H:%M:%S")})))
+    (label :class "seg mono" :text {formattime(EWW_TIME, "%F · KW%V · %a")})))
+
+(defwidget clock []
+  (label :class "seg mono" :text {formattime(EWW_TIME, "%H:%M:%S")}))
 
 (defwidget icon []
   (box :class "icon" (children))
@@ -263,16 +265,13 @@
     (box :halign "end" :space-evenly false
       (box :class "cap-l")
       (box :class "fill")
-      (players-bar))
-    (centerbox
+      (players-bar)
       (workspaces :monitor monitor)
-      (time)
-      (box :space-evenly false
-        (icon-bar)
-        (idle-bar)
-      )
-    )
+      (date))
+    (clock)
     (box :halign "start" :space-evenly false
+      (icon-bar)
+      (idle-bar)
       (pipewire-bar)
       (calendar-bar)
       (box :class "fill")
