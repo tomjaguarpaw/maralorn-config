@@ -59,7 +59,6 @@
         "Games"
         "Maildir"
         "git"
-        "media"
       ];
       files = [
         ".chpwd-recent-dirs"

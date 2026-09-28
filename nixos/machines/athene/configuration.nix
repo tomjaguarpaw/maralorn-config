@@ -19,6 +19,7 @@ flake-inputs:
     "Z /home/maralorn - maralorn users - -"
     "d /disk/volatile/maralorn 700 maralorn users - -"
     "d /tmp/scans/scans 777 ftp ftp - -"
+    "L /home/maralorn/media - - - - /disk/persist/media/maralorn"
   ];
 
   networking = {
@@ -27,7 +28,7 @@ flake-inputs:
   };
 
   myOptions.local.syncthing = {
-    root = "/home/maralorn/media";
+    root = "/disk/persist/media/maralorn";
     versioning = {
       type = "staggered";
       params = {
@@ -44,7 +45,7 @@ flake-inputs:
     };
     btrfs.autoScrub.enable = true;
     fstrim.enable = true;
-    syncthing.dataDir = "/home/maralorn/media";
+    syncthing.dataDir = "/disk/persist/media/maralorn";
     snapper = {
       configs.persist = {
         SUBVOLUME = "/disk/persist";

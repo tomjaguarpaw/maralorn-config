@@ -18,7 +18,7 @@ let
     "/disk/persist/var/lib/private/gitea-runner/athene"
     "/disk/persist/var/lib/private/gitea-runner/forgejo-runner-key"
     "/disk/persist/home-assistant"
-    "/disk/persist/home/maralorn/media"
+    "/disk/persist/media"
   ];
 
   # Every persisted path that is not in sourceDirectories, with the reason. The assertion below
@@ -43,7 +43,8 @@ let
 
   # Scope note: this checks only the system-level persist lists. The per-user list in
   # nixos/roles/impermanent/user-dirs.nix is shared across all impermanent hosts and is out of
-  # scope wholesale except for media (user, 2026-09-10), so it forces no per-entry decision here.
+  # scope wholesale; media lives under /disk/persist/media, listed in sourceDirectories
+  # above.
   snapshoted = config.environment.persistence.snapshoted;
   persistedPaths =
     map (d: "${d.persistentStoragePath}${d.directory}") snapshoted.directories

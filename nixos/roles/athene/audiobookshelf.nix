@@ -4,6 +4,7 @@ let
   clientId = "audiobookshelf";
 in
 {
+  users.users.audiobookshelf.extraGroups = [ "ott" ];
   services = {
     audiobookshelf.enable = true;
     kanidm.provision.systems.oauth2.${clientId} = {
