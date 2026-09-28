@@ -29,20 +29,10 @@ _:
     ../../roles/all
   ];
 
-  services = {
-    postgresql = {
-      enable = true;
-      package = pkgs.postgresql_18;
-    };
-    syncthing = {
-      group = "nginx";
-      cert = config.age.secrets."syncthing/hera/cert.pem".path;
-      key = config.age.secrets."syncthing/hera/key.pem".path;
-    };
+  services.postgresql = {
+    enable = true;
+    package = pkgs.postgresql_18;
   };
-  myOptions.local.syncthing.root = "/media";
-
-  systemd.tmpfiles.rules = [ "Z /media 0770 maralorn nginx - -" ];
 
   users.users = {
     choreutes = {

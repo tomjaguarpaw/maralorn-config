@@ -80,7 +80,6 @@ in
             "rpg"
             "rspamd"
             "synapse-admin"
-            "syncthing-hera"
             "hera.id"
           ];
           athene = [
