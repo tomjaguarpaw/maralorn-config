@@ -12,7 +12,6 @@ _:
         "/"
         "/home"
         "/home/maralorn"
-        "/media"
         "/var"
         "/var/lib"
         "/var/lib/containers"

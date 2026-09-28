@@ -52,5 +52,4 @@ in
     nextcloud = nextcloudConf mainHostName;
     postgresql.ensureDatabases = [ "nextcloud" ];
   };
-  users.users.nextcloud.extraGroups = [ "nginx" ];
 }

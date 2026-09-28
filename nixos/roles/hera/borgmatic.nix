@@ -19,7 +19,6 @@
       source_directories = [
         "/etc/machine-id"
         "/etc/ssh"
-        "/media"
         "/root/.ssh"
         "/var/lib/acme"
         "/var/lib/forgejo"
