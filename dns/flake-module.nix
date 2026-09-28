@@ -1,7 +1,9 @@
-_: {
+{ inputs, ... }:
+{
   perSystem =
     { pkgs, lib, ... }:
     let
+      inherit (inputs.self.nixosConfigurations.hera.config.myOptions) global;
       creds = pkgs.writeText "dnscontrol-creds.json" (
         builtins.toJSON {
           inwx = {
@@ -13,7 +15,15 @@ _: {
           none.TYPE = "NONE";
         }
       );
-      zone = pkgs.linkFarm "dnsconfig" { "dnsconfig.js" = ./dnsconfig.js; };
+      zone = pkgs.linkFarm "dnsconfig" {
+        "dnsconfig.js" = ./dnsconfig.js;
+        "network.json" = pkgs.writeText "network.json" (
+          builtins.toJSON {
+            inherit (global) publicAliases;
+            inherit (global.publicHosts) hera;
+          }
+        );
+      };
     in
     {
       checks.dnsconfig = pkgs.runCommand "dnsconfig" { } ''
