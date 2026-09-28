@@ -19,6 +19,7 @@ let
     "/disk/persist/var/lib/private/gitea-runner/forgejo-runner-key"
     "/disk/persist/home-assistant"
     "/disk/persist/media"
+    "/disk/persist/syncthing"
   ];
 
   # Every persisted path that is not in sourceDirectories, with the reason. The assertion below

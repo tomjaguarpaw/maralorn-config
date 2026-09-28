@@ -45,7 +45,10 @@ flake-inputs:
     };
     btrfs.autoScrub.enable = true;
     fstrim.enable = true;
-    syncthing.dataDir = "/disk/persist/media/maralorn";
+    syncthing = {
+      dataDir = "/disk/persist/media/maralorn";
+      configDir = "/disk/persist/syncthing";
+    };
     snapper = {
       configs.persist = {
         SUBVOLUME = "/disk/persist";
