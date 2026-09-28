@@ -56,6 +56,7 @@ in
             "habitica"
             "notes"
             "books"
+            "rss"
           ];
           hera = [
             "blog"
