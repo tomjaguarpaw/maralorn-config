@@ -104,7 +104,7 @@
 )
 
 (defwidget pipewire-bar []
-  (box :halign "start" :space-evenly false (for endpoint in audio
+  (box :space-evenly false (for endpoint in audio
       (box :class "seg audio ${endpoint.mute ? "disabled" : ""}" :space-evenly false
         (box :orientation "vertical" :valign "center" :space-evenly false
           (box :space-evenly false
@@ -124,7 +124,7 @@
 )
 
 (defwidget players-bar []
-  (box :halign "end" (for player in {jq(players,"map(select(.status==\"Playing\"))")}
+  (box (for player in {jq(players,"map(select(.status==\"Playing\"))")}
       (box :class "seg" :space-evenly false :spacing 5
         (box  :space-evenly false :spacing 5
           (icon {player.icon})
@@ -260,24 +260,23 @@
 
 (defwidget topbar [monitor]
   (centerbox :class "topbar"
-    (box)
-    (box :space-evenly false
+    (box :halign "end" :space-evenly false
       (box :class "cap-l")
       (box :class "fill")
-      (players-bar)
-      (centerbox
-        (workspaces :monitor monitor)
-        (time)
-        (box :space-evenly false
-          (icon-bar)
-          (idle-bar)
-        )
+      (players-bar))
+    (centerbox
+      (workspaces :monitor monitor)
+      (time)
+      (box :space-evenly false
+        (icon-bar)
+        (idle-bar)
       )
+    )
+    (box :halign "start" :space-evenly false
       (pipewire-bar)
       (calendar-bar)
       (box :class "fill")
       (box :class "cap-r"))
-    (box)
   )
 )
 
