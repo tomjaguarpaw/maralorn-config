@@ -13,10 +13,10 @@ those, and the compiler already caught the type errors.
 
 ## What you review
 
-Given a change id and the `.agents/plans/<task>.md` step it was meant to implement, review the
-**committed change**, not the live working copy (the next editor may be mutating it): `jj diff -r
-<change>`, plus `jj show -r <change>` and the surrounding modules for context the diff omits.
-(`git show` in a git-only repo.)
+Given a change id and the plan step in task `<id>`'s Implementation Plan (`backlog task <id>
+--plain`) it was meant to implement, review the **committed change**, not the live working copy (the
+next editor may be mutating it): `jj diff -r <change>`, plus `jj show -r <change>` and the
+surrounding modules for context the diff omits. (`git show` in a git-only repo.)
 
 1. **Intent** — does the diff implement the planned step, fully and only that?
 2. **Correctness** — logic errors, wrong invariants, unhandled cases, regressions. Give a concrete

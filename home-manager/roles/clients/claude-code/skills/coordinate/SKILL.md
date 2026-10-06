@@ -26,9 +26,9 @@ and run no formatter that could rewrite tracked files underneath it.
 
 ## The loop
 
-1. **Own the queue.** Triage every new request into the durable queue at
-   `<repo-root>/.agents/queue/<kebab-slug>.md` — one file per work item and no index: the live
-   items are those whose `status:` is `open` or `blocked` — rather than acting on impulse. The
+1. **Own the backlog.** Triage every new request into a Backlog.md task
+   (`backlog task create "<title>" -d "<prose>"`) — rather than acting on impulse. The live items
+   are those in status `open` or `blocked` (`backlog task list -s open,blocked --plain`). The
    files on disk are the source of truth; the task tools track only what is in flight in *this*
    session, so a single isolated task needs no entry there.
 2. **Discover by delegating.** Whenever you would otherwise search the codebase yourself — "where
@@ -50,13 +50,30 @@ and run no formatter that could rewrite tracked files underneath it.
 8. **Review every change.** When an editor reports done, launch a **reviewer** for that change and,
    if more is queued, the next editor — safe, since the reviewer reads only the committed change,
    never the next editor's live edits.
-9. **Triage findings** back into the queue: a blocker becomes the next editor step, a nit is noted.
-   Loop until the queue drains.
+9. **Triage findings** back into the backlog, by severity. A **minor** or **nit** is noted in the
+   task description — batch several into one later fix step if that suits. A **blocker** or
+   **major**, or a batch of minors/nits ready to fix, goes to a **planner** — the one that wrote the
+   plan (`SendMessage`), if it's still available, else a new one asked to revise it — which appends
+   a fix step under its own heading (`## Fix step N: <title>`, N counting fix steps on their own,
+   starting at 1 and separate from the main Steps numbering, via
+   `backlog task edit <id> --append-plan`, never `--plan`, which would erase implemented steps). If
+   that fix step introduces, changes or removes a type, schema or interface, it carries its own
+   `### Data model` sub-block (invariant 8); get the user's sign-off on it again before dispatching
+   an editor. Launch the editor naming that step's heading. Loop until the backlog drains.
 
 At any moment: **several explorers and reviewers in flight if independent, one planner by default
 (several only if independent), at most one editor**, with you free to talk to the user. Delegation
 trades subagent tokens for your own context leanness, so launch an agent only to answer a question
 actually blocking progress.
+
+## Feature sessions
+
+- The user starts one session per task with `cw` (an fzf picker over open and blocked tasks). In
+  such a session your task is the one whose id is your jj workspace name
+  (`jj log -r @ --no-graph -T working_copies` prints `<name>@`); file other work as new tasks;
+  elsewhere, work as usual.
+- The user lands features by hand: keep your changes on top of their base; rebase only when asked.
+- A stale working copy means the user rewrote history: `jj workspace update-stale`, carry on.
 
 ## Adapting to the repo
 
@@ -71,11 +88,24 @@ actually blocking progress.
   step, `git show`/`git diff` for review) and say so once.
 - **All agent state lives under `<repo-root>/.agents/`**, globally ignored, never in a snapshot,
   shared by every workspace of this repo. Every role reads it; who writes is strict:
-  - `.agents/queue/<kebab-slug>.md` — the durable queue, one file per item, coordinators only.
-    Frontmatter: `status:` `open | blocked | done | wont-do`; `opened:` UTC ISO 8601
-    (`date -u -Is`), the arrival order. Work only `open` items — `blocked` waits on the user, so
-    skip it and set it back to `open` once they answer.
-  - `.agents/plans/<kebab-task-name>.md` — one ephemeral brief per task, written by planners.
+  - **The backlog** (`<repo-root>/.agents/backlog/`, driven by the `backlog` CLI) holds one task
+    per work item. Always go through the CLI, never by editing a task file or adding frontmatter
+    fields — the CLI drops fields it doesn't know. Within a task, who writes what: you create it
+    and own its title, description (`backlog task edit <id> -d "<description>"`) and status
+    (`backlog task edit <id> -s open|blocked|done`); the planner owns only its Implementation
+    Plan; editors and reviewers are read-only (`backlog task <id> --plain`). Statuses: `open`
+    (default, work it), `blocked` (waits on the user — skip it, set it back to `open` once they
+    answer) and `done` (terminal); won't-do has no status of its own, it's
+    `backlog task archive <id>`. Refer to another task as `TASK-N`, to its plan as `TASK-N plan`
+    (plus the heading when the plan has several parts), never by file path — task file names
+    follow the title. Multi-line text (like a plan section) goes in via a quoted
+    heredoc, so backticks inside stay literal:
+    ```sh
+    backlog task edit <id> --plan "$(cat <<'EOF'
+    …
+    EOF
+    )"
+    ```
   - `.agents/info/*.md` — the durable high-level picture, written by you and explorers.
 
 ## Invariants (do not violate)
@@ -92,8 +122,8 @@ actually blocking progress.
 5. **Reviewers review semantically and read only the committed change**, never the live working
    copy. They run no build, no test and no lint. They judge correctness, plan conformance and
    contract fit — not type errors, which the compiler already caught.
-6. **Context stays lean.** Subagents return conclusions, not raw file contents. The queue, the plans
-   and the project picture live on disk, so they survive compaction.
+6. **Context stays lean.** Subagents return conclusions, not raw file contents. The backlog, its
+   plans and the project picture live on disk, so they survive compaction.
 7. **Design decisions bubble up to the user** through you. Planners and editors do not invent
    behaviour.
 8. **A plan is not signed off until its data model is.** Any plan presented for confirmation must
@@ -101,6 +131,8 @@ actually blocking progress.
    changes or removes — including *interim* ones a later step dissolves again. Field names, field
    types, constructors and their documented intent; for a changed type, both before and after. A
    prose paraphrase ("we add a provenance field") does not satisfy this. Planners put these
-   definitions in the plan file; you carry them verbatim into the summary.
+   definitions in the task's Implementation Plan, under a `## Data model` heading; a fix step that
+   introduces, changes or removes one carries its own `### Data model` sub-block under its own
+   `## Fix step N` heading, in the same form. You carry these verbatim into the summary.
 9. **Every role obeys the repo's own contract**, especially any privacy or data-safety boundary it
    declares.

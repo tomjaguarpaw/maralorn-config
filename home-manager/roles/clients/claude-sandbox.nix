@@ -191,6 +191,114 @@ let
     '';
   };
 
+  # Takes a realpath'ed workspace root and prints two lines: the repo dir its workspaces share
+  # (.jj/repo or the git common dir), then the agent-state store for that repo, creating the
+  # store and its Backlog.md config if needed. Shared by claude-sandbox and the backlog wrapper.
+  claude-agents-store = pkgs.writeShellApplication {
+    name = "claude-agents-store";
+    runtimeInputs = builtins.attrValues {
+      inherit (pkgs)
+        coreutils
+        git
+        ;
+    };
+    text = ''
+      if [ $# -ne 1 ]; then
+        echo "usage: claude-agents-store ROOT" >&2
+        exit 2
+      fi
+      root="$1"
+
+      # Key on the repo, not the workspace, so every workspace shares one agent-state store.
+      # .jj/repo is a directory in the primary workspace but a file holding a .jj-relative path in
+      # a secondary one.
+      agents_repo="$root/.jj/repo"
+      if [ -d "$agents_repo" ]; then
+        agents_repo=$(realpath "$agents_repo")
+      elif [ -f "$agents_repo" ]; then
+        agents_repo=$(realpath "$root/.jj/$(cat "$agents_repo")")
+      else
+        agents_repo=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)
+      fi
+      agents_primary=''${agents_repo%/.jj/repo}
+      agents_primary=''${agents_primary%/.git}
+
+      # ~/git/config -> ~/git/agent-state/config; the ?* keeps a repo at ~/git itself out.
+      case "$agents_primary" in
+        "$HOME"/git/?*) agents_key=''${agents_primary#"$HOME"/git/} ;;
+        *) agents_key="_elsewhere/$(printf %s "''${agents_primary#/}" | tr / _)" ;;
+      esac
+
+      # Refuse the store itself: it would nest, and hand the agent the .git these binds withhold.
+      case "$agents_key" in
+        agent-state | agent-state/*)
+          echo "claude-agents-store: $agents_primary is the agent state store itself; refusing." >&2
+          exit 1
+          ;;
+      esac
+      agents="$HOME/git/agent-state/$agents_key"
+      mkdir -p "$agents/backlog"
+      # Left unescaped: Backlog.md's config parser isn't a real YAML parser, it only strips
+      # quote characters and keeps backslashes verbatim, so backslash-escaping a quote here
+      # would corrupt the name instead of protecting it.
+      project_name=$(basename "$agents")
+      [ -e "$agents/backlog/config.yml" ] || cat > "$agents/backlog/config.yml" <<EOF
+      ${backlogConfig}
+      EOF
+
+      printf '%s\n%s\n' "$agents_repo" "$agents"
+    '';
+  };
+
+  # Backlog.md requires a project_name, but the store itself carries no name of its own;
+  # claude-agents-store fills in $project_name here, in an unquoted heredoc, at bootstrap time.
+  # Trailing newline stripped so the heredoc that writes this out ends in exactly one.
+  backlogConfig = lib.removeSuffix "\n" ''
+    project_name: "$project_name"
+    default_status: "open"
+    statuses: ["open", "blocked", "done"]
+    labels: []
+    date_format: yyyy-mm-dd hh:mm
+    remote_operations: false
+    auto_commit: false
+    # Skips the git remote checks Backlog.md otherwise runs on every command; the store is a
+    # bind-mounted directory, not a git repository of its own.
+    filesystem_only: true
+    check_active_branches: false
+    task_prefix: "task"
+  '';
+
+  # Backlog.md needs a project root with its own backlog/config.yml below it (claude-agents-store
+  # writes it into the store; no root-level backlog.config.yml is ever written, so nothing touches
+  # a tracked file); pointing BACKLOG_CWD at the agent-state store makes that store the root,
+  # shared by every jj workspace of the repo the way the queue used to be.
+  backlog = pkgs.writeShellApplication {
+    name = "backlog";
+    runtimeInputs = builtins.attrValues {
+      inherit (pkgs)
+        coreutils
+        git
+        jujutsu
+        ;
+    };
+    text = ''
+      if [ -n "''${CLAUDE_SANDBOX-}" ]; then
+        store="$CLAUDE_SANDBOX/.agents"
+      else
+        ws_root=$(jj workspace root 2>/dev/null || git rev-parse --show-toplevel 2>/dev/null || true)
+        if [ -z "$ws_root" ]; then
+          echo "backlog: not inside a jj or git workspace" >&2
+          exit 1
+        fi
+        store=$(${lib.getExe claude-agents-store} "$(realpath "$ws_root")")
+        store=''${store#*$'\n'}
+      fi
+
+      export BACKLOG_CWD="$store"
+      exec ${lib.getExe pkgs.backlog-md} "$@"
+    '';
+  };
+
   claude-sandbox = pkgs.writeShellApplication {
     name = "claude-sandbox";
     runtimeInputs = builtins.attrValues {
@@ -257,34 +365,10 @@ let
       mkdir -p "$state/cache-nix" "$state/share-nvim" "$state/state-nvim" "$state/share-direnv" \
         "$state/cache-hie-bios" "$state/cache-ghcide" "$state/cache-codebase-memory"
 
-      # Key on the repo, not the workspace, so every workspace shares one queue. .jj/repo is a
-      # directory in the primary workspace but a file holding a .jj-relative path in a secondary one.
-      agents_repo="$root/.jj/repo"
-      if [ -d "$agents_repo" ]; then
-        agents_repo=$(realpath "$agents_repo")
-      elif [ -f "$agents_repo" ]; then
-        agents_repo=$(realpath "$root/.jj/$(cat "$agents_repo")")
-      else
-        agents_repo=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)
-      fi
-      agents_primary=''${agents_repo%/.jj/repo}
-      agents_primary=''${agents_primary%/.git}
-
-      # ~/git/config -> ~/git/agent-state/config; the ?* keeps a repo at ~/git itself out.
-      case "$agents_primary" in
-        "$HOME"/git/?*) agents_key=''${agents_primary#"$HOME"/git/} ;;
-        *) agents_key="_elsewhere/$(printf %s "''${agents_primary#/}" | tr / _)" ;;
-      esac
-
-      # Refuse the store itself: it would nest, and hand the agent the .git these binds withhold.
-      case "$agents_key" in
-        agent-state | agent-state/*)
-          echo "claude-sandbox: $agents_primary is the agent state store itself; refusing." >&2
-          exit 1
-          ;;
-      esac
-      agents="$HOME/git/agent-state/$agents_key"
-      mkdir -p "$agents"
+      # Line 1 is the shared repo dir, needed for repo_bind below; line 2 is the store.
+      store_paths=$(${lib.getExe claude-agents-store} "$root")
+      agents_repo=''${store_paths%%$'\n'*}
+      agents=''${store_paths#*$'\n'}
 
       # bwrap would create the mountpoint, but $root is a real bind so it would land on disk and
       # look like an empty store from outside.
@@ -397,12 +481,58 @@ in
   # the daemon to build a derivation that reads the parts of $HOME hidden here.
   home.packages = [
     claude-sandbox
+    backlog
     (sandboxWrapper "vim-ai" [ ] (lib.getExe vim-ai))
     # programs.claude-code puts its own bin/claude in the same profile; hiPrio settles that
     # collision in favour of the wrapper.
     (lib.hiPrio (sandboxWrapper "claude" [ ] (lib.getExe config.programs.claude-code.finalPackage)))
     (sandboxWrapper "claude-gh" [ "--gh" ] (lib.getExe config.programs.claude-code.finalPackage))
   ];
+
+  # One coding session per Backlog task, always picked from an fzf menu: workspace name =
+  # lowercased task id (task-12), dir = "<default workspace root>-<id>".
+  programs.zsh.siteFunctions = {
+    cw = ''
+      local root id choice title ws
+      # The base path for new task workspaces is always the default workspace's root, so running
+      # cw from inside an existing task workspace does not nest names.
+      root=$(jj workspace root --name default) || return
+      # archived tasks are already absent from `task list`; blocked stays listed so the user can
+      # re-enter it.
+      choice=$({
+        print -r -- $'new\t\t(fresh task)'
+        ${lib.getExe backlog} task list --json |
+          ${lib.getExe pkgs.jq} -r '.tasks[] | select(.status != "done") | [(.id | ascii_downcase), .status, .title] | @tsv'
+      } | ${lib.getExe pkgs.fzf} --delimiter=$'\t' --with-nth=1.. --prompt='task> ') || return
+      id=''${choice%%$'\t'*}
+      if [[ $id == new ]]; then
+        read -r "title?title: " && [[ -n $title ]] || return
+        id=$(${lib.getExe backlog} task create -- "$title" | sed -n 's/^Created task //p') || return
+        id=''${id:l}
+        [[ -n $id ]] || return
+      fi
+      ws="$root-$id"
+      if [[ -d $ws ]]; then
+        cd "$ws" && claude # re-enter: fresh session, task state is on disk
+      else
+        # Fork from the default workspace's parent, not the current workspace's, so task
+        # workspaces never stack on each other, wherever cw is run from.
+        jj workspace add --name "$id" -r 'default@-' "$ws" && cd "$ws" && claude
+      fi
+    '';
+    cw-rm = ''
+      local root id ws
+      root=$(jj workspace root --name default) || return
+      id=$(
+        jj workspace list -T 'name ++ "\n"' | while IFS= read -r name; do
+          [[ -d "$root-$name" ]] && print -r -- "$name"
+        done | ${lib.getExe pkgs.fzf} --prompt='rm task> '
+      ) || return
+      [[ -n $id ]] || return
+      ws="$root-$id"
+      jj -R "$ws" status >/dev/null && jj workspace forget "$id" && rm -rf "$ws"
+    '';
+  };
 
   # Socket activation is the point: the broker exists only for as long as one request takes,
   # so no daemon sits on the clipboard, and the sandbox is handed a single socket rather than

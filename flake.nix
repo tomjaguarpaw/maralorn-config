@@ -24,6 +24,9 @@
       url = "github:DeusData/codebase-memory-mcp";
       inputs.nixpkgs.follows = "nixos-stable";
     };
+    # Not in nixpkgs. No nixpkgs follows: upstream pins the hash of bun's baseline (non-AVX2)
+    # build to its own nixpkgs' bun version.
+    backlog-md.url = "github:MrLesk/Backlog.md";
 
     ### Repo config
     flake-parts.inputs.nixpkgs-lib.follows = "nixos-unstable";

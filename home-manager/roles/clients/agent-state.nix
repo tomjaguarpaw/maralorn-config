@@ -40,7 +40,7 @@ let
         exit 0
       fi
 
-      # Never commit a conflict: a coordinator reads conflict markers back as queue content.
+      # Never commit a conflict: a coordinator reads conflict markers back as backlog task content.
       if git ls-remote --heads origin main | grep -q .; then
         if ! git pull -q --rebase origin main; then
           git rebase --abort || true
