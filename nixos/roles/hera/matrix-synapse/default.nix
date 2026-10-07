@@ -142,6 +142,7 @@ let
   ];
 in
 {
+  age.secrets.synapse-secrets.owner = "matrix-synapse";
   environment.systemPackages = [ pkgs.rust-synapse-compress-state ];
   systemd.services = {
     synapse-cleanup = {

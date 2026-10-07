@@ -18,6 +18,7 @@ let
     // lib.optionalAttrs (endpoint != null) { endpoint = "${endpoint}:${toString port}"; };
 in
 {
+  age.secrets."wg/${hostName}-private-key".owner = "systemd-network";
   myOptions.global.vpnPeers = builtins.mapAttrs (_: mkPeer) {
     athene = {
       pubkey = "atheMO5T0C1EHJGgXaR9EUIf93idHUEIIF2HC1/pBRk=";
