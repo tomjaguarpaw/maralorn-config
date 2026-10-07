@@ -17,24 +17,20 @@ in
       # layer the surface mapped last wins, and niri.nix's toggle-overlay opens
       # eww before it runs `makoctl mode -a show`.
       layer = "overlay";
-      # A readout plate, using eww-config/eww.scss's $readout, $ink and $accent.
-      background-color = "#e8ecfd";
-      text-color = "#111a52";
-      border-color = "#3344ff";
-      # .component in eww.scss carries an accent rail down its left edge; mako
-      # has no per-side border, so its asymmetric corners stand in for one.
-      border-radius = "1,7,7,1";
+      # A Nightwatch slate: $slate, $ink and $signal from eww-config/_nightwatch.scss.
+      background-color = "#e8edf3";
+      text-color = "#0b1422";
+      border-color = "#6f8cff";
       # mako's background is near enough to kitty's that without a border a
       # popup over a terminal has no visible edge at all.
       border-size = 2;
-      icon-border-radius = 3;
-      padding = "6,10";
+      padding = "6,12";
       margin = 8;
-      progress-color = "over #3344ff40";
+      progress-color = "over #2040ff40";
       font = "B612";
-      # letter_spacing is in 1024ths of a point, so 600 is the ~0.6pt tracking
-      # that eww.scss's .chassis-header uses to mark a heading.
-      format = "<span letter_spacing='600' weight='bold'>%s</span>\\n%b";
+      # letter_spacing is in 1024ths of a point: 1536 is the 2px tracking (at 96 dpi) of
+      # eww.scss's small-caps .band.
+      format = "<span letter_spacing='1536' weight='bold' font_variant='small-caps'>%s</span>\\n%b";
       "mode=default".invisible = 1;
       # always-visible exceptions:
       # Criteria have to start with "mode=default" so that they sort *after*
@@ -43,13 +39,11 @@ in
       "mode=default app-name=kitty summary=\"Claude Code\"" = always-visible;
       "mode=default desktop-entry=org.freedesktop.network-manager-applet" = always-visible;
       "mode=show".invisible = 0;
-      # mako is urgency-blind by default. The plate stays light so the body text
-      # keeps its contrast; eww.scss's $alert marks it instead.
+      # mako is urgency-blind by default. eww.scss's $alert marks critical popups, and the
+      # plate stays $slate so the body text keeps its contrast.
       "urgency=critical" = {
-        background-color = "#ffe9ee";
         border-color = "#ff5577";
         border-size = 3;
-        text-color = "#5c0a22";
       };
     };
   };
