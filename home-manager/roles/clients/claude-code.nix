@@ -71,9 +71,6 @@ in
   # work well with .claude.json being a bind-mounted file.
   home.sessionVariables.CLAUDE_CONFIG_DIR = "${config.home.homeDirectory}/.claude";
 
-  # The hook rewrites commands to a bare `rtk`, so it must be on PATH.
-  home.packages = builtins.attrValues { inherit (pkgs) rtk; };
-
   programs.claude-code = {
     enable = true;
     settings = {
@@ -106,17 +103,6 @@ in
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
         CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL = "1";
       };
-      hooks.PreToolUse = [
-        {
-          matcher = "Bash";
-          hooks = [
-            {
-              type = "command";
-              command = "${lib.getExe pkgs.rtk} hook claude";
-            }
-          ];
-        }
-      ];
       statusLine = {
         type = "command";
         command = "${statusLineScript}";
