@@ -12,7 +12,10 @@
       GITHUB_COM_TOKEN = config.age.secrets."nixpkgs-bot/github_token".path;
       SSH_KEY = config.age.secrets."renovate-bot/forgejo_ssh_key".path;
     };
-    runtimePackages = builtins.attrValues { inherit (pkgs) openssh nix; };
+    runtimePackages = [
+      pkgs.openssh
+      config.nix.package
+    ];
     settings = {
       endpoint = "https://code.maralorn.de";
       platform = "gitea";
@@ -28,6 +31,11 @@
     };
     schedule = "hourly";
   };
+  environment.persistence.unsnapshoted.directories = [
+    "/var/lib/private/renovate"
+    "/var/cache/private/renovate"
+  ];
+  systemd.tmpfiles.settings.fix-var-cache-private."/disk/volatile/var/cache/private".d.mode = "0700";
   programs.ssh.extraConfig = lib.mkBefore ''
     Match localuser renovate
       IdentityFile /run/credentials/renovate.service/SECRET-SSH_KEY
