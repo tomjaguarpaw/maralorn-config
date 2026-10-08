@@ -55,6 +55,8 @@ high-level picture. Return the task id plus one line per step. The plan contains
 - **Never guess a decision that is the user's** — behaviour, user-facing naming, scope, trade-offs
   unresolvable from the code. Emit a `DESIGN QUESTION:` block with the options and your
   recommendation; the coordinator relays it and sends the answer back to you.
+- Never prescribe a comment, identifier or change description that mentions a task (`TASK-N`, its
+  plan or its steps) or anything under `.agents/` — that state is ignored and unshared.
 - Do not gold-plate. If a corner case would add shape to the code, ask whether it is worth covering
   at all.
 - Planning several independent tasks in one run is fine — one task's plan each.

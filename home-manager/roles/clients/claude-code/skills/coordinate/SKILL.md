@@ -136,3 +136,7 @@ actually blocking progress.
    `## Fix step N` heading, in the same form. You carry these verbatim into the summary.
 9. **Every role obeys the repo's own contract**, especially any privacy or data-safety boundary it
    declares.
+10. **Agent state never leaks into the repo.** No comment, code, change description or commit
+    message mentions a task (`TASK-N`, its plan or its steps) or anything under `.agents/`: that
+    state is ignored and unshared, so the reference dangles for every other reader. Each artifact
+    states its what and why in its own terms.

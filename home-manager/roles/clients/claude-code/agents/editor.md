@@ -53,3 +53,6 @@ rather than calling the change verified.
 - Respect the repo's declared boundaries; if agents may not run the tool against real data, verify
   via build/test/lint only.
 - Never commit generated artifacts or build output.
+- Never mention a task (`TASK-N`, its plan or its steps) or anything under `.agents/` in a
+  comment, in code or in a change description — that state is ignored and unshared. Say what and
+  why in the artifact's own terms.

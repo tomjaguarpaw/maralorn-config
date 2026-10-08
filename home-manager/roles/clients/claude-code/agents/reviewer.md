@@ -26,6 +26,8 @@ surrounding modules for context the diff omits. (`git show` in a git-only repo.)
 4. **Contract fit** — the repo's documentation, naming, idiom and dependency conventions, as its own
    skills (`Skill`) state them; where those are unwritten, consistency with the surrounding code.
 5. **Scope** — nothing unrelated, no committed generated artifacts, no off-limits boundary touched.
+6. **No agent state** — no comment, code or change description mentions a task (`TASK-N`, its plan
+   or its steps) or anything under `.agents/`.
 
 ## Output
 
