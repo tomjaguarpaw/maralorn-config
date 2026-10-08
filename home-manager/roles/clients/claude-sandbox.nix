@@ -493,16 +493,37 @@ in
   # lowercased task id (task-12), dir = "<default workspace root>-<id>".
   programs.zsh.siteFunctions = {
     cw = ''
-      local root id choice title ws
+      local root id choice title ws f tmp cur tasks open name
+      local -a live
       # The base path for new task workspaces is always the default workspace's root, so running
       # cw from inside an existing task workspace does not nest names.
       root=$(jj workspace root --name default) || return
+      # Never pruned: the workspace cw is run from.
+      cur=$(jj workspace root 2>/dev/null)
       # archived tasks are already absent from `task list`; blocked stays listed so the user can
       # re-enter it.
+      tasks=$(${lib.getExe backlog} task list --json) || return
+      open=$(print -r -- "$tasks" |
+        ${lib.getExe pkgs.jq} -r '.tasks[] | select(.status != "done") | [(.id | ascii_downcase), .status, .title] | @tsv') || return
+      live=(''${(f)open})
+      live=(''${live%%$'\t'*})
+      # A workspace whose task is done or archived (gone from the listing) has nothing left to do.
+      # Only task-N names are touched. `jj status` snapshots the working copy first, so edits not
+      # yet snapshotted reach jj history before the directory goes. An empty listing (say, a
+      # freshly bootstrapped store) prunes nothing.
+      print -r -- "$tasks" | ${lib.getExe pkgs.jq} -e '.tasks | length > 0' >/dev/null &&
+        jj workspace list -T 'name ++ "\n"' | while IFS= read -r name; do
+          [[ $name == task-<-> && $root-$name != "$cur" ]] || continue
+          (( ''${live[(Ie)$name]} )) && continue
+          if [[ -d $root-$name ]]; then
+            jj -R "$root-$name" status >/dev/null && jj workspace forget "$name" && rm -rf "$root-$name"
+          else
+            jj workspace forget "$name"
+          fi && print -r -- "cw: pruned $name" || print -ru2 -- "cw: could not prune $name (see jj -R $root-$name status)"
+        done
       choice=$({
         print -r -- $'new\t\t(fresh task)'
-        ${lib.getExe backlog} task list --json |
-          ${lib.getExe pkgs.jq} -r '.tasks[] | select(.status != "done") | [(.id | ascii_downcase), .status, .title] | @tsv'
+        [[ -n $open ]] && print -r -- "$open"
       } | ${lib.getExe pkgs.fzf} --delimiter=$'\t' --with-nth=1.. --prompt='task> ') || return
       id=''${choice%%$'\t'*}
       if [[ $id == new ]]; then
@@ -512,13 +533,27 @@ in
         [[ -n $id ]] || return
       fi
       ws="$root-$id"
-      if [[ -d $ws ]]; then
-        cd "$ws" && claude # re-enter: fresh session, task state is on disk
-      else
+      if [[ ! -d $ws ]]; then
         # Fork from the default workspace's parent, not the current workspace's, so task
         # workspaces never stack on each other, wherever cw is run from.
-        jj workspace add --name "$id" -r 'default@-' "$ws" && cd "$ws" && claude
+        jj workspace add --name "$id" -r 'default@-' "$ws" || return
       fi
+      # Pre-accept Claude Code's per-directory trust dialog, which every new workspace path would
+      # otherwise raise. Running sessions rewrite this file from memory, so one may drop the key
+      # again; the only cost is that the dialog shows once.
+      f=${config.home.sessionVariables.CLAUDE_CONFIG_DIR}/.claude.json
+      if ! ${lib.getExe pkgs.jq} -e --arg p "$ws" '.projects[$p].hasTrustDialogAccepted' "$f" >/dev/null 2>&1; then
+        tmp=$(mktemp "$f.XXXXXX") &&
+          if [[ -s $f ]]; then
+            ${lib.getExe pkgs.jq} --arg p "$ws" '.projects[$p].hasTrustDialogAccepted = true' "$f"
+          else
+            ${lib.getExe pkgs.jq} -n --arg p "$ws" '.projects[$p].hasTrustDialogAccepted = true'
+          fi >"$tmp" &&
+          mv -- "$tmp" "$f" ||
+          { [[ -n $tmp ]] && rm -f -- "$tmp"; print -ru2 -- "cw: could not pre-trust $ws"; }
+      fi
+      # Re-entering starts a fresh session too; the task state is on disk.
+      cd "$ws" && claude "/coordinate Load ''${id:u} and tell me where we stand."
     '';
     cw-rm = ''
       local root id ws
