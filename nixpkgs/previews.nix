@@ -10,6 +10,7 @@ final: prev: {
     github-copilot-cli
     copilot-language-server
     claude-code
+    jujutsu
     ;
   lix = final.lixPackageSets.latest.lix; # Bumped to 2.95 because 2.94 throws when checking out obelisk.
 }
