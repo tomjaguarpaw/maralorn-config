@@ -356,13 +356,15 @@ let
       fi
 
       # Anything the sandbox can write must never be read back by a tool running outside it:
-      # a planted nvim plugin, direnv allow-entry or nix eval-cache entry would execute on the
-      # host. So editor state, direnv state and the nix cache get a per-workspace copy instead
-      # of the real one, which also keeps them warm across runs of the same workspace. The
-      # exception is share-nvim/site, where home-manager installs lazy.nvim: nvim cannot start
+      # a planted nvim plugin or direnv allow-entry would execute on the host. So editor state
+      # and direnv state get a per-workspace copy instead of the real one, which also keeps
+      # them warm across runs of the same workspace. The nix cache is the exception: it is the
+      # real one, because sharing it keeps fetches and evaluation warm across workspaces and
+      # the sandbox is a signal of boundaries, not a strict one. Another exception is
+      # share-nvim/site, where home-manager installs lazy.nvim: nvim cannot start
       # without it, so it is bound back in read-only below.
       state="$HOME/.local/state/claude-sandbox/$(echo "$root" | tr / _)"
-      mkdir -p "$state/cache-nix" "$state/share-nvim" "$state/state-nvim" "$state/share-direnv" \
+      mkdir -p "$HOME/.cache/nix" "$state/share-nvim" "$state/state-nvim" "$state/share-direnv" \
         "$state/cache-hie-bios" "$state/cache-ghcide"
 
       # Line 1 is the shared repo dir, needed for repo_bind below; line 2 is the store.
@@ -440,7 +442,7 @@ let
         --ro-bind "$HOME/.config/nvim" "$HOME/.config/nvim" \
         --ro-bind "$HOME/.config/zsh" "$HOME/.config/zsh" \
         --bind "$HOME/.claude" "$HOME/.claude" \
-        --bind "$state/cache-nix" "$HOME/.cache/nix" \
+        --bind "$HOME/.cache/nix" "$HOME/.cache/nix" \
         --bind "$state/cache-hie-bios" "$HOME/.cache/hie-bios" \
         --bind "$state/cache-ghcide" "$HOME/.cache/ghcide" \
         --bind "$state/share-direnv" "$HOME/.local/share/direnv" \
@@ -473,8 +475,9 @@ let
   };
 in
 {
-  # A sandbox for coding agents: the workspace and ~/.claude are writable, the nix daemon is
-  # reachable so `nix build` and `nix develop` work, and nothing else of $HOME exists inside.
+  # A sandbox for coding agents: the workspace, ~/.claude and the host's ~/.cache/nix are
+  # writable, the nix daemon is reachable so `nix build` and `nix develop` work, and nothing else
+  # of $HOME exists inside.
   # Handing out the daemon socket is only safe because this user is not in nix.settings
   # trusted-users: an untrusted client cannot pass `--option sandbox false`, so it cannot get
   # the daemon to build a derivation that reads the parts of $HOME hidden here.
