@@ -41,7 +41,19 @@
           # starship feeds `when` to `shell` on stdin as well, so jj-starship's `detect` would render
           # the prompt twice. Outside a repo jj-starship exits non-zero, which leaves $output unset.
           when = true;
-          shell = [ (lib.getExe pkgs.jj-starship) ];
+          shell = [
+            (lib.getExe pkgs.jj-starship)
+            "--no-jj-prefix"
+            "--no-git-prefix"
+            "--id-length"
+            "4"
+            "--truncate-name"
+            "24"
+            "--strip-bookmark-prefix"
+            "maralorn/,mott/"
+            "--bookmarks-display-limit"
+            "2"
+          ];
           # jj-starship emits its own ANSI colours, so no starship style may wrap the output.
           format = "($output )";
         };
