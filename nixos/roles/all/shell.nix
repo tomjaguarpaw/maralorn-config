@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 {
   users.defaultUserShell = pkgs.zsh;
 
@@ -36,81 +36,15 @@
         time.format = "[$time]($style)";
         username.format = "[$user]($style) ";
         hostname.format = "[$ssh_symbol$hostname]($style) ";
-        custom =
-          let
-            templates = builtins.toFile "starship-jj-templates" ''
-              [template-aliases]
-              "quote(x)" = """
-                surround("\\"","\\"",x)
-              """
-              "branchinfo(x)" = """
-                  separate(" ",
-                    x.bookmarks().map(|y| trunc(y.name())).join(" "),
-                    x.tags().map(|y| trunc(y.name())).join(" "),
-                  )
-              """
-              "trunc(x)" = """
-                if(
-                   x.substr(0, 24).starts_with(x),
-                   x.substr(0, 24),
-                   x.substr(0, 23) ++ "…"
-                )
-              """
-              "parentinfo(x)" = """
-                  x.parents().map(|p| coalesce(
-                    branchinfo(p),
-                    quote(trunc(p.description().first_line()))
-                  )).join("󰜘 ")
-              """
-            '';
-          in
-          {
-            jjtrouble = {
-              when = "jj root";
-              require_repo = true;
-              command = ''
-                jj log -r@ --limit=1 --ignore-working-copy --no-graph --color always  -T '
-                  separate(" ",
-                    if(conflict, "× "),
-                    if(divergent, " "),
-                    if(hidden, " "),
-                  )
-                '
-              '';
-              style = "red";
-            };
-            jjstate = {
-              when = ''jj root && [ "$EUID" -ne 0 ]'';
-              require_repo = true;
-              command = ''
-                jj log -r@ --limit=1 --no-graph -T "" --stat\
-                  | tail -n1\
-                  | sd "(\d+) files? changed, (\d+) insertions?\(\+\), (\d+) deletions?\(-\)" " \''${1}󱇨 \''${2}+ \''${3}-"\
-                  | sd " 0." ""
-              '';
-              style = "blue";
-            };
-            jj = {
-              when = "jj root";
-              require_repo = true;
-              command = ''
-                jj log -r@ --limit=1 --config-file=${templates} --ignore-working-copy --no-graph --color always  -T '
-                  coalesce(
-                    surround("@ ",
-                      " " ++ coalesce(
-                        branchinfo(self),
-                        surround("○ ","",parentinfo(self))
-                      ),
-                      quote(trunc(description.first_line()))
-                    ),
-                    surround("@ ","", branchinfo(self)),
-                    "○ " ++ parentinfo(self)
-                  )
-                '
-              '';
-              style = "white";
-            };
-          };
+        # jj-starship also renders plain git repos, hence the disabled git_* modules above.
+        custom.jj = {
+          # starship feeds `when` to `shell` on stdin as well, so jj-starship's `detect` would render
+          # the prompt twice. Outside a repo jj-starship exits non-zero, which leaves $output unset.
+          when = true;
+          shell = [ (lib.getExe pkgs.jj-starship) ];
+          # jj-starship emits its own ANSI colours, so no starship style may wrap the output.
+          format = "($output )";
+        };
       };
     };
     zsh = {
