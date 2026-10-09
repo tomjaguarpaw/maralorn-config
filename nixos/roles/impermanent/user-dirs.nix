@@ -7,7 +7,6 @@
         ".aws" # Save user login
         ".cabal/store" # Save user login
         ".cache/rbw" # Save user login
-        ".cache/opencode" # Saves available models from providers
         ".calendars" # Cache synced calendars
         ".claude" # Sessions and login state (see CLAUDE_CONFIG_DIR)
         ".config/.copilot" # GitHub Copilot CLI configuration
@@ -40,9 +39,7 @@
         ".local/share/newsboat"
         ".local/share/nvim"
         ".local/share/remmina" # RDP Client
-        ".local/share/opencode" # Save user login and session state for OpenCode
         ".local/share/forgejo-cli"
-        ".local/state/opencode" # Save model selection state for OpenCode
         ".local/state/.copilot" # GitHub Copilot CLI state
         ".local/state/mpv" # To save watch later
         ".minecraft"
