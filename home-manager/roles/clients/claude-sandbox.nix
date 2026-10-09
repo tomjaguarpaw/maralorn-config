@@ -530,7 +530,8 @@ in
             jj -R "$root-$name" status >/dev/null && jj workspace forget "$name" && rm -rf "$root-$name"
           else
             jj workspace forget "$name"
-          fi && print -r -- "cw: pruned $name" || print -ru2 -- "cw: could not prune $name (see jj -R $root-$name status)"
+          fi && { [[ ! -d $root/.git ]] || git -C "$root" worktree prune; } &&
+            print -r -- "cw: pruned $name" || print -ru2 -- "cw: could not prune $name (see jj -R $root-$name status)"
         done
       choice=$({
         print -r -- $'new\t\t(fresh task)'
@@ -595,7 +596,9 @@ in
       ) || return
       [[ -n $id ]] || return
       ws="$root-$id"
-      jj -R "$ws" status >/dev/null && jj workspace forget "$id" && rm -rf "$ws"
+      # Drops the git worktree of a colocated workspace; jj 0.46's forget does this itself.
+      jj -R "$ws" status >/dev/null && jj workspace forget "$id" && rm -rf "$ws" &&
+        { [[ ! -d $root/.git ]] || git -C "$root" worktree prune; }
     '';
   };
 
