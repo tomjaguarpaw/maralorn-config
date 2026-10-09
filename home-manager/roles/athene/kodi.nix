@@ -39,15 +39,37 @@ in
     enable = true;
     package = pkgs.kodi-gbm.withPackages (_: [ applianceSettings ]);
     settings.jsonrpc.tcpport = "9091";
-    sources.video = {
-      default = "";
-      source = [
-        {
-          name = "Video";
-          path = "/disk/persist/video/";
-          allowsharing = "true";
-        }
-      ];
+    sources = {
+      video = {
+        default = "";
+        source = [
+          {
+            name = "Video";
+            path = "/disk/persist/video/";
+            allowsharing = "true";
+          }
+        ];
+      };
+      music = {
+        default = "";
+        source = [
+          {
+            name = "Musik";
+            path = "/disk/persist/media/maralorn/audio/";
+            allowsharing = "true";
+          }
+        ];
+      };
+      pictures = {
+        default = "";
+        source = [
+          {
+            name = "Bilder";
+            path = "/disk/persist/media/ott/Bilder/";
+            allowsharing = "true";
+          }
+        ];
+      };
     };
   };
 }
