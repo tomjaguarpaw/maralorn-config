@@ -36,7 +36,6 @@
         inherit (pkgs)
           archive-nix-path
           bash
-          builders-configurator
           coreutils
           curl
           gawk
