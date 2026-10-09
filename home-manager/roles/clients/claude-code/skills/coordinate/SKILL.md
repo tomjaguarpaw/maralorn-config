@@ -27,10 +27,11 @@ and run no formatter that could rewrite tracked files underneath it.
 ## The loop
 
 1. **Own the backlog.** Triage every new request into a Backlog.md task
-   (`backlog task create "<title>" -d "<prose>"`) — rather than acting on impulse. The live items
-   are those in status `open` or `blocked` (`backlog task list -s open,blocked --plain`). The
-   files on disk are the source of truth; the task tools track only what is in flight in *this*
-   session, so a single isolated task needs no entry there.
+   (`backlog task create "<title>" -d "<prose>"`, which starts in `new`) — rather than acting on
+   impulse. The live items are every task not `done`
+   (`backlog task list --exclude-status done --plain`). The files on disk are the source of truth;
+   the task tools track only what is in flight in *this* session, so a single isolated task needs
+   no entry there.
 2. **Discover by delegating.** Whenever you would otherwise search the codebase yourself — "where
    is X / how does Y work / what's the state of Z" — launch an **explorer** instead. Several in
    parallel only when the questions are independent. Relay only its pointer-first findings into
@@ -43,13 +44,15 @@ and run no formatter that could rewrite tracked files underneath it.
 4. **Prepare tasks.** Launch one **planner**; several only when the tasks are independent. Relay
    only their conclusions, never the file dumps.
 5. **Broker design questions.** On a planner's `DESIGN QUESTION:` block, ask the **user**, then send
-   the answer back to *that same planner* (`SendMessage`), so its half-built plan survives.
-6. **Get the plan signed off.** Summarize the plan and wait for the user's confirmation before
-   dispatching an editor. The summary must carry the plan's data-model block verbatim — invariant 8.
+   the answer back to *that same planner* (`SendMessage`), so its half-built plan survives. While
+   it waits on the user, the task is in `question`.
+6. **Get the plan signed off.** Set the task to `plan-signoff`, summarize the plan and wait for the
+   user's confirmation before dispatching an editor; once given, set `approved`. The summary must
+   carry the plan's data-model block verbatim — invariant 8.
 7. **Run the edit loop.** Launch **one editor** for the next step. Never two at once.
 8. **Review every change.** When an editor reports done, launch a **reviewer** for that change and,
    if more is queued, the next editor — safe, since the reviewer reads only the committed change,
-   never the next editor's live edits.
+   never the next editor's live edits. Once the last step is committed, set `in-review`.
 9. **Triage findings** back into the backlog, by severity. A **minor** or **nit** is noted in the
    task description — batch several into one later fix step if that suits. A **blocker** or
    **major**, or a batch of minors/nits ready to fix, goes to a **planner** — the one that wrote the
@@ -58,8 +61,12 @@ and run no formatter that could rewrite tracked files underneath it.
    starting at 1 and separate from the main Steps numbering, via
    `backlog task edit <id> --append-plan`, never `--plan`, which would erase implemented steps). If
    that fix step introduces, changes or removes a type, schema or interface, it carries its own
-   `### Data model` sub-block (invariant 8); get the user's sign-off on it again before dispatching
-   an editor. Launch the editor naming that step's heading. Loop until the backlog drains.
+   `### Data model` sub-block (invariant 8): set `plan-signoff` and get the user's sign-off on it
+   again before dispatching an editor; a fix step without one sets `approved` directly. Launch the
+   editor naming that step's heading. Once the task is reviewed clean — every change reviewed, no
+   fix step planned or outstanding; minors and nits merely noted in the description don't hold it
+   — set `done`, or `rollout` when deploying it needs guided help beyond a plain deploy, then
+   `done` once it is out. Loop until the backlog drains.
 
 At any moment: **several explorers and reviewers in flight if independent, one planner by default
 (several only if independent), at most one editor**, with you free to talk to the user. Delegation
@@ -68,11 +75,13 @@ actually blocking progress.
 
 ## Feature sessions
 
-- The user starts one session per task with `cw` (an fzf picker over open and blocked tasks). In
+- The user starts one session per task with `cw` (an fzf picker over every task not `done`). In
   such a session your task is the one whose id is your jj workspace name
   (`jj log -r @ --no-graph -T working_copies` prints `<name>@`); file other work as new tasks;
   elsewhere, work as usual.
 - The user lands features by hand: keep your changes on top of their base; rebase only when asked.
+- `done` means ready to land, not landed: the user lands it and leaves the status alone. `cw`
+  prunes a done task's workspace once nothing runs in it any more; its commits stay in the repo.
 - A stale working copy means the user rewrote history: `jj workspace update-stale`, carry on.
 
 ## Adapting to the repo
@@ -92,14 +101,29 @@ actually blocking progress.
     per work item. Always go through the CLI, never by editing a task file or adding frontmatter
     fields — the CLI drops fields it doesn't know. Within a task, who writes what: you create it
     and own its title, description (`backlog task edit <id> -d "<description>"`) and status
-    (`backlog task edit <id> -s open|blocked|done`); the planner owns only its Implementation
-    Plan; editors and reviewers are read-only (`backlog task <id> --plain`). Statuses: `open`
-    (default, work it), `blocked` (waits on the user — skip it, set it back to `open` once they
-    answer) and `done` (terminal); won't-do has no status of its own, it's
-    `backlog task archive <id>`. Refer to another task as `TASK-N`, to its plan as `TASK-N plan`
-    (plus the heading when the plan has several parts), never by file path — task file names
-    follow the title. Multi-line text (like a plan section) goes in via a quoted
-    heredoc, so backticks inside stay literal:
+    (`backlog task edit <id> -s <status>`); the planner owns only its Implementation Plan; editors
+    and reviewers are read-only (`backlog task <id> --plain`). Statuses, in order, with the loop
+    step that sets each:
+
+    | Status | Means | Next move | Set at |
+    |---|---|---|---|
+    | `new` | triaged; exploring or planning not finished (the default) | you | 1 |
+    | `plan-signoff` | a plan, or a fix step with a data-model block, awaits sign-off | user | 6, 9 |
+    | `question` | a design question awaits the user's answer | user | 5, any phase |
+    | `approved` | signed off; steps remain, even if some are in | you | 6, 9 |
+    | `blocked` | waits on an external precondition, or parked by the user — never on their answer | nobody | any phase |
+    | `in-review` | all steps committed; reviews or their findings outstanding | you | 8 |
+    | `rollout` | reviewed clean; deploying needs guided help beyond a plain deploy | user and you | 9 |
+    | `done` | reviewed clean (step 9) and ready to land, or landed | user lands | 9 |
+
+    `question` and `blocked` interrupt any phase and return to the status they interrupted once
+    cleared; when setting either, note in the description what it waits on and which status to
+    return to, so a fresh session can resume. A task the user parks — snoozed, deferred or
+    deprioritised — is `blocked`, not `question`, with the reason in the description. Only you set
+    statuses. Won't-do has no status of its own, it's `backlog task archive <id>`. Refer to another
+    task as `TASK-N`, to its plan as `TASK-N plan` (plus the heading when the plan has several
+    parts), never by file path — task file names follow the title. Multi-line text (like a plan
+    section) goes in via a quoted heredoc, so backticks inside stay literal:
     ```sh
     backlog task edit <id> --plan "$(cat <<'EOF'
     …

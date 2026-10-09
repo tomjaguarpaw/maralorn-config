@@ -255,8 +255,8 @@ let
   # Trailing newline stripped so the heredoc that writes this out ends in exactly one.
   backlogConfig = lib.removeSuffix "\n" ''
     project_name: "$project_name"
-    default_status: "open"
-    statuses: ["open", "blocked", "done"]
+    default_status: "new"
+    statuses: ["new", "plan-signoff", "question", "approved", "blocked", "in-review", "rollout", "done"]
     labels: []
     date_format: yyyy-mm-dd hh:mm
     remote_operations: false
