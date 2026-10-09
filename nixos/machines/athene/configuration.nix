@@ -3,6 +3,7 @@ flake-inputs:
 {
   imports = [
     (flake-inputs.secrets.lib.vpn "athene")
+    "${flake-inputs.nixos-hardware}/common/gpu/intel/jasper-lake"
   ]
   ++ mylib.nixFromDirs [
     ../../roles/athene
