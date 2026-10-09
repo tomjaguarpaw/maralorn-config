@@ -20,17 +20,24 @@ let
               </group>
             </category>
           </section>
+          <section id="system">
+            <category id="display">
+              <group id="1">
+                <setting id="videoscreen.screenmode"><default>0192001080060.00000pstd</default></setting>
+              </group>
+            </category>
+          </section>
         </settings>
       '';
     }
     // {
-      kodiAddonFor = pkgs.kodi-wayland;
+      kodiAddonFor = pkgs.kodi-gbm;
     };
 in
 {
   programs.kodi = {
     enable = true;
-    package = pkgs.kodi-wayland.withPackages (_: [ applianceSettings ]);
+    package = pkgs.kodi-gbm.withPackages (_: [ applianceSettings ]);
     settings.jsonrpc.tcpport = "9091";
     sources.video = {
       default = "";

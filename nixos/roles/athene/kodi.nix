@@ -1,11 +1,18 @@
 { config, lib, ... }:
+let
+  kodiStandalone = lib.getExe' config.home-manager.users.maralorn.programs.kodi.package "kodi-standalone";
+in
 {
   environment.persistence.snapshoted.users.maralorn.directories = [ ".kodi" ];
-  services.cage = {
+  services.greetd = {
     enable = true;
-    user = "maralorn";
-    program = lib.getExe' config.home-manager.users.maralorn.programs.kodi.package "kodi-standalone";
-    environment.XDG_SESSION_TYPE = "wayland";
+    settings = {
+      initial_session = {
+        user = "maralorn";
+        command = kodiStandalone;
+      };
+      default_session.command = "${lib.getExe' config.services.greetd.package "agreety"} --cmd ${kodiStandalone}";
+    };
   };
   networking.firewall.interfaces.enp1s0.allowedTCPPorts = [
     8081 # Kodi web server / JSON-RPC over HTTP
