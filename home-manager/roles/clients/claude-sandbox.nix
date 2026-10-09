@@ -495,15 +495,15 @@ in
   # lowercased task id (task-12), dir = "<default workspace root>-<id>".
   programs.zsh.siteFunctions = {
     cw = ''
-      local root id choice title ws f tmp cur tasks open name
+      local root id choice title ws f tmp cur tasks open name dir
       local -a live
       # The base path for new task workspaces is always the default workspace's root, so running
       # cw from inside an existing task workspace does not nest names.
       root=$(jj workspace root --name default) || return
       # Never pruned: the workspace cw is run from.
       cur=$(jj workspace root 2>/dev/null)
-      # archived tasks are already absent from `task list`; blocked stays listed so the user can
-      # re-enter it.
+      # Every task that is not done is listed, blocked ones included so the user can re-enter them;
+      # archived tasks are already absent from `task list`.
       tasks=$(${lib.getExe backlog} task list --json) || return
       open=$(print -r -- "$tasks" |
         ${lib.getExe pkgs.jq} -r '.tasks[] | select(.status != "done") | [(.id | ascii_downcase), .status, .title] | @tsv') || return
@@ -517,6 +517,15 @@ in
         jj workspace list -T 'name ++ "\n"' | while IFS= read -r name; do
           [[ $name == task-<-> && $root-$name != "$cur" ]] || continue
           (( ''${live[(Ie)$name]} )) && continue
+          # Committed changes survive forget and rm -rf; only work still going on in the
+          # directory could be lost. A sandboxed agent counts too: the sandbox binds the
+          # workspace at its own realpath, so its working directory reads the same from here.
+          dir=$root-$name
+          dir=''${dir:A}
+          if [[ -d $dir && -n $(find /proc -mindepth 2 -maxdepth 2 -name cwd \( -lname "$dir" -o -lname "$dir/*" \) -print -quit 2>/dev/null) ]]; then
+            print -ru2 -- "cw: kept $name: a process is still working in it"
+            continue
+          fi
           if [[ -d $root-$name ]]; then
             jj -R "$root-$name" status >/dev/null && jj workspace forget "$name" && rm -rf "$root-$name"
           else
