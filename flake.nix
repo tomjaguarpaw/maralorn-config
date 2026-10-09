@@ -20,10 +20,6 @@
     # dog-fooding
     nix-output-monitor.url = "git+https://code.maralorn.de/maralorn/nix-output-monitor.git";
     gitea-mq.url = "github:Mic92/gitea-mq";
-    codebase-memory-mcp = {
-      url = "github:DeusData/codebase-memory-mcp";
-      inputs.nixpkgs.follows = "nixos-stable";
-    };
     # Not in nixpkgs. No nixpkgs follows: upstream pins the hash of bun's baseline (non-AVX2)
     # build to its own nixpkgs' bun version.
     backlog-md.url = "github:MrLesk/Backlog.md";

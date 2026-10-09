@@ -116,11 +116,6 @@ in
     # <repo>/.agents/backlog/, which programs.git.ignores keeps out of every snapshot.
     skills.coordinate = ./claude-code/skills/coordinate/SKILL.md;
     agentsDir = ./claude-code/agents;
-    # Started at every session, unlike the lazily-spawned lspServers.
-    mcpServers = {
-      nixos.command = lib.getExe pkgs.mcp-nixos;
-      codebase-memory.command = lib.getExe pkgs.codebase-memory-mcp;
-    };
     # Bare commands, not `lib.getExe`: claude-code resolves them against the spawning
     # process's PATH, so a devshell copy wins over the one in the global profile.
     lspServers = {

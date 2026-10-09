@@ -363,7 +363,7 @@ let
       # without it, so it is bound back in read-only below.
       state="$HOME/.local/state/claude-sandbox/$(echo "$root" | tr / _)"
       mkdir -p "$state/cache-nix" "$state/share-nvim" "$state/state-nvim" "$state/share-direnv" \
-        "$state/cache-hie-bios" "$state/cache-ghcide" "$state/cache-codebase-memory"
+        "$state/cache-hie-bios" "$state/cache-ghcide"
 
       # Line 1 is the shared repo dir, needed for repo_bind below; line 2 is the store.
       store_paths=$(${lib.getExe claude-agents-store} "$root")
@@ -443,7 +443,6 @@ let
         --bind "$state/cache-nix" "$HOME/.cache/nix" \
         --bind "$state/cache-hie-bios" "$HOME/.cache/hie-bios" \
         --bind "$state/cache-ghcide" "$HOME/.cache/ghcide" \
-        --bind "$state/cache-codebase-memory" "$HOME/.cache/codebase-memory-mcp" \
         --bind "$state/share-direnv" "$HOME/.local/share/direnv" \
         --bind "$state/share-nvim" "$HOME/.local/share/nvim" \
         --ro-bind "$HOME/.local/share/nvim/site" "$HOME/.local/share/nvim/site" \

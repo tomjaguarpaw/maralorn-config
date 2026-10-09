@@ -1,7 +1,7 @@
 ---
 name: editor
 description: Executes exactly one planned step from a task's Implementation Plan (Backlog.md) as its own jj change, leaving build, tests and lint green; the only agent that edits source; run exactly one at a time.
-tools: Read, Grep, Glob, Bash, Edit, Write, ToolSearch, Skill, mcp__plugin_claude-code-home-manager_codebase-memory
+tools: Read, Grep, Glob, Bash, Edit, Write, ToolSearch, Skill
 model: sonnet
 ---
 

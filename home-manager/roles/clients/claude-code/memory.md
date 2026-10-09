@@ -13,8 +13,6 @@ Default to these; grep is the fallback.
 
 - Symbols (definition/references/hover), main session: `LSP` — ToolSearch it first, it is deferred;
   in Nix, `nil` lacks both, so grep. The four coordinate agents lack this grant, so grep too.
-- New repo: `index_repository` once (nothing auto-indexes), then answer "where is X" and
-  "what calls X" from codebase-memory's graph.
 
 # Version control
 

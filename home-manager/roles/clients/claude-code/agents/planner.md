@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Turns one task into a minimal-step execution brief in the task's Implementation Plan (Backlog.md) that an editor can carry out mechanically; read-only over source, surfaces design questions instead of guessing; one by default, several only for genuinely independent tasks.
-tools: Read, Grep, Glob, Bash, WebFetch, ToolSearch, Skill, mcp__plugin_claude-code-home-manager_codebase-memory
+tools: Read, Grep, Glob, Bash, WebFetch, ToolSearch, Skill
 model: opus
 maxTurns: 30
 ---
