@@ -495,7 +495,7 @@ in
   # lowercased task id (task-12), dir = "<default workspace root>-<id>".
   programs.zsh.siteFunctions = {
     cw = ''
-      local root id choice title ws f tmp cur tasks open name dir
+      local root id choice title ws f tmp wt cur tasks open name dir
       local -a live
       # The base path for new task workspaces is always the default workspace's root, so running
       # cw from inside an existing task workspace does not nest names.
@@ -548,6 +548,25 @@ in
         # Fork from the default workspace's parent, not the current workspace's, so task
         # workspaces never stack on each other, wherever cw is run from.
         jj workspace add --name "$id" -r 'default@-' "$ws" || return
+        # Stopgap for jj < 0.46, whose `jj workspace add` cannot colocate
+        # (https://github.com/jj-vcs/jj/pull/9941); 0.46 does it by default when the default
+        # workspace is colocated, which the .git check turns this block into a no-op for, and
+        # its `jj workspace forget` prunes the worktree too. This rebuilds upstream's layout: a
+        # git worktree whose HEAD names a ref that never exists, so jj takes HEAD over and
+        # exports it and the index on the next change of @ — the `jj new`, which also discards
+        # the empty change it replaces.
+        if [[ -d $root/.git && ! -e $ws/.git ]]; then
+          wt=$(mktemp -d "$ws/.cw-colocate.XXXXXX") &&
+            git -C "$root" -c worktree.useRelativePaths=true worktree add --quiet --orphan \
+              -b "jj-worktree-$(printf %04x $RANDOM $RANDOM $RANDOM $RANDOM)" -- "$wt/$id" &&
+            mv -- "$wt/$id/.git" "$ws/.git" &&
+            git -C "$root" -c worktree.useRelativePaths=true worktree repair -- "$ws" 2>/dev/null &&
+            git -C "$ws" symbolic-ref HEAD refs/jj/root &&
+            print -r -- '/*' >"$ws/.jj/.gitignore" &&
+            jj --quiet -R "$ws" new '@-' ||
+            print -ru2 -- "cw: could not colocate $ws with git"
+          [[ -n $wt ]] && rm -rf -- "$wt"
+        fi
       fi
       # Pre-accept Claude Code's per-directory trust dialog, which every new workspace path would
       # otherwise raise. Running sessions rewrite this file from memory, so one may drop the key
