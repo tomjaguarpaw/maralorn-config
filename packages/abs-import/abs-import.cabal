@@ -1,0 +1,53 @@
+cabal-version: 3.4
+name: abs-import
+version: 0.1.0.0
+build-type: Simple
+
+common common-config
+  ghc-options:
+    -Wall
+    -fmax-relevant-binds=0
+
+  default-extensions:
+    BlockArguments
+    DataKinds
+    DeriveAnyClass
+    DerivingStrategies
+    DerivingVia
+    DuplicateRecordFields
+    GADTs
+    ImportQualifiedPost
+    LambdaCase
+    NamedFieldPuns
+    NoFieldSelectors
+    NoImplicitPrelude
+    OverloadedLabels
+    OverloadedRecordDot
+    OverloadedStrings
+    PartialTypeSignatures
+    QuasiQuotes
+    RecordWildCards
+    TemplateHaskell
+    UnicodeSyntax
+
+  default-language: GHC2024
+
+executable abs-import
+  import: common-config
+  main-is: Main.hs
+  build-depends:
+    aeson,
+    base,
+    bytestring,
+    directory,
+    filepath,
+    optics,
+    relude,
+    string-interpolate,
+    temporary,
+    text,
+    wreq,
+    zip,
+
+  hs-source-dirs: exe
+  ghc-options: -threaded

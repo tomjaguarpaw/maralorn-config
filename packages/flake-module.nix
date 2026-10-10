@@ -115,6 +115,7 @@ let
         };
       };
     };
+    abs-import = cleanCabalPackage ./abs-import { };
   };
   hpkgs = unstable-pkgs.haskellPackages.override { overrides = haskellPackagesOverlay; };
   packages = selectHaskellPackages hpkgs;
