@@ -15,12 +15,18 @@ import System.FilePath (joinPath, takeDirectory, takeExtension, takeFileName, (<
 import System.IO (withBinaryFile)
 import System.IO.Temp (withTempDirectory)
 
--- | Where the book lives: parsed from a web URL like @https://host[/base]/item/<id>@.
+-- | What to import: parsed from a web UI URL of the source server.
 data Source = MkSource
   { server ∷ Text
-  -- ^ Everything before @/item/@, without trailing slash; the API is below @<server>/api@.
-  , itemId ∷ Text
+  -- ^ Everything before the web UI route, without trailing slash; the API is below @<server>/api@.
+  , selection ∷ Selection
   }
+
+data Selection
+  = -- | @/item/<id>@
+    OneItem Text
+  | -- | @/library/<libraryId>/search?q=<query>@: library id and the query, still percent-encoded as in the URL.
+    Search Text Text
 
 -- | The fields of @GET /api/items/<id>?expanded=1@ the import uses.
 data Item = MkItem
@@ -30,6 +36,33 @@ data Item = MkItem
   , relPath ∷ Text
   , media ∷ Media
   }
+  deriving stock Generic
+  deriving anyclass FromJSON
+
+-- | The fields of @GET /api/libraries/<id>/search@ the import uses.
+data SearchResult = MkSearchResult
+  { book ∷ [BookHit]
+  , series ∷ [SeriesHit]
+  , authors ∷ [Ref]
+  }
+  deriving stock Generic
+  deriving anyclass FromJSON
+
+newtype BookHit = MkBookHit {libraryItem ∷ Ref}
+  deriving stock Generic
+  deriving anyclass FromJSON
+
+newtype SeriesHit = MkSeriesHit {books ∷ [Ref]}
+  deriving stock Generic
+  deriving anyclass FromJSON
+
+-- | Just the id of an API object: a library item or an author.
+newtype Ref = MkRef {id ∷ Text}
+  deriving stock Generic
+  deriving anyclass FromJSON
+
+-- | The fields of @GET /api/authors/<id>?include=items@ the import uses.
+newtype AuthorItems = MkAuthorItems {libraryItems ∷ [Ref]}
   deriving stock Generic
   deriving anyclass FromJSON
 
@@ -111,12 +144,24 @@ libraryRoot ∷ FilePath
 libraryRoot = "/disk/persist/media/ott/audiobooks"
 
 parseSource ∷ Text → Maybe Source
-parseSource url = do
-  let (prefix, rest) = Text.breakOnEnd "/item/" url
-  server ← Text.stripSuffix "/item/" prefix
-  let itemId = Text.takeWhile (`notElem` ['/', '?', '#']) rest
-  guard (not (Text.null server || Text.null itemId))
-  pure MkSource{server, itemId}
+parseSource url = item <|> search
+ where
+  after marker = do
+    let (prefix, rest) = Text.breakOnEnd marker url
+    server ← Text.stripSuffix marker prefix
+    guard (not (Text.null server))
+    pure (server, rest)
+  firstSegment = Text.takeWhile (`notElem` ['/', '?', '#'])
+  present t = t <$ guard (not (Text.null t))
+  item = do
+    (server, rest) ← after "/item/"
+    MkSource server . OneItem <$> present (firstSegment rest)
+  search = do
+    (server, rest) ← after "/library/"
+    let libraryId = firstSegment rest
+    queryString ← Text.stripPrefix (libraryId <> "/search?") rest
+    query ← asum (map (Text.stripPrefix "q=") (Text.splitOn "&" (Text.takeWhile (/= '#') queryString)))
+    MkSource server <$> (Search <$> present libraryId <*> present query)
 
 -- | A folder name for the library: no slashes, no leading dots.
 segment ∷ Text → IO FilePath
@@ -206,15 +251,43 @@ importItem opts server item target = do
     renameDirectory staging target
   putStrLn target
 
+-- | The selected item ids: for a search, the book hits and every book of the series and author hits, without duplicates.
+itemIds ∷ Options → Text → Selection → IO [Text]
+itemIds opts server = \case
+  OneItem itemId → pure [itemId]
+  Search libraryId query → do
+    result ← getJson @SearchResult opts [i|#{server}/api/libraries/#{libraryId}/search?q=#{query}&limit=1000|]
+    authorItems ← forM result.authors \author → do
+      let authorId = author.id
+      getJson @AuthorItems opts [i|#{server}/api/authors/#{authorId}?include=items|]
+    pure . ordNub $
+      map (.libraryItem.id) result.book
+        <> concatMap (map (.id) . (.books)) result.series
+        <> concatMap (map (.id) . (.libraryItems)) authorItems
+
 main ∷ IO ()
 main = do
   source ←
     getArgs >>= \case
-      [url] → maybe (die "not an item url like https://host/item/<id>") pure (parseSource (toText url))
-      _ → die "usage: abs-import <item url>"
+      [url] → maybe (die usage) pure (parseSource (toText url))
+      _ → die usage
   token ← readToken
   let opts = options token
-      MkSource{server, itemId} = source
-  item ← getJson opts [i|#{server}/api/items/#{itemId}?expanded=1|]
-  target ← targetFor item
-  importItem opts server item target
+      server = source.server
+  ids ← itemIds opts server source.selection
+  when (null ids) (die "nothing matches")
+  books ← forM ids \itemId → do
+    item ← getJson opts [i|#{server}/api/items/#{itemId}?expanded=1|]
+    target ← targetFor item
+    exists ← doesPathExist target
+    putStrLn ((if exists then "skip    " else "import  ") <> target)
+    pure (item, target, exists)
+  let pending = [(item, target) | (item, target, False) ← books]
+  unless (null pending) do
+    putText [i|Import #{length pending} books? [y/N] |]
+    hFlush stdout
+    answer ← getLine
+    unless (Text.toLower (Text.strip answer) `elem` ["y", "yes"]) (die "aborted")
+    forM_ pending (uncurry (importItem opts server))
+ where
+  usage = "usage: abs-import <URL of an item or a library search in the source server's web UI>"
