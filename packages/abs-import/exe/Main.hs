@@ -24,7 +24,8 @@ data Source = MkSource
 
 -- | The fields of @GET /api/items/<id>?expanded=1@ the import uses.
 data Item = MkItem
-  { isFile ∷ Bool
+  { id ∷ Text
+  , isFile ∷ Bool
   -- ^ The item is a single file in the library root; the download endpoint then sends that file instead of a zip.
   , relPath ∷ Text
   , media ∷ Media
@@ -167,24 +168,26 @@ download opts url file =
   withBinaryFile file WriteMode \h →
     foldGetWith opts (\() chunk → ByteString.hPut h chunk) () (toString url)
 
-main ∷ IO ()
-main = do
-  source ←
-    getArgs >>= \case
-      [url] → maybe (die "not an item url like https://host/item/<id>") pure (parseSource (toText url))
-      _ → die "usage: abs-import <item url>"
-  token ← readToken
-  let opts = options token
-      MkSource{server, itemId} = source
-      itemUrl = [i|#{server}/api/items/#{itemId}|] ∷ Text
-  response ← getWith opts [i|#{itemUrl}?expanded=1|]
-  item ← either die pure (eitherDecode' (response ^. lensVL responseBody)) ∷ IO Item
+getJson ∷ FromJSON a ⇒ Options → Text → IO a
+getJson opts url = do
+  response ← getWith opts (toString url)
+  either die pure (eitherDecode' (response ^. lensVL responseBody))
+
+-- | Where the book goes in 'libraryRoot': @Author/[Series/]Title@.
+targetFor ∷ Item → IO FilePath
+targetFor item = do
   let meta = item.media.metadata
-  when (null meta.authors) (die "item has no authors")
+      title = meta.title
+  when (null meta.authors) (die [i|"#{title}" has no authors|])
   authorDir ← segment (Text.intercalate ", " (map (.name) meta.authors))
   seriesDir ← traverse (segment . (.name)) (take 1 meta.series)
-  titleDir ← segment meta.title
-  let target = joinPath (libraryRoot : authorDir : seriesDir <> [titleDir])
+  titleDir ← segment title
+  pure (joinPath (libraryRoot : authorDir : seriesDir <> [titleDir]))
+
+importItem ∷ Options → Text → Item → FilePath → IO ()
+importItem opts server item target = do
+  let itemId = item.id
+      itemUrl = [i|#{server}/api/items/#{itemId}|] ∷ Text
   whenM (doesPathExist target) (die [i|#{target} already exists|])
   -- A dot-prefixed name keeps the audiobookshelf watcher from seeing the staging directory.
   withTempDirectory libraryRoot ".abs-import" \tmp → do
@@ -202,3 +205,16 @@ main = do
     createDirectoryIfMissing True (takeDirectory target)
     renameDirectory staging target
   putStrLn target
+
+main ∷ IO ()
+main = do
+  source ←
+    getArgs >>= \case
+      [url] → maybe (die "not an item url like https://host/item/<id>") pure (parseSource (toText url))
+      _ → die "usage: abs-import <item url>"
+  token ← readToken
+  let opts = options token
+      MkSource{server, itemId} = source
+  item ← getJson opts [i|#{server}/api/items/#{itemId}?expanded=1|]
+  target ← targetFor item
+  importItem opts server item target
