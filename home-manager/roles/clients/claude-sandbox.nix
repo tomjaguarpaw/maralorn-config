@@ -495,7 +495,7 @@ in
   # lowercased task id (task-12), dir = "<default workspace root>-<id>".
   programs.zsh.siteFunctions = {
     cw = ''
-      local root id choice title ws f tmp wt branch cur tasks open name dir
+      local root id choice title ws f tmp cur tasks open name dir
       local -a live
       # The base path for new task workspaces is always the default workspace's root, so running
       # cw from inside an existing task workspace does not nest names.
@@ -530,7 +530,7 @@ in
             jj -R "$root-$name" status >/dev/null && jj workspace forget "$name" && rm -rf "$root-$name"
           else
             jj workspace forget "$name"
-          fi && { [[ ! -d $root/.git ]] || git -C "$root" worktree prune; } &&
+          fi &&
             print -r -- "cw: pruned $name" || print -ru2 -- "cw: could not prune $name (see jj -R $root-$name status)"
         done
       choice=$({
@@ -549,27 +549,6 @@ in
         # Fork from the default workspace's parent, not the current workspace's, so task
         # workspaces never stack on each other, wherever cw is run from.
         jj workspace add --name "$id" -r 'default@-' "$ws" || return
-        # Stopgap for jj < 0.46, whose `jj workspace add` cannot colocate
-        # (https://github.com/jj-vcs/jj/pull/9941). From 0.46 on it colocates by itself when run
-        # from a colocated workspace (or with --colocate), and the .git check then skips this
-        # block; its `jj workspace forget` prunes the worktree too. This rebuilds upstream's
-        # layout: a git worktree whose HEAD names a ref that never exists, so jj takes HEAD over
-        # and exports it and the index on the next change of @ — hence the `jj new`, which also
-        # discards the empty change it replaces. On failure the .git file goes again, leaving a
-        # plain jj workspace, and `git worktree prune` later drops the rest.
-        if [[ -d $root/.git && ! -e $ws/.git ]]; then
-          printf -v branch jj-worktree-%04x%04x%04x%04x $RANDOM $RANDOM $RANDOM $RANDOM
-          wt=$(mktemp -d "$ws/.cw-colocate.XXXXXX") &&
-            git -C "$root" -c worktree.useRelativePaths=true worktree add --quiet --orphan \
-              -b "$branch" -- "$wt/$id" &&
-            mv -- "$wt/$id/.git" "$ws/.git" &&
-            git -C "$root" -c worktree.useRelativePaths=true worktree repair -- "$ws" 2>/dev/null &&
-            git -C "$ws" symbolic-ref HEAD refs/jj/root &&
-            print -r -- '/*' >"$ws/.jj/.gitignore" &&
-            jj --quiet -R "$ws" new '@-' ||
-            { rm -f -- "$ws/.git"; print -ru2 -- "cw: could not colocate $ws with git"; }
-          [[ -n $wt ]] && rm -rf -- "$wt"
-        fi
       fi
       # Pre-accept Claude Code's per-directory trust dialog, which every new workspace path would
       # otherwise raise. Running sessions rewrite this file from memory, so one may drop the key
@@ -598,9 +577,7 @@ in
       ) || return
       [[ -n $id ]] || return
       ws="$root-$id"
-      # Drops the git worktree of a colocated workspace; jj 0.46's forget does this itself.
-      jj -R "$ws" status >/dev/null && jj workspace forget "$id" && rm -rf "$ws" &&
-        { [[ ! -d $root/.git ]] || git -C "$root" worktree prune; }
+      jj -R "$ws" status >/dev/null && jj workspace forget "$id" && rm -rf "$ws"
     '';
   };
 
