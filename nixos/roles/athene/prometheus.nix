@@ -97,9 +97,11 @@ in
 {
   environment.persistence.snapshoted.directories = [ "/var/lib/prometheus2" ];
   services = {
-    nginx.virtualHosts.${virtualHosts.monitoring}.locations."/".proxyPass = "http://localhost:9090";
+    nginx.virtualHosts.${virtualHosts.monitoring}.locations."/".proxyPass =
+      "http://localhost:${toString config.services.prometheus.port}";
     prometheus = {
       enable = true;
+      port = 9089;
       extraFlags = [
         "--query.lookback-delta=180m"
         "--storage.tsdb.retention.time=180d"
