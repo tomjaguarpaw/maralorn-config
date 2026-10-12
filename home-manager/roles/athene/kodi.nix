@@ -11,7 +11,6 @@ let
             <category id="control">
               <group id="1">
                 <setting id="services.webserver"><default>true</default></setting>
-                <setting id="services.webserverport"><default>8081</default></setting>
                 <setting id="services.webserverauthentication"><default>false</default></setting>
               </group>
               <group id="2">
@@ -38,7 +37,6 @@ in
   programs.kodi = {
     enable = true;
     package = pkgs.kodi-gbm.withPackages (_: [ applianceSettings ]);
-    settings.jsonrpc.tcpport = "9091";
     sources = {
       video = {
         default = "";
