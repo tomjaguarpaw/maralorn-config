@@ -6,12 +6,9 @@ in
   environment.persistence.snapshoted.users.maralorn.directories = [ ".kodi" ];
   services.greetd = {
     enable = true;
-    settings = {
-      initial_session = {
-        user = "maralorn";
-        command = kodiStandalone;
-      };
-      default_session.command = "${lib.getExe' config.services.greetd.package "agreety"} --cmd ${kodiStandalone}";
+    settings.default_session = {
+      user = "maralorn";
+      command = kodiStandalone;
     };
   };
   users.users.maralorn.extraGroups = [ "input" ];
