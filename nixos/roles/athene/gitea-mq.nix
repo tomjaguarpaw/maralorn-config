@@ -1,11 +1,13 @@
 { config, ... }:
 let
   externalHost = config.myOptions.local.virtualHosts."mq";
+  port = 8089;
 in
 {
   services = {
     gitea-mq = {
       enable = true;
+      listenAddr = ":${toString port}";
       giteaUrl = "https://code.maralorn.de";
       giteaTokenFile = config.age.secrets."gitea-mq/gitea_token".path;
       webhookSecretFile = config.age.secrets."gitea-mq/webhook_secret".path;
@@ -26,6 +28,6 @@ in
       ];
     };
 
-    nginx.virtualHosts.${externalHost}.locations."/".proxyPass = "http://127.0.0.1:8080";
+    nginx.virtualHosts.${externalHost}.locations."/".proxyPass = "http://127.0.0.1:${toString port}";
   };
 }
