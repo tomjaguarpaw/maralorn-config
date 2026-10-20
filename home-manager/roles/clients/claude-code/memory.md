@@ -7,6 +7,11 @@ the user and gone when the sandbox exits, so a file meant for them belongs in th
 daemon is reachable, so `nix build` and `nix develop` work; there is no ssh agent, so commits are
 unsigned and the user signs them on the host.
 
+In the sandbox `<repo>/.agents` is a bind mount of `~/git/agent-state/<key>/`, where `<key>` is the primary
+checkout's path relative to `~/git` (`~/git/config` → `config`); whenever you write a path into
+`.agents` for anyone else to read, use that host form. A timer commits and pushes the store to its
+own git repo every 15 minutes, so what you put there persists — just never in this repo's history.
+
 # Tooling
 
 Default to these; grep is the fallback.
