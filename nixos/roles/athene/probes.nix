@@ -65,7 +65,6 @@ in
         "bach.vocalensemble-darmstadt.de:993"
       ])
       (makeProbe "smtp_starttls" [
-        "bach.vocalensemble-darmstadt.de:587"
         "hera.maralorn.de:25"
       ])
       (makeProbe "http" (
