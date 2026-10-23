@@ -46,6 +46,7 @@ data Action
   | -- | Ask for a line of text (typst question); 'Left' is an error shown while asking again.
     Ask Text (Text → Either Text (IO ()))
 
+-- | Work through the queues in order, one item at a time, for as long as the page is open.
 inboxApp ∷ Reflex.Reflex t ⇒ IOE e → [Queue] → App e t
 inboxApp io queues = proc () → processQueues io queues ⤙ mempty
 
