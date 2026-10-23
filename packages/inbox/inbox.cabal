@@ -1,0 +1,49 @@
+cabal-version: 3.4
+name: inbox
+version: 0.1.0.0
+build-type: Simple
+
+common common
+  ghc-options:
+    -Wall
+    -fmax-relevant-binds=0
+
+  default-extensions:
+    Arrows
+    BlockArguments
+    DataKinds
+    DeriveAnyClass
+    DerivingStrategies
+    DerivingVia
+    DuplicateRecordFields
+    GADTs
+    LambdaCase
+    NamedFieldPuns
+    NoFieldSelectors
+    NoImplicitPrelude
+    OverloadedLabels
+    OverloadedRecordDot
+    OverloadedStrings
+    PartialTypeSignatures
+    QuasiQuotes
+    RecordWildCards
+    RecursiveDo
+    TemplateHaskell
+    UnicodeSyntax
+
+  default-language: GHC2024
+
+executable inbox
+  import: common
+  main-is: Main.hs
+  hs-source-dirs: exe
+  other-modules: Inbox
+  build-depends:
+    base,
+    bluefin,
+    bluefin-reflex,
+    containers,
+    reflex,
+    relude,
+    string-interpolate,
+    text,

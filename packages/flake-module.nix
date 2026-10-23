@@ -116,6 +116,16 @@ let
       };
     };
     abs-import = cleanCabalPackage ./abs-import { };
+    inbox = cleanCabalPackage ./inbox {
+      overrides = _: {
+        enableSeparateBinOutput = false;
+        buildTools = builtins.attrValues { inherit (unstable-pkgs) makeWrapper; };
+        postInstall = ''
+          wrapProgram $out/bin/inbox \
+            --prefix PATH : ${lib.makeBinPath (builtins.attrValues { inherit (stable-pkgs) typst pandoc; })}
+        '';
+      };
+    };
   };
   hpkgs = unstable-pkgs.haskellPackages.override { overrides = haskellPackagesOverlay; };
   packages = selectHaskellPackages hpkgs;
