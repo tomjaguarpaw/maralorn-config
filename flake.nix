@@ -22,7 +22,8 @@
     gitea-mq.url = "github:Mic92/gitea-mq";
     # Not in nixpkgs. No nixpkgs follows: upstream pins the hash of bun's baseline (non-AVX2)
     # build to its own nixpkgs' bun version.
-    backlog-md.url = "github:MrLesk/Backlog.md";
+    # Pinned to 1.53.0: 1.55.2's bun2nix build skips patches/gray-matter@4.0.3.patch, so gray-matter calls js-yaml 4's removed safeLoad.
+    backlog-md.url = "github:MrLesk/Backlog.md/419ea1e6511cd2ff81799db75d2ee3b07cecd477";
 
     ### Repo config
     flake-parts.inputs.nixpkgs-lib.follows = "nixos-unstable";
