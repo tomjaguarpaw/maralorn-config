@@ -13,5 +13,5 @@ main =
   getArgs >>= \case
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
-      runEff \io → runDomDialog io (runReflexDomServer port) (inboxApp io [vikunjaInbox opts])
+      runEff \io → runDomDialog io (runReflexDomServer port) (inboxApp io (pure [vikunjaInbox opts]))
     _ → die "usage: inbox PORT"

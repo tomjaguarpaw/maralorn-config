@@ -46,12 +46,13 @@ data Action
     Ask Text (Text → Either Text (IO ()))
 
 -- | Work through the queues in order, one item at a time, for as long as the page is open.
-inboxApp ∷ Reflex.Reflex t ⇒ IOE e → [Queue] → App e t
+--   The list of queues is asked for again before every item.
+inboxApp ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → App e t
 inboxApp io queues = proc () → processQueues io queues ⤙ mempty
 
-processQueues ∷ Reflex.Reflex t ⇒ IOE e → [Queue] → Dialog e t (Set Text) ()
+processQueues ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t (Set Text) ()
 processQueues io queues = proc handled → do
-  next ← effectIO io (nextItem queues) ⤙ handled
+  next ← effectIO io (\h → queues >>= \qs → nextItem qs h) ⤙ handled
   case next of
     Nothing → do
       _ ← select ⤙ MkPrompt "Alles erledigt." (one ("Neu laden", ()))
