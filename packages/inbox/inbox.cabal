@@ -37,13 +37,22 @@ executable inbox
   import: common
   main-is: Main.hs
   hs-source-dirs: exe
-  other-modules: Inbox
+  other-modules:
+    Inbox
+    Inbox.Vikunja
+
   build-depends:
+    aeson,
     base,
     bluefin,
     bluefin-reflex,
+    bytestring,
     containers,
     reflex,
     relude,
     string-interpolate,
     text,
+    time,
+    typed-process,
+    vikunja-tools,
+    wreq,
