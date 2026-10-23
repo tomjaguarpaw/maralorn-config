@@ -1,4 +1,22 @@
-module Vikunja (updateLoop, url, defaultOptions, defaultProject, fetchAll, Task (..), defaultKanban, Query (..)) where
+module Vikunja
+  ( updateLoop
+  , url
+  , defaultOptions
+  , defaultProject
+  , fetchAll
+  , Task (..)
+  , defaultKanban
+  , Query (..)
+  , Bucket
+  , maybeBucket
+  , scheduleBucketNames
+  , ensureBucket
+  , ensureChange
+  , setStartDate
+  , markDone
+  , deleteTask
+  )
+where
 
 import Control.Concurrent (threadDelay)
 import Control.Monad.Trans.State.Strict (modifyM)
@@ -32,16 +50,20 @@ waitingBucket = 56
 projectBucket = 58
 backlogBucket = 42
 
-scheduleBuckets ∷ Set Bucket
-scheduleBuckets =
+-- | The kanban buckets a task can be scheduled into, labelled with their names in Vikunja.
+scheduleBucketNames ∷ Seq (Text, Bucket)
+scheduleBucketNames =
   fromList
-    [ 50 -- Doing,
-    , 49 -- Heute,
-    , 48 -- Diese Woche,
-    , 42 -- Backlog
-    , 103 -- Open Source
-    , 104 -- Arbeit
+    [ ("Doing", 50)
+    , ("Heute", 49)
+    , ("Diese Woche", 48)
+    , ("Backlog", 42)
+    , ("Open Source", 103)
+    , ("Arbeit", 104)
     ]
+
+scheduleBuckets ∷ Set Bucket
+scheduleBuckets = fromList (toList (snd <$> scheduleBucketNames))
 
 wantColor, mustColor, shouldColor, urgentColor ∷ Text
 wantColor = "1a5fb4"
@@ -204,6 +226,20 @@ ensureChange opts task f task_js = when (new_task /= task_js) $ do
  where
   task_id = task.id
   new_task = f task_js
+
+-- | Set a task's start date, which postpones it until then.
+setStartDate ∷ ZonedTime → Value → Value
+setStartDate time = set (key "start_date") (toJSON (Time (Just time)))
+
+markDone ∷ Value → Value
+markDone = set (key "done") (Bool True)
+
+deleteTask ∷ Options → Task → IO ()
+deleteTask opts task = do
+  putTextLn [i|Deleting #{task}|]
+  void $ Wreq.deleteWith opts [i|#{url}/tasks/#{task_id}|]
+ where
+  task_id = task.id
 
 chooseBucket ∷ UTCTime → Map Int Task → Task → Bucket
 chooseBucket now ts t
