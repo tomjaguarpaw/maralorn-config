@@ -40,6 +40,7 @@ executable inbox
   other-modules:
     Inbox
     Inbox.Vikunja
+    Inbox.WorkMode
 
   build-depends:
     aeson,
@@ -48,6 +49,8 @@ executable inbox
     bluefin-reflex,
     bytestring,
     containers,
+    http-client,
+    optics,
     reflex,
     relude,
     string-interpolate,

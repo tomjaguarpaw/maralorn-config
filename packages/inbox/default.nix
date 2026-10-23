@@ -1,6 +1,7 @@
 { mkDerivation, aeson, base, bluefin, bluefin-reflex, bytestring
-, containers, lib, reflex, relude, string-interpolate, text, time
-, typed-process, vikunja-tools, wreq
+, containers, http-client, lib, optics, reflex, relude
+, string-interpolate, text, time, typed-process, vikunja-tools
+, wreq
 }:
 mkDerivation {
   pname = "inbox";
@@ -9,9 +10,9 @@ mkDerivation {
   isLibrary = false;
   isExecutable = true;
   executableHaskellDepends = [
-    aeson base bluefin bluefin-reflex bytestring containers reflex
-    relude string-interpolate text time typed-process vikunja-tools
-    wreq
+    aeson base bluefin bluefin-reflex bytestring containers http-client
+    optics reflex relude string-interpolate text time typed-process
+    vikunja-tools wreq
   ];
   license = "unknown";
   mainProgram = "inbox";
