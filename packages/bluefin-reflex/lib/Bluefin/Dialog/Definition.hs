@@ -77,7 +77,8 @@ data Input opts res where
   -- | Large closed set: each option is a @(label, value)@ pair, filtered
   --   interactively (e.g. via @fzf@).
   InputSearch ∷ Input (Seq (Text, a)) a
-  -- | Free text: an initial value plus static completion suggestions.
-  InputText ∷ Input (Text, Seq Text) Text
+  -- | Free text: an initial value plus static completion suggestions. 'Nothing' when
+  --   the user cancels instead of answering.
+  InputText ∷ Input (Text, Seq Text) (Maybe Text)
   -- | Multiline editor (e.g. @$EDITOR@) seeded with the given initial contents.
   InputEditor ∷ Input Text Text

@@ -30,7 +30,7 @@
 -- app io = proc () → do
 --   paradigm ← 'select' ⤙ MkPrompt{msg = "Pick a *paradigm*", opts = Seq.fromList [("Functional", Functional), ("Imperative", Imperative)]}
 --   name     ← 'text' ⤙ MkPrompt{msg = "What is your *name*?", opts = ("Alonzo", Seq.fromList ["Ada", "Grace"])}
---   'effectIO' io putTextLn ⤙ "Hi " <> name <> ", you picked " <> show paradigm
+--   'effectIO' io putTextLn ⤙ "Hi " <> fromMaybe "stranger" name <> ", you picked " <> show paradigm
 --
 -- main ∷ IO ()
 -- main = 'runEff' \\io → 'runTermDialog' io (app io)
@@ -106,11 +106,11 @@ searchDyn ∷ Reflex t ⇒ Dialog e t (Dynamic t (Prompt (Seq (Text, a)))) a
 searchDyn = queryDyn InputSearch
 
 -- | Ask the user for a line of text. The 'opts' are an initial value and a set of
--- completion suggestions.
-text ∷ Reflex t ⇒ Dialog e t (Prompt (Text, Seq Text)) Text
+-- completion suggestions. 'Nothing' when the user cancels.
+text ∷ Reflex t ⇒ Dialog e t (Prompt (Text, Seq Text)) (Maybe Text)
 text = query InputText
 
-textDyn ∷ Reflex t ⇒ Dialog e t (Dynamic t (Prompt (Text, Seq Text))) Text
+textDyn ∷ Reflex t ⇒ Dialog e t (Dynamic t (Prompt (Text, Seq Text))) (Maybe Text)
 textDyn = queryDyn InputText
 
 -- | Ask the user for multiline text, seeded with the 'opts' as initial contents.

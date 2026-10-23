@@ -212,8 +212,8 @@ searchInput = \msg opts → do
   go
 
 -- | Free text: prefill the initial value and offer the suggestions as Tab
--- completions (not shown in the prompt image).
-textInput ∷ Text → Text → Seq Text → IO Text
+-- completions (not shown in the prompt image). Ctrl-D on an empty line cancels.
+textInput ∷ Text → Text → Seq Text → IO (Maybe Text)
 textInput = \msg initial suggestions → do
   renderTypst msg
   let completion = completeWord Nothing "" $ \partial →
@@ -224,7 +224,7 @@ textInput = \msg initial suggestions → do
           ]
       settings = setComplete completion defaultSettings
   res ← runInputT settings $ getInputLineWithInitial "> " (toString initial, "")
-  pure $ maybe initial toText res
+  pure (toText <$> res)
 
 -- | Multiline input: open @$VISUAL@/@$EDITOR@ on a temp file seeded with the
 -- initial contents. A terminal editor takes over the alternate screen, so the

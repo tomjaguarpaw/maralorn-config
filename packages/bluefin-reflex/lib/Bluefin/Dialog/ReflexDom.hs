@@ -109,9 +109,9 @@ searchWidget = \opts → do
   pure (leftmost [evClick, enterSel])
 
 -- | Free text: an input prefilled with the initial value, offering the
--- suggestions as a @\<datalist\>@. The current value fires when the user clicks OK
--- or presses Enter.
-textWidget ∷ MonadWidget t m ⇒ Text → Seq Text → m (Event t Text)
+-- suggestions as a @\<datalist\>@. The current value fires on OK or Enter;
+-- 'Nothing' fires on Zurück or Escape.
+textWidget ∷ MonadWidget t m ⇒ Text → Seq Text → m (Event t (Maybe Text))
 textWidget = \initial suggestions → do
   Dom.elAttr "datalist" ("id" =: suggestionListId) $
     forM_ (toList suggestions) $
@@ -125,9 +125,15 @@ textWidget = \initial suggestions → do
             %~ (<> ("class" =: Text.unwords (buttonClss <> ["focus:bg-purple-100"]) <> "list" =: suggestionListId <> "autofocus" =: ""))
       )
   ok ← domButton "OK"
+  back ← domButton "Zurück"
   let val = _inputElement_value inp
       enterEv = keypress Enter (_inputElement_element inp)
-  pure (current val <@ leftmost [ok, enterEv])
+      escEv = keydown Escape (_inputElement_element inp)
+  pure $
+    leftmost
+      [ Just <$> (current val <@ leftmost [ok, enterEv])
+      , Nothing <$ leftmost [back, escEv]
+      ]
 
 -- | A fixed id for the free-text suggestion list. Only one prompt is on screen
 -- at a time, so a single shared id is enough.
