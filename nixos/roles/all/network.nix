@@ -95,6 +95,7 @@ in
             "habitica"
             "habitica-hook"
             "home"
+            "inbox"
             "monitoring"
             "mq"
             "notes"
