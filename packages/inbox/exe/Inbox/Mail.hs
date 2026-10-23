@@ -1,6 +1,7 @@
 -- | Folders of the local Maildir as queues. Actions only change the Maildir; mbsync carries the changes to the server.
-module Inbox.Mail (Folder (..), Pass (..), mailQueue) where
+module Inbox.Mail (Folder (..), Pass (..), mailQueue, startSync) where
 
+import Control.Concurrent (forkIO)
 import Data.Char (isSpace)
 import Data.Text qualified as Text
 import Inbox (Action (..), Item (..), Queue (..), typstText)
@@ -10,7 +11,7 @@ import Relude
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeFileName, (</>))
-import System.Process.Typed (byteStringInput, readProcess, readProcessStdout_, runProcess_, setStdin)
+import System.Process.Typed (byteStringInput, readProcess, readProcessStdout_, runProcess, runProcess_, setStdin)
 import System.Process.Typed qualified as Process
 
 -- | A local maildir folder to work through and where its mails are filed. Paths are
@@ -106,3 +107,13 @@ maildir, readLater, todo ∷ FilePath
 maildir = "/home/maralorn/Maildir"
 readLater = "hera/Move/readlater"
 todo = "hera/Move/todo"
+
+-- | Start a thread that runs @quick-mail-sync@ on request; requests made while it runs
+--   are folded into one further run. Returns the request action.
+startSync ∷ IO (IO ())
+startSync = do
+  pending ← newEmptyMVar
+  _ ← forkIO $ forever do
+    takeMVar pending
+    void $ runProcess (Process.proc "quick-mail-sync" [])
+  pure $ void (tryPutMVar pending ())

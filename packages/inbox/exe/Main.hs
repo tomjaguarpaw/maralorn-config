@@ -4,7 +4,7 @@ import Bluefin.Dialog.ReflexDom (runDomDialog)
 import Bluefin.Eff (runEff)
 import Bluefin.Reflex.Dom (runReflexDomServer)
 import Inbox (Queue, inboxApp)
-import Inbox.Mail (Folder (..), Pass (..), mailQueue)
+import Inbox.Mail (Folder (..), Pass (..), mailQueue, startSync)
 import Inbox.Vikunja (vikunjaInbox)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Network.Wreq (Options)
@@ -16,7 +16,8 @@ main =
   getArgs >>= \case
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
-      runEff \io → runDomDialog io (runReflexDomServer port) (inboxApp io (queues pass opts))
+      requestSync ← startSync
+      runEff \io → runDomDialog io (runReflexDomServer port) (inboxApp io (queues requestSync opts))
     _ → die "usage: inbox PORT"
 
 mailFolders ∷ [Folder]
