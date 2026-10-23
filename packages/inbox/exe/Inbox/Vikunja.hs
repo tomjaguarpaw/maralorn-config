@@ -36,28 +36,28 @@ taskItem ∷ Options → (Value, Task) → Item
 taskItem opts (value, task) =
   MkItem
     { key = "vikunja:" <> show task.id
-    , describe = do
+    , open = do
         body ← if Text.null task.description then pure "" else Text.strip <$> htmlToPlain task.description
-        pure $ typstText task.title <> if Text.null body then "" else "\n\n" <> typstText body
-    , actions =
-        fromList
-          [ ("Vielleicht", Act (void (move maybeBucket)))
-          ,
-            ( "Verschieben"
-            , Choose "Verschieben bis …" $
-                fromList
-                  [ (label, Act (postponeBy opts (value, task) n))
-                  | (label, n) ←
-                      [("Morgen", 1), ("In 3 Tagen", 3), ("Nächste Woche", 7), ("Nächster Monat", 30)]
-                  ]
-                  <> one ("Datum eingeben", Ask "Datum (JJJJ-MM-TT)" (fmap (postponeUntil opts (value, task)) . parseDay))
-            )
-          , ("Einplanen", Choose "In welche Spalte?" (fmap (\b → Act (void (move b))) <$> scheduleBucketNames))
-          , ("Erledigt", Act (ensureChange opts task markDone value))
-          , ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (deleteTask opts task))))
-          ]
+        pure (typstText task.title <> if Text.null body then "" else "\n\n" <> typstText body, actions)
     }
  where
+  actions =
+    fromList
+      [ ("Vielleicht", Act (void (move maybeBucket)))
+      ,
+        ( "Verschieben"
+        , Choose "Verschieben bis …" $
+            fromList
+              [ (label, Act (postponeBy opts (value, task) n))
+              | (label, n) ←
+                  [("Morgen", 1), ("In 3 Tagen", 3), ("Nächste Woche", 7), ("Nächster Monat", 30)]
+              ]
+              <> one ("Datum eingeben", Ask "Datum (JJJJ-MM-TT)" (fmap (postponeUntil opts (value, task)) . parseDay))
+        )
+      , ("Einplanen", Choose "In welche Spalte?" (fmap (\b → Act (void (move b))) <$> scheduleBucketNames))
+      , ("Erledigt", Act (ensureChange opts task markDone value))
+      , ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (deleteTask opts task))))
+      ]
   move = ensureBucket opts task defaultProject defaultKanban
 
 postponeUntil ∷ Options → (Value, Task) → Day → IO ()

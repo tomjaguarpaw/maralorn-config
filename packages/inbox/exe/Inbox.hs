@@ -31,10 +31,9 @@ data Item = MkItem
   { key ∷ Text
   -- ^ Identifies the item across fetches, unique over all queues. Items handled in this
   --   session are not offered again even if their source still lists them.
-  , describe ∷ IO Text
-  -- ^ Typst source shown for the item. Only run for the item on screen.
-  , actions ∷ Seq (Text, Action)
-  -- ^ Labelled choices, in display order.
+  , open ∷ IO (Text, Seq (Text, Action))
+  -- ^ Typst source shown for the item and its labelled choices in display order.
+  --   Only run for the item on screen.
   }
 
 -- | What choosing an action does. Every follow-up question can be left with “Zurück”.
@@ -57,12 +56,12 @@ processQueues io queues = proc handled → do
     Nothing → do
       _ ← select ⤙ MkPrompt "Alles erledigt." (one ("Neu laden", ()))
       processQueues io queues ⤙ handled
-    Just (msg, item) → do
-      choice ← select ⤙ MkPrompt msg (fmap (fmap Just) item.actions <> one ("Überspringen", Nothing))
+    Just (key, msg, actions) → do
+      choice ← select ⤙ MkPrompt msg (fmap (fmap Just) actions <> one ("Überspringen", Nothing))
       done ← case choice of
         Nothing → returnA ⤙ True
         Just action → runAction io ⤙ action
-      processQueues io queues ⤙ if done then Set.insert item.key handled else handled
+      processQueues io queues ⤙ if done then Set.insert key handled else handled
 
 -- | 'False' when the user went back.
 runAction ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t Action Bool
@@ -87,17 +86,18 @@ askAgain io = proc (question, parse, err) → do
     Nothing → question
     Just problem → [i|#{question}\n\n#{typstText problem}|]
 
-nextItem ∷ [Queue] → Set Text → IO (Maybe (Text, Item))
+-- | The key, the full prompt (queue header and item text) and the choices of the next item.
+nextItem ∷ [Queue] → Set Text → IO (Maybe (Text, Text, Seq (Text, Action)))
 nextItem queues handled = case queues of
   [] → pure Nothing
   queue : rest → do
     pending ← Seq.filter ((`Set.notMember` handled) . (.key)) <$> queue.fetch
     case pending of
       item :<| _ → do
-        body ← item.describe
+        (body, actions) ← item.open
         let name = queue.name
             count = length pending
-        pure $ Just ([i|#{typstText name} — #{count} offen\n\n#{body}|], item)
+        pure $ Just (item.key, [i|#{typstText name} — #{count} offen\n\n#{body}|], actions)
       Empty → nextItem rest handled
 
 -- | Typst markup that displays the given text literally.
