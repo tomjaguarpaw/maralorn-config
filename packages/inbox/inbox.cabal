@@ -39,6 +39,7 @@ executable inbox
   hs-source-dirs: exe
   other-modules:
     Inbox
+    Inbox.Mail
     Inbox.Vikunja
     Inbox.WorkMode
 
@@ -49,6 +50,8 @@ executable inbox
     bluefin-reflex,
     bytestring,
     containers,
+    directory,
+    filepath,
     http-client,
     optics,
     reflex,
