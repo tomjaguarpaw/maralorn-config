@@ -51,7 +51,9 @@ typstPlain = \input → do
     (ExitSuccess, out, _) → Just (decodeUtf8 (LBS.toStrict out))
     _ → Nothing
 
--- | Escape typst markup characters so user-supplied text renders literally.
+-- | Escape inline typst markup characters in user-supplied text. Line-start
+-- markup (headings, lists such as @= x@) and shorthands (@--@, @...@, quotes)
+-- are not neutralised.
 --
 -- >>> typstEscape "*a*"
 -- "\\*a\\*"
@@ -71,9 +73,11 @@ typstEscape = Text.concatMap esc
 -- | Escape multi-line user text, preserving newlines as explicit typst line breaks.
 --
 -- >>> typstLines "a*\nb"
--- "a\\*#linebreak()b"
+-- "a\\*#linebreak();b"
+-- >>> typstLines "a\n.b"
+-- "a#linebreak();.b"
 typstLines ∷ Text → Text
-typstLines = Text.intercalate "#linebreak()" . fmap typstEscape . Text.lines
+typstLines = Text.intercalate "#linebreak();" . fmap typstEscape . Text.lines
 
 -- | Escape a string so it is a valid typst string literal.
 --
