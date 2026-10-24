@@ -1,3 +1,5 @@
+{-# LANGUAGE Arrows #-}
+
 -- | A small, backend-agnostic DSL for asking the user a sequence of questions.
 --
 -- You describe a dialog as a 'Dialog' \/ 'App' arrow that threads each answer into
@@ -49,6 +51,7 @@ module Bluefin.Dialog
   , search
   , text
   , editor
+  , validatedText
   -- Dynamic prompts
   , selectDyn
   , searchDyn
@@ -63,6 +66,7 @@ module Bluefin.Dialog
   , effect
   , effectEff
   , effectIO
+  , sampleDyn
 
     -- * Loops
   , untilLeftState
@@ -80,12 +84,14 @@ where
 import Bluefin.Compound (Handle)
 import Bluefin.Dialog.Definition
 import Bluefin.Eff (Eff)
-import Bluefin.IO (IOE, effIO)
-import Bluefin.Reflex (ReflexAction, liftEff)
+import Bluefin.IO (IOE, effIO, effReader)
+import Bluefin.Reflex (ReflexAction (MkReflexAction), liftEff, reflex, withReflex)
+import Control.Arrow (returnA)
 import Control.Arrow.Loop
 import Control.Arrow.Operational (op)
 import Data.Profunctor (lmap)
-import Reflex (Dynamic, Reflex, constDyn)
+import Data.Text qualified as Text
+import Reflex (Dynamic, Reflex, constDyn, current, sample)
 import Relude hiding (Handle)
 import Typst (typstEscape, typstLines, typstString)
 
@@ -131,6 +137,21 @@ textDyn = queryDyn InputText
 editor ∷ Reflex t ⇒ Dialog e t (Prompt Text) Text
 editor = query InputEditor
 
+-- | Ask for a line of text until it validates. After a rejection the error is shown under
+-- the question and the rejected input is pre-filled. 'Nothing' when the user cancels.
+validatedText ∷ Reflex t ⇒ Dialog e t (Text, Text → Either Text a, Text) (Maybe a)
+validatedText = proc (question, validate, prefill) → untilLeftState step ⤙ ((question, validate), ("", prefill))
+ where
+  step = proc ((question, validate), (err, prefill)) → do
+    answer ← text ⤙ MkPrompt{msg = withError question err, opts = (prefill, mempty)}
+    returnA
+      ⤙ case answer of
+        Nothing → Left Nothing
+        Just raw → either (\newErr → Right (newErr, raw)) (Left . Just) (validate raw)
+  withError question err
+    | Text.null err = question
+    | otherwise = question <> "\n\n" <> typstLines err
+
 -- editorDyn is currently not implemented because the editor widget is not dynamic in the terminal backend.
 
 -- | Splice an arbitrary reflex effect into the dialog. The most general effect
@@ -146,3 +167,7 @@ effectEff f = effect (liftEff . f)
 -- | Splice a plain 'IO' action into the dialog, given an 'IOE' handle.
 effectIO ∷ IOE e → (i → IO o) → Dialog e t i o
 effectIO io f = effectEff (effIO io . f)
+
+-- | Sample a reflex 'Dynamic' to its current value when the arrow runs.
+sampleDyn ∷ Dialog e t (Dynamic t a) a
+sampleDyn = effect \dyn → MkReflexAction $ effReader \r → withReflex r $ reflex r (sample (current dyn))
