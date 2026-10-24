@@ -3,6 +3,7 @@ module Inbox.Vikunja (vikunjaInbox) where
 
 import Data.Aeson (Value)
 import Data.ByteString.Lazy qualified as LBS
+import Data.Sequence ((|>))
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Data.Time
@@ -55,10 +56,18 @@ taskItem opts (value, task) =
               <> one ("Datum eingeben", Ask "Datum (JJJJ-MM-TT)" (fmap (Act . postponeUntil opts (value, task)) . parseDay))
         )
       , ("Einplanen", Choose "In welche Spalte?" (fmap (\b → Act (void (move b))) <$> scheduleBucketNames))
+      , ("Unteraufgaben anlegen", subtasks mempty)
       , ("Erledigt", Act (ensureChange opts task markDone value))
       , ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (deleteTask opts task))))
       ]
   move = ensureBucket opts task defaultProject defaultKanban
+  subtasks ∷ Seq Text → Action
+  subtasks titles =
+    Ask ("Unteraufgabe (leere Zeile beendet)\n" <> foldMap (("\n- " <>) . typstText) titles) \case
+      ""
+        | null titles → Left "Noch keine Unteraufgabe eingegeben."
+        | otherwise → Right (Act (traverse_ (createSubtask opts task) titles))
+      title → Right (subtasks (titles |> title))
 
 postponeUntil ∷ Options → (Value, Task) → Day → IO ()
 postponeUntil opts (value, task) day = do
