@@ -1,10 +1,10 @@
 { mkDerivation, aeson, ansi-terminal, async, base
 , base64-bytestring, bluefin, bluefin-internal, bytestring
-, containers, dependent-sum, exceptions, haskeline, jsaddle
-, jsaddle-dom, jsaddle-warp, lib, optics, primitive, profunctors
-, ref-tf, reflex, reflex-dom-core, relude, say, stm
-, string-interpolate, template-haskell, text, time, typed-process
-, unliftio, witch, witherable, wreq
+, containers, dependent-sum, doctest-parallel, exceptions
+, haskeline, jsaddle, jsaddle-dom, jsaddle-warp, lib, optics
+, primitive, profunctors, ref-tf, reflex, reflex-dom-core, relude
+, say, stm, string-interpolate, template-haskell, text, time
+, typed-process, unliftio, witch, witherable, wreq
 }:
 mkDerivation {
   pname = "bluefin-reflex";
@@ -18,5 +18,6 @@ mkDerivation {
     string-interpolate template-haskell text time typed-process
     unliftio witch witherable wreq
   ];
+  testHaskellDepends = [ base doctest-parallel relude ];
   license = "unknown";
 }

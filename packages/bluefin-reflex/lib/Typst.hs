@@ -1,7 +1,8 @@
-module Typst (typstPNG, typstSVG, typstHTML, typstPlain) where
+module Typst (typstPNG, typstSVG, typstHTML, typstPlain, typstEscape, typstLines, typstString) where
 
 import Data.ByteString.Lazy qualified as LBS
 import Data.String.Interpolate (i)
+import Data.Text qualified as Text
 import Language.Haskell.TH.Syntax (bindCode, liftTyped)
 import Relude
 import System.Exit (ExitCode (..))
@@ -49,3 +50,42 @@ typstPlain = \input → do
   readProcess pc <&> \case
     (ExitSuccess, out, _) → Just (decodeUtf8 (LBS.toStrict out))
     _ → Nothing
+
+-- | Escape typst markup characters so user-supplied text renders literally.
+--
+-- >>> typstEscape "*a*"
+-- "\\*a\\*"
+-- >>> typstEscape "#let x = 1"
+-- "\\#let x = 1"
+-- >>> typstEscape "a//b"
+-- "a\\/\\/b"
+-- >>> typstEscape "plain text"
+-- "plain text"
+typstEscape ∷ Text → Text
+typstEscape = Text.concatMap esc
+ where
+  esc c
+    | c `elem` ("\\#$*_`[]<>@~/" ∷ String) = Text.pack ['\\', c]
+    | otherwise = Text.singleton c
+
+-- | Escape multi-line user text, preserving newlines as explicit typst line breaks.
+--
+-- >>> typstLines "a*\nb"
+-- "a\\*#linebreak()b"
+typstLines ∷ Text → Text
+typstLines = Text.intercalate "#linebreak()" . fmap typstEscape . Text.lines
+
+-- | Escape a string so it is a valid typst string literal.
+--
+-- >>> typstString "a\"b\nc"
+-- "a\\\"b\\nc"
+typstString ∷ Text → Text
+typstString = Text.concatMap esc
+ where
+  esc = \case
+    '\\' → "\\\\"
+    '"' → "\\\""
+    '\n' → "\\n"
+    '\r' → "\\r"
+    '\t' → "\\t"
+    c → Text.singleton c

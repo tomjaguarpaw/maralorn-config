@@ -86,3 +86,15 @@ library
     wreq,
 
   hs-source-dirs: lib
+
+test-suite doctests
+  import: common
+  type: exitcode-stdio-1.0
+  hs-source-dirs: test
+  main-is: doctests.hs
+  ghc-options: -threaded
+  build-depends:
+    base,
+    bluefin-reflex,
+    doctest-parallel,
+    relude,

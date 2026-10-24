@@ -54,6 +54,11 @@ module Bluefin.Dialog
   , searchDyn
   , textDyn
 
+    -- * Typst markup
+  , typstEscape
+  , typstLines
+  , typstString
+
     -- * Running effects
   , effect
   , effectEff
@@ -82,6 +87,7 @@ import Control.Arrow.Operational (op)
 import Data.Profunctor (lmap)
 import Reflex (Dynamic, Reflex, constDyn)
 import Relude hiding (Handle)
+import Typst (typstEscape, typstLines, typstString)
 
 -- $instructions
 --
