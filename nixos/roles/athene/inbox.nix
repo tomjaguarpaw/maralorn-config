@@ -13,7 +13,6 @@ in
   systemd.services.inbox = {
     wantedBy = [ "multi-user.target" ];
     description = "inbox";
-    path = [ config.home-manager.users.maralorn.home.path ];
     serviceConfig = {
       User = "maralorn";
       ExecStart = "${lib.getExe pkgs.inbox} ${toString port}";
