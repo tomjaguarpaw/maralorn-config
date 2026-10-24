@@ -150,7 +150,7 @@ editorWidget = \initial → do
           & lensVL textAreaElementConfig_initialValue .~ initial
           & lensVL textAreaElementConfig_elementConfig
             % lensVL elementConfig_initialAttributes
-            %~ (<> "class" =: Text.unwords ["font-mono", "border", "w-full", "p-2", "m-1", "focus:bg-purple-100"])
+            %~ (<> "class" =: Text.unwords ["font-mono", "border", "w-full", "h-[70vh]", "p-2", "m-1", "focus:bg-purple-100"])
       )
   ok ← domButton "OK"
   pure (current (_textAreaElement_value ta) <@ ok)
