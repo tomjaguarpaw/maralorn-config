@@ -44,6 +44,7 @@ library
     Bluefin.Reflex.Headless
     Bluefin.Reflex.Widget
     Bluefin.Utils
+    Control.Arrow.Loop
     Control.Arrow.Operational
     Control.Arrow.Operational.Debug
     Term.Image

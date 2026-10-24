@@ -59,6 +59,13 @@ module Bluefin.Dialog
   , effectEff
   , effectIO
 
+    -- * Loops
+  , untilLeftState
+  , untilLeft
+  , untilJust
+  , loopAgain
+  , loopExit
+
     -- * Instruction set
     -- $instructions
   , Cmd (..)
@@ -70,6 +77,7 @@ import Bluefin.Dialog.Definition
 import Bluefin.Eff (Eff)
 import Bluefin.IO (IOE, effIO)
 import Bluefin.Reflex (ReflexAction, liftEff)
+import Control.Arrow.Loop
 import Control.Arrow.Operational (op)
 import Data.Profunctor (lmap)
 import Reflex (Dynamic, Reflex, constDyn)
