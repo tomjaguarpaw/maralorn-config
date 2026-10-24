@@ -37,6 +37,7 @@ executable inbox
   import: common
   main-is: Main.hs
   hs-source-dirs: exe
+  ghc-options: -threaded
   other-modules:
     Inbox
     Inbox.Mail
