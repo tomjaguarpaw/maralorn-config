@@ -1,6 +1,8 @@
 { mylib, ... }:
 {
   boot.kernelParams = [ "mitigations=off" ];
+  # Powers the system off on s2idle wake: https://github.com/NixOS/nixpkgs/issues/577729
+  boot.blacklistedKernelModules = [ "tiny_power_button" ];
   console.keyMap = "neo";
   services = {
     fwupd.enable = true;
