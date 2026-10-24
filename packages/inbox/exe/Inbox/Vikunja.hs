@@ -52,7 +52,7 @@ taskItem opts (value, task) =
               | (label, n) ←
                   [("Morgen", 1), ("In 3 Tagen", 3), ("Nächste Woche", 7), ("Nächster Monat", 30)]
               ]
-              <> one ("Datum eingeben", Ask "Datum (JJJJ-MM-TT)" (fmap (postponeUntil opts (value, task)) . parseDay))
+              <> one ("Datum eingeben", Ask "Datum (JJJJ-MM-TT)" (fmap (Act . postponeUntil opts (value, task)) . parseDay))
         )
       , ("Einplanen", Choose "In welche Spalte?" (fmap (\b → Act (void (move b))) <$> scheduleBucketNames))
       , ("Erledigt", Act (ensureChange opts task markDone value))

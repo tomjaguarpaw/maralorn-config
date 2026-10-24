@@ -42,8 +42,9 @@ data Action
     Act (IO ())
   | -- | Ask a follow-up question (typst) and continue with the picked option.
     Choose Text (Seq (Text, Action))
-  | -- | Ask for a line of text (typst question); 'Left' is an error shown while asking again.
-    Ask Text (Text → Either Text (IO ()))
+  | -- | Ask for a line of text (typst question) and continue with the resulting action;
+    --   'Left' is an error shown while asking again.
+    Ask Text (Text → Either Text Action)
 
 -- | Work through the queues in order, one item at a time, for as long as the page is open.
 --   The list of queues is asked for again before every item.
@@ -72,9 +73,7 @@ runAction io = untilLeft step
     Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left False))
     Ask question parse → do
       answer ← validatedText ⤙ (question, parse . Text.strip, "")
-      case answer of
-        Nothing → returnA ⤙ Left False
-        Just act → effectIO io (Left True <$) ⤙ act
+      returnA ⤙ maybe (Left False) Right answer
 
 -- | The key, the full prompt (queue header and item text) and the choices of the next item.
 nextItem ∷ [Queue] → Set Text → IO (Maybe (Text, Text, Seq (Text, Action)))
