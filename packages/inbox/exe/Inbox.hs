@@ -7,9 +7,9 @@
 -- them again.
 module Inbox (Queue (..), Item (..), Action (..), inboxApp, typstText) where
 
-import Bluefin.Dialog (App, Dialog, Prompt (..), effectIO, select, text)
+import Bluefin.Dialog (App, Dialog, Prompt (..), effectIO, select, untilLeft, validatedText)
 import Bluefin.IO (IOE)
-import Control.Arrow (returnA)
+import Control.Arrow (arr, returnA)
 import Data.Sequence (Seq (..))
 import Data.Sequence qualified as Seq
 import Data.Set qualified as Set
@@ -48,44 +48,33 @@ data Action
 -- | Work through the queues in order, one item at a time, for as long as the page is open.
 --   The list of queues is asked for again before every item.
 inboxApp ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → App e t
-inboxApp io queues = proc () → processQueues io queues ⤙ mempty
+inboxApp io queues = proc () → untilLeft (processNext io queues >>> arr Right) ⤙ mempty
 
-processQueues ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t (Set Text) ()
-processQueues io queues = proc handled → do
+-- | Offer the next item, or a reload when there is none; the handled keys afterwards.
+processNext ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t (Set Text) (Set Text)
+processNext io queues = proc handled → do
   next ← effectIO io (\h → queues >>= \qs → nextItem qs h) ⤙ handled
   case next of
-    Nothing → do
-      _ ← select ⤙ MkPrompt "Alles erledigt." (one ("Neu laden", ()))
-      processQueues io queues ⤙ handled
+    Nothing → select ⤙ MkPrompt "Alles erledigt." (one ("Neu laden", handled))
     Just (key, msg, actions) → do
       choice ← select ⤙ MkPrompt msg (fmap (fmap Just) actions <> one ("Überspringen", Nothing))
       done ← case choice of
         Nothing → returnA ⤙ True
         Just action → runAction io ⤙ action
-      processQueues io queues ⤙ if done then Set.insert key handled else handled
+      returnA ⤙ if done then Set.insert key handled else handled
 
--- | 'False' when the user went back.
+-- | Follow the action through its questions; 'False' when the user went back.
 runAction ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t Action Bool
-runAction io = proc action → case action of
-  Act act → effectIO io (True <$) ⤙ act
-  Choose question opts → do
-    picked ← select ⤙ MkPrompt question (fmap (fmap Just) opts <> one ("Zurück", Nothing))
-    case picked of
-      Nothing → returnA ⤙ False
-      Just next → runAction io ⤙ next
-  Ask question parse → askAgain io ⤙ (question, parse, Nothing)
-
-askAgain ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t (Text, Text → Either Text (IO ()), Maybe Text) Bool
-askAgain io = proc (question, parse, err) → do
-  answer ← text ⤙ MkPrompt (askPrompt question err) ("", mempty)
-  case parse . Text.strip <$> answer of
-    Nothing → returnA ⤙ False
-    Just (Left problem) → askAgain io ⤙ (question, parse, Just problem)
-    Just (Right act) → effectIO io (True <$) ⤙ act
+runAction io = untilLeft step
  where
-  askPrompt question = \case
-    Nothing → question
-    Just problem → [i|#{question}\n\n#{typstText problem}|]
+  step = proc action → case action of
+    Act act → effectIO io (Left True <$) ⤙ act
+    Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left False))
+    Ask question parse → do
+      answer ← validatedText ⤙ (question, parse . Text.strip, "")
+      case answer of
+        Nothing → returnA ⤙ Left False
+        Just act → effectIO io (Left True <$) ⤙ act
 
 -- | The key, the full prompt (queue header and item text) and the choices of the next item.
 nextItem ∷ [Queue] → Set Text → IO (Maybe (Text, Text, Seq (Text, Action)))
