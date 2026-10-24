@@ -7,7 +7,7 @@
 -- them again.
 module Inbox (Queue (..), Item (..), Action (..), inboxApp, typstText) where
 
-import Bluefin.Dialog (App, Dialog, Prompt (..), effectIO, select, typstString, untilLeft, validatedText)
+import Bluefin.Dialog (App, Dialog, Prompt (..), editor, effectIO, select, typstString, untilLeft, validatedText)
 import Bluefin.IO (IOE)
 import Control.Arrow (arr, returnA)
 import Data.Sequence (Seq (..))
@@ -45,6 +45,8 @@ data Action
   | -- | Ask for a line of text (typst question) and continue with the resulting action;
     --   'Left' is an error shown while asking again.
     Ask Text (Text → Either Text Action)
+  | -- | Show plain text in full, outside the typst prompt, then return to the item's choices.
+    Display Text
 
 -- | Work through the queues in order, one item at a time, for as long as the page is open.
 --   The list of queues is asked for again before every item.
@@ -64,7 +66,7 @@ processNext io queues = proc handled → do
         Just action → runAction io ⤙ action
       returnA ⤙ if done then Set.insert key handled else handled
 
--- | Follow the action through its questions; 'False' when the user went back.
+-- | Follow the action through its questions; 'False' when the item is still open.
 runAction ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t Action Bool
 runAction io = untilLeft step
  where
@@ -74,6 +76,9 @@ runAction io = untilLeft step
     Ask question parse → do
       answer ← validatedText ⤙ (question, parse . Text.strip, "")
       returnA ⤙ maybe (Left False) Right answer
+    Display full → do
+      _ ← editor ⤙ MkPrompt "" full
+      returnA ⤙ Left False
 
 -- | The key, the full prompt (queue header and item text) and the choices of the next item.
 nextItem ∷ [Queue] → Set Text → IO (Maybe (Text, Text, Seq (Text, Action)))
