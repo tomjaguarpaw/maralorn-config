@@ -7,7 +7,7 @@
 -- them again.
 module Inbox (Queue (..), Item (..), Action (..), inboxApp, typstText) where
 
-import Bluefin.Dialog (App, Dialog, Prompt (..), effectIO, select, untilLeft, validatedText)
+import Bluefin.Dialog (App, Dialog, Prompt (..), effectIO, select, typstString, untilLeft, validatedText)
 import Bluefin.IO (IOE)
 import Control.Arrow (arr, returnA)
 import Data.Sequence (Seq (..))
@@ -92,11 +92,4 @@ nextItem queues handled = case queues of
 
 -- | Typst markup that displays the given text literally.
 typstText ∷ Text → Text
-typstText t = "#\"" <> Text.concatMap escape t <> "\""
- where
-  escape = \case
-    '\\' → "\\\\"
-    '"' → "\\\""
-    '\n' → "\\n"
-    '\r' → "\\r"
-    c → one c
+typstText t = "#\"" <> typstString t <> "\""
