@@ -63,8 +63,30 @@ mailItem folder file =
         let unsubscribeUrl = case code of
               ExitSuccess → githubUnsubscribe (decodeUtf8 header)
               _ → Nothing
-        pure (typstText (Text.strip (decodeUtf8 shown)), mailActions folder [file] unsubscribeUrl)
+        let full = Text.strip (decodeUtf8 shown)
+            short = shorten full
+        pure
+          ( typstText (fromMaybe full short)
+          , mailActions folder [file] unsubscribeUrl <> fromList [("Ganz lesen", Display full) | isJust short]
+          )
     }
+
+-- | The mail without quoted history and capped at 'shownLines' body lines, with a marker
+--   for what was cut; 'Nothing' when nothing would be cut. The header block up to the first
+--   empty line is kept as is.
+shorten ∷ Text → Maybe Text
+shorten mail
+  | removed == 0 = Nothing
+  | otherwise = Just (Text.intercalate "\n" (header <> kept <> ["", "[… " <> show removed <> " Zeilen gekürzt]"]))
+ where
+  (header, body) = break Text.null (Text.lines mail)
+  kept = take shownLines (filter (not . (">" `Text.isPrefixOf`)) (takeWhile (not . attribution) body))
+  removed = length body - length kept
+  attribution line = any (`Text.isSuffixOf` Text.stripEnd line) ["wrote:", "schrieb:"]
+
+-- | How many body lines a shortened mail shows.
+shownLines ∷ Int
+shownLines = 30
 
 -- | What can be done with mails of one folder, handled together.
 mailActions ∷ Folder → [FilePath] → Maybe Text → Seq (Text, Action)
