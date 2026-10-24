@@ -136,7 +136,10 @@ in
       '';
       new = {
         tags = [ ];
-        ignore = [ ".isyncuidmap.db" ];
+        ignore = [
+          ".isyncuidmap.db"
+          ".mbsyncstate.lock"
+        ];
       };
       maildir.synchronizeFlags = true;
     };
