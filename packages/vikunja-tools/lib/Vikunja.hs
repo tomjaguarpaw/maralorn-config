@@ -15,6 +15,7 @@ module Vikunja
   , setStartDate
   , markDone
   , deleteTask
+  , createSubtask
   )
 where
 
@@ -164,6 +165,25 @@ newtype SetBucket = SetBucket
   deriving anyclass ToJSON
   deriving stock (Generic, Show)
 
+newtype NewTask = NewTask
+  { title ∷ Text
+  }
+  deriving anyclass ToJSON
+  deriving stock (Generic, Show)
+
+newtype CreatedTask = CreatedTask
+  { id ∷ Int
+  }
+  deriving anyclass FromJSON
+  deriving stock (Generic, Show)
+
+data NewRelation = NewRelation
+  { other_task_id ∷ Int
+  , relation_kind ∷ Text
+  }
+  deriving anyclass ToJSON
+  deriving stock (Generic, Show)
+
 ensureLabel ∷ Options → Task → Label → Bool → IO Task
 ensureLabel opts task label should_exist = do
   when (new_task /= task) $ do
@@ -242,6 +262,14 @@ deleteTask opts task = do
   void $ Wreq.deleteWith opts [i|#{url}/tasks/#{task_id}|]
  where
   task_id = task.id
+
+-- | Create a task with the given title in the default project, as a subtask of the given task.
+createSubtask ∷ Options → Task → Text → IO ()
+createSubtask opts parent title = do
+  putTextLn [i|Creating subtask #{title} of #{parent}|]
+  response ← Wreq.asJSON =<< Wreq.putWith opts [i|#{url}/projects/#{defaultProject}/tasks|] (encode (NewTask title))
+  let CreatedTask{id = child} = response ^. lensVL responseBody
+  void $ Wreq.putWith opts [i|#{url}/tasks/#{child}/relations|] (encode (NewRelation parent.id "parenttask"))
 
 chooseBucket ∷ UTCTime → Map Int Task → Task → Bucket
 chooseBucket now ts t
