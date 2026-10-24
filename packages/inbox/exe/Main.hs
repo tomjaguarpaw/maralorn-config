@@ -4,7 +4,7 @@ import Bluefin.Dialog.ReflexDom (runDomDialog)
 import Bluefin.Eff (runEff)
 import Bluefin.Reflex.Dom (runReflexDomServer)
 import Inbox (Queue, inboxApp)
-import Inbox.Mail (Folder (..), Pass (..), mailQueue, startSync)
+import Inbox.Mail (Folder (..), Pass (..), mailQueue)
 import Inbox.Vikunja (vikunjaInbox)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Network.Wreq (Options)
@@ -16,8 +16,7 @@ main =
   getArgs >>= \case
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
-      requestSync ← startSync
-      runEff \io → runDomDialog io (runReflexDomServer port) (inboxApp io (queues requestSync opts))
+      runEff \io → runDomDialog io (runReflexDomServer port) (inboxApp io (queues opts))
     _ → die "usage: inbox PORT"
 
 mailFolders ∷ [Folder]
@@ -54,8 +53,8 @@ mailFolders =
 
 -- | All queues in processing order for the current work mode: every shown mail folder
 --   unread, then every shown mail folder read, then the Vikunja inbox.
-queues ∷ IO () → Options → IO [Queue]
-queues requestSync opts = do
+queues ∷ Options → IO [Queue]
+queues opts = do
   mode ← fetchWorkMode
   let shown = filter (\folder → folder.shownFrom <= mode) mailFolders
-  pure $ [mailQueue requestSync selection folder | selection ← [Unread, Read], folder ← shown] <> [vikunjaInbox opts]
+  pure $ [mailQueue selection folder | selection ← [Unread, Read], folder ← shown] <> [vikunjaInbox opts]

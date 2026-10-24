@@ -1,7 +1,6 @@
 -- | Folders of the local Maildir as queues. Actions only change the Maildir; mbsync carries the changes to the server.
-module Inbox.Mail (Folder (..), Pass (..), mailQueue, startSync) where
+module Inbox.Mail (Folder (..), Pass (..), mailQueue) where
 
-import Control.Concurrent (forkIO)
 import Data.Char (isSpace)
 import Data.Text qualified as Text
 import Inbox (Action (..), Item (..), Queue (..), typstText)
@@ -11,7 +10,7 @@ import Relude
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeFileName, (</>))
-import System.Process.Typed (byteStringInput, readProcess, readProcessStdout_, runProcess, runProcess_, setStdin)
+import System.Process.Typed (byteStringInput, readProcess, readProcessStdout_, runProcess_, setStdin)
 import System.Process.Typed qualified as Process
 
 -- | A local maildir folder to work through and where its mails are filed. Paths are
@@ -37,10 +36,9 @@ data Pass
     Read
   deriving stock (Eq, Show)
 
--- | The mails of a folder in one pass, oldest first. The action passed in asks for the
---   Maildir to be synced and runs after every change.
-mailQueue ∷ IO () → Pass → Folder → Queue
-mailQueue requestSync selection folder =
+-- | The mails of a folder in one pass, oldest first.
+mailQueue ∷ Pass → Folder → Queue
+mailQueue selection folder =
   MkQueue
     { name =
         folder.name <> case selection of
@@ -52,11 +50,11 @@ mailQueue requestSync selection folder =
               Read → "-S"
         listed ← readProcessStdout_ (Process.proc "mlist" [seen, maildir </> folder.path])
         sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
-        pure $ fromList (mailItem requestSync folder . toString <$> lines (decodeUtf8 sorted))
+        pure $ fromList (mailItem folder . toString <$> lines (decodeUtf8 sorted))
     }
 
-mailItem ∷ IO () → Folder → FilePath → Item
-mailItem requestSync folder file =
+mailItem ∷ Folder → FilePath → Item
+mailItem folder file =
   MkItem
     { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName file))
     , open = do
@@ -65,12 +63,12 @@ mailItem requestSync folder file =
         let unsubscribeUrl = case code of
               ExitSuccess → githubUnsubscribe (decodeUtf8 header)
               _ → Nothing
-        pure (typstText (Text.strip (decodeUtf8 shown)), mailActions requestSync folder [file] unsubscribeUrl)
+        pure (typstText (Text.strip (decodeUtf8 shown)), mailActions folder [file] unsubscribeUrl)
     }
 
 -- | What can be done with mails of one folder, handled together.
-mailActions ∷ IO () → Folder → [FilePath] → Maybe Text → Seq (Text, Action)
-mailActions requestSync folder files unsubscribeUrl =
+mailActions ∷ Folder → [FilePath] → Maybe Text → Seq (Text, Action)
+mailActions folder files unsubscribeUrl =
   fromList $
     [ ("Archivieren", Act archive)
     , ("Später lesen", Act (move readLater))
@@ -78,10 +76,10 @@ mailActions requestSync folder files unsubscribeUrl =
     ]
       <> [("Abbestellen", Act (unsubscribe url >> archive)) | url ← toList unsubscribeUrl]
       <> [ ("Spam", Act (move folder.spam))
-         , ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (traverse_ removeFile files >> requestSync))))
+         , ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (traverse_ removeFile files))))
          ]
  where
-  move target = refile target files >> requestSync
+  move target = refile target files
   archive = move folder.archive
 
 -- | Mark mails seen and move them into another folder.
@@ -107,13 +105,3 @@ maildir, readLater, todo ∷ FilePath
 maildir = "/home/maralorn/Maildir"
 readLater = "hera/Move/readlater"
 todo = "hera/Move/todo"
-
--- | Start a thread that runs @quick-mail-sync@ on request; requests made while it runs
---   are folded into one further run. Returns the request action.
-startSync ∷ IO (IO ())
-startSync = do
-  pending ← newEmptyMVar
-  _ ← forkIO $ forever do
-    takeMVar pending
-    void $ runProcess (Process.proc "quick-mail-sync" [])
-  pure $ void (tryPutMVar pending ())
