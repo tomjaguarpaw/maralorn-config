@@ -6,6 +6,7 @@
       github-copilot-cli
       glow # for nixpkgs-review
       graphviz
+      inbox
       nix-diff
       nixpkgs-review
       parallel

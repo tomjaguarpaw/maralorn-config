@@ -41,6 +41,7 @@ let
       k = cmd "Search" "firefox --new-tab https://kagi.com";
       o = submenu "Orga" {
         t = cmd "Tasks" (link "https://todo.darmstadt.ccc.de/projects/33/kanban");
+        i = cmd "Inbox" (run-or-raise-term "inbox" "inbox");
         c = cmd "Checklisten" (link "https://todo.darmstadt.ccc.de/projects/-4/list");
         k = cmd "Kalendar" (
           run-or-raise-term "ikhal" (
