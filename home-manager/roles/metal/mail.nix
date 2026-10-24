@@ -73,25 +73,38 @@ in
   systemd.user.services =
     let
       hasImapHost = _name: account: account.imap != null;
-      mkWatchService = name: _account: {
-        name = "watch-${name}-maildir";
-        value = {
-          Unit.Description = "Watch maildir for changes for account ${name}";
-          Service = {
-            ExecStart = toString (
-              pkgs.writeShellScript "watch-${name}-maildir" ''
-                if [[ -d ${maildir}/${name}/Inbox ]]; then
-                  while ${pkgs.coreutils}/bin/sleep 1s; do
-                    ${lib.getExe quick-mail-sync}
-                    ${pkgs.inotify-tools}/bin/inotifywait -e move,create,delete -r ${maildir}/${name}/Inbox --exclude "\.lock"
-                  done
-                fi
-              ''
-            );
+      mkWatchService =
+        name: _account:
+        let
+          watchedFolders = [
+            "Inbox"
+          ]
+          ++ lib.optionals (name == "hera") [
+            "HS"
+            "Code"
+          ];
+        in
+        {
+          name = "watch-${name}-maildir";
+          value = {
+            Unit.Description = "Watch maildir for changes for account ${name}";
+            Service = {
+              ExecStart = toString (
+                pkgs.writeShellScript "watch-${name}-maildir" ''
+                  if [[ -d ${maildir}/${name}/Inbox ]]; then
+                    while ${pkgs.coreutils}/bin/sleep 1s; do
+                      ${lib.getExe quick-mail-sync}
+                      ${pkgs.inotify-tools}/bin/inotifywait -e move,create,delete -r ${
+                        lib.concatMapStringsSep " " (folder: "${maildir}/${name}/${folder}") watchedFolders
+                      } --exclude "\.lock"
+                    done
+                  fi
+                ''
+              );
+            };
+            Install.WantedBy = [ "default.target" ];
           };
-          Install.WantedBy = [ "default.target" ];
         };
-      };
     in
     lib.mapAttrs' mkWatchService (lib.filterAttrs hasImapHost config.accounts.email.accounts)
     // {
