@@ -39,6 +39,10 @@ in
       pubkey = "zeusu/Qu/8pTCi81IeCmCs7Og9CLfivqbQs+I+RELmc=";
       idx = 4;
     };
+    pegasus = {
+      pubkey = "XeNSvlgl64g1Buu510mxC1VGgELOydUGQ3SKICTI6gQ=";
+      idx = 5;
+    };
   };
   services.wgautomesh = {
     enable = true;

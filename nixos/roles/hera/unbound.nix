@@ -1,4 +1,7 @@
-{ config, ... }:
+{ config, lib, ... }:
+let
+  inherit (config.myOptions.global) aliases vpnPeers;
+in
 {
   services = {
     resolved.enable = false;
@@ -15,6 +18,13 @@
           "lo"
           "wgmesh"
         ];
+        local-data = lib.concatLists (
+          lib.mapAttrsToList (
+            host:
+            { address, ... }:
+            map (name: ''"${name}.maralorn.de A ${address}"'') ([ "${host}.vpn" ] ++ aliases.${host} or [ ])
+          ) vpnPeers
+        );
       };
 
     };
