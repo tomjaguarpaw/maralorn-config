@@ -13,6 +13,7 @@ module Vikunja
   , ensureBucket
   , ensureChange
   , setStartDate
+  , setTitle
   , markDone
   , deleteTask
   , createSubtask
@@ -250,6 +251,10 @@ ensureChange opts task f task_js = when (new_task /= task_js) $ do
 -- | Set a task's start date, which postpones it until then.
 setStartDate ∷ ZonedTime → Value → Value
 setStartDate time = set (key "start_date") (toJSON (Time (Just time)))
+
+-- | Set a task's title in its full JSON, for use with 'ensureChange'.
+setTitle ∷ Text → Value → Value
+setTitle = set (key "title") . String
 
 -- | Mark a task done in its full JSON, for use with 'ensureChange'.
 markDone ∷ Value → Value
