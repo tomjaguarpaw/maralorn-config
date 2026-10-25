@@ -7,6 +7,7 @@ import Bluefin.Dialog (typstString)
 import Data.Char (isDigit, isSpace)
 import Data.List (lookup)
 import Data.List.NonEmpty qualified as NonEmpty
+import Data.Map.Strict qualified as Map
 import Data.Text qualified as Text
 import Inbox (Action (..), Item (..), Queue (..), typstText)
 import Inbox.WorkMode (WorkMode)
@@ -45,11 +46,11 @@ data Folder = MkFolder
   -- ^ The folder is only offered while the work mode is at least this.
   }
 
--- | Which mails of a folder a queue offers.
+-- | Which threads of a folder a queue offers.
 data Pass
-  = -- | Mails without the seen flag.
+  = -- | Threads with at least one mail without the seen flag.
     Unread
-  | -- | Mails with the seen flag.
+  | -- | Threads whose mails all have the seen flag.
     Read
   deriving stock (Eq, Show)
 
@@ -82,7 +83,7 @@ data Links
   | -- | The terminal frontend: a “Links” action lists the mail's links and opens the chosen one.
     Listed
 
--- | The mails of a folder in one pass, oldest first.
+-- | The threads of a folder in one pass, ordered by their oldest mail.
 mailQueue ∷ Options → Links → Pass → Folder → Queue
 mailQueue opts linkMode selection folder =
   MkQueue
@@ -91,33 +92,32 @@ mailQueue opts linkMode selection folder =
           Unread → " (ungelesen)"
           Read → " (gelesen)"
     , fetch = do
-        let seen = case selection of
-              Unread → "-s"
-              Read → "-S"
-        listed ← readProcessStdout_ (Process.proc "mlist" [seen, maildir </> folder.path])
+        listed ← readProcessStdout_ (Process.proc "mlist" [maildir </> folder.path])
         sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
-        pure $ fromList (mailItem opts linkMode folder . toString <$> lines (decodeUtf8 sorted))
+        threaded ← readProcessStdout_ (setStdin (byteStringInput sorted) (Process.proc "mthread" []))
+        let wanted thread = case selection of
+              Unread → not (all seen thread)
+              Read → all seen thread
+        pure . fromList $
+          mailItem opts linkMode folder
+            <$> filter wanted (threads (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
     }
 
-mailItem ∷ Options → Links → Folder → FilePath → Item
-mailItem opts linkMode folder file =
+mailItem ∷ Options → Links → Folder → NonEmpty FilePath → Item
+mailItem opts linkMode folder files =
   MkItem
-    { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName file))
+    { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName (last files)))
     , open = do
-        shown ←
-          readProcessStdout_ (Process.proc "mshow" ["-n", "-A", "text/html:text/plain", "-h", "from:to:cc:date:subject", file])
-        (code, header, _) ← readProcess (Process.proc "mhdr" ["-h", "list-unsubscribe", file])
-        let unsubscribeUrl = case code of
-              ExitSuccess → githubUnsubscribe (decodeUtf8 header)
-              _ → Nothing
-        let mail = parseMail (decodeUtf8 shown)
-            mails = one mail
-            short = shortenThread mails
-        body ← threadTypst mail (maybe (toList mails) fst short) (snd <$> short)
-        full ← mailText mail
+        mails ← forM files \file →
+          parseMail . decodeUtf8
+            <$> readProcessStdout_ (Process.proc "mshow" ["-n", "-A", "text/html:text/plain", "-h", "from:to:cc:date:subject", file])
+        unsubscribeUrl ← asum <$> traverse unsubscribeUrlOf (reverse (toList files))
+        let short = shortenThread mails
+        body ← threadTypst (last mails) (maybe (toList mails) fst short) (snd <$> short)
+        full ← Text.intercalate "\n\n" <$> traverse mailText (toList mails)
         pure
           ( body
-          , mailActions opts folder (one file) unsubscribeUrl
+          , mailActions opts folder files unsubscribeUrl
               <> fromList [("Ganz lesen", Display full) | isJust short]
               <> fromList
                 [ ("Links", Choose "Welcher Link?" (fromList [(url, Update (openUrl url)) | url ← urls]))
@@ -127,6 +127,30 @@ mailItem opts linkMode folder file =
                 ]
           )
     }
+
+-- | Group date-sorted mails into threads by mthread's output: each thread oldest first, the
+--   threads ordered by their oldest mail.
+threads ∷ [FilePath] → Text → [NonEmpty FilePath]
+threads sorted threaded = sortOn (position . head) (mapMaybe (nonEmpty . sortOn position) groups)
+ where
+  positions = Map.fromList (zip sorted [0 ∷ Int ..])
+  position file = Map.findWithDefault maxBound file positions
+  groups =
+    [ [toString line | raw ← toList block, let line = Text.strip raw, not (Text.null line), not ("<" `Text.isPrefixOf` line)]
+    | block ← NonEmpty.groupBy (\_ next → " " `Text.isPrefixOf` next) (lines threaded)
+    ]
+
+-- | Whether a mail file has the seen flag in its maildir name.
+seen ∷ FilePath → Bool
+seen file = 'S' `elem` drop 3 (dropWhile (/= ':') (takeFileName file))
+
+-- | The GitHub one-click unsubscribe URL of a mail, if it has one.
+unsubscribeUrlOf ∷ FilePath → IO (Maybe Text)
+unsubscribeUrlOf file = do
+  (code, header, _) ← readProcess (Process.proc "mhdr" ["-h", "list-unsubscribe", file])
+  pure case code of
+    ExitSuccess → githubUnsubscribe (decodeUtf8 header)
+    _ → Nothing
 
 -- | Split mshow's output (without @-N@) into the header fields and the body parts. Every
 --   part starts with a marker line such as @--- --- 2: text/html … render="…" ---@; parts
@@ -317,10 +341,10 @@ withNote note NewTask{title, description}
 -- | Mark mails seen and move them into another folder.
 refile ∷ FilePath → [FilePath] → IO ()
 refile target files = do
-  seen ←
+  flagged ←
     readProcessStdout_
       (setStdin (byteStringInput (encodeUtf8 (unlines (toText <$> files)))) (Process.proc "mflag" ["-S", "-v"]))
-  runProcess_ (setStdin (byteStringInput seen) (Process.proc "mrefile" [maildir </> target]))
+  runProcess_ (setStdin (byteStringInput flagged) (Process.proc "mrefile" [maildir </> target]))
 
 -- | The one-click unsubscribe URL of a GitHub notification, from its List-Unsubscribe header.
 githubUnsubscribe ∷ Text → Maybe Text
