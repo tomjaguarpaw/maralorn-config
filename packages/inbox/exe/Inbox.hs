@@ -42,9 +42,9 @@ data Action
     Act (IO ())
   | -- | Ask a follow-up question (typst) and continue with the picked option.
     Choose Text (Seq (Text, Action))
-  | -- | Ask for a line of text (typst question) and continue with the resulting action;
-    --   'Left' is an error shown while asking again.
-    Ask Text (Text → Either Text Action)
+  | -- | Ask for a line of text (typst question, then the suggested answer) and continue with
+    --   the resulting action; 'Left' is an error shown while asking again.
+    Ask Text Text (Text → Either Text Action)
   | -- | Show plain text in full, outside the typst prompt, then return to the item's choices.
     Display Text
 
@@ -73,8 +73,8 @@ runAction io = untilLeft step
   step = proc action → case action of
     Act act → effectIO io (Left True <$) ⤙ act
     Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left False))
-    Ask question parse → do
-      answer ← validatedText ⤙ (question, parse . Text.strip, "")
+    Ask question prefill parse → do
+      answer ← validatedText ⤙ (question, parse . Text.strip, prefill)
       returnA ⤙ maybe (Left False) Right answer
     Display full → do
       _ ← editor ⤙ MkPrompt "" full

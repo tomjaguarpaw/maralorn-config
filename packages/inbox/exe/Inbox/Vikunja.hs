@@ -53,7 +53,7 @@ taskItem opts (value, task) =
               | (label, n) ←
                   [("Morgen", 1), ("In 3 Tagen", 3), ("Nächste Woche", 7), ("Nächster Monat", 30)]
               ]
-              <> one ("Datum eingeben", Ask "Datum (JJJJ-MM-TT)" (fmap (Act . postponeUntil opts (value, task)) . parseDay))
+              <> one ("Datum eingeben", Ask "Datum (JJJJ-MM-TT)" "" (fmap (Act . postponeUntil opts (value, task)) . parseDay))
         )
       , ("Einplanen", Choose "In welche Spalte?" (fmap (\b → Act (void (move b))) <$> scheduleBucketNames))
       , ("Unteraufgaben anlegen", subtasks mempty)
@@ -63,7 +63,7 @@ taskItem opts (value, task) =
   move = ensureBucket opts task defaultProject defaultKanban
   subtasks ∷ Seq Text → Action
   subtasks titles =
-    Ask ("Unteraufgabe (leere Zeile beendet)\n" <> foldMap (("\n- " <>) . typstText) titles) \case
+    Ask ("Unteraufgabe (leere Zeile beendet)\n" <> foldMap (("\n- " <>) . typstText) titles) "" \case
       ""
         | null titles → Left "Noch keine Unteraufgabe eingegeben."
         | otherwise → Right (Act (traverse_ (createSubtask opts task) titles))
