@@ -5,7 +5,7 @@ import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
 import Bluefin.Reflex.Dom (runReflexDomServer)
 import Inbox (Queue, inboxApp)
-import Inbox.Mail (Folder (..), Pass (..), mailQueue)
+import Inbox.Mail (Folder (..), Links (..), Pass (..), mailQueue)
 import Inbox.Vikunja (vikunjaInbox)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Network.Wreq (Options)
@@ -17,10 +17,10 @@ main =
   getArgs >>= \case
     [] → do
       opts ← defaultOptions
-      runEff \io → runTermDialog io True (inboxApp io (queues opts))
+      runEff \io → runTermDialog io True (inboxApp io (queues Listed opts))
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
-      runEff \io → runDomDialog io (runReflexDomServer port) (inboxApp io (queues opts))
+      runEff \io → runDomDialog io (runReflexDomServer port) (inboxApp io (queues Clickable opts))
     _ → die "usage: inbox [PORT]"
 
 mailFolders ∷ [Folder]
@@ -57,8 +57,8 @@ mailFolders =
 
 -- | All queues in processing order for the current work mode: every shown mail folder
 --   unread, then every shown mail folder read, then the Vikunja inbox.
-queues ∷ Options → IO [Queue]
-queues opts = do
+queues ∷ Links → Options → IO [Queue]
+queues linkMode opts = do
   mode ← fetchWorkMode
   let shown = filter (\folder → folder.shownFrom <= mode) mailFolders
-  pure $ [mailQueue opts selection folder | selection ← [Unread, Read], folder ← shown] <> [vikunjaInbox opts]
+  pure $ [mailQueue opts linkMode selection folder | selection ← [Unread, Read], folder ← shown] <> [vikunjaInbox opts]

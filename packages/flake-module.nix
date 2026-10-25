@@ -130,7 +130,16 @@ let
           ''
             wrapProgram $out/bin/inbox \
               --prefix PATH : ${
-                lib.makeBinPath (builtins.attrValues { inherit (stable-pkgs) typst pandoc mblaze; })
+                lib.makeBinPath (
+                  builtins.attrValues {
+                    inherit (stable-pkgs)
+                      typst
+                      pandoc
+                      mblaze
+                      xdg-utils
+                      ;
+                  }
+                )
               } \
               --set MAILFILTER ${stable-pkgs.writeText "inbox-mailfilter" "text/html: pandoc -f html -t gfm-raw_html --wrap=none --lua-filter=${simplifyHtml}\n"}
           '';

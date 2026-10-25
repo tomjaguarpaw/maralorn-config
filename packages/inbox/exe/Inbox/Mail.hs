@@ -1,7 +1,7 @@
 -- | Folders of the local Maildir as queues. Most actions only change the Maildir, and mbsync carries
 --   those changes to the server; “Aufgabe” creates a task in Vikunja and “Abbestellen” sends an
 --   unsubscribe request, both over HTTP.
-module Inbox.Mail (Folder (..), Pass (..), mailQueue) where
+module Inbox.Mail (Folder (..), Links (..), Pass (..), mailQueue) where
 
 import Bluefin.Dialog (typstString)
 import Data.Char (isDigit, isSpace)
@@ -15,7 +15,17 @@ import Relude
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeFileName, (</>))
-import System.Process.Typed (byteStringInput, readProcess, readProcessStdout_, runProcess_, setStdin)
+import System.Process.Typed
+  ( byteStringInput
+  , nullStream
+  , readProcess
+  , readProcessStdout_
+  , runProcess
+  , runProcess_
+  , setStderr
+  , setStdin
+  , setStdout
+  )
 import System.Process.Typed qualified as Process
 import Vikunja (NewTask (..), createTask, mailTask)
 
@@ -64,9 +74,16 @@ data Format
     Markdown
   deriving stock Eq
 
+-- | How the user follows links in a mail.
+data Links
+  = -- | The browser frontend: links in the mail can be clicked.
+    Clickable
+  | -- | The terminal frontend: a “Links” action lists the mail's links and opens the chosen one.
+    Listed
+
 -- | The mails of a folder in one pass, oldest first.
-mailQueue ∷ Options → Pass → Folder → Queue
-mailQueue opts selection folder =
+mailQueue ∷ Options → Links → Pass → Folder → Queue
+mailQueue opts linkMode selection folder =
   MkQueue
     { name =
         folder.name <> case selection of
@@ -78,11 +95,11 @@ mailQueue opts selection folder =
               Read → "-S"
         listed ← readProcessStdout_ (Process.proc "mlist" [seen, maildir </> folder.path])
         sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
-        pure $ fromList (mailItem opts folder . toString <$> lines (decodeUtf8 sorted))
+        pure $ fromList (mailItem opts linkMode folder . toString <$> lines (decodeUtf8 sorted))
     }
 
-mailItem ∷ Options → Folder → FilePath → Item
-mailItem opts folder file =
+mailItem ∷ Options → Links → Folder → FilePath → Item
+mailItem opts linkMode folder file =
   MkItem
     { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName file))
     , open = do
@@ -98,7 +115,14 @@ mailItem opts folder file =
         full ← mailText mail
         pure
           ( body
-          , mailActions opts folder (one file) unsubscribeUrl <> fromList [("Ganz lesen", Display full) | isJust short]
+          , mailActions opts folder (one file) unsubscribeUrl
+              <> fromList [("Ganz lesen", Display full) | isJust short]
+              <> fromList
+                [ ("Links", Choose "Welcher Link?" (fromList [(url, Update (openUrl url)) | url ← urls]))
+                | let urls = links full
+                , not (null urls)
+                , Listed ← [linkMode]
+                ]
           )
     }
 
@@ -132,6 +156,14 @@ mailText mail = do
   partText part = case part.format of
     Plain → pure part.text
     Markdown → maybe part.text Text.strip <$> fromMarkdown ["-t", "plain", "--reference-links"] part.text
+
+-- | The distinct http(s) URLs in a text, in order of appearance.
+links ∷ Text → [Text]
+links = ordNub . mapMaybe urlAt . Text.split (\c → isSpace c || c `elem` ("<>()[]\"" ∷ String))
+
+-- | Open a URL with the desktop's default handler.
+openUrl ∷ Text → IO ()
+openUrl url = void (runProcess (setStdout nullStream (setStderr nullStream (Process.proc "xdg-open" [toString url]))))
 
 -- | The parts without quoted history and capped at 'shownLines' lines, and how many lines
 --   were cut; 'Nothing' when nothing would be cut.
