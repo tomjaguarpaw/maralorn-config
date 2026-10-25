@@ -111,8 +111,9 @@ mailItem opts linkMode folder file =
               ExitSuccess → githubUnsubscribe (decodeUtf8 header)
               _ → Nothing
         let mail = parseMail (decodeUtf8 shown)
-            short = shorten mail.parts
-        body ← mailTypst mail.headers (maybe mail.parts fst short) (snd <$> short)
+            mails = one mail
+            short = shortenThread mails
+        body ← threadTypst mail (maybe (toList mails) fst short) (snd <$> short)
         full ← mailText mail
         pure
           ( body
@@ -173,39 +174,72 @@ openUrl url =
         )
     )
 
--- | The parts without quoted history and capped at 'shownLines' lines, and how many lines
---   were cut; 'Nothing' when nothing would be cut.
-shorten ∷ [Part] → Maybe ([Part], Int)
-shorten parts
-  | removed == 0 = Nothing
-  | otherwise = Just (regroup kept, removed)
- where
-  tagged = [(part.format, line) | part ← parts, line ← Text.lines part.text]
-  kept = take shownLines (filter (not . (">" `Text.isPrefixOf`) . snd) (takeWhile (not . attribution . snd) tagged))
-  removed = length tagged - length kept
-  attribution line = any (`Text.isSuffixOf` Text.stripEnd line) ["wrote:", "schrieb:"]
-  regroup = fmap (\run → MkPart (fst (NonEmpty.head run)) (Text.unlines (toList (snd <$> run)))) . NonEmpty.groupWith fst
+-- | A mail's body lines with the format of their part.
+tagged ∷ Mail → [(Format, Text)]
+tagged mail = [(part.format, line) | part ← mail.parts, line ← Text.lines part.text]
 
--- | The prompt showing a mail, saying how many lines were cut when it was shortened.
-mailTypst ∷ [(Text, Text)] → [Part] → Maybe Int → IO Text
-mailTypst headers parts cut = do
-  body ← traverse partTypst parts
+-- | A mail's body lines without quoted history: everything from an attribution line such as
+--   “… wrote:” on, and lines starting with @>@.
+stripped ∷ Mail → [(Format, Text)]
+stripped = filter (not . (">" `Text.isPrefixOf`) . snd) . takeWhile (not . attribution . snd) . tagged
+ where
+  attribution line = any (`Text.isSuffixOf` Text.stripEnd line) ["wrote:", "schrieb:"]
+
+-- | Body lines back into parts, adjacent lines of one format together.
+regroup ∷ [(Format, Text)] → [Part]
+regroup = fmap (\run → MkPart (fst (NonEmpty.head run)) (Text.unlines (toList (snd <$> run)))) . NonEmpty.groupWith fst
+
+-- | The thread's mails without quoted history, cut to 'shownLines' lines in total: the newest
+--   mail capped, older mails kept whole while they fit, the rest left out; and how many lines
+--   were cut. 'Nothing' when nothing would be cut.
+shortenThread ∷ NonEmpty Mail → Maybe ([Mail], Int)
+shortenThread mails
+  | removed == 0 = Nothing
+  | otherwise = Just (kept, removed)
+ where
+  newest = last mails
+  newestLines = take shownLines (stripped newest)
+  older budget = \case
+    mail : rest
+      | let ls = stripped mail
+      , length ls <= budget →
+          MkMail mail.headers (regroup ls) : older (budget - length ls) rest
+    _ → []
+  kept =
+    reverse (older (shownLines - length newestLines) (tail (NonEmpty.reverse mails)))
+      <> [MkMail newest.headers (regroup newestLines)]
+  removed = sum (length . tagged <$> mails) - sum (length . tagged <$> kept)
+
+-- | Typst for a thread: the newest mail's header table, the shown mails oldest first (each
+--   introduced by sender and date when several are shown), and a marker when lines were cut.
+threadTypst ∷ Mail → [Mail] → Maybe Int → IO Text
+threadTypst newest shown cut = do
+  bodies ← forM shown \mail → (byline mail <>) <$> traverse partTypst mail.parts
   pure . Text.intercalate "\n\n" $
-    ["#let horizontalrule = line(length: 100%)", headerTypst headers]
-      <> body
+    ["#let horizontalrule = line(length: 100%)", headerTypst newest.headers]
+      <> concat bodies
       <> [typstText ("[… " <> show n <> " Zeilen gekürzt]") | n ← toList cut]
+ where
+  byline mail =
+    [ "#strong(" <> typstLiteral (field "From") <> ") " <> typstText (field "Date")
+    | length shown > 1
+    , let field name = fromMaybe "" (lookup name mail.headers)
+    ]
+
+-- | A typst string literal, for use in code.
+typstLiteral ∷ Text → Text
+typstLiteral t = "\"" <> typstString t <> "\""
 
 -- | The subject in bold above a table of the other header fields, then a rule.
 headerTypst ∷ [(Text, Text)] → Text
 headerTypst headers =
-  foldMap (\subject → "#strong(" <> literal subject <> ")\n") (lookup "Subject" headers)
+  foldMap (\subject → "#strong(" <> typstLiteral subject <> ")\n") (lookup "Subject" headers)
     <> "#table(columns: 2, stroke: none, inset: (x: 0.5em, y: 0.2em)"
     <> foldMap
-      (\(name, value) → ", strong(" <> literal (label name) <> "), " <> literal value)
+      (\(name, value) → ", strong(" <> typstLiteral (label name) <> "), " <> typstLiteral value)
       (filter ((/= "Subject") . fst) headers)
     <> ")\n#horizontalrule"
  where
-  literal t = "\"" <> typstString t <> "\""
   label name = fromMaybe name (lookup name [("From", "Von"), ("To", "An"), ("Date", "Datum")])
 
 -- | Typst for one part: plain text literally, Markdown converted by pandoc (literally when
