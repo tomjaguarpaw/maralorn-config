@@ -1,0 +1,20 @@
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -670,7 +670,7 @@
+                         "persistent-keepalive",
+                         "10",
+                         "allowed-ips",
+-                        &format!("{}/32", peer_cfg.address),
++                        &format!("+{}/32", peer_cfg.address),
+                     ])
+                     .output()?;
+                 let packet = daemon.make_packet(&Gossip::Ping)?;
+@@ -687,7 +687,7 @@
+                         "peer",
+                         &peer_cfg.pubkey,
+                         "allowed-ips",
+-                        &format!("{}/32", peer_cfg.address),
++                        &format!("+{}/32", peer_cfg.address),
+                     ])
+                     .output()?;
+             }
