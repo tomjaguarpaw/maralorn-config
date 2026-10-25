@@ -8,14 +8,17 @@ let
   server_name = "maralorn.de";
   hostName = "matrix.${server_name}";
   rtcHostName = config.myOptions.local.virtualHosts."matrix-rtc";
-  vpnAddress = config.myOptions.global.vpnPeers.hera.address;
+  vpnPeer = config.myOptions.global.vpnPeers.hera;
 
   # Metrics listener on the VPN address, scraped by athene; see
   # nixos/roles/athene/prometheus.nix.
   metricsListener = port: {
     type = "metrics";
     inherit port;
-    bind_addresses = [ vpnAddress ];
+    bind_addresses = [
+      vpnPeer.address
+      vpnPeer.address6
+    ];
     resources = [ ];
     tls = false;
   };

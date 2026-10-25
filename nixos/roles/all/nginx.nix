@@ -27,6 +27,7 @@ in
               "127.0.0.1/30"
               "::1/128"
               "${vpnPeers.hera.address}/24"
+              "${vpnPeers.hera.address6}/112"
             ]}
             deny all;
           '';
