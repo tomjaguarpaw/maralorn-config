@@ -124,7 +124,7 @@ let
           let
             simplifyHtml = stable-pkgs.writeText "simplify-html.lua" ''
               function Image(image) return image.caption end
-              function Link(link) if link.target:sub(1, 1) == "#" then return link.content end end
+              function Link(link) if link.target == "" or link.target:sub(1, 1) == "#" then return link.content end end
             '';
           in
           ''
