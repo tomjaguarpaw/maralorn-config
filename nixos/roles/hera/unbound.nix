@@ -22,8 +22,11 @@ in
         local-data = lib.concatLists (
           lib.mapAttrsToList (
             host:
-            { address, ... }:
-            map (name: ''"${name}.maralorn.de A ${address}"'') ([ "${host}.vpn" ] ++ aliases.${host} or [ ])
+            { address, address6, ... }:
+            lib.concatMap (name: [
+              ''"${name}.maralorn.de A ${address}"''
+              ''"${name}.maralorn.de AAAA ${address6}"''
+            ]) ([ "${host}.vpn" ] ++ aliases.${host} or [ ])
           ) vpnPeers
         );
       };

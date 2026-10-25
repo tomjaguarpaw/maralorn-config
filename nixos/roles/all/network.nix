@@ -145,15 +145,20 @@ in
           }) publicHosts
           ++ lib.mapAttrsToList (
             host:
-            { address, ... }:
+            { address, address6, ... }:
             let
+              ips = replaceLocalHost host {
+                A = address;
+                AAAA = address6;
+              };
               mkHost = name: "${name} ${name}.maralorn.de";
               name = "${host} ${host}.vpn.maralorn.de ${
                 lib.concatMapStringsSep " " mkHost aliases.${host} or [ ]
               }";
             in
             {
-              ${(replaceLocalHost host { A = address; }).A} = name;
+              ${ips.A} = name;
+              ${ips.AAAA} = name;
             }
           ) vpnPeers
         );
