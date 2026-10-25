@@ -172,8 +172,30 @@ headerTypst headers =
 --   that fails).
 partTypst ∷ Part → IO Text
 partTypst part = case part.format of
-  Plain → pure (typstText part.text)
+  Plain → pure (plainTypst part.text)
   Markdown → fromMaybe (typstText part.text) <$> fromMarkdown ["-t", "typst"] part.text
+
+-- | Typst that shows the text literally, with its http(s) URLs as links.
+plainTypst ∷ Text → Text
+plainTypst t = case Text.breakOn "http" t of
+  (before, "") → literal before
+  (before, rest)
+    | Just url ← urlAt rest →
+        literal before <> "#link(\"" <> typstString url <> "\")" <> plainTypst (Text.drop (Text.length url) rest)
+    | otherwise → literal (before <> "http") <> plainTypst (Text.drop 4 rest)
+ where
+  literal s = if Text.null s then "" else typstText s
+
+-- | The http(s) URL the text starts with, without trailing punctuation.
+urlAt ∷ Text → Maybe Text
+urlAt t
+  | any (`Text.isPrefixOf` t) ["http://", "https://"] =
+      Just
+        ( Text.dropWhileEnd
+            (`elem` (".,;:!?)'\"" ∷ String))
+            (Text.takeWhile (\c → not (isSpace c) && c `notElem` ("<>\"" ∷ String)) t)
+        )
+  | otherwise = Nothing
 
 -- | A Markdown part converted by pandoc with the given output options; 'Nothing' when pandoc fails.
 fromMarkdown ∷ [String] → Text → IO (Maybe Text)
