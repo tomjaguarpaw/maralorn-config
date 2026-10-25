@@ -202,6 +202,7 @@ runDomDialogHead = \r → do
   el r "style" $ \r' →
     dom r' $ text [i|html, body { background: \#eff1f5; padding: 0; margin: 0; height: 100%; }\n#{css}|]
   elAttr r "link" (fromList [("rel", "manifest"), ("href", "/app.webmanifest")]) $ const pass
+  elAttr r "base" (fromList [("target", "_blank")]) $ const pass
   elAttr r "meta" (fromList [("name", "viewport"), ("content", "width=device-width, initial-scale=1")]) $ const pass
 
 css ∷ Text
