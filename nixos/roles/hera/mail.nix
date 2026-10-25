@@ -75,8 +75,6 @@ in
         mynetworks = [
           "[::1]/128"
           "127.0.0.1/32"
-          "[${config.myOptions.global.prefix}::]/64"
-          "10.0.0.0/24"
         ];
 
         # Allow TLSv1 because we need to be able to receive mail from legacy servers.

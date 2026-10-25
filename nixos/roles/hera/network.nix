@@ -16,35 +16,6 @@ in
     ];
   };
   networking = {
-    nftables.ruleset = ''
-      table ip nixos-nat {
-      	chain pre {
-      		type nat hook prerouting priority dstnat; policy accept;
-      	}
-
-      	chain post {
-      		type nat hook postrouting priority srcnat; policy accept;
-      		iifname "bridge" oifname "ens18" masquerade comment "from internal interfaces"
-      	}
-
-      	chain out {
-      		type nat hook output priority mangle; policy accept;
-      	}
-      }
-      table ip6 nixos-nat {
-      	chain pre {
-      		type nat hook prerouting priority dstnat; policy accept;
-      	}
-
-      	chain post {
-      		type nat hook postrouting priority srcnat; policy accept;
-      	}
-
-      	chain out {
-      		type nat hook output priority mangle; policy accept;
-      	}
-      }
-    '';
     hostName = "hera";
     domain = "maralorn.de";
     nameservers = [
