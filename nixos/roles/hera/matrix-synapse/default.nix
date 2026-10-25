@@ -10,7 +10,7 @@ let
   rtcHostName = config.myOptions.local.virtualHosts."matrix-rtc";
   vpnPeer = config.myOptions.global.vpnPeers.hera;
 
-  # Metrics listener on the VPN address, scraped by athene; see
+  # Metrics listener on both VPN addresses, scraped by athene; see
   # nixos/roles/athene/prometheus.nix.
   metricsListener = port: {
     type = "metrics";

@@ -12,7 +12,7 @@ in
         access-control = [
           "127.0.0.0/8 allow"
           "::1/128 allow"
-          "${config.myOptions.global.vpnPeers.hera.address}/24 allow"
+          "${vpnPeers.hera.address}/24 allow"
           "${vpnPeers.hera.address6}/112 allow"
         ];
         interface = [
