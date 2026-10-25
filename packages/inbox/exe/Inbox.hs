@@ -40,6 +40,8 @@ data Item = MkItem
 data Action
   = -- | Do it right away.
     Act (IO ())
+  | -- | Do it right away, then show the item again with its choices.
+    Update (IO ())
   | -- | Ask a follow-up question (typst) and continue with the picked option.
     Choose Text (Seq (Text, Action))
   | -- | Ask for a line of text (typst question, then the suggested answer) and continue with
@@ -72,6 +74,7 @@ runAction io = untilLeft step
  where
   step = proc action → case action of
     Act act → effectIO io (Left True <$) ⤙ act
+    Update act → effectIO io (Left False <$) ⤙ act
     Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left False))
     Ask question prefill parse → do
       answer ← validatedText ⤙ (question, parse . Text.strip, prefill)

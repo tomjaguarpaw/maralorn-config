@@ -57,6 +57,12 @@ taskItem opts (value, task) =
         )
       , ("Einplanen", Choose "In welche Spalte?" (fmap (\b → Act (void (move b))) <$> scheduleBucketNames))
       , ("Unteraufgaben anlegen", subtasks mempty)
+      ,
+        ( "Umbenennen"
+        , Ask "Neuer Titel" task.title \case
+            "" → Left "Der Titel darf nicht leer sein."
+            newTitle → Right (Update (ensureChange opts task (setTitle newTitle) value))
+        )
       , ("Erledigt", Act (ensureChange opts task markDone value))
       , ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (deleteTask opts task))))
       ]
