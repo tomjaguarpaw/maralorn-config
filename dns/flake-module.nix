@@ -21,6 +21,12 @@
           builtins.toJSON {
             inherit (global) publicAliases;
             inherit (global.publicHosts) hera;
+            vpnOnlyAAAA = lib.concatMapAttrs (
+              host: names:
+              lib.genAttrs (lib.subtractLists global.publicAliases.${host} names) (
+                _: global.vpnPeers.${host}.address6
+              )
+            ) (lib.getAttrs [ "athene" "hera" ] global.aliases);
           }
         );
       };

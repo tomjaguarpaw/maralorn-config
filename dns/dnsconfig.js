@@ -4,6 +4,8 @@ var aliasCnames = network.publicAliases.athene
 	.concat(network.publicAliases.hera)
 	.filter(function (alias) { return alias !== "lists"; })
 	.map(function (alias) { return CNAME(alias, "hera.maralorn.de."); });
+var vpnOnlyAAAA = Object.keys(network.vpnOnlyAAAA)
+	.map(function (alias) { return AAAA(alias, network.vpnOnlyAAAA[alias]); });
 
 D("maralorn.de", NewRegistrar("none"), DnsProvider(NewDnsProvider("inwx"))
 	, DefaultTTL(3600)
@@ -17,6 +19,7 @@ D("maralorn.de", NewRegistrar("none"), DnsProvider(NewDnsProvider("inwx"))
 	, AAAA("lists", hera.AAAA)
 	, AAAA("@", hera.AAAA)
 	, aliasCnames
+	, vpnOnlyAAAA
 	, MX("lists", 25, "hera.maralorn.de.")
 	, MX("@", 25, "hera.maralorn.de.")
 	, TXT("lists", "v=spf1 a mx -all")
