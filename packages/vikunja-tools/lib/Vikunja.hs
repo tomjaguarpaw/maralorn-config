@@ -16,7 +16,10 @@ module Vikunja
   , setTitle
   , markDone
   , deleteTask
+  , NewTask (..)
   , createSubtask
+  , createTask
+  , mailTask
   )
 where
 
@@ -34,6 +37,9 @@ import Network.Wreq hiding (get)
 import Network.Wreq qualified as Wreq hiding (get)
 import Optics
 import Relude
+import System.Environment (getEnvironment)
+import System.Process.Typed (proc, readProcessStdout_, setEnv)
+import System.Which (staticWhich)
 
 url ∷ Text
 url = "https://todo.darmstadt.ccc.de/api/v1"
@@ -166,8 +172,11 @@ newtype SetBucket = SetBucket
   deriving anyclass ToJSON
   deriving stock (Generic, Show)
 
-newtype NewTask = NewTask
+-- | A task to create in the default project.
+data NewTask = NewTask
   { title ∷ Text
+  , description ∷ Text
+  -- ^ HTML.
   }
   deriving anyclass ToJSON
   deriving stock (Generic, Show)
@@ -272,9 +281,33 @@ deleteTask opts task = do
 createSubtask ∷ Options → Task → Text → IO ()
 createSubtask opts parent title = do
   putTextLn [i|Creating subtask #{title} of #{parent}|]
-  response ← Wreq.asJSON =<< Wreq.putWith opts [i|#{url}/projects/#{defaultProject}/tasks|] (encode (NewTask title))
+  response ←
+    Wreq.asJSON =<< Wreq.putWith opts [i|#{url}/projects/#{defaultProject}/tasks|] (encode NewTask{title, description = ""})
   let CreatedTask{id = child} = response ^. lensVL responseBody
   void $ Wreq.putWith opts [i|#{url}/tasks/#{child}/relations|] (encode (NewRelation parent.id "parenttask"))
+
+-- | Create a task in the default project.
+createTask ∷ Options → NewTask → IO ()
+createTask opts task = do
+  let NewTask{title} = task
+  putTextLn [i|Creating task #{title}|]
+  void $ Wreq.putWith opts [i|#{url}/projects/#{defaultProject}/tasks|] (encode task)
+
+-- | A mail as a task: titled “Mail: <sender name>: <subject>”, with the mail (HTML part
+--   preferred) as description.
+mailTask ∷ FilePath → IO NewTask
+mailTask file = do
+  mailHeader ← lines <$> mshow ["-h", "from:subject", "-q", file]
+  let from = maybe "" (Text.strip . Text.takeWhile (/= '<')) (Text.stripPrefix "From: " =<< viaNonEmpty head mailHeader)
+      subject = fromMaybe "" $ Text.stripPrefix "Subject: " =<< viaNonEmpty head (drop 1 mailHeader)
+  msg ← mshow ["-h", "from:subject:to:cc:date", "-A", "text/html:text/plain", "-N", file]
+  pure NewTask{title = [i|Mail: #{from}: #{subject}|], description = Text.intercalate "\n<br>\n" (lines msg)}
+
+-- | Run mshow without the caller's MAILFILTER, so HTML parts stay HTML.
+mshow ∷ [String] → IO Text
+mshow args = do
+  env ← filter ((/= "MAILFILTER") . fst) <$> getEnvironment
+  Text.strip . toStrict . decodeUtf8 <$> readProcessStdout_ (setEnv env (proc $(staticWhich "mshow") args))
 
 chooseBucket ∷ UTCTime → Map Int Task → Task → Bucket
 chooseBucket now ts t
