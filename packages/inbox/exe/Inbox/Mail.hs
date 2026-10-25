@@ -159,7 +159,7 @@ mailText mail = do
 
 -- | The distinct http(s) URLs in a text, in order of appearance.
 links ∷ Text → [Text]
-links = ordNub . mapMaybe urlAt . Text.split (\c → isSpace c || c `elem` ("<>()[]\"" ∷ String))
+links = ordNub . mapMaybe (urlAt . snd . Text.breakOn "http") . Text.split (\c → isSpace c || c `elem` ("<>\"" ∷ String))
 
 -- | Open a URL with the desktop's default handler.
 openUrl ∷ Text → IO ()
@@ -218,16 +218,20 @@ plainTypst t = case Text.breakOn "http" t of
  where
   literal s = if Text.null s then "" else typstText s
 
--- | The http(s) URL the text starts with, without trailing punctuation.
+-- | The http(s) URL the text starts with, without trailing punctuation or unmatched closing brackets.
 urlAt ∷ Text → Maybe Text
-urlAt t
-  | any (`Text.isPrefixOf` t) ["http://", "https://"] =
-      Just
-        ( Text.dropWhileEnd
-            (`elem` (".,;:!?)'\"" ∷ String))
-            (Text.takeWhile (\c → not (isSpace c) && c `notElem` ("<>\"" ∷ String)) t)
-        )
-  | otherwise = Nothing
+urlAt t = do
+  scheme ← find (`Text.isPrefixOf` t) ["http://", "https://"]
+  let url = trimEnd (Text.takeWhile (\c → not (isSpace c) && c `notElem` ("<>\"" ∷ String)) t)
+  guard (Text.length url > Text.length scheme)
+  pure url
+ where
+  trimEnd url = case Text.unsnoc url of
+    Just (rest, c) | c `elem` (".,;:!?'\"" ∷ String) || unmatched c url → trimEnd rest
+    _ → url
+  unmatched c url = case lookup c [(')', '('), (']', '[')] of
+    Just open → Text.count (Text.singleton c) url > Text.count (Text.singleton open) url
+    Nothing → False
 
 -- | A Markdown part converted by pandoc with the given output options; 'Nothing' when pandoc fails.
 fromMarkdown ∷ [String] → Text → IO (Maybe Text)
