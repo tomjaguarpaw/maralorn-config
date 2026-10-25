@@ -95,9 +95,10 @@ mailItem opts folder file =
         let mail = parseMail (decodeUtf8 shown)
             short = shorten mail.parts
         body ← mailTypst mail.headers (maybe mail.parts fst short) (snd <$> short)
+        full ← mailText mail
         pure
           ( body
-          , mailActions opts folder (one file) unsubscribeUrl <> fromList [("Ganz lesen", Display (mailText mail)) | isJust short]
+          , mailActions opts folder (one file) unsubscribeUrl <> fromList [("Ganz lesen", Display full) | isJust short]
           )
     }
 
@@ -122,12 +123,15 @@ parseMail shown = MkMail{headers = mapMaybe field headerLines, parts = go Plain 
      in "--- " `Text.isPrefixOf` line && not (Text.null number) && ": " `Text.isPrefixOf` rest
   dropLevels line = maybe line dropLevels (Text.stripPrefix "--- " line)
 
--- | The mail as plain text: the header lines, then every part, separated by empty lines.
-mailText ∷ Mail → Text
-mailText mail =
-  Text.intercalate
-    "\n\n"
-    (Text.intercalate "\n" [name <> ": " <> value | (name, value) ← mail.headers] : fmap (.text) mail.parts)
+-- | The whole mail for reading in full, link targets kept readable.
+mailText ∷ Mail → IO Text
+mailText mail = do
+  parts ← traverse partText mail.parts
+  pure (Text.intercalate "\n\n" (Text.intercalate "\n" [name <> ": " <> value | (name, value) ← mail.headers] : parts))
+ where
+  partText part = case part.format of
+    Plain → pure part.text
+    Markdown → maybe part.text Text.strip <$> fromMarkdown ["-t", "plain", "--reference-links"] part.text
 
 -- | The parts without quoted history and capped at 'shownLines' lines, and how many lines
 --   were cut; 'Nothing' when nothing would be cut.
@@ -142,7 +146,7 @@ shorten parts
   attribution line = any (`Text.isSuffixOf` Text.stripEnd line) ["wrote:", "schrieb:"]
   regroup = fmap (\run → MkPart (fst (NonEmpty.head run)) (Text.unlines (toList (snd <$> run)))) . NonEmpty.groupWith fst
 
--- | Typst for a mail: the header table, the parts, and a marker when lines were cut.
+-- | The prompt showing a mail, saying how many lines were cut when it was shortened.
 mailTypst ∷ [(Text, Text)] → [Part] → Maybe Int → IO Text
 mailTypst headers parts cut = do
   body ← traverse partTypst parts
@@ -169,12 +173,16 @@ headerTypst headers =
 partTypst ∷ Part → IO Text
 partTypst part = case part.format of
   Plain → pure (typstText part.text)
-  Markdown →
-    readProcess
-      (setStdin (byteStringInput (encodeUtf8 part.text)) (Process.proc "pandoc" ["-f", "gfm", "-t", "typst", "--wrap=none"]))
-      <&> \case
-        (ExitSuccess, out, _) → decodeUtf8 out
-        _ → typstText part.text
+  Markdown → fromMaybe (typstText part.text) <$> fromMarkdown ["-t", "typst"] part.text
+
+-- | A Markdown part converted by pandoc with the given output options; 'Nothing' when pandoc fails.
+fromMarkdown ∷ [String] → Text → IO (Maybe Text)
+fromMarkdown options markdown =
+  readProcess
+    (setStdin (byteStringInput (encodeUtf8 markdown)) (Process.proc "pandoc" (["-f", "gfm", "--wrap=none"] <> options)))
+    <&> \case
+      (ExitSuccess, out, _) → Just (decodeUtf8 out)
+      _ → Nothing
 
 -- | How many body lines a shortened mail shows.
 shownLines ∷ Int
