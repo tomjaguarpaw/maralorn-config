@@ -20,11 +20,12 @@ import System.Process.Typed
   , nullStream
   , readProcess
   , readProcessStdout_
-  , runProcess
   , runProcess_
+  , setNewSession
   , setStderr
   , setStdin
   , setStdout
+  , startProcess
   )
 import System.Process.Typed qualified as Process
 import Vikunja (NewTask (..), createTask, mailTask)
@@ -161,9 +162,16 @@ mailText mail = do
 links ∷ Text → [Text]
 links = ordNub . mapMaybe (urlAt . snd . Text.breakOn "http") . Text.split (\c → isSpace c || c `elem` ("<>\"" ∷ String))
 
--- | Open a URL with the desktop's default handler.
+-- | Start the desktop's default handler for a URL in its own session, without waiting for it.
 openUrl ∷ Text → IO ()
-openUrl url = void (runProcess (setStdout nullStream (setStderr nullStream (Process.proc "xdg-open" [toString url]))))
+openUrl url =
+  void
+    ( startProcess
+        ( setNewSession
+            True
+            (setStdin nullStream (setStdout nullStream (setStderr nullStream (Process.proc "xdg-open" [toString url]))))
+        )
+    )
 
 -- | The parts without quoted history and capped at 'shownLines' lines, and how many lines
 --   were cut; 'Nothing' when nothing would be cut.
