@@ -120,13 +120,17 @@ let
       overrides = _: {
         enableSeparateBinOutput = false;
         buildTools = builtins.attrValues { inherit (unstable-pkgs) makeWrapper; };
-        postInstall = ''
-          wrapProgram $out/bin/inbox \
-            --prefix PATH : ${
-              lib.makeBinPath (builtins.attrValues { inherit (stable-pkgs) typst pandoc mblaze; })
-            } \
-            --set MAILFILTER ${stable-pkgs.writeText "inbox-mailfilter" "text/html: pandoc -f html -t plain --wrap=none\n"}
-        '';
+        postInstall =
+          let
+            dropImages = stable-pkgs.writeText "drop-images.lua" "function Image(image) return image.caption end\n";
+          in
+          ''
+            wrapProgram $out/bin/inbox \
+              --prefix PATH : ${
+                lib.makeBinPath (builtins.attrValues { inherit (stable-pkgs) typst pandoc mblaze; })
+              } \
+              --set MAILFILTER ${stable-pkgs.writeText "inbox-mailfilter" "text/html: pandoc -f html -t gfm-raw_html --wrap=none --lua-filter=${dropImages}\n"}
+          '';
       };
     };
   };

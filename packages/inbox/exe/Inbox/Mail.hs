@@ -1,7 +1,12 @@
--- | Folders of the local Maildir as queues. Actions only change the Maildir; mbsync carries the changes to the server.
+-- | Folders of the local Maildir as queues. Most actions only change the Maildir, and mbsync carries
+--   those changes to the server; “Aufgabe” creates a task in Vikunja and “Abbestellen” sends an
+--   unsubscribe request, both over HTTP.
 module Inbox.Mail (Folder (..), Pass (..), mailQueue) where
 
-import Data.Char (isSpace)
+import Bluefin.Dialog (typstString)
+import Data.Char (isDigit, isSpace)
+import Data.List (lookup)
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Text qualified as Text
 import Inbox (Action (..), Item (..), Queue (..), typstText)
 import Inbox.WorkMode (WorkMode)
@@ -37,6 +42,28 @@ data Pass
     Read
   deriving stock (Eq, Show)
 
+-- | A mail as mshow shows it.
+data Mail = MkMail
+  { headers ∷ [(Text, Text)]
+  -- ^ The shown header fields in mshow's order, e.g. @("From", "Alice <alice@example.org>")@.
+  , parts ∷ [Part]
+  -- ^ The shown body parts in order.
+  }
+
+-- | One shown body part.
+data Part = MkPart
+  { format ∷ Format
+  , text ∷ Text
+  }
+
+-- | How a body part is written.
+data Format
+  = -- | Plain text, shown literally.
+    Plain
+  | -- | Markdown converted from an HTML part, shown with its structure.
+    Markdown
+  deriving stock Eq
+
 -- | The mails of a folder in one pass, oldest first.
 mailQueue ∷ Options → Pass → Folder → Queue
 mailQueue opts selection folder =
@@ -59,31 +86,95 @@ mailItem opts folder file =
   MkItem
     { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName file))
     , open = do
-        shown ← readProcessStdout_ (Process.proc "mshow" ["-n", "-N", "-h", "from:to:cc:date:subject", file])
+        shown ←
+          readProcessStdout_ (Process.proc "mshow" ["-n", "-A", "text/html:text/plain", "-h", "from:to:cc:date:subject", file])
         (code, header, _) ← readProcess (Process.proc "mhdr" ["-h", "list-unsubscribe", file])
         let unsubscribeUrl = case code of
               ExitSuccess → githubUnsubscribe (decodeUtf8 header)
               _ → Nothing
-        let full = Text.strip (decodeUtf8 shown)
-            short = shorten full
+        let mail = parseMail (decodeUtf8 shown)
+            short = shorten mail.parts
+        body ← mailTypst mail.headers (maybe mail.parts fst short) (snd <$> short)
         pure
-          ( typstText (fromMaybe full short)
-          , mailActions opts folder (file :| []) unsubscribeUrl <> fromList [("Ganz lesen", Display full) | isJust short]
+          ( body
+          , mailActions opts folder (one file) unsubscribeUrl <> fromList [("Ganz lesen", Display (mailText mail)) | isJust short]
           )
     }
 
--- | The mail without quoted history and capped at 'shownLines' body lines, with a marker
---   for what was cut; 'Nothing' when nothing would be cut. The header block up to the first
---   empty line is kept as is.
-shorten ∷ Text → Maybe Text
-shorten mail
-  | removed == 0 = Nothing
-  | otherwise = Just (Text.intercalate "\n" (header <> kept <> ["", "[… " <> show removed <> " Zeilen gekürzt]"]))
+-- | Split mshow's output (without @-N@) into the header fields and the body parts. Every
+--   part starts with a marker line such as @--- --- 2: text/html … render="…" ---@; parts
+--   rendered through MAILFILTER are Markdown.
+parseMail ∷ Text → Mail
+parseMail shown = MkMail{headers = mapMaybe field headerLines, parts = go Plain [] bodyLines}
  where
-  (header, body) = break Text.null (Text.lines mail)
-  kept = take shownLines (filter (not . (">" `Text.isPrefixOf`)) (takeWhile (not . attribution) body))
-  removed = length body - length kept
+  (headerLines, bodyLines) = break Text.null (Text.lines shown)
+  field line = case Text.breakOn ": " line of
+    (name, value) | not (Text.null value) → Just (name, Text.drop 2 value)
+    _ → Nothing
+  go format acc = \case
+    [] → part format acc
+    line : rest
+      | marker line → part format acc <> go (if "render=" `Text.isInfixOf` line then Markdown else Plain) [] rest
+      | otherwise → go format (line : acc) rest
+  part format acc = [MkPart format body | let body = Text.strip (Text.unlines (reverse acc)), not (Text.null body)]
+  marker line =
+    let (number, rest) = Text.span isDigit (dropLevels line)
+     in "--- " `Text.isPrefixOf` line && not (Text.null number) && ": " `Text.isPrefixOf` rest
+  dropLevels line = maybe line dropLevels (Text.stripPrefix "--- " line)
+
+-- | The mail as plain text: the header lines, then every part, separated by empty lines.
+mailText ∷ Mail → Text
+mailText mail =
+  Text.intercalate
+    "\n\n"
+    (Text.intercalate "\n" [name <> ": " <> value | (name, value) ← mail.headers] : fmap (.text) mail.parts)
+
+-- | The parts without quoted history and capped at 'shownLines' lines, and how many lines
+--   were cut; 'Nothing' when nothing would be cut.
+shorten ∷ [Part] → Maybe ([Part], Int)
+shorten parts
+  | removed == 0 = Nothing
+  | otherwise = Just (regroup kept, removed)
+ where
+  tagged = [(part.format, line) | part ← parts, line ← Text.lines part.text]
+  kept = take shownLines (filter (not . (">" `Text.isPrefixOf`) . snd) (takeWhile (not . attribution . snd) tagged))
+  removed = length tagged - length kept
   attribution line = any (`Text.isSuffixOf` Text.stripEnd line) ["wrote:", "schrieb:"]
+  regroup = fmap (\run → MkPart (fst (NonEmpty.head run)) (Text.unlines (toList (snd <$> run)))) . NonEmpty.groupWith fst
+
+-- | Typst for a mail: the header table, the parts, and a marker when lines were cut.
+mailTypst ∷ [(Text, Text)] → [Part] → Maybe Int → IO Text
+mailTypst headers parts cut = do
+  body ← traverse partTypst parts
+  pure . Text.intercalate "\n\n" $
+    ["#let horizontalrule = line(length: 100%)", headerTypst headers]
+      <> body
+      <> [typstText ("[… " <> show n <> " Zeilen gekürzt]") | n ← toList cut]
+
+-- | The subject in bold above a table of the other header fields, then a rule.
+headerTypst ∷ [(Text, Text)] → Text
+headerTypst headers =
+  foldMap (\subject → "#strong(" <> literal subject <> ")\n") (lookup "Subject" headers)
+    <> "#table(columns: 2, stroke: none, inset: (x: 0.5em, y: 0.2em)"
+    <> foldMap
+      (\(name, value) → ", strong(" <> literal (label name) <> "), " <> literal value)
+      (filter ((/= "Subject") . fst) headers)
+    <> ")\n#horizontalrule"
+ where
+  literal t = "\"" <> typstString t <> "\""
+  label name = fromMaybe name (lookup name [("From", "Von"), ("To", "An"), ("Date", "Datum")])
+
+-- | Typst for one part: plain text literally, Markdown converted by pandoc (literally when
+--   that fails).
+partTypst ∷ Part → IO Text
+partTypst part = case part.format of
+  Plain → pure (typstText part.text)
+  Markdown →
+    readProcess
+      (setStdin (byteStringInput (encodeUtf8 part.text)) (Process.proc "pandoc" ["-f", "gfm", "-t", "typst", "--wrap=none"]))
+      <&> \case
+        (ExitSuccess, out, _) → decodeUtf8 out
+        _ → typstText part.text
 
 -- | How many body lines a shortened mail shows.
 shownLines ∷ Int
