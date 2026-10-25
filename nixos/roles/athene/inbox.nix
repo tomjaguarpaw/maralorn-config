@@ -8,6 +8,35 @@
 let
   port = 3798;
   restartSec = 10;
+  manifest = builtins.toFile "app.webmanifest" (
+    builtins.toJSON {
+      name = "Inbox";
+      short_name = "Inbox";
+      start_url = "/";
+      display = "standalone";
+      theme_color = "#1e66f5";
+      background_color = "#eff1f5";
+      icons =
+        map
+          (size: {
+            src = "/icons/${toString size}.png";
+            sizes = "${toString size}x${toString size}";
+            type = "image/png";
+            purpose = "any maskable";
+          })
+          [
+            192
+            512
+          ];
+    }
+  );
+  webapp = pkgs.runCommand "inbox-webapp" { nativeBuildInputs = [ pkgs.librsvg ]; } ''
+    mkdir -p $out/icons
+    cp ${manifest} $out/app.webmanifest
+    for size in 192 512; do
+      rsvg-convert -w $size -h $size ${./inbox-icon.svg} -o $out/icons/$size.png
+    done
+  '';
 in
 {
   systemd.services.inbox = {
@@ -21,8 +50,12 @@ in
     };
     unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
   };
-  services.nginx.virtualHosts.${config.myOptions.local.virtualHosts.inbox}.locations."/" = {
-    proxyPass = "http://127.0.0.1:${toString port}";
-    proxyWebsockets = true;
+  services.nginx.virtualHosts.${config.myOptions.local.virtualHosts.inbox}.locations = {
+    "/" = {
+      proxyPass = "http://127.0.0.1:${toString port}";
+      proxyWebsockets = true;
+    };
+    "= /app.webmanifest".root = webapp;
+    "/icons/".root = webapp;
   };
 }
