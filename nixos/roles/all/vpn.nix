@@ -2,7 +2,8 @@
 let
   interface = "wgmesh";
   inherit (config.networking) hostName;
-  inherit (config.myOptions.global) vpnPeers;
+  inherit (config.myOptions.global) vpnPeers prefix;
+  otherPeers = builtins.attrValues (builtins.removeAttrs vpnPeers [ hostName ]);
   mkPeer =
     {
       pubkey,
@@ -13,7 +14,7 @@ let
     {
       inherit pubkey port;
       address = "10.0.77.${toString idx}";
-
+      address6 = "${prefix}::77:${toString idx}";
     }
     // lib.optionalAttrs (endpoint != null) { endpoint = "${endpoint}:${toString port}"; };
 in
@@ -49,11 +50,13 @@ in
     gossipSecretFile = config.age.secrets."wg/gossip-secret".path;
     settings = {
       inherit interface;
-      peers = lib.pipe vpnPeers [
-        (hosts: builtins.removeAttrs hosts [ hostName ])
-        builtins.attrValues
-        (map (x: builtins.removeAttrs x [ "port" ]))
-      ];
+      peers = map (
+        x:
+        builtins.removeAttrs x [
+          "port"
+          "address6"
+        ]
+      ) otherPeers;
     };
   };
 
@@ -85,10 +88,28 @@ in
         PrivateKeyFile = config.age.secrets."wg/${hostName}-private-key".path;
         ListenPort = vpnPeers.${hostName}.port;
       };
+      wireguardPeers = map (
+        {
+          pubkey,
+          address,
+          address6,
+          ...
+        }:
+        {
+          PublicKey = pubkey;
+          AllowedIPs = [
+            "${address}/32"
+            "${address6}/128"
+          ];
+        }
+      ) otherPeers;
     };
     networks.${interface} = {
       matchConfig.Name = interface;
-      address = [ "${vpnPeers.${hostName}.address}/24" ];
+      address = [
+        "${vpnPeers.${hostName}.address}/24"
+        "${vpnPeers.${hostName}.address6}/112"
+      ];
     };
   };
   environment = lib.mkIf config.has-persistence {
