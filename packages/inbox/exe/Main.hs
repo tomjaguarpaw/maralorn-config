@@ -61,4 +61,4 @@ queues ∷ Options → IO [Queue]
 queues opts = do
   mode ← fetchWorkMode
   let shown = filter (\folder → folder.shownFrom <= mode) mailFolders
-  pure $ [mailQueue selection folder | selection ← [Unread, Read], folder ← shown] <> [vikunjaInbox opts]
+  pure $ [mailQueue opts selection folder | selection ← [Unread, Read], folder ← shown] <> [vikunjaInbox opts]

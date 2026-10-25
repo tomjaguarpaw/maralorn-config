@@ -5,13 +5,14 @@ import Data.Char (isSpace)
 import Data.Text qualified as Text
 import Inbox (Action (..), Item (..), Queue (..), typstText)
 import Inbox.WorkMode (WorkMode)
-import Network.Wreq (FormParam ((:=)), post)
+import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeFileName, (</>))
 import System.Process.Typed (byteStringInput, readProcess, readProcessStdout_, runProcess_, setStdin)
 import System.Process.Typed qualified as Process
+import Vikunja (NewTask (..), createTask, mailTask)
 
 -- | A local maildir folder to work through and where its mails are filed. Paths are
 --   relative to the Maildir base directory.
@@ -37,8 +38,8 @@ data Pass
   deriving stock (Eq, Show)
 
 -- | The mails of a folder in one pass, oldest first.
-mailQueue ∷ Pass → Folder → Queue
-mailQueue selection folder =
+mailQueue ∷ Options → Pass → Folder → Queue
+mailQueue opts selection folder =
   MkQueue
     { name =
         folder.name <> case selection of
@@ -50,11 +51,11 @@ mailQueue selection folder =
               Read → "-S"
         listed ← readProcessStdout_ (Process.proc "mlist" [seen, maildir </> folder.path])
         sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
-        pure $ fromList (mailItem folder . toString <$> lines (decodeUtf8 sorted))
+        pure $ fromList (mailItem opts folder . toString <$> lines (decodeUtf8 sorted))
     }
 
-mailItem ∷ Folder → FilePath → Item
-mailItem folder file =
+mailItem ∷ Options → Folder → FilePath → Item
+mailItem opts folder file =
   MkItem
     { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName file))
     , open = do
@@ -67,7 +68,7 @@ mailItem folder file =
             short = shorten full
         pure
           ( typstText (fromMaybe full short)
-          , mailActions folder [file] unsubscribeUrl <> fromList [("Ganz lesen", Display full) | isJust short]
+          , mailActions opts folder (file :| []) unsubscribeUrl <> fromList [("Ganz lesen", Display full) | isJust short]
           )
     }
 
@@ -88,21 +89,31 @@ shorten mail
 shownLines ∷ Int
 shownLines = 30
 
--- | What can be done with mails of one folder, handled together.
-mailActions ∷ Folder → [FilePath] → Maybe Text → Seq (Text, Action)
-mailActions folder files unsubscribeUrl =
+-- | What can be done with mails of one folder, handled together; a task is made from the last one.
+mailActions ∷ Options → Folder → NonEmpty FilePath → Maybe Text → Seq (Text, Action)
+mailActions opts folder files unsubscribeUrl =
   fromList $
     [ ("Archivieren", Act archive)
     , ("Später lesen", Act (move readLater))
-    , ("Aufgabe", Act (move todo))
+    ,
+      ( "Aufgabe"
+      , Ask "Notiz zur Aufgabe (leer: keine)" "" \note →
+          Right (Act (mailTask (last files) >>= createTask opts . withNote note >> archive))
+      )
     ]
       <> [("Abbestellen", Act (unsubscribe url >> archive)) | url ← toList unsubscribeUrl]
       <> [ ("Spam", Act (move folder.spam))
-         , ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (traverse_ removeFile files))))
+         , ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (traverse_ removeFile (toList files)))))
          ]
  where
-  move target = refile target files
+  move target = refile target (toList files)
   archive = move folder.archive
+
+-- | Make a non-empty note the task's title and put the mail's title on top of the description.
+withNote ∷ Text → NewTask → NewTask
+withNote note NewTask{title, description}
+  | Text.null note = NewTask{title, description}
+  | otherwise = NewTask{title = note, description = title <> "\n<br>\n" <> description}
 
 -- | Mark mails seen and move them into another folder.
 refile ∷ FilePath → [FilePath] → IO ()
@@ -123,7 +134,6 @@ githubUnsubscribe =
 unsubscribe ∷ Text → IO ()
 unsubscribe url = void $ post (toString url) ["List-Unsubscribe" := ("One-Click" ∷ Text)]
 
-maildir, readLater, todo ∷ FilePath
+maildir, readLater ∷ FilePath
 maildir = "/home/maralorn/Maildir"
 readLater = "hera/Move/readlater"
-todo = "hera/Move/todo"
