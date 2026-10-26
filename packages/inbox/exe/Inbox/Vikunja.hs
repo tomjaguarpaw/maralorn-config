@@ -1,9 +1,12 @@
 -- | The Vikunja inbox as a queue: the tasks of the inbox filter.
-module Inbox.Vikunja (vikunjaInbox) where
+module Inbox.Vikunja (vikunjaInbox, vikunjaUnsorted) where
 
 import Data.Aeson (Value)
 import Data.ByteString.Lazy qualified as LBS
+import Data.Map.Strict qualified as Map
 import Data.Sequence ((|>))
+import Data.Sequence qualified as Seq
+import Data.Set qualified as Set
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Data.Time
@@ -32,6 +35,49 @@ vikunjaInbox opts =
     { name = "Vikunja-Inbox"
     , fetch = fmap (taskItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)
     }
+
+-- | The tasks of the unsortiert filter, to be placed below a parent task.
+vikunjaUnsorted ∷ Options → Queue
+vikunjaUnsorted opts =
+  MkQueue
+    { name = "Vikunja-Unsortiert"
+    , fetch = fmap (unsortedItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
+    }
+
+unsortedItem ∷ Options → (Value, Task) → Item
+unsortedItem opts (value, task) =
+  MkItem
+    { key = "vikunja:" <> show task.id
+    , open = (,actions) <$> taskText task
+    }
+ where
+  actions =
+    fromList
+      [
+        ( "Einsortieren"
+        , Search "Unter welche Aufgabe?" (fmap (fmap (Act . setParent opts task)) . parentChoices task <$> fetchOpenTasks opts)
+        )
+      , renameAction opts (value, task)
+      , doneAction opts (value, task)
+      , deleteAction opts (value, task)
+      ]
+
+-- | The tasks labelled with their path from the top of the task tree, sorted by it.
+--   Leaves out the given task and everything below it.
+parentChoices ∷ Task → Seq Task → Seq (Text, Task)
+parentChoices self tasks =
+  Seq.sortOn fst . fromList $
+    [ (Text.intercalate " › " (reverse ((.title) <$> chain)), t)
+    | t ← toList tasks
+    , let chain = ancestry t
+    , self.id `notElem` ((.id) <$> chain)
+    ]
+ where
+  byId = Map.fromList [(t.id, t) | t ← toList tasks]
+  ancestry = go mempty
+  go seen t
+    | Set.member t.id seen = []
+    | otherwise = t : maybe [] (go (Set.insert t.id seen)) ((`Map.lookup` byId) =<< viaNonEmpty head (openParents t))
 
 taskItem ∷ Options → (Value, Task) → Item
 taskItem opts (value, task) =
