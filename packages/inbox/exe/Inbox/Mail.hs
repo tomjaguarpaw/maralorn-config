@@ -342,9 +342,9 @@ fromMarkdown options markdown =
       (ExitSuccess, out, _) → Just (decodeUtf8 out)
       _ → Nothing
 
--- | How many body lines a shortened mail shows.
+-- | How many body lines a shortened thread shows.
 shownLines ∷ Int
-shownLines = 30
+shownLines = 100
 
 -- | What can be done with mails of one folder, handled together; a task is made from the last one.
 mailActions ∷ Options → Folder → NonEmpty FilePath → Maybe Text → Seq (Text, Action)
