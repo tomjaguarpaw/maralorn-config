@@ -11,6 +11,7 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Inbox (Action (..), Item (..), Queue (..), typstText)
+import Inbox.GitHub (Ref, fetchStatus, githubRef, refUrl, statusTypst)
 import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
@@ -97,16 +98,19 @@ mailQueue opts linkMode selection folder =
         sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
         threaded ← readProcessStdout_ (setStdin (byteStringInput sorted) (Process.proc "mthread" []))
         (_, ids, _) ← readProcess (setStdin (byteStringInput sorted) (Process.proc "mhdr" ["-H", "-M", "-h", "message-id"]))
-        let wanted thread = case selection of
+        let messageIdOf = messageIds (decodeUtf8 ids)
+            refOf thread = asum (githubRef <$> reverse (mapMaybe (`Map.lookup` messageIdOf) (toList thread)))
+            wanted thread = case selection of
               Unread → not (all seen thread)
               Read → all seen thread
         pure . fromList $
-          mailItem opts linkMode folder
-            <$> filter wanted (threads (messageIds (decodeUtf8 ids)) (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
+          (\thread → mailItem opts linkMode folder (refOf thread) thread)
+            <$> filter wanted (threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
     }
 
-mailItem ∷ Options → Links → Folder → NonEmpty FilePath → Item
-mailItem opts linkMode folder files =
+-- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any.
+mailItem ∷ Options → Links → Folder → Maybe Ref → NonEmpty FilePath → Item
+mailItem opts linkMode folder ref files =
   MkItem
     { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName (last files)))
     , open = do
@@ -117,9 +121,15 @@ mailItem opts linkMode folder files =
         let short = shortenThread mails
         body ← threadTypst (last mails) (maybe (toList mails) fst short) (snd <$> short)
         full ← Text.intercalate "\n\n" <$> traverse mailText (toList mails)
+        status ← maybe (pure Nothing) (\r → fmap (statusTypst r) <$> fetchStatus r) ref
+        let githubTypst r =
+              Text.intercalate " · " $
+                toList status
+                  <> ["#link(\"" <> typstString (refUrl r) <> "\")[" <> typstText "Auf GitHub öffnen" <> "]" | Clickable ← [linkMode]]
         pure
-          ( body
+          ( foldMap (<> "\n\n") (mfilter (not . Text.null) (githubTypst <$> ref)) <> body
           , mailActions opts folder files unsubscribeUrl
+              <> fromList [("Auf GitHub öffnen", Update (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
               <> fromList [("Ganz lesen", Display full) | isJust short]
               <> fromList
                 [ ("Links", Choose "Welcher Link?" (fromList [(url, Update (openUrl url)) | url ← urls]))
