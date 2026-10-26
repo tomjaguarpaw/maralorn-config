@@ -125,6 +125,16 @@ let
             simplifyHtml = stable-pkgs.writeText "simplify-html.lua" ''
               function Image(image) return image.caption end
               function Link(link) if link.target == "" or link.target:sub(1, 1) == "#" then return link.content end end
+              function Table(tbl)
+                if #tbl.colspecs > 1 and not pandoc.write(pandoc.Pandoc({ tbl }), "gfm-raw_html"):find("[TABLE]", 1, true) then return nil end
+                local blocks = pandoc.Blocks({})
+                local function add(rows) for _, row in ipairs(rows) do for _, cell in ipairs(row.cells) do blocks:extend(cell.contents) end end end
+                add(tbl.head.rows)
+                for _, body in ipairs(tbl.bodies) do add(body.head) add(body.body) end
+                add(tbl.foot.rows)
+                blocks:extend(tbl.caption.long)
+                return blocks
+              end
             '';
           in
           ''
