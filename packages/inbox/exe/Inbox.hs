@@ -7,7 +7,18 @@
 -- them again.
 module Inbox (Queue (..), Item (..), Action (..), inboxApp, typstText) where
 
-import Bluefin.Dialog (App, Dialog, Prompt (..), editor, effectIO, select, typstString, untilLeft, validatedText)
+import Bluefin.Dialog
+  ( App
+  , Dialog
+  , Prompt (..)
+  , editor
+  , effectIO
+  , search
+  , select
+  , typstString
+  , untilLeft
+  , validatedText
+  )
 import Bluefin.IO (IOE)
 import Control.Arrow (arr, returnA)
 import Data.Sequence (Seq (..))
@@ -44,6 +55,9 @@ data Action
     Update (IO ())
   | -- | Ask a follow-up question (typst) and continue with the picked option.
     Choose Text (Seq (Text, Action))
+  | -- | Load options when the question (typst) is shown and let the user find one by typing
+    --   part of its label.
+    Search Text (IO (Seq (Text, Action)))
   | -- | Ask for a line of text (typst question, then the suggested answer) and continue with
     --   the resulting action; 'Left' is an error shown while asking again.
     Ask Text Text (Text → Either Text Action)
@@ -76,6 +90,9 @@ runAction io = untilLeft step
     Act act → effectIO io (Left True <$) ⤙ act
     Update act → effectIO io (Left False <$) ⤙ act
     Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left False))
+    Search question load → do
+      opts ← effectIO io id ⤙ load
+      search ⤙ MkPrompt question (one ("Zurück", Left False) <> fmap (fmap Right) opts)
     Ask question prefill parse → do
       answer ← validatedText ⤙ (question, parse . Text.strip, prefill)
       returnA ⤙ maybe (Left False) Right answer

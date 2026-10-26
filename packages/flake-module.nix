@@ -137,6 +137,7 @@ let
                       pandoc
                       mblaze
                       xdg-utils
+                      fzf
                       ;
                   }
                 )
