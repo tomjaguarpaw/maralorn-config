@@ -20,6 +20,9 @@ module Vikunja
   , createSubtask
   , createTask
   , mailTask
+  , fetchOpenTasks
+  , openParents
+  , setParent
   )
 where
 
@@ -284,7 +287,31 @@ createSubtask opts parent title = do
   response ←
     Wreq.asJSON =<< Wreq.putWith opts [i|#{url}/projects/#{defaultProject}/tasks|] (encode NewTask{title, description = ""})
   let CreatedTask{id = child} = response ^. lensVL responseBody
-  void $ Wreq.putWith opts [i|#{url}/tasks/#{child}/relations|] (encode (NewRelation parent.id "parenttask"))
+  addParent opts child parent.id
+
+-- | All tasks of the default project that are not done.
+fetchOpenTasks ∷ Options → IO (Seq Task)
+fetchOpenTasks opts =
+  fmap snd
+    <$> fetchAll
+      MkQuery
+        { opts = opts & lensVL (param "filter_by") .~ ["done"] & lensVL (param "filter_value") .~ ["false"]
+        , path = [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|]
+        , inBuckets = True
+        }
+
+-- | The ids of a task's parents that are not done.
+openParents ∷ Task → [Int]
+openParents t = [parent.id | parent ← toList (fromMaybe mempty t.related_tasks.parenttask), not parent.done]
+
+-- | Make the first task a subtask of the second, in addition to any parents it already has.
+setParent ∷ Options → Task → Task → IO ()
+setParent opts child parent = addParent opts child.id parent.id
+
+addParent ∷ Options → Int → Int → IO ()
+addParent opts child parent = do
+  putTextLn [i|Adding parent #{parent} to task #{child}|]
+  void $ Wreq.putWith opts [i|#{url}/tasks/#{child}/relations|] (encode (NewRelation parent "parenttask"))
 
 -- | Create a task in the default project.
 createTask ∷ Options → NewTask → IO ()
