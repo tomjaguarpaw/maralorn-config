@@ -40,6 +40,7 @@ executable inbox
   ghc-options: -threaded
   other-modules:
     Inbox
+    Inbox.GitHub
     Inbox.Mail
     Inbox.Vikunja
     Inbox.WorkMode
