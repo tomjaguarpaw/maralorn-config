@@ -248,8 +248,8 @@ regroup ∷ [(Format, Text)] → [Part]
 regroup = fmap (\run → MkPart (fst (NonEmpty.head run)) (Text.unlines (toList (snd <$> run)))) . NonEmpty.groupWith fst
 
 -- | The thread's mails without quoted history, cut to 'shownLines' lines in total: the newest
---   mail capped, older mails kept whole while they fit, the rest left out; and how many lines
---   were cut. 'Nothing' when nothing would be cut.
+--   mail capped, older mails kept whole while they fit, the rest reduced to their headers; and
+--   how many lines were cut. 'Nothing' when nothing would be cut.
 shortenThread ∷ NonEmpty Mail → Maybe ([Mail], Int)
 shortenThread mails
   | removed == 0 = Nothing
@@ -262,7 +262,7 @@ shortenThread mails
       | let ls = stripped mail
       , length ls <= budget →
           MkMail mail.headers (regroup ls) : older (budget - length ls) rest
-    _ → []
+    rest → [MkMail mail.headers [] | mail ← rest]
   kept =
     reverse (older (shownLines - length newestLines) (tail (NonEmpty.reverse mails)))
       <> [MkMail newest.headers (regroup newestLines)]
