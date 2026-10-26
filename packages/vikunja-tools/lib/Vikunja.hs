@@ -292,12 +292,12 @@ createSubtask opts parent title = do
 -- | All tasks of the default project that are not done.
 fetchOpenTasks ∷ Options → IO (Seq Task)
 fetchOpenTasks opts =
-  fmap snd
+  Seq.filter (\t → not t.done) . fmap snd
     <$> fetchAll
       MkQuery
-        { opts = opts & lensVL (param "filter_by") .~ ["done"] & lensVL (param "filter_value") .~ ["false"]
-        , path = [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|]
-        , inBuckets = True
+        { opts = opts & lensVL (param "filter") .~ ["done = false"]
+        , path = [i|#{url}/projects/#{defaultProject}/tasks|]
+        , inBuckets = False
         }
 
 -- | The ids of a task's parents that are not done.
