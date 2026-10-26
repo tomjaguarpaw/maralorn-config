@@ -49,13 +49,13 @@ renderPrompt io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r
   rendered ← effIO io $ typstHTML msg
   case rendered of
     Right html → dom r $ do
-      _ ← elDynHtmlAttr' "div" ("class" =: "p-2") (constDyn (bodyContent html))
+      _ ← elDynHtmlAttr' "div" ("class" =: "p-2 max-lg:text-xs") (constDyn (bodyContent html))
       renderInput input opts
     -- typst failed: show a readable plain-text fallback instead of crashing.
     Left _ → do
       plain ← effIO io $ fromMaybe msg <$> typstPlain msg
       dom r $ do
-        Dom.elClass "pre" "p-2" $ Dom.text plain
+        Dom.elClass "pre" "p-2 max-lg:text-xs" $ Dom.text plain
         renderInput input opts
 
 -- | Extract the @\<body>@ contents of a typst HTML-export document, since typst
@@ -150,7 +150,10 @@ editorWidget = \initial → do
           & lensVL textAreaElementConfig_initialValue .~ initial
           & lensVL textAreaElementConfig_elementConfig
             % lensVL elementConfig_initialAttributes
-            %~ (<> "class" =: Text.unwords ["font-mono", "border", "w-full", "h-[70vh]", "p-2", "m-1", "focus:bg-purple-100"])
+            %~ ( <>
+                   "class"
+                     =: Text.unwords ["font-mono", "border", "w-full", "h-[70vh]", "p-2", "m-1", "max-lg:text-xs", "focus:bg-purple-100"]
+               )
       )
   ok ← domButton "OK"
   pure (current (_textAreaElement_value ta) <@ ok)
