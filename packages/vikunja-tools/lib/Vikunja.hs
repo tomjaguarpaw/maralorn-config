@@ -23,6 +23,7 @@ module Vikunja
   , fetchOpenTasks
   , openParents
   , setParent
+  , descendants
   )
 where
 
@@ -31,6 +32,7 @@ import Control.Monad.Trans.State.Strict (modifyM)
 import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), encode, fromJSON, withText)
 import Data.Aeson.Optics
 import Data.Map.Optics (toMapOf)
+import Data.Map.Strict qualified as Map
 import Data.Sequence qualified as Seq
 import Data.Set qualified as Set
 import Data.String.Interpolate (i)
@@ -303,6 +305,22 @@ fetchOpenTasks opts =
 -- | The ids of a task's parents that are not done.
 openParents ∷ Task → [Int]
 openParents t = [parent.id | parent ← toList (fromMaybe mempty t.related_tasks.parenttask), not parent.done]
+
+-- | The ids of all tasks below the given one, done or not, as far as its own links and those
+--   of the given tasks tell.
+descendants ∷ Task → Seq Task → Set Int
+descendants root tasks = go mempty (Map.findWithDefault [] root.id childrenOf)
+ where
+  ids = fmap (.id) . toList . fromMaybe mempty
+  childrenOf =
+    Map.fromListWith (<>) $
+      [(t.id, ids t.related_tasks.subtask) | t ← root : toList tasks]
+        <> [(parent, [t.id]) | t ← toList tasks, parent ← ids t.related_tasks.parenttask]
+  go seen = \case
+    [] → seen
+    x : rest
+      | Set.member x seen → go seen rest
+      | otherwise → go (Set.insert x seen) (Map.findWithDefault [] x childrenOf <> rest)
 
 -- | Make the first task a subtask of the second, in addition to any parents it already has.
 setParent ∷ Options → Task → Task → IO ()

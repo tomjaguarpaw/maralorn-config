@@ -1,4 +1,5 @@
--- | The Vikunja inbox as a queue: the tasks of the inbox filter.
+-- | Vikunja tasks as queues: the inbox filter, and the unsortiert filter, whose tasks get
+--   placed below a parent task.
 module Inbox.Vikunja (vikunjaInbox, vikunjaUnsorted) where
 
 import Data.Aeson (Value)
@@ -67,12 +68,13 @@ unsortedItem opts (value, task) =
 parentChoices ∷ Task → Seq Task → Seq (Text, Task)
 parentChoices self tasks =
   Seq.sortOn fst . fromList $
-    [ (Text.intercalate " › " (reverse ((.title) <$> chain)), t)
+    [ (Text.intercalate " › " (reverse ((.title) <$> ancestry t)), t)
     | t ← toList tasks
-    , let chain = ancestry t
-    , self.id `notElem` ((.id) <$> chain)
+    , t.id /= self.id
+    , t.id `Set.notMember` below
     ]
  where
+  below = descendants self tasks
   byId = Map.fromList [(t.id, t) | t ← toList tasks]
   ancestry = go mempty
   go seen t
