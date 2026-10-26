@@ -37,9 +37,7 @@ taskItem ∷ Options → (Value, Task) → Item
 taskItem opts (value, task) =
   MkItem
     { key = "vikunja:" <> show task.id
-    , open = do
-        body ← if Text.null task.description then pure "" else Text.strip <$> htmlToPlain task.description
-        pure (typstText task.title <> if Text.null body then "" else "\n\n" <> typstText body, actions)
+    , open = (,actions) <$> taskText task
     }
  where
   actions =
@@ -57,14 +55,9 @@ taskItem opts (value, task) =
         )
       , ("Einplanen", Choose "In welche Spalte?" (fmap (\b → Act (void (move b))) <$> scheduleBucketNames))
       , ("Unteraufgaben anlegen", subtasks mempty)
-      ,
-        ( "Umbenennen"
-        , Ask "Neuer Titel" task.title \case
-            "" → Left "Der Titel darf nicht leer sein."
-            newTitle → Right (Update (ensureChange opts task (setTitle newTitle) value))
-        )
-      , ("Erledigt", Act (ensureChange opts task markDone value))
-      , ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (deleteTask opts task))))
+      , renameAction opts (value, task)
+      , doneAction opts (value, task)
+      , deleteAction opts (value, task)
       ]
   move = ensureBucket opts task defaultProject defaultKanban
   subtasks ∷ Seq Text → Action
@@ -74,6 +67,22 @@ taskItem opts (value, task) =
         | null titles → Left "Noch keine Unteraufgabe eingegeben."
         | otherwise → Right (Act (traverse_ (createSubtask opts task) titles))
       title → Right (subtasks (titles |> title))
+
+-- | A task's title and, if it has one, its description as plain text, in typst.
+taskText ∷ Task → IO Text
+taskText task = do
+  body ← if Text.null task.description then pure "" else Text.strip <$> htmlToPlain task.description
+  pure (typstText task.title <> if Text.null body then "" else "\n\n" <> typstText body)
+
+renameAction, doneAction, deleteAction ∷ Options → (Value, Task) → (Text, Action)
+renameAction opts (value, task) =
+  ( "Umbenennen"
+  , Ask "Neuer Titel" task.title \case
+      "" → Left "Der Titel darf nicht leer sein."
+      newTitle → Right (Update (ensureChange opts task (setTitle newTitle) value))
+  )
+doneAction opts (value, task) = ("Erledigt", Act (ensureChange opts task markDone value))
+deleteAction opts (_, task) = ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (deleteTask opts task))))
 
 postponeUntil ∷ Options → (Value, Task) → Day → IO ()
 postponeUntil opts (value, task) day = do
