@@ -8,6 +8,7 @@ import Data.Char (isDigit, isSpace)
 import Data.List (lookup)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Inbox (Action (..), Item (..), Queue (..), typstText)
 import Inbox.WorkMode (WorkMode)
@@ -95,12 +96,13 @@ mailQueue opts linkMode selection folder =
         listed ← readProcessStdout_ (Process.proc "mlist" [maildir </> folder.path])
         sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
         threaded ← readProcessStdout_ (setStdin (byteStringInput sorted) (Process.proc "mthread" []))
+        (_, ids, _) ← readProcess (setStdin (byteStringInput sorted) (Process.proc "mhdr" ["-H", "-M", "-h", "message-id"]))
         let wanted thread = case selection of
               Unread → not (all seen thread)
               Read → all seen thread
         pure . fromList $
           mailItem opts linkMode folder
-            <$> filter wanted (threads (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
+            <$> filter wanted (threads (messageIds (decodeUtf8 ids)) (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
     }
 
 mailItem ∷ Options → Links → Folder → NonEmpty FilePath → Item
@@ -129,15 +131,37 @@ mailItem opts linkMode folder files =
     }
 
 -- | Group date-sorted mails into threads by mthread's output: each thread oldest first, the
---   threads ordered by their oldest mail.
-threads ∷ [FilePath] → Text → [NonEmpty FilePath]
-threads sorted threaded = sortOn (position . head) (mapMaybe (nonEmpty . sortOn position) groups)
+--   threads ordered by their oldest mail. Every mail ends up in exactly one thread: mthread
+--   prints only one of several mails with the same Message-ID, so the others join its thread.
+threads ∷ Map FilePath Text → [FilePath] → Text → [NonEmpty FilePath]
+threads messageIdOf sorted threaded = sortOn (position . head) (mapMaybe (nonEmpty . sortOn position) (Map.elems grouped))
  where
   positions = Map.fromList (zip sorted [0 ∷ Int ..])
   position file = Map.findWithDefault maxBound file positions
   groups =
     [ [toString line | raw ← toList block, let line = Text.strip raw, not (Text.null line), not ("<" `Text.isPrefixOf` line)]
     | block ← NonEmpty.groupBy (\_ next → " " `Text.isPrefixOf` next) (lines threaded)
+    ]
+  numbered = zip [0 ∷ Int ..] groups
+  threadOfId =
+    Map.fromList
+      [(messageId, index) | (index, files) ← numbered, file ← files, Just messageId ← [Map.lookup file messageIdOf]]
+  printed = Set.fromList (concat groups)
+  grouped =
+    Map.fromListWith (<>) $
+      numbered
+        <> [ (fromMaybe fresh (Map.lookup file messageIdOf >>= (`Map.lookup` threadOfId)), [file])
+           | (fresh, file) ← zip [length groups ..] (filter (`Set.notMember` printed) sorted)
+           ]
+
+-- | The Message-ID of each mail, read from the output of @mhdr -H -M -h message-id@.
+messageIds ∷ Text → Map FilePath Text
+messageIds output =
+  Map.fromList
+    [ (toString file, Text.drop 1 rest)
+    | line ← lines output
+    , let (file, rest) = Text.breakOn "\t" line
+    , not (Text.null rest)
     ]
 
 -- | Whether a mail file has the seen flag in its maildir name.
