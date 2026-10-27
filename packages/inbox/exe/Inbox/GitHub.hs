@@ -42,6 +42,8 @@ data Status = MkStatus
   -- ^ The check rollup of a pull request's last commit, e.g. @FAILURE@; 'Nothing' without checks.
   , assignees ∷ [Text]
   -- ^ The GitHub logins of the assignees.
+  , labels ∷ [Text]
+  -- ^ The names of the labels, in GitHub's order.
   }
   deriving stock (Eq, Show)
 
@@ -84,7 +86,7 @@ fetchStatus ref = do
 
 statusQuery ∷ Text
 statusQuery =
-  "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issueOrPullRequest(number: $number) { ... on Issue { state stateReason assignees(first: 10) { nodes { login } } } ... on PullRequest { state isDraft reviewDecision assignees(first: 10) { nodes { login } } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }"
+  "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issueOrPullRequest(number: $number) { ... on Issue { state stateReason assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } } } ... on PullRequest { state isDraft reviewDecision assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }"
 
 -- | Read the answer to 'statusQuery'. Fails when GitHub returned no issue or pull request.
 parseStatus ∷ Value → Parser Status
@@ -97,6 +99,7 @@ parseStatus = withObject "response" \response → do
   draft ← fromMaybe False <$> item .:? "isDraft"
   review ← item .:? "reviewDecision"
   assignees ← traverse (.: "login") =<< (.: "nodes") =<< item .: "assignees"
+  labels ← traverse (.: "name") =<< (.: "nodes") =<< item .: "labels"
   commits ← item .:? "commits"
   checks ← case commits of
     Nothing → pure Nothing
@@ -108,7 +111,7 @@ parseStatus = withObject "response" \response → do
           commit ← node .: "commit"
           rollup ← commit .:? "statusCheckRollup"
           traverse (.: "state") rollup
-  pure MkStatus{state = itemState, reason, draft, review, checks, assignees}
+  pure MkStatus{state = itemState, reason, draft, review, checks, assignees, labels}
 
 -- | Header-table rows for the issue or pull request: its name linked to its page, then its state
 --   when known. Values are typst code.
@@ -139,6 +142,7 @@ statusRows ref status =
       <> [("CI", name c) | Just c ← [s.checks]]
       <> [("Review", name r) | Just r ← [s.review]]
       <> [("Zugewiesen", Text.intercalate ", " s.assignees) | not (null s.assignees)]
+      <> [("Labels", Text.intercalate ", " s.labels) | not (null s.labels)]
   name value = fromMaybe value (lookup value names)
   names =
     [ ("OPEN", "offen")
