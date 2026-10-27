@@ -188,7 +188,7 @@ unsubscribeUrlOf file = do
 
 -- | Split mshow's output (without @-N@) into the header fields and the body parts. Every
 --   part starts with a marker line such as @--- --- 2: text/html … render="…" ---@; parts
---   rendered through MAILFILTER are Markdown.
+--   rendered through MAILFILTER are Markdown. GitHub's notification footer is left out.
 parseMail ∷ Text → Mail
 parseMail shown = MkMail{headers = mapMaybe field headerLines, parts = go Plain [] bodyLines}
  where
@@ -201,11 +201,22 @@ parseMail shown = MkMail{headers = mapMaybe field headerLines, parts = go Plain 
     line : rest
       | marker line → part format acc <> go (if "render=" `Text.isInfixOf` line then Markdown else Plain) [] rest
       | otherwise → go format (line : acc) rest
-  part format acc = [MkPart format body | let body = Text.strip (Text.unlines (reverse acc)), not (Text.null body)]
+  part format acc = [MkPart format body | let body = Text.strip (Text.unlines (withoutGithubFooter (reverse acc))), not (Text.null body)]
   marker line =
     let (number, rest) = Text.span isDigit (dropLevels line)
      in "--- " `Text.isPrefixOf` line && not (Text.null number) && ": " `Text.isPrefixOf` rest
   dropLevels line = maybe line dropLevels (Text.stripPrefix "--- " line)
+
+-- | The lines of a body part without the footer GitHub puts under its notifications: everything
+--   from the last line that is just “—” on, when the rest says why the mail was sent and has a
+--   GitHub Message-ID, either possibly wrapped across lines.
+withoutGithubFooter ∷ [Text] → [Text]
+withoutGithubFooter ls = case break ((== "—") . Text.strip) (reverse ls) of
+  (footer, _ : body)
+    | let squashed = Text.filter (not . isSpace) (Text.concat (reverse footer))
+    , all (`Text.isInfixOf` squashed) ["Youarereceivingthisbecause", "@github.com"] →
+        reverse body
+  _ → ls
 
 -- | The whole mail for reading in full, link targets kept readable.
 mailText ∷ Mail → IO Text
