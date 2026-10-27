@@ -5,7 +5,7 @@
 -- Items that were handled or skipped are remembered by key for the session,
 -- because sources such as vikunja-watch lag behind and would otherwise list
 -- them again.
-module Inbox (Queue (..), Item (..), Action (..), inboxApp, typstText) where
+module Inbox (Queue (..), Item (..), Action (..), inboxApp, typstLiteral, typstText) where
 
 import Bluefin.Dialog
   ( App
@@ -117,3 +117,7 @@ nextItem queues handled = case queues of
 -- | Typst markup that displays the given text literally.
 typstText ∷ Text → Text
 typstText t = "#\"" <> typstString t <> "\""
+
+-- | A typst string literal, for use in code.
+typstLiteral ∷ Text → Text
+typstLiteral t = "\"" <> typstString t <> "\""

@@ -1,15 +1,14 @@
 -- | The state of GitHub issues and pull requests that notification mails are about, read with
 --   the read-only token.
-module Inbox.GitHub (Ref, Status, githubRef, refUrl, fetchStatus, statusTypst) where
+module Inbox.GitHub (Ref, Status, githubRef, refUrl, fetchStatus, statusRows) where
 
-import Bluefin.Dialog (typstString)
 import Control.Exception (try)
 import Data.Aeson (Value, eitherDecode', object, withObject, (.:), (.:?), (.=))
 import Data.Aeson.Types (Parser, parseEither)
 import Data.List (lookup)
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
-import Inbox (typstText)
+import Inbox (typstLiteral)
 import Network.HTTP.Client (HttpException)
 import Network.Wreq qualified as Wreq
 import Optics (lensVL, (.~), (^.))
@@ -111,31 +110,37 @@ parseStatus = withObject "response" \response → do
           traverse (.: "state") rollup
   pure MkStatus{state = itemState, reason, draft, review, checks, assignees}
 
--- | A typst line naming the issue or pull request, linked to it, followed by its state.
-statusTypst ∷ Ref → Status → Text
-statusTypst ref status =
-  "#link(\""
-    <> typstString (refUrl ref)
-    <> "\")["
-    <> typstText heading
-    <> "]"
-    <> typstText (": " <> Text.intercalate " · " details)
+-- | Header-table rows for the issue or pull request: its name linked to its page, then its state
+--   when known. Values are typst code.
+statusRows ∷ Ref → Maybe Status → [(Text, Text)]
+statusRows ref status =
+  ( kindName
+  , "link("
+      <> typstLiteral (refUrl ref)
+      <> ", "
+      <> typstLiteral (ref.owner <> "/" <> ref.repo <> "#" <> show ref.number)
+      <> ")"
+  )
+    : (second typstLiteral <$> foldMap details status)
  where
-  heading =
-    (case ref.kind of Issue → "Issue "; PullRequest → "Pull Request ")
-      <> ref.owner
-      <> "/"
-      <> ref.repo
-      <> "#"
-      <> show ref.number
-  details =
-    [label status.state <> foldMap (\r → " (" <> label r <> ")") (guard (status.state == "CLOSED") *> status.reason)]
-      <> ["Entwurf" | status.draft]
-      <> ["CI: " <> label c | Just c ← [status.checks]]
-      <> ["Review: " <> label r | Just r ← [status.review]]
-      <> ["Zugewiesen: " <> Text.intercalate ", " status.assignees | not (null status.assignees)]
-  label value = fromMaybe value (lookup value labels)
-  labels =
+  kindName = case ref.kind of
+    Issue → "Issue"
+    PullRequest → "Pull Request"
+  details s =
+    [
+      ( "Status"
+      , Text.intercalate
+          ", "
+          ( [name s.state <> foldMap (\r → " (" <> name r <> ")") (guard (s.state == "CLOSED") *> s.reason)]
+              <> ["Entwurf" | s.draft]
+          )
+      )
+    ]
+      <> [("CI", name c) | Just c ← [s.checks]]
+      <> [("Review", name r) | Just r ← [s.review]]
+      <> [("Zugewiesen", Text.intercalate ", " s.assignees) | not (null s.assignees)]
+  name value = fromMaybe value (lookup value names)
+  names =
     [ ("OPEN", "offen")
     , ("CLOSED", "geschlossen")
     , ("MERGED", "gemergt")

@@ -26,8 +26,8 @@ import Data.Time
   , zonedTimeToUTC
   )
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
-import Inbox (Action (..), Item (..), Queue (..), typstText)
-import Inbox.GitHub (Ref, fetchStatus, githubRef, refUrl, statusTypst)
+import Inbox (Action (..), Item (..), Queue (..), typstLiteral, typstText)
+import Inbox.GitHub (Ref, fetchStatus, githubRef, refUrl, statusRows)
 import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
@@ -138,15 +138,11 @@ mailItem opts linkMode folder ref files =
           maybe shown (\sent → withDate (shortDate now sent) shown) <$> sentAt file
         unsubscribeUrl ← asum <$> traverse unsubscribeUrlOf (reverse (toList files))
         let short = shortenThread mails
-        body ← threadTypst (last mails) (maybe (toList mails) fst short) (snd <$> short)
+        rows ← maybe (pure []) (\r → statusRows r <$> fetchStatus r) ref
+        body ← threadTypst rows (last mails) (maybe (toList mails) fst short) (snd <$> short)
         full ← Text.intercalate "\n\n" <$> traverse mailText (toList mails)
-        status ← maybe (pure Nothing) (\r → fmap (statusTypst r) <$> fetchStatus r) ref
-        let githubTypst r =
-              Text.intercalate " · " $
-                toList status
-                  <> ["#link(\"" <> typstString (refUrl r) <> "\")[" <> typstText "Auf GitHub öffnen" <> "]" | Clickable ← [linkMode]]
         pure
-          ( foldMap (<> "\n\n") (mfilter (not . Text.null) (githubTypst <$> ref)) <> body
+          ( body
           , mailActions opts folder files unsubscribeUrl
               <> fromList [("Auf GitHub öffnen", Update (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
               <> fromList [("Ganz lesen", Display full) | isJust short]
@@ -344,11 +340,12 @@ shortenThread mails
 
 -- | Typst for a thread: the newest mail's header table, the shown mails oldest first (each
 --   introduced by sender and date when several are shown), and a marker when lines were cut.
-threadTypst ∷ Mail → [Mail] → Maybe Int → IO Text
-threadTypst newest shown cut = do
+--   The header table gets the given extra rows.
+threadTypst ∷ [(Text, Text)] → Mail → [Mail] → Maybe Int → IO Text
+threadTypst rows newest shown cut = do
   bodies ← forM shown \mail → (byline mail <>) <$> traverse partTypst mail.parts
   pure . Text.intercalate "\n\n" $
-    ["#let horizontalrule = line(length: 100%)", headerTypst newest.headers]
+    ["#let horizontalrule = line(length: 100%)", headerTypst newest.headers rows]
       <> concat bodies
       <> [typstText ("[… " <> show n <> " Zeilen gekürzt]") | n ← toList cut]
  where
@@ -358,18 +355,15 @@ threadTypst newest shown cut = do
     , let field name = fromMaybe "" (lookup name mail.headers)
     ]
 
--- | A typst string literal, for use in code.
-typstLiteral ∷ Text → Text
-typstLiteral t = "\"" <> typstString t <> "\""
-
--- | The subject in bold above a table of the other header fields, then a rule.
-headerTypst ∷ [(Text, Text)] → Text
-headerTypst headers =
+-- | The subject in bold above a table of the other header fields followed by the given rows
+--   (label, typst code), then a rule.
+headerTypst ∷ [(Text, Text)] → [(Text, Text)] → Text
+headerTypst headers rows =
   foldMap (\subject → "#strong(" <> typstLiteral subject <> ")\n") (lookup "Subject" headers)
     <> "#table(columns: 2, stroke: none, inset: (x: 0.5em, y: 0.2em)"
     <> foldMap
-      (\(name, value) → ", strong(" <> typstLiteral (label name) <> "), " <> typstLiteral value)
-      (filter ((/= "Subject") . fst) headers)
+      (\(name, value) → ", strong(" <> typstLiteral name <> "), " <> value)
+      ([(label name, typstLiteral value) | (name, value) ← headers, name /= "Subject"] <> rows)
     <> ")\n#horizontalrule"
  where
   label name = fromMaybe name (lookup name [("From", "Von"), ("To", "An"), ("Date", "Datum")])
