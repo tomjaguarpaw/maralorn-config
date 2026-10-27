@@ -10,6 +10,22 @@ import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as Text
+import Data.Time
+  ( DayOfWeek (..)
+  , LocalTime (..)
+  , ZonedTime
+  , dayOfWeek
+  , defaultTimeLocale
+  , diffDays
+  , diffUTCTime
+  , formatTime
+  , getZonedTime
+  , toGregorian
+  , utcToLocalZonedTime
+  , zonedTimeToLocalTime
+  , zonedTimeToUTC
+  )
+import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Inbox (Action (..), Item (..), Queue (..), typstText)
 import Inbox.GitHub (Ref, fetchStatus, githubRef, refUrl, statusTypst)
 import Inbox.WorkMode (WorkMode)
@@ -114,9 +130,12 @@ mailItem opts linkMode folder ref files =
   MkItem
     { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName (last files)))
     , open = do
-        mails ← forM files \file →
-          parseMail . decodeUtf8
-            <$> readProcessStdout_ (Process.proc "mshow" ["-n", "-A", "text/html:text/plain", "-h", "from:to:cc:date:subject", file])
+        now ← getZonedTime
+        mails ← forM files \file → do
+          shown ←
+            parseMail . decodeUtf8
+              <$> readProcessStdout_ (Process.proc "mshow" ["-n", "-A", "text/html:text/plain", "-h", "from:to:cc:date:subject", file])
+          maybe shown (\sent → withDate (shortDate now sent) shown) <$> sentAt file
         unsubscribeUrl ← asum <$> traverse unsubscribeUrlOf (reverse (toList files))
         let short = shortenThread mails
         body ← threadTypst (last mails) (maybe (toList mails) fst short) (snd <$> short)
@@ -186,6 +205,15 @@ unsubscribeUrlOf file = do
     ExitSuccess → githubUnsubscribe (decodeUtf8 header)
     _ → Nothing
 
+-- | When a mail was sent, in the local time zone at that moment; 'Nothing' when its Date
+--   header is missing or unreadable.
+sentAt ∷ FilePath → IO (Maybe ZonedTime)
+sentAt file = do
+  (_, out, _) ← readProcess (Process.proc "mhdr" ["-D", "-h", "date", file])
+  traverse
+    (utcToLocalZonedTime . posixSecondsToUTCTime . fromInteger)
+    (readMaybe (toString (Text.strip (decodeUtf8 out))))
+
 -- | Split mshow's output (without @-N@) into the header fields and the body parts. Every
 --   part starts with a marker line such as @--- --- 2: text/html … render="…" ---@; parts
 --   rendered through MAILFILTER are Markdown. GitHub's notification footer is left out.
@@ -206,6 +234,41 @@ parseMail shown = MkMail{headers = mapMaybe field headerLines, parts = go Plain 
     let (number, rest) = Text.span isDigit (dropLevels line)
      in "--- " `Text.isPrefixOf` line && not (Text.null number) && ": " `Text.isPrefixOf` rest
   dropLevels line = maybe line dropLevels (Text.stripPrefix "--- " line)
+
+-- | The mail with the given value in its Date field.
+withDate ∷ Text → Mail → Mail
+withDate date mail = MkMail [(name, if name == "Date" then date else value) | (name, value) ← mail.headers] mail.parts
+
+-- | When a mail was sent, short and relative to now: “heute 14:07, vor 3 Stunden”,
+--   “gestern 14:07”, otherwise “Mo 26.10. 14:07, vor 5 Tagen”, with the year when it is not the
+--   current one. Days are counted between local dates.
+shortDate ∷ ZonedTime → ZonedTime → Text
+shortDate now sent = case diffDays (localDay nowLocal) day of
+  0 → "heute " <> clock <> ", vor " <> ago
+  1 → "gestern " <> clock
+  days → weekday <> " " <> date <> " " <> clock <> ", vor " <> show days <> " Tagen"
+ where
+  nowLocal = zonedTimeToLocalTime now
+  sentLocal = zonedTimeToLocalTime sent
+  day = localDay sentLocal
+  format f = toText (formatTime defaultTimeLocale f sentLocal)
+  clock = format "%H:%M"
+  date = format (if year day == year (localDay nowLocal) then "%d.%m." else "%d.%m.%Y")
+  year d = let (y, _, _) = toGregorian d in y
+  weekday = case dayOfWeek day of
+    Monday → "Mo"
+    Tuesday → "Di"
+    Wednesday → "Mi"
+    Thursday → "Do"
+    Friday → "Fr"
+    Saturday → "Sa"
+    Sunday → "So"
+  seconds = floor (diffUTCTime (zonedTimeToUTC now) (zonedTimeToUTC sent)) ∷ Integer
+  ago
+    | seconds >= 3600 = unit (seconds `div` 3600) "Stunde" "Stunden"
+    | seconds >= 60 = unit (seconds `div` 60) "Minute" "Minuten"
+    | otherwise = unit seconds "Sekunde" "Sekunden"
+  unit n singular plural = show n <> " " <> if n == 1 then singular else plural
 
 -- | The lines of a body part without the footer GitHub puts under its notifications: everything
 --   from the last line that is just “—” on, when the rest says why the mail was sent and has a
