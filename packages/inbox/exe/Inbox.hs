@@ -130,7 +130,7 @@ nextItem queues handled = case queues of
         pure $ Just (item.key, [i|#{typstText name} — #{count} offen\n\n#{body}|], actions)
       Empty → nextItem rest handled
 
--- | When a mail was sent, short and relative to now: “heute 14:07, vor 3 Stunden”,
+-- | When a message was sent, short and relative to now: “heute 14:07, vor 3 Stunden”,
 --   “gestern 14:07”, otherwise “Mo 26.10. 14:07, vor 5 Tagen”, with the year when it is not the
 --   current one. Days are counted between local dates.
 shortDate ∷ ZonedTime → ZonedTime → Text
@@ -187,7 +187,7 @@ urlAt t = do
     Just open → Text.count (Text.singleton c) url > Text.count (Text.singleton open) url
     Nothing → False
 
--- | Make a non-empty note the task's title and put the mail's title on top of the description.
+-- | Make a non-empty note the task's title and put the item's title on top of the description.
 withNote ∷ Text → NewTask → NewTask
 withNote note NewTask{title, description}
   | Text.null note = NewTask{title, description}
