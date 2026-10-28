@@ -14,8 +14,8 @@ let
       short_name = "Inbox";
       start_url = "/";
       display = "standalone";
-      theme_color = "#1e66f5";
-      background_color = "#eff1f5";
+      theme_color = "#070d18";
+      background_color = "#070d18";
       icons =
         map
           (size: {
@@ -58,5 +58,6 @@ in
     };
     "= /app.webmanifest".root = webapp;
     "/icons/".root = webapp;
+    "/fonts/".alias = "${pkgs.b612}/share/fonts/truetype/";
   };
 }

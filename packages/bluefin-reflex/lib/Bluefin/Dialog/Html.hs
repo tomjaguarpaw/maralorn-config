@@ -425,6 +425,9 @@ layout ready body = doctypehtml_ do
 pageStyle ∷ Text
 pageStyle =
   [__i|
+    @font-face { font-family: "B612"; font-weight: 400; font-display: swap; src: local("B612"), url(/fonts/B612-Regular.ttf); }
+    @font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: local("B612 Bold"), url(/fonts/B612-Bold.ttf); }
+    @font-face { font-family: "B612 Mono"; font-weight: 400; font-display: swap; src: local("B612 Mono"), url(/fonts/B612Mono-Regular.ttf); }
     html { background: \#070d18; color: \#0b1422; }
     html, body { margin: 0; height: 100%; }
     body { font-family: "B612", "DejaVu Sans", sans-serif; }
