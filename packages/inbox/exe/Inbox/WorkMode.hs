@@ -10,16 +10,7 @@ import Network.HTTP.Client (HttpException)
 import Network.Wreq qualified as Wreq
 import Optics (lensVL, (.~), (^.))
 import Relude
-
--- | Ordered by how much work is wanted, so a queue can be shown from some mode on.
-data WorkMode
-  = -- | @Urlaub@
-    Holiday
-  | -- | @Verfügbar@
-    Available
-  | -- | @Arbeitend@
-    Working
-  deriving stock (Eq, Ord, Show)
+import StatusScript.Mode (WorkMode (..))
 
 -- | The current work mode, 'Available' if Home Assistant cannot be reached or answers
 --   something unknown.

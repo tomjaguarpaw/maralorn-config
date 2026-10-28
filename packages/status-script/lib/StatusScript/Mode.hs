@@ -22,7 +22,15 @@ data Mode = DND | Normal | Sort
   deriving (Eq, Ord, Show, Enum, Bounded, Generic)
   deriving ToJSON via (Generically Mode)
 
-data WorkMode = Holiday | Available | Working
+-- | The work mode chosen in Home Assistant (@input_select.working@), ordered by how much work
+--   is wanted.
+data WorkMode
+  = -- | @Urlaub@
+    Holiday
+  | -- | @Verfügbar@
+    Available
+  | -- | @Arbeitend@
+    Working
   deriving (Eq, Ord, Show, Enum, Bounded, Generic)
 
 type Modes = (Mode, WorkMode)
