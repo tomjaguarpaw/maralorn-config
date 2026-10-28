@@ -14,6 +14,7 @@ import Control.Arrow.Operational (runKleisliProgram)
 import Control.Concurrent.Async (race_)
 import Control.Concurrent.STM (registerDelay, retry)
 import Data.List (lookup)
+import Data.String.Interpolate (__i)
 import Data.Text qualified as Text
 import Language.Haskell.TH (bindCode)
 import Language.Haskell.TH.Syntax (liftTyped)
@@ -43,6 +44,7 @@ import Lucid
   , pre_
   , rel_
   , renderBS
+  , script_
   , style_
   , target_
   , textarea_
@@ -62,7 +64,7 @@ import Network.HTTP.Types
   , status404
   , status405
   )
-import Network.Wai (Application, pathInfo, queryString, requestMethod, responseLBS, strictRequestBody)
+import Network.Wai (Application, pathInfo, queryString, requestMethod, responseLBS, responseStream, strictRequestBody)
 import Network.Wai.Handler.Warp qualified as Warp
 import Reflex hiding (mapMaybe)
 import Relude hiding (Handle)
@@ -277,22 +279,29 @@ formMethod = makeAttributes "formmethod"
 application ∷ TVar Screen → Application
 application screen = \req respond → case (requestMethod req, pathInfo req) of
   ("GET", []) → do
-    let q = maybe "" decodeUtf8 (join (lookup "q" (queryString req)))
-    timeout ← registerDelay 20_000_000
-    shown ← atomically do
-      s ← readTVar screen
-      case s.page of
-        Just p → do
-          writeTVar
-            screen
-            (MkScreen{asked = s.asked, question = s.question, page = s.page, version = s.version, rejected = Nothing})
-          pure (Right (s.version, p, s.rejected))
-        Nothing → do
-          expired ← readTVar timeout
-          if expired then pure (Left s.version) else retry
+    shown ← awaitPage True
     respond . html $ case shown of
-      Right (v, p, r) → layout True (notice r <> dialog v (Just p) q)
+      Right (v, p, r) → layout True (notice r <> dialog v (Just p) (query req))
       Left v → layout False (dialog v Nothing "")
+  ("GET", ["dialog"]) → do
+    shown ← awaitPage False
+    respond . html $ case shown of
+      Right (v, p, _) → dialog v (Just p) (query req)
+      Left v → dialog v Nothing ""
+  ("GET", ["events"]) → do
+    Warp.pauseTimeout req
+    respond $ responseStream status200 [(hContentType, "text/event-stream"), (hCacheControl, "no-store")] \write flush →
+      let loop seen = do
+            timeout ← registerDelay 20_000_000
+            changed ← atomically do
+              v ← (.version) <$> readTVar screen
+              if v /= seen
+                then pure (Just v)
+                else readTVar timeout >>= bool retry (pure Nothing)
+            case changed of
+              Just v → write (fromString ("data: " <> show v <> "\n\n")) *> flush *> loop v
+              Nothing → write ": \n\n" *> flush *> loop seen
+       in loop (-1)
   ("POST", []) → do
     body ← strictRequestBody req
     let fields = [(decodeUtf8 k, decodeUtf8 v) | (k, v) ← parseSimpleQuery (toStrict body)]
@@ -302,6 +311,21 @@ application screen = \req respond → case (requestMethod req, pathInfo req) of
   _ → respond (responseLBS status404 [] "")
  where
   html = responseLBS status200 [(hContentType, "text/html; charset=utf-8"), (hCacheControl, "no-store")] . renderBS
+  query req = maybe "" decodeUtf8 (join (lookup "q" (queryString req)))
+  awaitPage clearRejected = do
+    timeout ← registerDelay 20_000_000
+    atomically do
+      s ← readTVar screen
+      case s.page of
+        Just p → do
+          when clearRejected $
+            writeTVar
+              screen
+              (MkScreen{asked = s.asked, question = s.question, page = s.page, version = s.version, rejected = Nothing})
+          pure (Right (s.version, p, s.rejected))
+        Nothing → do
+          expired ← readTVar timeout
+          if expired then pure (Left s.version) else retry
 
 -- | Deliver the answer of a form if it answers the open question, and otherwise
 -- record it as stale. Returns the delivery to run outside the transaction.
@@ -360,6 +384,36 @@ layout ready body = doctypehtml_ do
     base_ [target_ "_blank"]
     style_ ("html, body { background: #eff1f5; padding: 0; margin: 0; height: 100%; }\n" <> css)
   body
+  when ready $ script_ liveScript
+
+-- | Follows the screen version over server-sent events and swaps the dialog
+-- area when it changes, keeping what the user typed into the same question.
+liveScript ∷ Text
+liveScript =
+  [__i|
+    const box = () => document.getElementById("dialog");
+    new EventSource("/events").onmessage = async (event) => {
+      if (event.data === box().dataset.version) return;
+      const response = await fetch("/dialog" + location.search, { cache: "no-store" });
+      const holder = document.createElement("div");
+      holder.innerHTML = await response.text();
+      const old = box(), next = holder.firstElementChild;
+      if (+next.dataset.version < +old.dataset.version) return;
+      const same = next.dataset.question !== "" && next.dataset.question === old.dataset.question;
+      const active = document.activeElement;
+      if (same)
+        for (const id of ["dialog-filter", "dialog-answer"]) {
+          const from = document.getElementById(id), to = next.querySelector("[id=" + id + "]");
+          if (from && to && from.value !== from.defaultValue) to.value = from.value;
+        }
+      old.replaceWith(next);
+      if (same && active?.id) {
+        const field = document.getElementById(active.id);
+        field?.focus();
+        if (active.selectionStart != null) field?.setSelectionRange?.(active.selectionStart, active.selectionEnd);
+      }
+    };
+  |]
 
 css ∷ Text
 css = $$(bindCode createCss liftTyped)

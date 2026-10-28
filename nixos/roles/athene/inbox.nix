@@ -52,6 +52,10 @@ in
   };
   services.nginx.virtualHosts.${config.myOptions.local.virtualHosts.inbox}.locations = {
     "/".proxyPass = "http://127.0.0.1:${toString port}";
+    "= /events" = {
+      proxyPass = "http://127.0.0.1:${toString port}";
+      extraConfig = "proxy_buffering off;";
+    };
     "= /app.webmanifest".root = webapp;
     "/icons/".root = webapp;
   };
