@@ -14,6 +14,7 @@ let
     "/disk/persist/var/lib/kanidm/backups"
     "/disk/persist/var/lib/outline"
     "/disk/persist/var/lib/audiobookshelf"
+    "/disk/persist/var/lib/gomuks"
     "/disk/persist/var/www/rss"
     "/disk/persist/var/lib/private/gitea-runner/athene"
     "/disk/persist/var/lib/private/gitea-runner/forgejo-runner-key"
