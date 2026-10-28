@@ -42,6 +42,7 @@ executable inbox
     Inbox
     Inbox.GitHub
     Inbox.Mail
+    Inbox.Matrix.Decrypted
     Inbox.Matrix.PushRules
     Inbox.Vikunja
     Inbox.WorkMode
@@ -59,6 +60,7 @@ executable inbox
     optics,
     reflex,
     relude,
+    sqlite-simple,
     string-interpolate,
     text,
     time,
