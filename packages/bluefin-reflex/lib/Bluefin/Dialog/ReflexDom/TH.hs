@@ -9,7 +9,7 @@ config, input ∷ ByteString
 config =
   [__i|
   module.exports = {
-    content: ["./lib/Bluefin/Dialog/ReflexDom.hs"],
+    content: ["./lib/Bluefin/Dialog/ReflexDom.hs", "./lib/Bluefin/Dialog/Html.hs"],
     theme: {
       fontFamily: {
         'serif': ["Libertinus","Symbols Nerd Font"],

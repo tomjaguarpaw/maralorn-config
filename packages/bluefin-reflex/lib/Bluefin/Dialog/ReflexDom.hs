@@ -20,7 +20,7 @@ import Reflex qualified
 import Reflex.Dom.Core hiding (Reflex, Widget, el, elAttr, (.~))
 import Reflex.Dom.Core qualified as Dom
 import Relude
-import Typst (typstHTML, typstPlain)
+import Typst (bodyContent, typstHTML, typstPlain)
 
 -- | Interpret the dialog program into a 'Widget'. 'Run' yields its result
 -- immediately (@Left@); 'Query' renders the question via 'renderQuery' (@Right@),
@@ -57,14 +57,6 @@ renderPrompt io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r
       dom r $ do
         Dom.elClass "pre" "p-2 max-lg:text-xs" $ Dom.text plain
         renderInput input opts
-
--- | Extract the @\<body>@ contents of a typst HTML-export document, since typst
--- emits a whole @\<!DOCTYPE html>…@ page but 'elDynHtmlAttr'' sets the innerHTML of a
--- single @div@. Falls back to the whole document if no body is found.
-bodyContent ∷ Text → Text
-bodyContent = \html →
-  let afterOpen = Text.drop 1 $ Text.dropWhile (/= '>') $ snd $ Text.breakOn "<body" html
-   in if Text.null afterOpen then html else fst (Text.breakOn "</body>" afterOpen)
 
 -- | Map each 'Input' constructor to the browser widget that collects its answer.
 renderInput ∷ (MonadWidget t m, MonadReflex t m) ⇒ Input opts res → opts → m (Event t res)

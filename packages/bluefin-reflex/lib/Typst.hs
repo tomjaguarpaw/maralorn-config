@@ -1,4 +1,4 @@
-module Typst (typstPNG, typstSVG, typstHTML, typstPlain, typstEscape, typstLines, typstString) where
+module Typst (typstPNG, typstSVG, typstHTML, bodyContent, typstPlain, typstEscape, typstLines, typstString) where
 
 import Data.ByteString.Lazy qualified as LBS
 import Data.String.Interpolate (i)
@@ -93,3 +93,11 @@ typstString = Text.concatMap esc
     '\r' → "\\r"
     '\t' → "\\t"
     c → Text.singleton c
+
+-- | Extract the @\<body>@ contents of a typst HTML-export document, since typst
+-- emits a whole @\<!DOCTYPE html>…@ page but embedding it in another page needs
+-- only the body. Falls back to the whole document if no body is found.
+bodyContent ∷ Text → Text
+bodyContent = \html →
+  let afterOpen = Text.drop 1 $ Text.dropWhile (/= '>') $ snd $ Text.breakOn "<body" html
+   in if Text.null afterOpen then html else fst (Text.breakOn "</body>" afterOpen)
