@@ -461,8 +461,10 @@ liveScript =
     let latest = 0, delay = 1000;
     const arrived = (dialog) => {
       const question = dialog.dataset.question;
-      if (!question || question === sessionStorage.getItem("dialog-question")) return;
-      sessionStorage.setItem("dialog-question", question);
+      try {
+        if (!question || question === sessionStorage.getItem("dialog-question")) return;
+        sessionStorage.setItem("dialog-question", question);
+      } catch { return; }
       dialog.querySelector("[id=dialog-message]")?.classList.add("arrived");
     };
     const refresh = async (version) => {
@@ -473,7 +475,7 @@ liveScript =
       const holder = document.createElement("div");
       holder.innerHTML = await response.text();
       const old = box(), next = holder.firstElementChild;
-      if (mine !== latest || next?.id !== "dialog") return;
+      if (mine !== latest || next?.id !== "dialog" || old.querySelector("form.pending")) return;
       const same = next.dataset.question !== "" && next.dataset.question === old.dataset.question;
       const active = document.activeElement;
       const scrolled = document.getElementById("dialog-options")?.scrollTop;
