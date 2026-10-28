@@ -12,10 +12,11 @@ import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
 import Control.Concurrent.Async (race_)
-import Control.Concurrent.STM (registerDelay, retry)
+import Control.Concurrent.STM (registerDelay, retry, stateTVar)
 import Data.List (lookup)
 import Data.String.Interpolate (__i)
 import Data.Text qualified as Text
+import Data.Time.Clock.POSIX (getPOSIXTime)
 import Language.Haskell.TH (bindCode)
 import Language.Haskell.TH.Syntax (liftTyped)
 import Lucid
@@ -32,16 +33,20 @@ import Lucid
   , div_
   , doctypehtml_
   , form_
+  , formmethod_
   , head_
   , href_
+  , httpEquiv_
   , id_
   , input_
   , link_
+  , list_
   , meta_
   , method_
   , name_
   , option_
   , pre_
+  , readonly_
   , rel_
   , renderBS
   , script_
@@ -53,7 +58,6 @@ import Lucid
   , type_
   , value_
   )
-import Lucid.Base (Attributes, makeAttributes)
 import Network.HTTP.Types
   ( hCacheControl
   , hContentType
@@ -81,10 +85,11 @@ runHtmlDialog
   → (∀ t. Reflex.Reflex t ⇒ App es t)
   → Eff es ()
 runHtmlDialog io = \port app → effIO io do
+  boot ← (\t → show (round (t * 1_000_000) ∷ Integer)) <$> getPOSIXTime
   screen ← newTVarIO (MkScreen 0 Nothing Nothing 0 Nothing)
   pending ← newTVarIO Nothing
   let settings = Warp.setHost "127.0.0.1" (Warp.setPort port Warp.defaultSettings)
-  race_ (Warp.runSettings settings (application screen)) $
+  race_ (Warp.runSettings settings (application boot screen)) $
     race_ (renderLoop screen pending) $
       -- TODO: Get rid of this unsafeUnEff
       Internal.unsafeUnEff $ runReflexHeadless \r →
@@ -214,7 +219,7 @@ renderPage n input fire p = do
         , msg
         , controls = \q → do
             input_ [id_ "dialog-filter", name_ "q", value_ q, autofocus_, class_ inputClasses]
-            button_ [type_ "submit", formMethod "get", class_ buttonClasses] "Suchen"
+            button_ [type_ "submit", formmethod_ "get", class_ buttonClasses] "Suchen"
             optionButtons (filter (matches q) (fst <$> toList p.opts))
         , answer = choose p.opts fire
         }
@@ -229,7 +234,7 @@ renderPage n input fire p = do
                   [ id_ "dialog-answer"
                   , name_ "answer"
                   , value_ initial
-                  , makeAttributes "list" "dialog-suggestions"
+                  , list_ "dialog-suggestions"
                   , autofocus_
                   , class_ inputClasses
                   ]
@@ -267,27 +272,50 @@ renderPage n input fire p = do
 choose ∷ Seq (Text, a) → (a → IO ()) → [(Text, Text)] → Reply
 choose opts fire fields = case lookup "choice" fields of
   Nothing → Unfit
-  Just label → maybe Vanished (Accepted . fire) (lookup label (toList opts))
+  Just label → maybe Vanished (Accepted . fire) (lookup (Text.replace "\r\n" "\n" label) (toList opts))
 
 buttonClasses, inputClasses ∷ Text
 buttonClasses = "lg:p-0.5 lg:px-2 p-3 px-5 m-1 bg-blue-100 active:bg-purple-100"
 inputClasses = "lg:p-0.5 lg:px-2 p-3 px-5 m-1 bg-blue-100 focus:bg-purple-100"
 
-formMethod ∷ Text → Attributes
-formMethod = makeAttributes "formmethod"
+-- | The id of this server run as sent on the wire, followed by a counter.
+wireId ∷ Text → Int → Text
+wireId boot n = boot <> "." <> show n
 
-application ∷ TVar Screen → Application
-application screen = \req respond → case (requestMethod req, pathInfo req) of
+-- | The screen with another stale-form notice.
+withRejected ∷ Maybe Rejected → Screen → Screen
+withRejected r s = s{rejected = r}
+
+-- | Take the stale-form notice, so that only one page shows it.
+takeRejected ∷ TVar Screen → STM (Maybe Rejected)
+takeRejected screen = stateTVar screen \s → (s.rejected, withRejected Nothing s)
+
+-- | Wait up to 20 s for a rendered page; 'Left' carries the version when none came.
+awaitPage ∷ TVar Screen → IO (Either Int (Int, Page))
+awaitPage screen = do
+  timeout ← registerDelay 20_000_000
+  atomically do
+    s ← readTVar screen
+    case s.page of
+      Just p → pure (Right (s.version, p))
+      Nothing → do
+        expired ← readTVar timeout
+        if expired then pure (Left s.version) else retry
+
+application ∷ Text → TVar Screen → Application
+application boot screen = \req respond → case (requestMethod req, pathInfo req) of
   ("GET", []) → do
-    shown ← awaitPage True
-    respond . html $ case shown of
-      Right (v, p, r) → layout True (notice r <> dialog v (Just p) (query req))
-      Left v → layout False (dialog v Nothing "")
+    shown ← awaitPage screen
+    case shown of
+      Right (v, p) → do
+        r ← atomically (takeRejected screen)
+        respond . html $ layout True (notice r <> dialog boot v (Just p) (query req))
+      Left v → respond . html $ layout False (dialog boot v Nothing "")
   ("GET", ["dialog"]) → do
-    shown ← awaitPage False
+    shown ← awaitPage screen
     respond . html $ case shown of
-      Right (v, p, _) → dialog v (Just p) (query req)
-      Left v → dialog v Nothing ""
+      Right (v, p) → dialog boot v (Just p) (query req)
+      Left v → dialog boot v Nothing ""
   ("GET", ["events"]) → do
     Warp.pauseTimeout req
     respond $ responseStream status200 [(hContentType, "text/event-stream"), (hCacheControl, "no-store")] \write flush →
@@ -299,69 +327,44 @@ application screen = \req respond → case (requestMethod req, pathInfo req) of
                 then pure (Just v)
                 else readTVar timeout >>= bool retry (pure Nothing)
             case changed of
-              Just v → write (fromString ("data: " <> show v <> "\n\n")) *> flush *> loop v
+              Just v → write (fromString ("data: " <> toString (wireId boot v) <> "\n\n")) *> flush *> loop v
               Nothing → write ": \n\n" *> flush *> loop seen
        in loop (-1)
   ("POST", []) → do
     body ← strictRequestBody req
     let fields = [(decodeUtf8 k, decodeUtf8 v) | (k, v) ← parseSimpleQuery (toStrict body)]
-    join (atomically (post screen fields))
+    join (atomically (post boot screen fields))
     respond (responseLBS status303 [(hLocation, "/")] "")
-  (_, []) → respond (responseLBS status405 [] "")
+  (_, []) → respond (responseLBS status405 [("Allow", "GET, POST")] "")
   _ → respond (responseLBS status404 [] "")
  where
   html = responseLBS status200 [(hContentType, "text/html; charset=utf-8"), (hCacheControl, "no-store")] . renderBS
   query req = maybe "" decodeUtf8 (join (lookup "q" (queryString req)))
-  awaitPage clearRejected = do
-    timeout ← registerDelay 20_000_000
-    atomically do
-      s ← readTVar screen
-      case s.page of
-        Just p → do
-          when clearRejected $
-            writeTVar
-              screen
-              (MkScreen{asked = s.asked, question = s.question, page = s.page, version = s.version, rejected = Nothing})
-          pure (Right (s.version, p, s.rejected))
-        Nothing → do
-          expired ← readTVar timeout
-          if expired then pure (Left s.version) else retry
 
 -- | Deliver the answer of a form if it answers the open question, and otherwise
 -- record it as stale. Returns the delivery to run outside the transaction.
-post ∷ TVar Screen → [(Text, Text)] → STM (IO ())
-post screen fields = do
+post ∷ Text → TVar Screen → [(Text, Text)] → STM (IO ())
+post boot screen fields = do
   s ← readTVar screen
   let discarded = viaNonEmpty head (filter (not . Text.null) (mapMaybe (`lookup` fields) ["answer", "q"]))
-      reject = do
-        writeTVar
-          screen
-          ( MkScreen
-              { asked = s.asked
-              , question = s.question
-              , page = s.page
-              , version = s.version
-              , rejected = Just (MkRejected discarded)
-              }
-          )
-        pure pass
-  case (readMaybe . toString =<< lookup "question" fields, s.page) of
-    (Just n, Just p) | s.question == Just (n ∷ Int) → case p.answer fields of
+      reject = writeTVar screen (withRejected (Just (MkRejected discarded)) s) $> pass
+  case (lookup "question" fields, s.page, s.question) of
+    (Just q, Just p, Just n) | q == wireId boot n → case p.answer fields of
       Accepted deliver → writeTVar screen (reshown s Nothing Nothing) $> deliver
       Unfit → pure pass
       Vanished → reject
     _ → reject
 
 -- | The dialog area of a page.
-dialog ∷ Int → Maybe Page → Text → Html ()
-dialog v = \mp q → case mp of
+dialog ∷ Text → Int → Maybe Page → Text → Html ()
+dialog boot v = \mp q → case mp of
   Just p →
-    div_ [id_ "dialog", data_ "question" (show p.question), data_ "version" (show v)] do
+    div_ [id_ "dialog", data_ "question" (wireId boot p.question), data_ "version" (wireId boot v)] do
       p.msg
       form_ [id_ "dialog-form", method_ "post", action_ "/", target_ "_self"] do
-        input_ [type_ "hidden", name_ "question", value_ (show p.question)]
+        input_ [type_ "hidden", name_ "question", value_ (wireId boot p.question)]
         p.controls q
-  Nothing → div_ [id_ "dialog", data_ "question" "", data_ "version" (show v)] "Einen Moment …"
+  Nothing → div_ [id_ "dialog", data_ "question" "", data_ "version" (wireId boot v)] "Einen Moment …"
 
 notice ∷ Maybe Rejected → Html ()
 notice = \case
@@ -370,7 +373,7 @@ notice = \case
     "Veraltetes Formular verworfen"
     forM_ r.discarded \t →
       textarea_
-        [makeAttributes "readonly" "", class_ "font-mono border w-full p-2 m-1 max-lg:text-xs focus:bg-purple-100"]
+        [readonly_ "", class_ "font-mono border w-full p-2 m-1 max-lg:text-xs focus:bg-purple-100"]
         (toHtml t)
 
 -- | A whole page. Without a rendered question it asks the browser to retry.
@@ -378,7 +381,7 @@ layout ∷ Bool → Html () → Html ()
 layout ready body = doctypehtml_ do
   head_ do
     meta_ [charset_ "utf-8"]
-    unless ready $ meta_ [makeAttributes "http-equiv" "refresh", content_ "1"]
+    unless ready $ meta_ [httpEquiv_ "refresh", content_ "1"]
     meta_ [name_ "viewport", content_ "width=device-width, initial-scale=1"]
     link_ [rel_ "manifest", href_ "/app.webmanifest"]
     base_ [target_ "_blank"]
@@ -392,13 +395,16 @@ liveScript ∷ Text
 liveScript =
   [__i|
     const box = () => document.getElementById("dialog");
-    new EventSource("/events").onmessage = async (event) => {
-      if (event.data === box().dataset.version) return;
+    let latest = 0, delay = 1000;
+    const refresh = async (version) => {
+      if (version === box().dataset.version) return;
+      const mine = ++latest;
       const response = await fetch("/dialog" + location.search, { cache: "no-store" });
+      if (!response.ok) return;
       const holder = document.createElement("div");
       holder.innerHTML = await response.text();
       const old = box(), next = holder.firstElementChild;
-      if (+next.dataset.version < +old.dataset.version) return;
+      if (mine !== latest || next?.id !== "dialog") return;
       const same = next.dataset.question !== "" && next.dataset.question === old.dataset.question;
       const active = document.activeElement;
       if (same)
@@ -407,12 +413,24 @@ liveScript =
           if (from && to && from.value !== from.defaultValue) to.value = from.value;
         }
       old.replaceWith(next);
-      if (same && active?.id) {
+      if (!same) next.querySelector("[autofocus]")?.focus();
+      else if (active?.id) {
         const field = document.getElementById(active.id);
         field?.focus();
         if (active.selectionStart != null) field?.setSelectionRange?.(active.selectionStart, active.selectionEnd);
       }
     };
+    const listen = () => {
+      const source = new EventSource("/events");
+      source.onopen = () => { delay = 1000; };
+      source.onmessage = (event) => refresh(event.data);
+      source.onerror = () => {
+        if (source.readyState !== EventSource.CLOSED) return;
+        setTimeout(listen, delay);
+        delay = Math.min(delay * 2, 30000);
+      };
+    };
+    listen();
   |]
 
 css ∷ Text
