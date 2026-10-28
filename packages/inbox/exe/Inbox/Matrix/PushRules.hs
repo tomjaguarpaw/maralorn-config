@@ -4,7 +4,7 @@ module Inbox.Matrix.PushRules (PushRules, Context (..), parsePushRules, notifies
 import Data.Aeson (Result (..), Value (..), fromJSON, withObject, (.!=), (.:?))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
-import Data.Aeson.Types (Parser)
+import Data.Aeson.Types (Parser, parseMaybe)
 import Data.Char (isAlphaNum)
 import Data.List (stripPrefix)
 import Data.Text qualified as Text
@@ -21,7 +21,9 @@ data PushRules = MkPushRules
 
 -- | One enabled push rule.
 data Rule = MkRule
-  { conditions ∷ [Condition]
+  { ruleId ∷ Text
+  -- ^ E.g. @.m.rule.contains_display_name@; empty when the server sent none.
+  , conditions ∷ [Condition]
   -- ^ All must hold. Content, room and sender rules get the one condition their pattern or
   --   rule id stands for.
   , notify ∷ Bool
@@ -62,10 +64,15 @@ data Context = MkContext
 -- | Parses the body of @GET /pushrules/@.
 parsePushRules ∷ Value → Parser PushRules
 parsePushRules = withObject "PushRules" \top → do
-  global ← top .:? "global" .!= KeyMap.empty
-  let kind name parseRule = do
-        rules ← global .:? name .!= []
-        catMaybes <$> traverse (withObject "Rule" (parseEnabled parseRule)) rules
+  rawGlobal ← top .:? "global" .!= Null
+  let global = case rawGlobal of
+        Object obj → obj
+        _ → KeyMap.empty
+      kind name parseRule = do
+        rules ← global .:? name .!= Null
+        pure case rules of
+          Array items → mapMaybe (join . parseMaybe (withObject "Rule" (parseEnabled parseRule))) (toList items)
+          _ → []
   override ← kind "override" conditionsRule
   content ← kind "content" \obj → do
     pat ← obj .:? "pattern" .!= ""
@@ -76,18 +83,21 @@ parsePushRules = withObject "PushRules" \top → do
   pure MkPushRules{..}
  where
   conditionsRule obj = do
-    raw ← obj .:? "conditions" .!= []
-    traverse parseCondition raw
+    raw ← obj .:? "conditions" .!= Null
+    pure case raw of
+      Array items → map (fromMaybe Unknown . parseMaybe parseCondition) (toList items)
+      _ → [Unknown]
   idRule key obj = do
-    ruleId ← obj .:? "rule_id" .!= ""
-    pure [EventMatch key ruleId]
+    rule ← obj .:? "rule_id" .!= ""
+    pure [EventMatch key rule]
   parseEnabled parseConditions obj = do
     enabled ← obj .:? "enabled" .!= True
     if enabled
       then do
+        ruleId ← obj .:? "rule_id" .!= ""
         conds ← parseConditions obj
         actions ← obj .:? "actions" .!= ([] ∷ [Value])
-        pure (Just MkRule{conditions = conds, notify = String "notify" `elem` actions})
+        pure (Just MkRule{ruleId, conditions = conds, notify = String "notify" `elem` actions})
       else pure Nothing
 
 parseCondition ∷ Value → Parser Condition
@@ -97,14 +107,13 @@ parseCondition = withObject "Condition" \obj → do
   pat ← obj .:? "pattern" .!= ""
   value ← obj .:? "value" .!= Null
   isTest ← obj .:? "is" .!= ""
-  permission ← obj .:? "key" .!= ""
   pure case kind of
     "event_match" → EventMatch key pat
     "event_property_is" → PropertyIs key value
     "event_property_contains" → PropertyContains key value
     "contains_display_name" → ContainsDisplayName
     "room_member_count" → maybe Unknown MemberCount (parseCount isTest)
-    "sender_notification_permission" → SenderPermission permission
+    "sender_notification_permission" → SenderPermission key
     _ → Unknown
 
 parseCount ∷ Text → Maybe (Int → Bool)
@@ -122,15 +131,18 @@ parseCount spec = case Text.span (`elem` ("=<>" ∷ String)) spec of
     pure (`test` n)
 
 -- | Whether the event would notify the user: never for their own events, otherwise as the first
---   matching rule says.
+--   matching rule says, skipping the pre-mentions default rules for events that carry
+--   @m.mentions@.
 notifies ∷ PushRules → Context → Value → Bool
 notifies rules ctx event
   | stringAt "sender" event == Just ctx.user = False
-  | otherwise = case find (all (holds ctx event) . (.conditions)) allRules of
+  | otherwise = case find (\rule → applies rule && all (holds ctx event) rule.conditions) allRules of
       Just rule → rule.notify
       Nothing → False
  where
   allRules = rules.override <> rules.content <> rules.room <> rules.sender <> rules.underride
+  applies rule = not (rule.ruleId `elem` legacyMentionRules && hasMentions)
+  hasMentions = isJust (valueAt "content.m\\.mentions" event)
 
 holds ∷ Context → Value → Condition → Bool
 holds ctx event = \case
@@ -204,3 +216,8 @@ splitKey = go "" . toString
   go acc ('\\' : c : rest) | c == '.' || c == '\\' = go (c : acc) rest
   go acc ('.' : rest) = toText (reverse acc) : go "" rest
   go acc (c : rest) = go (c : acc) rest
+
+-- | The server-default rules that predate intentional mentions, which do not apply to events
+--   with @m.mentions@ in their content.
+legacyMentionRules ∷ [Text]
+legacyMentionRules = [".m.rule.contains_display_name", ".m.rule.contains_user_name", ".m.rule.roomnotif"]
