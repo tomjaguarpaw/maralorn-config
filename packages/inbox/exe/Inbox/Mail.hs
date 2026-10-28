@@ -3,30 +3,15 @@
 --   unsubscribe request, both over HTTP.
 module Inbox.Mail (Folder (..), Links (..), Pass (..), mailQueue) where
 
-import Bluefin.Dialog (typstString)
 import Data.Char (isDigit, isSpace)
 import Data.List (lookup)
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as Text
-import Data.Time
-  ( DayOfWeek (..)
-  , LocalTime (..)
-  , ZonedTime
-  , dayOfWeek
-  , defaultTimeLocale
-  , diffDays
-  , diffUTCTime
-  , formatTime
-  , getZonedTime
-  , toGregorian
-  , utcToLocalZonedTime
-  , zonedTimeToLocalTime
-  , zonedTimeToUTC
-  )
+import Data.Time (ZonedTime, getZonedTime, utcToLocalZonedTime)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
-import Inbox (Action (..), Item (..), Queue (..), typstLiteral, typstText)
+import Inbox (Action (..), Item (..), Queue (..), plainTypst, shortDate, typstLiteral, typstText, urlAt, withNote)
 import Inbox.GitHub (Ref, fetchStatus, githubRef, refUrl, statusRows)
 import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
@@ -47,7 +32,7 @@ import System.Process.Typed
   , startProcess
   )
 import System.Process.Typed qualified as Process
-import Vikunja (NewTask (..), createTask, mailTask)
+import Vikunja (createTask, mailTask)
 
 -- | A local maildir folder to work through and where its mails are filed. Paths are
 --   relative to the Maildir base directory.
@@ -235,37 +220,6 @@ parseMail shown = MkMail{headers = mapMaybe field headerLines, parts = go Plain 
 withDate ∷ Text → Mail → Mail
 withDate date mail = MkMail [(name, if name == "Date" then date else value) | (name, value) ← mail.headers] mail.parts
 
--- | When a mail was sent, short and relative to now: “heute 14:07, vor 3 Stunden”,
---   “gestern 14:07”, otherwise “Mo 26.10. 14:07, vor 5 Tagen”, with the year when it is not the
---   current one. Days are counted between local dates.
-shortDate ∷ ZonedTime → ZonedTime → Text
-shortDate now sent = case diffDays (localDay nowLocal) day of
-  0 → "heute " <> clock <> ", vor " <> ago
-  1 → "gestern " <> clock
-  days → weekday <> " " <> date <> " " <> clock <> ", vor " <> show days <> " Tagen"
- where
-  nowLocal = zonedTimeToLocalTime now
-  sentLocal = zonedTimeToLocalTime sent
-  day = localDay sentLocal
-  format f = toText (formatTime defaultTimeLocale f sentLocal)
-  clock = format "%H:%M"
-  date = format (if year day == year (localDay nowLocal) then "%d.%m." else "%d.%m.%Y")
-  year d = let (y, _, _) = toGregorian d in y
-  weekday = case dayOfWeek day of
-    Monday → "Mo"
-    Tuesday → "Di"
-    Wednesday → "Mi"
-    Thursday → "Do"
-    Friday → "Fr"
-    Saturday → "Sa"
-    Sunday → "So"
-  seconds = floor (diffUTCTime (zonedTimeToUTC now) (zonedTimeToUTC sent)) ∷ Integer
-  ago
-    | seconds >= 3600 = unit (seconds `div` 3600) "Stunde" "Stunden"
-    | seconds >= 60 = unit (seconds `div` 60) "Minute" "Minuten"
-    | otherwise = unit seconds "Sekunde" "Sekunden"
-  unit n singular plural = show n <> " " <> if n == 1 then singular else plural
-
 -- | The lines of a body part without the footer GitHub puts under its notifications: everything
 --   from the last line that is just “—” on, when the rest says why the mail was sent and has a
 --   GitHub Message-ID, either possibly wrapped across lines.
@@ -375,32 +329,6 @@ partTypst part = case part.format of
   Plain → pure (plainTypst part.text)
   Markdown → fromMaybe (typstText part.text) <$> fromMarkdown ["-t", "typst"] part.text
 
--- | Typst that shows the text literally, with its http(s) URLs as links.
-plainTypst ∷ Text → Text
-plainTypst t = case Text.breakOn "http" t of
-  (before, "") → literal before
-  (before, rest)
-    | Just url ← urlAt rest →
-        literal before <> "#link(\"" <> typstString url <> "\")" <> plainTypst (Text.drop (Text.length url) rest)
-    | otherwise → literal (before <> "http") <> plainTypst (Text.drop 4 rest)
- where
-  literal s = if Text.null s then "" else typstText s
-
--- | The http(s) URL the text starts with, without trailing punctuation or unmatched closing brackets.
-urlAt ∷ Text → Maybe Text
-urlAt t = do
-  scheme ← find (`Text.isPrefixOf` t) ["http://", "https://"]
-  let url = trimEnd (Text.takeWhile (\c → not (isSpace c) && c `notElem` ("<>\"" ∷ String)) t)
-  guard (Text.length url > Text.length scheme)
-  pure url
- where
-  trimEnd url = case Text.unsnoc url of
-    Just (rest, c) | c `elem` (".,;:!?'\"" ∷ String) || unmatched c url → trimEnd rest
-    _ → url
-  unmatched c url = case lookup c [(')', '('), (']', '[')] of
-    Just open → Text.count (Text.singleton c) url > Text.count (Text.singleton open) url
-    Nothing → False
-
 -- | A Markdown part converted by pandoc with the given output options; 'Nothing' when pandoc fails.
 fromMarkdown ∷ [String] → Text → IO (Maybe Text)
 fromMarkdown options markdown =
@@ -433,12 +361,6 @@ mailActions opts folder files unsubscribeUrl =
  where
   move target = refile target (toList files)
   archive = move folder.archive
-
--- | Make a non-empty note the task's title and put the mail's title on top of the description.
-withNote ∷ Text → NewTask → NewTask
-withNote note NewTask{title, description}
-  | Text.null note = NewTask{title, description}
-  | otherwise = NewTask{title = note, description = title <> "\n<br>\n" <> description}
 
 -- | Mark mails seen and move them into another folder.
 refile ∷ FilePath → [FilePath] → IO ()
