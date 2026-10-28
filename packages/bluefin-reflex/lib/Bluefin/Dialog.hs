@@ -10,6 +10,8 @@
 --   inline terminal images (typst → PNG) and collects answers with single-key
 --   selects, @fzf@, @haskeline@ and @$EDITOR@.
 -- * "Bluefin.Dialog.ReflexDom" — renders the same dialog in the browser.
+-- * "Bluefin.Dialog.Html" — serves the dialog as plain HTML pages that any browser
+--   answers with forms.
 --
 -- == A complete example
 --

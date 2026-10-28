@@ -6,7 +6,7 @@
 -- in "Bluefin.Dialog", which re-exports everything from here. Import this module
 -- directly only when you need to pattern-match on the raw instructions — e.g. when
 -- writing a new backend alongside "Bluefin.Dialog.Term" or
--- "Bluefin.Dialog.ReflexDom".
+-- "Bluefin.Dialog.ReflexDom" or "Bluefin.Dialog.Html".
 module Bluefin.Dialog.Definition
   ( -- * Programs
     Dialog

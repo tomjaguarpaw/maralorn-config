@@ -36,6 +36,7 @@ library
   exposed-modules:
     Bluefin.Dialog
     Bluefin.Dialog.Definition
+    Bluefin.Dialog.Html
     Bluefin.Dialog.ReflexDom
     Bluefin.Dialog.ReflexDom.TH
     Bluefin.Dialog.Term
@@ -63,9 +64,11 @@ library
     dependent-sum,
     exceptions,
     haskeline,
+    http-types,
     jsaddle,
     jsaddle-dom,
     jsaddle-warp,
+    lucid2,
     optics,
     primitive,
     profunctors,
@@ -81,6 +84,8 @@ library
     time,
     typed-process,
     unliftio,
+    wai,
+    warp,
     witch,
     witherable,
     wreq,

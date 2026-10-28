@@ -35,6 +35,8 @@ One `App` runs on different backends:
 - `runTermDialog` (terminal): renders the prompt with typst as an inline image, reads single keys
   for `select`, and uses fzf, haskeline and `$EDITOR`.
 - `runDomDialog` (browser): buttons, a filter field, `<input>` and `<textarea>`.
+- `runHtmlDialog` (browser): the same widgets as plain HTML forms served by a small web server. All
+  browsers share the one running dialog.
 
 So you choose by meaning, and the backend picks the widget:
 
@@ -67,7 +69,8 @@ own.
 
 `selectDyn`, `searchDyn` and `textDyn` take a `Dynamic t (Prompt opts)`. While the question is on
 screen, every update redraws it: the terminal backend cancels the open prompt and redraws, and the
-DOM backend rebuilds the widget. The plain versions are simply `lmap constDyn` over these.
+DOM backend rebuilds the widget, and the HTML backend re-renders the page, which open browsers
+fetch and swap in. The plain versions are simply `lmap constDyn` over these.
 `editor` has no `Dyn` variant.
 
 The usual pattern builds the prompt applicatively from the shared state:
