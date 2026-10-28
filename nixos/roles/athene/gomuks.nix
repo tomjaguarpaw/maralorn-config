@@ -11,10 +11,16 @@ in
   systemd.services.gomuks = {
     wantedBy = [ "multi-user.target" ];
     description = "gomuks";
-    environment.GOMUKS_ROOT = "/var/lib/gomuks";
+    environment = {
+      GOMUKS_ROOT = "/var/lib/gomuks";
+      GOMUKS_CACHE_HOME = "/var/cache/gomuks";
+      GOMUKS_LOGS_HOME = "/var/log/gomuks";
+    };
     serviceConfig = {
       User = "maralorn";
       StateDirectory = "gomuks";
+      CacheDirectory = "gomuks";
+      LogsDirectory = "gomuks";
       ExecStart = lib.getExe pkgs.gomuks-web;
       Restart = "always";
       RestartSec = restartSec;

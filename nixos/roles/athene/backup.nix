@@ -85,6 +85,7 @@ in
         # Dumped via sqlite_databases below.
         "/disk/persist/home-assistant/home-assistant_v2.db*"
         "/disk/persist/var/lib/audiobookshelf/config/absdatabase.sqlite*"
+        "/disk/persist/var/lib/gomuks/data/gomuks.db*"
       ];
       repositories = [
         {
@@ -149,6 +150,10 @@ in
         {
           name = "audiobookshelf";
           path = "/disk/persist/var/lib/audiobookshelf/config/absdatabase.sqlite";
+        }
+        {
+          name = "gomuks";
+          path = "/disk/persist/var/lib/gomuks/data/gomuks.db";
         }
       ];
     };
