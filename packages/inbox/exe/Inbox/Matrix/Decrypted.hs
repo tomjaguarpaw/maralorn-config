@@ -3,19 +3,17 @@ module Inbox.Matrix.Decrypted (Decrypted (..), decryptedEvents) where
 
 import Data.Aeson (Value, decodeStrict')
 import Data.Map.Strict qualified as Map
-import Database.SQLite.Simple (Only (..), query, withConnection)
+import Database.SQLite.Simple (Only (..), execute_, query, withConnection)
 import Relude
 import System.Directory (doesFileExist)
 
--- | The plaintext of an encrypted event.
+-- | An encrypted event's decrypted type and content, as gomuks stored them.
 data Decrypted = MkDecrypted
   { eventType ∷ Text
+  -- ^ E.g. @m.room.message@.
   , content ∷ Value
+  -- ^ The decrypted content, without reply fallback.
   }
-
--- | Gomuks's database.
-database ∷ FilePath
-database = "/var/lib/gomuks/data/gomuks.db"
 
 -- | The decrypted events among the given event ids, by event id. Empty while gomuks has no database.
 decryptedEvents ∷ [Text] → IO (Map Text Decrypted)
@@ -23,12 +21,24 @@ decryptedEvents [] = pure mempty
 decryptedEvents ids = do
   exists ← doesFileExist database
   if exists
-    then withConnection database \conn →
+    then withConnection databaseUri \conn → do
+      execute_ conn "PRAGMA busy_timeout = 5000"
       fmap (Map.fromList . catMaybes) . forM ids $ \eventId → do
         rows ←
-          query conn "SELECT decrypted_type, decrypted FROM event WHERE event_id = ? AND decrypted IS NOT NULL" (Only eventId)
+          query
+            conn
+            "SELECT decrypted_type, decrypted FROM event WHERE event_id = ? AND decrypted IS NOT NULL AND decrypted_type IS NOT NULL"
+            (Only eventId)
             ∷ IO [(Text, Text)]
         pure $
           (eventId,)
             <$> listToMaybe (mapMaybe (\(eventType, raw) → MkDecrypted eventType <$> decodeStrict' (encodeUtf8 raw)) rows)
     else pure mempty
+
+-- | Gomuks's database.
+database ∷ FilePath
+database = "/var/lib/gomuks/data/gomuks.db"
+
+-- | 'database' opened read-only, so closing the connection never touches gomuks's write-ahead log.
+databaseUri ∷ String
+databaseUri = "file:" <> database <> "?mode=ro"
