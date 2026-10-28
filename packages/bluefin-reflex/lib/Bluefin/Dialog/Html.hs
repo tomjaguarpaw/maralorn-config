@@ -222,7 +222,7 @@ renderPage n input fire p = do
         , controls = \q → do
             div_ [class_ "flex shrink-0 gap-[6px]"] do
               input_ [id_ "dialog-filter", name_ "q", value_ q, autofocus_, class_ (inputClasses <> " flex-1 min-w-0")]
-              button_ [type_ "submit", formmethod_ "get", class_ secondaryClasses] "Suchen"
+              button_ [type_ "submit", formmethod_ "get", class_ (secondaryClasses <> " rounded-full")] "Suchen"
             optionButtons (filter (matches q) (fst <$> toList p.opts))
         , answer = choose p.opts fire
         }
@@ -243,7 +243,7 @@ renderPage n input fire p = do
                   ]
                 div_ [class_ "flex flex-row-reverse flex-1 gap-[6px]"] do
                   button_ [type_ "submit", class_ choiceClasses] "OK"
-                  button_ [type_ "submit", name_ "back", class_ secondaryClasses] "Zurück"
+                  button_ [type_ "submit", name_ "back", class_ (secondaryClasses <> " rounded-l-[26px]")] "Zurück"
             , answer = \fields →
                 if isJust (lookup "back" fields)
                   then Accepted (fire Nothing)
@@ -284,10 +284,10 @@ choiceClasses ∷ Text
 choiceClasses =
   "flex flex-[1_1_auto] min-w-[7rem] min-h-[6rem] items-end justify-end p-3 text-right [overflow-wrap:anywhere] rounded-r-[26px] bg-[#2040ff] text-[#f4f8ff] text-base font-bold active:bg-[#6f8cff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff] focus-visible:outline-offset-[-2px]"
 
--- | A small outlined button for actions beside the answers (Suchen, Zurück).
+-- | An outlined button for actions beside the answers (Suchen, Zurück); the caller adds its rounding.
 secondaryClasses ∷ Text
 secondaryClasses =
-  "flex shrink-0 items-center justify-center min-h-[3.5rem] px-5 rounded-full border border-[#2b3f66] text-[#e6eefb] text-base font-bold active:bg-[#1c2a48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff]"
+  "flex shrink-0 items-center justify-center min-h-[3.5rem] px-5 border border-[#2b3f66] text-[#e6eefb] text-base font-bold active:bg-[#1c2a48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff]"
 
 -- | A single-line text field.
 inputClasses ∷ Text
