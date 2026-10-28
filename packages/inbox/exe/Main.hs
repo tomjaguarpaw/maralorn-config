@@ -1,9 +1,8 @@
 module Main (main) where
 
-import Bluefin.Dialog.ReflexDom (runDomDialog)
+import Bluefin.Dialog.Html (runHtmlDialog)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
-import Bluefin.Reflex.Dom (runReflexDomServer)
 import Inbox (Queue, inboxApp)
 import Inbox.Mail (Folder (..), Links (..), Pass (..), mailQueue)
 import Inbox.Vikunja (vikunjaInbox, vikunjaUnsorted)
@@ -20,7 +19,7 @@ main =
       runEff \io → runTermDialog io True (inboxApp io (queues Listed opts))
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
-      runEff \io → runDomDialog io (runReflexDomServer port) (inboxApp io (queues Clickable opts))
+      runEff \io → runHtmlDialog io port (inboxApp io (queues Clickable opts))
     _ → die "usage: inbox [PORT]"
 
 mailFolders ∷ [Folder]

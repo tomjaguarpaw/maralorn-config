@@ -51,10 +51,7 @@ in
     unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
   };
   services.nginx.virtualHosts.${config.myOptions.local.virtualHosts.inbox}.locations = {
-    "/" = {
-      proxyPass = "http://127.0.0.1:${toString port}";
-      proxyWebsockets = true;
-    };
+    "/".proxyPass = "http://127.0.0.1:${toString port}";
     "= /app.webmanifest".root = webapp;
     "/icons/".root = webapp;
   };
