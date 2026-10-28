@@ -388,7 +388,7 @@ dialog boot v = \mp q → case mp of
             div_ [class_ "flex shrink-0 gap-[6px] h-[26px] max-lg:h-3"] do
               div_ [class_ "flex-1 bg-[#2040ff]"] ""
               div_ [class_ "w-[26px] max-lg:w-3 bg-[#6f8cff] rounded-r-full"] ""
-            div_ [class_ "flex-1 min-h-0 overflow-y-auto bg-[#e8edf3] border-t-2 border-[#6f8cff]"] p.msg
+            div_ [id_ "dialog-message", class_ "flex-1 min-h-0 overflow-y-auto bg-[#e8edf3] border-t-2 border-[#6f8cff]"] p.msg
         form_
           [ id_ "dialog-form"
           , class_ "flex flex-col shrink-0 max-h-[60%] min-h-0 gap-[6px] has-[textarea]:flex-1 has-[textarea]:max-h-none"
@@ -443,15 +443,28 @@ pageStyle =
     html, body { margin: 0; height: 100%; }
     body { font-family: "B612", "DejaVu Sans", sans-serif; }
     pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
+    @keyframes dialog-arrive { from { background-color: \#9fb4ff; } }
+    .arrived { animation: dialog-arrive 450ms ease-out; }
+    form.pending :is(button, input, textarea) { opacity: .4; }
+    form.pending .submitting { opacity: 1; animation: dialog-pulse 700ms ease-in-out infinite alternate; }
+    @keyframes dialog-pulse { to { background-color: \#6f8cff; } }
+    @media (prefers-reduced-motion: reduce) { form.pending .submitting { animation: none; background-color: \#6f8cff; } }
   |]
 
 -- | Follows the screen version over server-sent events and swaps the dialog
 -- area when it changes, keeping what the user typed and where they scrolled in the same question.
+-- Marks a submitted form as pending and flashes the message when a new question arrives.
 liveScript ∷ Text
 liveScript =
   [__i|
     const box = () => document.getElementById("dialog");
     let latest = 0, delay = 1000;
+    const arrived = (dialog) => {
+      const question = dialog.dataset.question;
+      if (!question || question === sessionStorage.getItem("dialog-question")) return;
+      sessionStorage.setItem("dialog-question", question);
+      dialog.querySelector("[id=dialog-message]")?.classList.add("arrived");
+    };
     const refresh = async (version) => {
       if (version === box().dataset.version) return;
       const mine = ++latest;
@@ -470,6 +483,7 @@ liveScript =
           if (from && to && from.value !== from.defaultValue) to.value = from.value;
         }
       old.replaceWith(next);
+      arrived(next);
       if (same && scrolled) { const options = document.getElementById("dialog-options"); if (options) options.scrollTop = scrolled; }
       if (!same) next.querySelector("[autofocus]")?.focus();
       else if (active?.id) {
@@ -489,6 +503,22 @@ liveScript =
       };
     };
     if (navigator.vibrate) document.addEventListener("click", (event) => { if (event.target.closest?.("\#dialog button")) navigator.vibrate(10); });
+    document.addEventListener("submit", (event) => {
+      const form = event.target;
+      if (form.id !== "dialog-form") return;
+      event.submitter?.classList.add("submitting");
+      form.classList.add("pending");
+      form.inert = true;
+    });
+    addEventListener("pageshow", (event) => {
+      if (!event.persisted) return;
+      const form = document.getElementById("dialog-form");
+      if (!form) return;
+      form.inert = false;
+      form.classList.remove("pending");
+      form.querySelector(".submitting")?.classList.remove("submitting");
+    });
+    arrived(box());
     listen();
   |]
 
