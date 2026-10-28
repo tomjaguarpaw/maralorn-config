@@ -282,7 +282,7 @@ choose opts fire fields = case lookup "choice" fields of
 -- | A large answer button that grows to fill its row and the free height.
 choiceClasses ∷ Text
 choiceClasses =
-  "flex flex-[1_1_auto] min-w-[7rem] min-h-[3.5rem] items-end justify-end p-3 text-right break-words rounded-r-[26px] bg-[#2040ff] text-[#f4f8ff] text-base font-bold active:bg-[#6f8cff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff]"
+  "flex flex-[1_1_auto] min-w-[7rem] min-h-[3.5rem] items-end justify-end p-3 text-right [overflow-wrap:anywhere] rounded-r-[26px] bg-[#2040ff] text-[#f4f8ff] text-base font-bold active:bg-[#6f8cff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff] focus-visible:outline-offset-[-2px]"
 
 -- | A small outlined button for actions beside the answers (Suchen, Zurück).
 secondaryClasses ∷ Text
@@ -425,9 +425,10 @@ layout ready body = doctypehtml_ do
 pageStyle ∷ Text
 pageStyle =
   [__i|
-    @font-face { font-family: "B612"; font-weight: 400; font-display: swap; src: local("B612"), url(/fonts/B612-Regular.ttf); }
-    @font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: local("B612 Bold"), url(/fonts/B612-Bold.ttf); }
-    @font-face { font-family: "B612 Mono"; font-weight: 400; font-display: swap; src: local("B612 Mono"), url(/fonts/B612Mono-Regular.ttf); }
+    @font-face { font-family: "B612"; font-weight: 400; font-display: swap; src: local("B612 Regular"), local("B612-Regular"), url(/fonts/B612-Regular.ttf); }
+    @font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: local("B612 Bold"), local("B612-Bold"), url(/fonts/B612-Bold.ttf); }
+    @font-face { font-family: "B612 Mono"; font-weight: 400; font-display: swap; src: local("B612 Mono Regular"), local("B612Mono-Regular"), url(/fonts/B612Mono-Regular.ttf); }
+    @font-face { font-family: "B612 Mono"; font-weight: 700; font-display: swap; src: local("B612 Mono Bold"), local("B612Mono-Bold"), url(/fonts/B612Mono-Bold.ttf); }
     html { background: \#070d18; color: \#0b1422; }
     html, body { margin: 0; height: 100%; }
     body { font-family: "B612", "DejaVu Sans", sans-serif; }
@@ -435,7 +436,7 @@ pageStyle =
   |]
 
 -- | Follows the screen version over server-sent events and swaps the dialog
--- area when it changes, keeping what the user typed into the same question.
+-- area when it changes, keeping what the user typed and where they scrolled in the same question.
 liveScript ∷ Text
 liveScript =
   [__i|
@@ -452,12 +453,14 @@ liveScript =
       if (mine !== latest || next?.id !== "dialog") return;
       const same = next.dataset.question !== "" && next.dataset.question === old.dataset.question;
       const active = document.activeElement;
+      const scrolled = document.getElementById("dialog-options")?.scrollTop;
       if (same)
         for (const id of ["dialog-filter", "dialog-answer"]) {
           const from = document.getElementById(id), to = next.querySelector("[id=" + id + "]");
           if (from && to && from.value !== from.defaultValue) to.value = from.value;
         }
       old.replaceWith(next);
+      if (same && scrolled) { const options = document.getElementById("dialog-options"); if (options) options.scrollTop = scrolled; }
       if (!same) next.querySelector("[autofocus]")?.focus();
       else if (active?.id) {
         const field = document.getElementById(active.id);
