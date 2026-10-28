@@ -12,8 +12,10 @@ in
     };
   };
   users.users.maralorn.extraGroups = [ "input" ];
-  networking.firewall.interfaces.enp1s0.allowedTCPPorts = [
-    8080 # Kodi web server / JSON-RPC over HTTP
-    9090 # Kodi JSON-RPC over TCP
-  ];
+  networking.firewall.interfaces = lib.genAttrs [ "enp1s0" "wlo1" ] (_: {
+    allowedTCPPorts = [
+      8080 # Kodi web server / JSON-RPC over HTTP
+      9090 # Kodi JSON-RPC over TCP
+    ];
+  });
 }

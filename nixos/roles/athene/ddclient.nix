@@ -17,8 +17,8 @@
     # IPv4 configuration - hardcoded to hera's address
     usev4 = "ipv4, ipv4=${config.myOptions.global.publicHosts.hera.A}";
 
-    # IPv6 configuration - get from enp1s0 interface
-    usev6 = "ifv6, ifv6=enp1s0";
+    # IPv6 configuration - get from wlo1 interface
+    usev6 = "ifv6, ifv6=wlo1";
 
     # Additional settings
     ssl = true;
