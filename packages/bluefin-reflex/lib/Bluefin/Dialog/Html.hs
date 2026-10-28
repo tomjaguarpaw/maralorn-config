@@ -24,6 +24,7 @@ import Lucid
   , action_
   , autofocus_
   , base_
+  , body_
   , button_
   , charset_
   , class_
@@ -201,10 +202,11 @@ renderPage ∷ Int → Input opts res → (res → IO ()) → Prompt opts → IO
 renderPage n input fire p = do
   rendered ← typstHTML p.msg
   (msg ∷ Html ()) ← case rendered of
-    Right html → pure $ div_ [class_ "p-2 max-lg:text-xs"] (toHtmlRaw (bodyContent html))
+    Right html → pure $ div_ [class_ "px-3 py-2 text-[15px] lg:text-[13px] break-words"] (toHtmlRaw (bodyContent html))
     Left _ → do
       plain ← typstPlain p.msg
-      pure $ pre_ [class_ "p-2 max-lg:text-xs"] (toHtml (fromMaybe p.msg plain))
+      pure $
+        pre_ [class_ "px-3 py-2 text-[15px] lg:text-[13px] whitespace-pre-wrap break-words"] (toHtml (fromMaybe p.msg plain))
   pure case input of
     InputSelect →
       MkPage
@@ -359,21 +361,36 @@ post boot screen fields = do
 dialog ∷ Text → Int → Maybe Page → Text → Html ()
 dialog boot v = \mp q → case mp of
   Just p →
-    div_ [id_ "dialog", data_ "question" (wireId boot p.question), data_ "version" (wireId boot v)] do
-      p.msg
-      form_ [id_ "dialog-form", method_ "post", action_ "/", target_ "_self"] do
-        input_ [type_ "hidden", name_ "question", value_ (wireId boot p.question)]
-        p.controls q
-  Nothing → div_ [id_ "dialog", data_ "question" "", data_ "version" (wireId boot v)] "Einen Moment …"
+    div_
+      [ id_ "dialog"
+      , class_ "grid grid-rows-[minmax(0,auto)_minmax(40%,1fr)] gap-[6px] flex-1 min-h-0"
+      , data_ "question" (wireId boot p.question)
+      , data_ "version" (wireId boot v)
+      ]
+      do
+        div_ [class_ "flex min-h-0"] do
+          div_ [class_ "w-[36px] max-lg:w-3 shrink-0 mr-[6px] bg-[#2040ff] rounded-tl-[16px] rounded-bl-[14px]"] ""
+          div_ [class_ "flex flex-col flex-1 min-w-0 gap-[8px]"] do
+            div_ [class_ "flex shrink-0 gap-[6px] h-[26px] max-lg:h-3"] do
+              div_ [class_ "flex-1 bg-[#2040ff]"] ""
+              div_ [class_ "w-[26px] max-lg:w-3 bg-[#6f8cff] rounded-r-full"] ""
+            div_ [class_ "min-h-0 overflow-y-auto bg-[#e8edf3] border-t-2 border-[#6f8cff]"] p.msg
+        form_ [id_ "dialog-form", class_ "flex flex-col min-h-0 gap-[6px]", method_ "post", action_ "/", target_ "_self"] do
+          input_ [type_ "hidden", name_ "question", value_ (wireId boot p.question)]
+          p.controls q
+  Nothing →
+    div_
+      [id_ "dialog", class_ "flex-1 p-4 text-[#98abcc]", data_ "question" "", data_ "version" (wireId boot v)]
+      "Einen Moment …"
 
 notice ∷ Maybe Rejected → Html ()
 notice = \case
   Nothing → pass
-  Just r → div_ [class_ "p-2 max-lg:text-xs"] do
+  Just r → div_ [class_ "shrink-0 px-3 py-2 bg-[#e8edf3] border-t-2 border-[#ff5577] text-[15px] lg:text-[13px]"] do
     "Veraltetes Formular verworfen"
     forM_ r.discarded \t →
       textarea_
-        [readonly_ "", class_ "font-mono border w-full p-2 m-1 max-lg:text-xs focus:bg-purple-100"]
+        [readonly_ "", class_ "w-full mt-1 p-2 text-base bg-[#f8fafc]"]
         (toHtml t)
 
 -- | A whole page. Without a rendered question it asks the browser to retry.
@@ -382,12 +399,23 @@ layout ready body = doctypehtml_ do
   head_ do
     meta_ [charset_ "utf-8"]
     unless ready $ meta_ [httpEquiv_ "refresh", content_ "1"]
-    meta_ [name_ "viewport", content_ "width=device-width, initial-scale=1"]
+    meta_ [name_ "viewport", content_ "width=device-width, initial-scale=1, interactive-widget=resizes-content"]
     link_ [rel_ "manifest", href_ "/app.webmanifest"]
     base_ [target_ "_blank"]
-    style_ ("html, body { background: #eff1f5; padding: 0; margin: 0; height: 100%; }\n" <> css)
-  body
-  when ready $ script_ liveScript
+    style_ (css <> pageStyle)
+  body_ [class_ "flex flex-col gap-[6px] h-[100dvh] p-[6px] lg:p-4"] do
+    body
+    when ready $ script_ liveScript
+
+-- | Plain CSS appended after the Tailwind output so that it wins over preflight.
+pageStyle ∷ Text
+pageStyle =
+  [__i|
+    html { background: \#070d18; color: \#0b1422; }
+    html, body { margin: 0; height: 100%; }
+    body { font-family: "B612", "DejaVu Sans", sans-serif; }
+    pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
+  |]
 
 -- | Follows the screen version over server-sent events and swaps the dialog
 -- area when it changes, keeping what the user typed into the same question.
