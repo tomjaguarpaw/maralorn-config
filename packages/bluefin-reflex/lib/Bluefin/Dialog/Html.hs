@@ -421,6 +421,8 @@ layout ready body = doctypehtml_ do
     meta_ [charset_ "utf-8"]
     unless ready $ meta_ [httpEquiv_ "refresh", content_ "1"]
     meta_ [name_ "viewport", content_ "width=device-width, initial-scale=1, interactive-widget=resizes-content"]
+    meta_ [name_ "theme-color", content_ "#070d18"]
+    meta_ [name_ "color-scheme", content_ "dark"]
     link_ [rel_ "manifest", href_ "/app.webmanifest"]
     base_ [target_ "_blank"]
     style_ (css <> pageStyle)
@@ -436,7 +438,8 @@ pageStyle =
     @font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: local("B612 Bold"), local("B612-Bold"), url(/fonts/B612-Bold.ttf); }
     @font-face { font-family: "B612 Mono"; font-weight: 400; font-display: swap; src: local("B612 Mono Regular"), local("B612Mono-Regular"), url(/fonts/B612Mono-Regular.ttf); }
     @font-face { font-family: "B612 Mono"; font-weight: 700; font-display: swap; src: local("B612 Mono Bold"), local("B612Mono-Bold"), url(/fonts/B612Mono-Bold.ttf); }
-    html { background: \#070d18; color: \#0b1422; }
+    html { background: \#070d18; color: \#0b1422; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+    * { touch-action: manipulation; }
     html, body { margin: 0; height: 100%; }
     body { font-family: "B612", "DejaVu Sans", sans-serif; }
     pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
@@ -485,6 +488,7 @@ liveScript =
         delay = Math.min(delay * 2, 30000);
       };
     };
+    if (navigator.vibrate) document.addEventListener("click", (event) => { if (event.target.closest?.("\#dialog button")) navigator.vibrate(10); });
     listen();
   |]
 
