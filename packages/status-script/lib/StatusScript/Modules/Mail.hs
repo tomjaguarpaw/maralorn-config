@@ -1,4 +1,4 @@
-module StatusScript.Modules.Mail (mail, unreadChar, delayWarnings, MailKind (..)) where
+module StatusScript.Modules.Mail (mail, unreadChar, delayWarnings) where
 
 import Data.Aeson (FromJSON, eitherDecode')
 import Data.Text qualified as Text
@@ -15,7 +15,8 @@ import StatusScript.CommandUtil
 import StatusScript.CommandUtil qualified as CommandUtil
 import StatusScript.Env (Env (..))
 import StatusScript.FileWatch qualified as FileWatch
-import StatusScript.Mode (Mode (..), Modes, WorkMode (..))
+import StatusScript.MailKind (MailKind (..), MailThread (..), classifyMail, shownIn)
+import StatusScript.Mode (Mode (..), Modes)
 import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import System.FilePath ((</>))
@@ -37,15 +38,6 @@ data NotmuchInfo = MkNotmuchInfo
   deriving stock (Eq, Generic)
   deriving FromJSON via (Generically NotmuchInfo)
 
-data MailKind
-  = HSPing
-  | HSChat
-  | HSGitHub
-  | GitHub
-  | FlatAlert
-  | EMail
-  deriving stock (Eq, Show, Generic, Enum, Bounded)
-
 mailKindHeading ∷ MailKind → Text
 mailKindHeading = \case
   HSPing → "HS Ping"
@@ -63,19 +55,6 @@ mailKindIcon = \case
   GitHub → toEnum 0xea84 -- nf-cod-github
   EMail → toEnum 0xeb1c -- nf-cod-mail
   FlatAlert → toEnum 0xf02dc -- nf-md-home
-
-classifyMail ∷ NotmuchInfo → MailKind
-classifyMail info
-  | anyIn ["sent you a Ping", "@mentioned you in"] info.subject = HSPing
-  | anyIn ["Basecamp"] info.authors || anyIn ["basecamp.com"] (fst info.query) = HSChat
-  | anyIn ["heilmannsoftware"] (fst info.query) = HSGitHub
-  | anyIn ["github.com"] (fst info.query) = GitHub
-  | anyIn ["ImmoScout24"] info.authors
-      || anyIn ["Ein neues Immobilien-Angebot", "Neue Immobilien in", "Treffer zu deiner Suche"] info.subject =
-      FlatAlert
-  | otherwise = EMail
- where
-  anyIn = \needles haystack → any (`Text.isInfixOf` haystack) needles
 
 mailKindTimeout ∷ MailKind → NominalDiffTime
 mailKindTimeout = \case
@@ -98,17 +77,9 @@ parseMailKind = \case
 
 mkWarning ∷ Modes → NotmuchInfo → Maybe Warning
 mkWarning modes info
-  | mailKind `elem` showKinds, (not onlyUnread || isUnread) = Just w
+  | shownIn modes isUnread mailKind = Just w
   | otherwise = Nothing
  where
-  (showKinds, onlyUnread) = case modes of
-    (DND, _) → ([], True)
-    (Sort, Working) → ([minBound .. maxBound], False)
-    (Sort, _) → ([GitHub, EMail, FlatAlert], False)
-    (Normal, Holiday) → ([GitHub, EMail, HSPing, FlatAlert], True)
-    (Normal, Available) → ([GitHub, EMail, HSPing, HSChat, FlatAlert], True)
-    (Normal, Working) → ([minBound .. maxBound], True)
-
   w =
     MkWarning
       { description = [fst (Text.breakOn "|" info.authors) <> ": " <> info.subject]
@@ -118,7 +89,7 @@ mkWarning modes info
       , subgroup = if isUnread then Just unreadChar else Nothing
       }
   isUnread = "unread" `elem` info.tags
-  mailKind = classifyMail info
+  mailKind = classifyMail MkMailThread{subject = info.subject, authors = info.authors, messageIds = fst info.query}
 
 unreadChar ∷ Char
 unreadChar = toEnum 0xf0394 -- nf-md-new_box

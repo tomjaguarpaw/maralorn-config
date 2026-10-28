@@ -83,6 +83,7 @@ library
     StatusScript.CommandUtil
     StatusScript.Env
     StatusScript.FileWatch
+    StatusScript.MailKind
     StatusScript.Mode
     StatusScript.Modules.Alerts
     StatusScript.Modules.Audio
