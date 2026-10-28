@@ -417,7 +417,7 @@ layout ready body = doctypehtml_ do
     link_ [rel_ "manifest", href_ "/app.webmanifest"]
     base_ [target_ "_blank"]
     style_ (css <> pageStyle)
-  body_ [class_ "flex flex-col gap-[6px] h-[100dvh] p-[6px] lg:p-4"] do
+  body_ [class_ "flex flex-col gap-[6px] p-[6px] lg:p-4"] do
     body
     when ready $ script_ liveScript
 
