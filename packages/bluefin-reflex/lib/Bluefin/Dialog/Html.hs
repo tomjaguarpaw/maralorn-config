@@ -220,8 +220,9 @@ renderPage n input fire p = do
         { question = n
         , msg
         , controls = \q → do
-            input_ [id_ "dialog-filter", name_ "q", value_ q, autofocus_, class_ inputClasses]
-            button_ [type_ "submit", formmethod_ "get", class_ buttonClasses] "Suchen"
+            div_ [class_ "flex shrink-0 gap-[6px]"] do
+              input_ [id_ "dialog-filter", name_ "q", value_ q, autofocus_, class_ (inputClasses <> " flex-1 min-w-0")]
+              button_ [type_ "submit", formmethod_ "get", class_ secondaryClasses] "Suchen"
             optionButtons (filter (matches q) (fst <$> toList p.opts))
         , answer = choose p.opts fire
         }
@@ -240,8 +241,9 @@ renderPage n input fire p = do
                   , autofocus_
                   , class_ inputClasses
                   ]
-                button_ [type_ "submit", class_ buttonClasses] "OK"
-                button_ [type_ "submit", name_ "back", class_ buttonClasses] "Zurück"
+                div_ [class_ "flex flex-row-reverse flex-1 gap-[6px]"] do
+                  button_ [type_ "submit", class_ choiceClasses] "OK"
+                  button_ [type_ "submit", name_ "back", class_ secondaryClasses] "Zurück"
             , answer = \fields →
                 if isJust (lookup "back" fields)
                   then Accepted (fire Nothing)
@@ -255,10 +257,11 @@ renderPage n input fire p = do
             textarea_
               [ id_ "dialog-answer"
               , name_ "answer"
-              , class_ "font-mono border w-full h-[70vh] p-2 m-1 max-lg:text-xs focus:bg-purple-100"
+              , class_
+                  "flex-1 min-h-0 p-3 text-base resize-none bg-[#f8fafc] text-[#0b1422] border-t-2 border-[#6f8cff] focus:outline focus:outline-2 focus:outline-[#9fb4ff]"
               ]
               (toHtml p.opts)
-            button_ [type_ "submit", class_ buttonClasses] "OK"
+            div_ [class_ "flex shrink-0"] $ button_ [type_ "submit", class_ choiceClasses] "OK"
         , answer = \fields →
             maybe Unfit (Accepted . fire . Text.replace "\r\n" "\n") (lookup "answer" fields)
         }
@@ -266,8 +269,8 @@ renderPage n input fire p = do
   matches q label = Text.toLower q `Text.isInfixOf` Text.toLower label
   optionButtons ∷ [Text] → Html ()
   optionButtons labels =
-    div_ [id_ "dialog-options"] $
-      forM_ labels \label → button_ [type_ "submit", name_ "choice", value_ label, class_ buttonClasses] (toHtml label)
+    div_ [id_ "dialog-options", class_ "flex flex-wrap flex-1 min-h-0 overflow-y-auto gap-[6px]"] $
+      forM_ labels \label → button_ [type_ "submit", name_ "choice", value_ label, class_ choiceClasses] (toHtml label)
 
 -- | Map the submitted option label back to its value, matching the first option
 -- with that label.
@@ -276,9 +279,20 @@ choose opts fire fields = case lookup "choice" fields of
   Nothing → Unfit
   Just label → maybe Vanished (Accepted . fire) (lookup (Text.replace "\r\n" "\n" label) (toList opts))
 
-buttonClasses, inputClasses ∷ Text
-buttonClasses = "lg:p-0.5 lg:px-2 p-3 px-5 m-1 bg-blue-100 active:bg-purple-100"
-inputClasses = "lg:p-0.5 lg:px-2 p-3 px-5 m-1 bg-blue-100 focus:bg-purple-100"
+-- | A large answer button that grows to fill its row and the free height.
+choiceClasses ∷ Text
+choiceClasses =
+  "flex flex-[1_1_auto] min-w-[7rem] min-h-[3.5rem] items-end justify-end p-3 text-right break-words rounded-r-[26px] bg-[#2040ff] text-[#f4f8ff] text-base font-bold active:bg-[#6f8cff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff]"
+
+-- | A small outlined button for actions beside the answers (Suchen, Zurück).
+secondaryClasses ∷ Text
+secondaryClasses =
+  "flex shrink-0 items-center justify-center min-h-[3.5rem] px-5 rounded-full border border-[#2b3f66] text-[#e6eefb] text-base font-bold active:bg-[#1c2a48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff]"
+
+-- | A single-line text field.
+inputClasses ∷ Text
+inputClasses =
+  "min-h-[3.5rem] px-3 text-base bg-[#f8fafc] text-[#0b1422] border-t-2 border-[#6f8cff] focus:outline focus:outline-2 focus:outline-[#9fb4ff]"
 
 -- | The id of this server run as sent on the wire, followed by a counter.
 wireId ∷ Text → Int → Text
