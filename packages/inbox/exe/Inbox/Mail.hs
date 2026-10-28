@@ -16,6 +16,8 @@ import Inbox.GitHub (Ref, fetchStatus, githubRef, refUrl, statusRows)
 import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
+import StatusScript.MailKind (MailThread (..), classifyMail, shownIn)
+import StatusScript.Mode (Mode (..))
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeFileName, (</>))
@@ -46,7 +48,8 @@ data Folder = MkFolder
   , spam ∷ FilePath
   -- ^ Where “Spam” files a mail.
   , shownFrom ∷ WorkMode
-  -- ^ The folder is only offered while the work mode is at least this.
+  -- ^ From this work mode on the whole folder is offered; below it only the threads the
+  --   status overlay shows.
   }
 
 -- | Which threads of a folder a queue offers.
@@ -86,9 +89,9 @@ data Links
   | -- | The terminal frontend: a “Links” action lists the mail's links and opens the chosen one.
     Listed
 
--- | The threads of a folder in one pass, ordered by their oldest mail.
-mailQueue ∷ Options → Links → Pass → Folder → Queue
-mailQueue opts linkMode selection folder =
+-- | The threads of a folder in one pass that are offered in the given work mode, ordered by their oldest mail.
+mailQueue ∷ Options → Links → WorkMode → Pass → Folder → Queue
+mailQueue opts linkMode mode selection folder =
   MkQueue
     { name =
         folder.name <> case selection of
@@ -99,14 +102,28 @@ mailQueue opts linkMode selection folder =
         sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
         threaded ← readProcessStdout_ (setStdin (byteStringInput sorted) (Process.proc "mthread" []))
         (_, ids, _) ← readProcess (setStdin (byteStringInput sorted) (Process.proc "mhdr" ["-H", "-M", "-h", "message-id"]))
-        let messageIdOf = messageIds (decodeUtf8 ids)
+        (_, froms, _) ← readProcess (setStdin (byteStringInput sorted) (Process.proc "mhdr" ["-H", "-d", "-h", "from"]))
+        (_, subjects, _) ← readProcess (setStdin (byteStringInput sorted) (Process.proc "mhdr" ["-H", "-d", "-h", "subject"]))
+        let messageIdOf = headerValues (decodeUtf8 ids)
+            fromOf = headerValues (decodeUtf8 froms)
+            subjectOf = headerValues (decodeUtf8 subjects)
             refOf thread = asum (githubRef <$> reverse (mapMaybe (`Map.lookup` messageIdOf) (toList thread)))
             wanted thread = case selection of
               Unread → not (all seen thread)
               Read → all seen thread
+            overlayShows thread =
+              let kind =
+                    classifyMail
+                      MkMailThread
+                        { subject = fromMaybe "" (Map.lookup (last thread) subjectOf)
+                        , authors = Text.intercalate ", " (mapMaybe (`Map.lookup` fromOf) (toList thread))
+                        , messageIds = Text.unwords (mapMaybe (`Map.lookup` messageIdOf) (toList thread))
+                        }
+               in any (\overlayMode → shownIn (overlayMode, mode) (selection == Unread) kind) [Normal, Sort]
+            offered thread = wanted thread && (folder.shownFrom <= mode || overlayShows thread)
         pure . fromList $
           (\thread → mailItem opts linkMode folder (refOf thread) thread)
-            <$> filter wanted (threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
+            <$> filter offered (threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
     }
 
 -- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any.
@@ -164,9 +181,9 @@ threads messageIdOf sorted threaded = sortOn (position . head) (mapMaybe (nonEmp
            | (fresh, file) ← zip [length groups ..] (filter (`Set.notMember` printed) sorted)
            ]
 
--- | The Message-ID of each mail, read from the output of @mhdr -H -M -h message-id@.
-messageIds ∷ Text → Map FilePath Text
-messageIds output =
+-- | One header's value for each mail, read from the output of @mhdr -H … -h <header>@.
+headerValues ∷ Text → Map FilePath Text
+headerValues output =
   Map.fromList
     [ (toString file, Text.drop 1 rest)
     | line ← lines output

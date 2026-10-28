@@ -54,12 +54,11 @@ mailFolders =
       }
   ]
 
--- | All queues in processing order for the current work mode: every shown mail folder
---   unread, then every shown mail folder read, then the Vikunja inbox, then the unsortiert Vikunja tasks.
+-- | All queues in processing order for the current work mode: every mail folder
+--   unread, then every mail folder read, then the Vikunja inbox, then the unsortiert Vikunja tasks.
 queues ∷ Links → Options → IO [Queue]
 queues linkMode opts = do
   mode ← fetchWorkMode
-  let shown = filter (\folder → folder.shownFrom <= mode) mailFolders
   pure $
-    [mailQueue opts linkMode selection folder | selection ← [Unread, Read], folder ← shown]
+    [mailQueue opts linkMode mode selection folder | selection ← [Unread, Read], folder ← mailFolders]
       <> [vikunjaInbox opts, vikunjaUnsorted opts]
