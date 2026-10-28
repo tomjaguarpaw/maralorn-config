@@ -28,4 +28,8 @@ in
     unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
   };
   environment.persistence.snapshoted.directories = [ "/var/lib/gomuks" ];
+  environment.persistence.unsnapshoted.directories = [
+    "/var/cache/gomuks"
+    "/var/log/gomuks"
+  ];
 }

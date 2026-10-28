@@ -5,6 +5,7 @@
   ...
 }:
 let
+  gomuksDatabase = "/disk/persist/var/lib/gomuks/data/gomuks.db";
   sourceDirectories = [
     "/disk/persist/etc/ssh"
     "/disk/persist/machine-id"
@@ -85,7 +86,7 @@ in
         # Dumped via sqlite_databases below.
         "/disk/persist/home-assistant/home-assistant_v2.db*"
         "/disk/persist/var/lib/audiobookshelf/config/absdatabase.sqlite*"
-        "/disk/persist/var/lib/gomuks/data/gomuks.db*"
+        "${gomuksDatabase}*"
       ];
       repositories = [
         {
@@ -151,9 +152,17 @@ in
           name = "audiobookshelf";
           path = "/disk/persist/var/lib/audiobookshelf/config/absdatabase.sqlite";
         }
+        # Runs sqlite3 as gomuks's user so it never leaves root-owned database files gomuks cannot
+        # open, and skips the dump until gomuks has created its database.
         {
           name = "gomuks";
-          path = "/disk/persist/var/lib/gomuks/data/gomuks.db";
+          path = gomuksDatabase;
+          sqlite_command = toString (
+            pkgs.writeShellScript "gomuks-sqlite3" ''
+              [ -e ${gomuksDatabase} ] || exit 0
+              exec ${lib.getExe' pkgs.util-linux "setpriv"} --reuid=maralorn --regid=users --init-groups ${lib.getExe pkgs.sqlite} "$@"
+            ''
+          );
         }
       ];
     };
