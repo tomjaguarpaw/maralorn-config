@@ -50,6 +50,7 @@ library
     Control.Arrow.Operational.Debug
     Term.Image
     Term.Key
+    Term.KeyBar
     Term.Size
     Typst
 
