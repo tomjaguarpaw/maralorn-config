@@ -299,29 +299,18 @@ stripped = filter (not . (">" `Text.isPrefixOf`) . snd) . takeWhile (not . attri
 regroup ∷ [(Format, Text)] → [Part]
 regroup = fmap (\run → MkPart (fst (NonEmpty.head run)) (Text.unlines (toList (snd <$> run)))) . NonEmpty.groupWith fst
 
--- | The thread's mails without quoted history, cut to 'shownLines' lines in total: the newest
---   mail capped, older mails kept whole while they fit, the rest reduced to their headers; and
---   how many lines were cut. 'Nothing' when nothing would be cut.
+-- | The thread's mails without quoted history, and how many lines that hid. 'Nothing' when no
+--   mail quotes anything.
 shortenThread ∷ NonEmpty Mail → Maybe ([Mail], Int)
 shortenThread mails
   | removed == 0 = Nothing
   | otherwise = Just (kept, removed)
  where
-  newest = last mails
-  newestLines = take shownLines (stripped newest)
-  older budget = \case
-    mail : rest
-      | let ls = stripped mail
-      , length ls <= budget →
-          MkMail mail.headers (regroup ls) : older (budget - length ls) rest
-    rest → [MkMail mail.headers [] | mail ← rest]
-  kept =
-    reverse (older (shownLines - length newestLines) (tail (NonEmpty.reverse mails)))
-      <> [MkMail newest.headers (regroup newestLines)]
+  kept = [MkMail mail.headers (regroup (stripped mail)) | mail ← toList mails]
   removed = sum (length . tagged <$> mails) - sum (length . tagged <$> kept)
 
 -- | Typst for a thread: the newest mail's header table, the shown mails oldest first (each
---   introduced by sender and date when several are shown), and a marker when lines were cut.
+--   introduced by sender and date when several are shown), and a marker when quoted lines were hidden.
 --   The header table gets the given extra rows.
 threadTypst ∷ [(Text, Text)] → Mail → [Mail] → Maybe Int → IO Text
 threadTypst rows newest shown cut = do
@@ -336,7 +325,7 @@ threadTypst rows newest shown cut = do
     , headerTypst newest.headers rows
     ]
       <> concat bodies
-      <> [typstText ("[… " <> show n <> " Zeilen gekürzt]") | n ← toList cut]
+      <> [typstText ("[… " <> show n <> " zitierte Zeilen ausgeblendet]") | n ← toList cut]
  where
   byline mail =
     [ "#strong(" <> typstLiteral (field "From") <> ") " <> typstText (field "Date")
@@ -377,10 +366,6 @@ fromMarkdown options markdown = do
     <&> \case
       (ExitSuccess, out, _) → Just (decodeUtf8 out)
       _ → Nothing
-
--- | How many body lines a shortened thread shows.
-shownLines ∷ Int
-shownLines = 100
 
 -- | What can be done with mails of one folder, handled together; a task is made from the last one.
 mailActions ∷ Options → Folder → NonEmpty FilePath → Maybe Text → Seq (Text, Action)
