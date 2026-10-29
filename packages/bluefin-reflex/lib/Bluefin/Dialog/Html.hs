@@ -455,10 +455,15 @@ pageStyle =
     @font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: local("B612 Bold"), local("B612-Bold"), url(/fonts/B612-Bold.ttf); }
     @font-face { font-family: "B612 Mono"; font-weight: 400; font-display: swap; src: local("B612 Mono Regular"), local("B612Mono-Regular"), url(/fonts/B612Mono-Regular.ttf); }
     @font-face { font-family: "B612 Mono"; font-weight: 700; font-display: swap; src: local("B612 Mono Bold"), local("B612Mono-Bold"), url(/fonts/B612Mono-Bold.ttf); }
+    @font-face { font-family: "Libertinus Serif"; font-weight: 400; font-display: swap; src: local("Libertinus Serif Regular"), local("LibertinusSerif-Regular"), url(/fonts/libertinus/LibertinusSerif-Regular.otf); }
+    @font-face { font-family: "Libertinus Serif"; font-weight: 400; font-style: italic; font-display: swap; src: local("Libertinus Serif Italic"), local("LibertinusSerif-Italic"), url(/fonts/libertinus/LibertinusSerif-Italic.otf); }
+    @font-face { font-family: "Libertinus Serif"; font-weight: 700; font-display: swap; src: local("Libertinus Serif Bold"), local("LibertinusSerif-Bold"), url(/fonts/libertinus/LibertinusSerif-Bold.otf); }
+    @font-face { font-family: "Libertinus Serif"; font-weight: 700; font-style: italic; font-display: swap; src: local("Libertinus Serif Bold Italic"), local("LibertinusSerif-BoldItalic"), url(/fonts/libertinus/LibertinusSerif-BoldItalic.otf); }
     html { background: \#070d18; color: \#0b1422; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
     * { touch-action: manipulation; }
     html, body { margin: 0; height: 100%; }
     body { font-family: "B612", "DejaVu Sans", sans-serif; }
+    \#dialog-message { font-family: "Libertinus Serif", serif; }
     pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
     @keyframes dialog-arrive { from { background-color: \#9fb4ff; } }
     .arrived { animation: dialog-arrive 450ms ease-out; }
