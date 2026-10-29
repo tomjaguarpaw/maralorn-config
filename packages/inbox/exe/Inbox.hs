@@ -4,7 +4,7 @@
 --
 -- Items that were handled or skipped are remembered by key for the session,
 -- because sources such as vikunja-watch lag behind and would otherwise list
--- them again.
+-- them again. Skipped items stay hidden until “Übersprungene zeigen” on the end screen.
 module Inbox (Queue (..), Item (..), Action (..), inboxApp, plainTypst, shortDate, typstLiteral, typstText, urlAt, withNote) where
 
 import Bluefin.Dialog
@@ -83,20 +83,37 @@ data Action
 -- | Work through the queues in order, one item at a time, for as long as the page is open.
 --   The list of queues is asked for again before every item.
 inboxApp ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → App e t
-inboxApp io queues = proc () → untilLeft (processNext io queues >>> arr Right) ⤙ mempty
+inboxApp io queues = proc () → untilLeft (processNext io queues >>> arr Right) ⤙ MkHandled mempty mempty
 
--- | Offer the next item, or a reload when there is none; the handled keys afterwards.
-processNext ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t (Set Text) (Set Text)
+-- | Item keys remembered for the session, so lagging sources do not offer them again.
+data Handled = MkHandled
+  { done ∷ Set Text
+  -- ^ Items an action finished.
+  , skipped ∷ Set Text
+  -- ^ Items passed over with “Überspringen”; offered again after “Übersprungene zeigen”.
+  }
+
+-- | Offer the next item, or a reload when there is none; the remembered keys afterwards.
+processNext ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t Handled Handled
 processNext io queues = proc handled → do
-  next ← effectIO io (\h → queues >>= \qs → nextItem qs h) ⤙ handled
+  next ← effectIO io (\h → queues >>= \qs → nextItem qs (h.done <> h.skipped)) ⤙ handled
   case next of
-    Nothing → select ⤙ MkPrompt "Alles erledigt." (one ("Neu laden", handled))
+    Nothing
+      | null handled.skipped → select ⤙ MkPrompt "Alles erledigt." (one ("Neu laden", handled))
+      | otherwise → do
+          let count = Set.size handled.skipped
+          select
+            ⤙
+              MkPrompt
+                [i|Alles erledigt – #{count} übersprungen.|]
+                (("Übersprungene zeigen", handled{skipped = mempty}) :<| one ("Neu laden", handled))
     Just (key, msg, actions) → do
       choice ← select ⤙ MkPrompt msg (fmap (fmap Just) actions <> one ("Überspringen", Nothing))
-      done ← case choice of
-        Nothing → returnA ⤙ True
-        Just action → runAction io ⤙ action
-      returnA ⤙ if done then Set.insert key handled else handled
+      case choice of
+        Nothing → returnA ⤙ handled{skipped = Set.insert key handled.skipped}
+        Just action → do
+          finished ← runAction io ⤙ action
+          returnA ⤙ if finished then handled{done = Set.insert key handled.done} else handled
 
 -- | Follow the action through its questions; 'False' when the item is still open.
 runAction ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t Action Bool
