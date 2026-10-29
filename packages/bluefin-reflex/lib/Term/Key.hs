@@ -1,6 +1,6 @@
 module Term.Key (Key (..), withRawInput, readKey) where
 
-import Control.Exception (bracket)
+import Control.Exception (bracket, uninterruptibleMask)
 import Relude
 import System.Console.ANSI (hideCursor, showCursor)
 import System.IO (getChar, hGetEcho, hSetEcho, hWaitForInput)
@@ -37,29 +37,41 @@ withRawInput = \act →
     )
     (const act)
 
--- | Read one key; expects 'withRawInput'.
+-- | Read one key; expects 'withRawInput'. An escape sequence is read to its end
+-- even when the thread is cancelled meanwhile, so no part of it is left for the
+-- next reader.
 readKey ∷ IO Key
-readKey = do
-  c ← getChar
+readKey = uninterruptibleMask \restore → do
+  c ← restore getChar
   case c of
     '\EOT' → pure KeyEof
-    '\ESC' → do
-      more ← hWaitForInput stdin 50
-      if more then readCsi else pure KeyOther
+    '\ESC' → escape
     _ → pure (KeyChar c)
 
-readCsi ∷ IO Key
-readCsi = do
-  c ← getChar
-  if c /= '['
-    then pure KeyOther
-    else do
-      body ← collect
-      pure case body of
-        "5~" → KeyPageUp
-        "6~" → KeyPageDown
-        _ → KeyOther
- where
-  collect = do
-    ch ← getChar
-    if ch >= '@' && ch <= '~' then pure [ch] else (ch :) <$> collect
+escape ∷ IO Key
+escape =
+  ifM
+    pending
+    ( getChar >>= \case
+        '[' → csi []
+        'O' → ifM pending (KeyOther <$ getChar) (pure KeyOther)
+        _ → pure KeyOther
+    )
+    (pure KeyOther)
+
+csi ∷ String → IO Key
+csi acc =
+  ifM
+    pending
+    ( getChar >>= \ch →
+        if ch >= '@' && ch <= '~'
+          then pure case reverse (ch : acc) of
+            "5~" → KeyPageUp
+            "6~" → KeyPageDown
+            _ → KeyOther
+          else csi (ch : acc)
+    )
+    (pure KeyOther)
+
+pending ∷ IO Bool
+pending = hWaitForInput stdin 50
