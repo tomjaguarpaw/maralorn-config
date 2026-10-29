@@ -46,7 +46,7 @@ in
           };
           "athene.local" = {
             AAAA = "fd00:77::1";
-            A = "192.168.178.58";
+            A = "192.168.178.2";
           };
         };
         publicAliases = {
