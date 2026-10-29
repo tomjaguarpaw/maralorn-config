@@ -125,8 +125,54 @@ let
             simplifyHtml = stable-pkgs.writeText "simplify-html.lua" ''
               function Image(image) return image.caption end
               function Link(link) if link.target == "" or link.target:sub(1, 1) == "#" then return link.content end end
+              local function blank(cell) return pandoc.utils.stringify(cell.contents):gsub("\u{a0}", ""):match("^%s*$") ~= nil end
+              local function each_row(tbl, f)
+                for _, row in ipairs(tbl.head.rows) do f(row) end
+                for _, body in ipairs(tbl.bodies) do
+                  for _, row in ipairs(body.head) do f(row) end
+                  for _, row in ipairs(body.body) do f(row) end
+                end
+                for _, row in ipairs(tbl.foot.rows) do f(row) end
+              end
+              local function prune(tbl)
+                local spanned, used = false, {}
+                each_row(tbl, function(row)
+                  for j, cell in ipairs(row.cells) do
+                    if cell.col_span ~= 1 or cell.row_span ~= 1 then spanned = true end
+                    if not blank(cell) then used[j] = true end
+                  end
+                end)
+                if spanned then return end
+                local function clean(list)
+                  local out = pandoc.List({})
+                  for _, row in ipairs(list) do
+                    local cells, full = pandoc.List({}), false
+                    for j, cell in ipairs(row.cells) do
+                      if not blank(cell) then full = true end
+                      if used[j] then cells:insert(cell) end
+                    end
+                    if full then
+                      row.cells = cells
+                      out:insert(row)
+                    end
+                  end
+                  return out
+                end
+                local colspecs = pandoc.List({})
+                for j, spec in ipairs(tbl.colspecs) do
+                  if used[j] then colspecs:insert(spec) end
+                end
+                tbl.colspecs = colspecs
+                tbl.head.rows = clean(tbl.head.rows)
+                for _, body in ipairs(tbl.bodies) do
+                  body.head = clean(body.head)
+                  body.body = clean(body.body)
+                end
+                tbl.foot.rows = clean(tbl.foot.rows)
+              end
               function Table(tbl)
-                if #tbl.colspecs > 1 and not pandoc.write(pandoc.Pandoc({ tbl }), "gfm-raw_html"):find("[TABLE]", 1, true) then return nil end
+                prune(tbl)
+                if #tbl.colspecs > 1 and not pandoc.write(pandoc.Pandoc({ tbl }), "gfm-raw_html"):find("[TABLE]", 1, true) then return tbl end
                 local blocks = pandoc.Blocks({})
                 local function add(rows) for _, row in ipairs(rows) do for _, cell in ipairs(row.cells) do blocks:extend(cell.contents) end end end
                 add(tbl.head.rows)
