@@ -49,6 +49,7 @@ library
     Control.Arrow.Operational
     Control.Arrow.Operational.Debug
     Term.Image
+    Term.Size
     Typst
 
   build-depends:
@@ -83,6 +84,7 @@ library
     text,
     time,
     typed-process,
+    unix,
     unliftio,
     wai,
     warp,

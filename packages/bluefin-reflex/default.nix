@@ -4,8 +4,8 @@
 , haskeline, http-types, jsaddle, jsaddle-dom, jsaddle-warp, lib
 , lucid2, optics, primitive, profunctors, ref-tf, reflex
 , reflex-dom-core, relude, say, stm, string-interpolate
-, template-haskell, text, time, typed-process, unliftio, wai, warp
-, witch, witherable, wreq
+, template-haskell, text, time, typed-process, unix, unliftio, wai
+, warp, witch, witherable, wreq
 }:
 mkDerivation {
   pname = "bluefin-reflex";
@@ -16,7 +16,7 @@ mkDerivation {
     bluefin-internal bytestring containers dependent-sum exceptions
     haskeline http-types jsaddle jsaddle-dom jsaddle-warp lucid2 optics
     primitive profunctors ref-tf reflex reflex-dom-core relude say stm
-    string-interpolate template-haskell text time typed-process
+    string-interpolate template-haskell text time typed-process unix
     unliftio wai warp witch witherable wreq
   ];
   testHaskellDepends = [ base doctest-parallel relude ];
