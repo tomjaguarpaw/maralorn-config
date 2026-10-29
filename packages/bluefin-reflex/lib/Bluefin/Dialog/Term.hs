@@ -14,7 +14,7 @@ import Control.Concurrent.Async (async, cancel, race, race_, waitSTM)
 import Control.Concurrent.STM (TChan, check, newTChanIO, orElse, readTChan, tryReadTChan, writeTChan)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
-import Data.Char (isAlphaNum, toLower)
+import Data.Char (isAlphaNum, toLower, toUpper)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as Text
 import Reflex
@@ -159,16 +159,19 @@ messagePages = \size msgRows msg →
 selectInput ∷ Text → Seq (Text, a) → IO a
 selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
   let keyed = assignKeys (toList opts)
-      entries = [(Text.toUpper (one k), label) | (k, (label, _)) ← keyed]
-      widest = navLabel 99 99
+      entries = [(one (toUpper k), label) | (k, (label, _)) ← keyed]
+      widest = navLabel 999 999
       navLabel (page ∷ Int) (total ∷ Int) = "Seite " <> show page <> "/" <> show total
       navEntry page total = ("␣", Text.justifyLeft (Text.length widest) ' ' (navLabel page total))
       layout = do
         seen ← readTVarIO resizes
         size ← getTermSize
-        let reserved = length (renderBar (layoutBar size.cols (entries <> [navEntry 99 99])))
+        let reserved = length (renderBar (layoutBar size.cols (entries <> [navEntry 999 999])))
             msgRows = max 1 (size.rows - reserved)
-        pages ← messagePages size msgRows msg
+        pages ←
+          if size.rows - reserved < 1
+            then pure [TextPage []]
+            else messagePages size msgRows msg
         pure (seen, size, pages)
       draw size pages page = do
         clearScreen
@@ -179,7 +182,7 @@ selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
           Nothing → pass
         let n = length pages
             bar = renderBar (layoutBar size.cols (entries <> [navEntry (page + 1) n | n > 1]))
-        forM_ (zip [size.rows - length bar ..] bar) \(r, line) → setCursorPosition r 0 >> putText line
+        forM_ (zip [max 0 (size.rows - length bar) ..] (take size.rows bar)) \(r, line) → setCursorPosition r 0 >> putText line
         hFlush stdout
       loop st@(seen, size, pages) page = do
         draw size pages page
@@ -192,7 +195,7 @@ selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
             KeyPageUp → loop st (max 0 (page - 1))
             KeyChar c | Just (_, (_, x)) ← find ((== toLower c) . toLower . fst) keyed → pure x
             _ → loop st page
-  layout >>= \l → loop l 0
+  layout >>= \l → loop l 0 <* putTextLn ""
 
 -- | Assign each option a single-key hint, preferring an (alphanumeric) character
 -- taken from its own label so hints are mnemonic (e.g. @[y] Yes@, @[n] No@).
