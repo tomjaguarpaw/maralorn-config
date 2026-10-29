@@ -32,8 +32,9 @@ Use an `unleft`-based loop (section 8) instead.
 
 One `App` runs on different backends:
 
-- `runTermDialog` (terminal): renders the prompt with typst as an inline image, reads single keys
-  for `select`, and uses fzf, haskeline and `$EDITOR`.
+- `runTermDialog` (terminal): renders the prompt with typst as an inline image, and uses fzf, haskeline and
+  `$EDITOR`. `select` shows the message in pages that fit the window (Space/PgDn, PgUp) with its
+  options as a key bar below.
 - `runDomDialog` (browser): buttons, a filter field, `<input>` and `<textarea>`.
 - `runHtmlDialog` (browser): the same widgets as plain HTML forms served by a small web server. All
   browsers share the one running dialog.

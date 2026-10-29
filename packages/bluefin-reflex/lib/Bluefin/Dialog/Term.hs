@@ -10,8 +10,8 @@ import Bluefin.Reflex (ReflexAction (MkReflexAction), performEffEvent, reflex, w
 import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
-import Control.Concurrent.Async (async, cancel, race_, waitSTM)
-import Control.Concurrent.STM (TChan, newTChanIO, orElse, readTChan, tryReadTChan, writeTChan)
+import Control.Concurrent.Async (async, cancel, race, race_, waitSTM)
+import Control.Concurrent.STM (TChan, check, newTChanIO, orElse, readTChan, tryReadTChan, writeTChan)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
 import Data.Char (isAlphaNum, toLower)
@@ -23,7 +23,6 @@ import System.Console.ANSI (clearScreen, setCursorPosition)
 import System.Console.Haskeline
   ( completeWord
   , defaultSettings
-  , getInputChar
   , getInputLineWithInitial
   , runInputT
   , setComplete
@@ -33,7 +32,10 @@ import System.Exit (ExitCode (..))
 import System.IO (hClose)
 import System.Process.Typed (byteStringInput, proc, readProcessStdout, runProcess_, setStdin)
 import Term.Image (showImage)
-import Typst (typstPNG, typstPlain)
+import Term.Key (Key (..), readKey, withRawInput)
+import Term.KeyBar (layoutBar, renderBar)
+import Term.Size (TermSize (..), getTermSize, withResizeCounter)
+import Typst (typstPNG, typstPNGPages, typstPlain)
 import UnliftIO.Temporary (withSystemTempFile)
 
 runTermDialog
@@ -129,39 +131,69 @@ renderTypst = \src →
     Right img → showImage img >> putTextLn ""
     Left _ → typstPlain src >>= \fallback → putTextLn (fromMaybe src fallback)
 
--- | Small closed set: render the options (with auto-assigned single-key hints)
--- into the prompt image and read one key.
-selectInput ∷ Text → Seq (Text, a) → IO a
-selectInput = \msg opts → do
-  let keyed = assignKeys (toList opts)
-  renderTypst (msg <> optionsTypst keyed)
-  runInputT defaultSettings (go keyed)
+-- | One screenful of the prompt message.
+data Page
+  = -- | A PNG sized to the message area.
+    ImagePage ByteString
+  | -- | Plain-text fallback lines, each at most as wide as the terminal.
+    TextPage [Text]
+
+-- | Split the message into pages of @msgRows@ terminal rows, rendered by typst
+-- and falling back to plain text when typst fails.
+messagePages ∷ TermSize → Int → Text → IO [Page]
+messagePages = \size msgRows msg →
+  typstPNGPages (min 1080 size.pixelWidth) (msgRows * (size.pixelHeight `div` size.rows)) msg >>= \case
+    Right pngs → pure (ImagePage <$> pngs)
+    Left _ → do
+      plain ← fromMaybe msg <$> typstPlain msg
+      let wrapped = concatMap (\l → if Text.null l then [l] else Text.chunksOf size.cols l) (Text.lines plain)
+          pages = TextPage <$> chunksOfList msgRows wrapped
+      pure (if null pages then [TextPage []] else pages)
  where
-  optionsTypst keyed =
-    separatorTypst
-      <> "#table(\n"
-      <> "  columns: 2,\n"
-      <> "  column-gutter: 1em,\n"
-      <> "  row-gutter: 0.4em,\n"
-      <> "  stroke: none,\n"
-      <> "  align: (center + horizon, left + horizon),\n"
-      <> Text.concat [row k label | (k, (label, _)) ← keyed]
-      <> ")"
-  -- Each hint key sits in a filled blue square badge; the label follows in the next column.
-  row k label =
-    "  [#box(width: 1.6em, height: 1.6em, fill: "
-      <> ctpBlue
-      <> ")[#align(center + horizon)[#strong(text(fill: white)["
-      <> Text.toUpper (one k)
-      <> "])]]], ["
-      <> label
-      <> "],\n"
-  go keyed =
-    getInputChar "> " >>= \case
-      Nothing → liftIO $ fail "selectInput: Aborted by user"
-      Just c → case find ((== toLower c) . toLower . fst) keyed of
-        Just (_, (_, x)) → pure x
-        Nothing → go keyed
+  chunksOfList n xs = case splitAt n xs of
+    (h, []) → [h | not (null h)]
+    (h, t) → h : chunksOfList n t
+
+-- | Small closed set: show the message in pages that fit the terminal and the
+-- options as a key bar below it; Space/PageDown/PageUp flip pages and an option
+-- key answers.
+selectInput ∷ Text → Seq (Text, a) → IO a
+selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
+  let keyed = assignKeys (toList opts)
+      entries = [(Text.toUpper (one k), label) | (k, (label, _)) ← keyed]
+      widest = navLabel 99 99
+      navLabel (page ∷ Int) (total ∷ Int) = "Seite " <> show page <> "/" <> show total
+      navEntry page total = ("␣", Text.justifyLeft (Text.length widest) ' ' (navLabel page total))
+      layout = do
+        seen ← readTVarIO resizes
+        size ← getTermSize
+        let reserved = length (renderBar (layoutBar size.cols (entries <> [navEntry 99 99])))
+            msgRows = max 1 (size.rows - reserved)
+        pages ← messagePages size msgRows msg
+        pure (seen, size, pages)
+      draw size pages page = do
+        clearScreen
+        setCursorPosition 0 0
+        case pages !!? page of
+          Just (ImagePage png) → showImage png
+          Just (TextPage ls) → traverse_ putTextLn ls
+          Nothing → pass
+        let n = length pages
+            bar = renderBar (layoutBar size.cols (entries <> [navEntry (page + 1) n | n > 1]))
+        forM_ (zip [size.rows - length bar ..] bar) \(r, line) → setCursorPosition r 0 >> putText line
+        hFlush stdout
+      loop st@(seen, size, pages) page = do
+        draw size pages page
+        race (atomically (readTVar resizes >>= check . (/= seen))) readKey >>= \case
+          Left () → layout >>= \l@(_, _, pages') → loop l (min page (length pages' - 1))
+          Right key → case key of
+            KeyEof → fail "selectInput: Aborted by user"
+            KeyPageDown → loop st (min (length pages - 1) (page + 1))
+            KeyChar ' ' → loop st (min (length pages - 1) (page + 1))
+            KeyPageUp → loop st (max 0 (page - 1))
+            KeyChar c | Just (_, (_, x)) ← find ((== toLower c) . toLower . fst) keyed → pure x
+            _ → loop st page
+  layout >>= \l → loop l 0
 
 -- | Assign each option a single-key hint, preferring an (alphanumeric) character
 -- taken from its own label so hints are mnemonic (e.g. @[y] Yes@, @[n] No@).
@@ -179,15 +211,6 @@ assignKeys = go []
 -- | Fallback key hints handed out when a label yields no free character.
 keyHints ∷ [Char]
 keyHints = ['1' .. '9'] <> ['a' .. 'z'] <> ['A' .. 'Z']
-
--- | A horizontal rule, used to set the prompt message apart from the options below it.
-separatorTypst ∷ Text
-separatorTypst = "\n\n#line(length: 100%, stroke: 0.5pt + " <> ctpSurface2 <> ")\n\n"
-
--- Catppuccin Latte palette entries (matching the typst page background), as typst color values.
-ctpBlue, ctpSurface2 ∷ Text
-ctpBlue = "rgb(\"#1e66f5\")"
-ctpSurface2 = "rgb(\"#acb0be\")"
 
 -- | Large closed set: pipe the labels through @fzf@ and map the choice back to
 -- its value. A cancel or unrecognised selection just re-launches @fzf@, since the
