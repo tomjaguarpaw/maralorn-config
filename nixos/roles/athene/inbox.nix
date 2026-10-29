@@ -59,5 +59,6 @@ in
     "= /app.webmanifest".root = webapp;
     "/icons/".root = webapp;
     "/fonts/".alias = "${pkgs.b612}/share/fonts/truetype/";
+    "/fonts/libertinus/".alias = "${pkgs.libertinus}/share/fonts/opentype/";
   };
 }
