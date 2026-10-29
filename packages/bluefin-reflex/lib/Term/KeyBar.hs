@@ -1,5 +1,6 @@
 module Term.KeyBar (Chip (..), layoutBar, renderBar) where
 
+import Data.Char (isMark)
 import Data.Text qualified as Text
 import Relude
 
@@ -17,6 +18,9 @@ data Chip = MkChip
 --
 -- >>> layoutBar 16 [("M", "Move to the inbox folder")]
 -- [[MkChip {key = "M", label = ["Move to","the inbox","folder"]}]]
+--
+-- >>> layoutBar 30 [("A", "Archive\n  now")]
+-- [[MkChip {key = "A", label = ["Archive now"]}]]
 layoutBar ∷ Int → [(Text, Text)] → [[Chip]]
 layoutBar = \width entries →
   let labelMax = max 1 (width - chromeWidth)
@@ -32,7 +36,7 @@ chromeWidth ∷ Int
 chromeWidth = 6
 
 labelWidth ∷ Chip → Int
-labelWidth = \chip → foldr (max . Text.length) 0 chip.label
+labelWidth = \chip → foldr (max . cellWidth) 0 chip.label
 
 chipWidth ∷ Chip → Int
 chipWidth = \chip → labelWidth chip + chromeWidth
@@ -40,16 +44,22 @@ chipWidth = \chip → labelWidth chip + chromeWidth
 rowWidth ∷ [Chip] → Int
 rowWidth = \row → sum (chipWidth <$> row) + max 0 (length row - 1)
 
+-- | Terminal cells the text takes, counting combining marks as zero width.
+cellWidth ∷ Text → Int
+cellWidth = Text.length . Text.filter (not . isMark)
+
 wrapLabel ∷ Int → Text → [Text]
 wrapLabel = \maxWidth label →
-  let step (done, current) word
+  let ws = Text.words label
+      oneLine = Text.unwords ws
+      step (done, current) word
         | Text.null current = (done, word)
-        | Text.length current + 1 + Text.length word <= maxWidth = (done, current <> " " <> word)
+        | cellWidth current + 1 + cellWidth word <= maxWidth = (done, current <> " " <> word)
         | otherwise = (current : done, word)
       finish (done, current) = reverse (current : done)
-   in if Text.length label <= maxWidth
-        then [label]
-        else finish (foldl' step ([], "") (concatMap (Text.chunksOf maxWidth) (Text.words label)))
+   in if cellWidth oneLine <= maxWidth
+        then [oneLine]
+        else finish (foldl' step ([], "") (concatMap (Text.chunksOf maxWidth) ws))
 
 -- | Terminal lines (with SGR colour escapes) for the laid-out rows.
 renderBar ∷ [[Chip]] → [Text]
@@ -65,7 +75,7 @@ renderLine = \i chip →
   let width = labelWidth chip
       keyCell = if i == 0 then " " <> chip.key <> " " else "   "
       text = fromMaybe "" (chip.label !!? i)
-   in keySgr <> keyCell <> labelSgr <> " " <> Text.justifyLeft width ' ' text <> " " <> capSgr <> "\xE0B4"
+   in keySgr <> keyCell <> labelSgr <> " " <> text <> Text.replicate (width - cellWidth text) " " <> " " <> capSgr <> "\xE0B4"
 
 keySgr, labelSgr, capSgr, reset ∷ Text
 keySgr = "\ESC[0;1;38;2;11;20;34;48;2;111;140;255m"
