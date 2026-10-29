@@ -10,7 +10,7 @@ import Bluefin.Reflex (ReflexAction (MkReflexAction), performEffEvent, reflex, w
 import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
-import Control.Concurrent.Async (async, cancel, race, race_, waitSTM)
+import Control.Concurrent.Async (race, race_, waitSTM, withAsync)
 import Control.Concurrent.STM (TChan, check, newTChanIO, orElse, readTChan, tryReadTChan, writeTChan)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
@@ -100,14 +100,13 @@ runPromptSession input updates fire = go
  where
   go prompt = do
     clearScreen >> setCursorPosition 0 0
-    running ← async (runPrompt input prompt)
-    outcome ←
+    outcome ← withAsync (runPrompt input prompt) \running →
       atomically $
         (Left <$> waitSTM running)
           `orElse` (Right <$> (readTChan updates >>= drainTo))
     case outcome of
       Left answer → fire answer
-      Right fresh → cancel running >> go fresh
+      Right fresh → go fresh
   -- Coalesce a burst of updates so we only redraw for the most recent value.
   drainTo p = tryReadTChan updates >>= maybe (pure p) drainTo
 
