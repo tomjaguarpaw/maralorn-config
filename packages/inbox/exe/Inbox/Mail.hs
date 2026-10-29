@@ -214,7 +214,8 @@ sentAt file = do
 
 -- | Split mshow's output (without @-N@) into the header fields and the body parts. Every
 --   part starts with a marker line such as @--- --- 2: text/html … render="…" ---@; parts
---   rendered through MAILFILTER are Markdown. GitHub's notification footer is left out.
+--   rendered through MAILFILTER are Markdown. GitHub's notification footer is left out and runs of
+--   blank lines are reduced to one.
 parseMail ∷ Text → Mail
 parseMail shown = MkMail{headers = mapMaybe field headerLines, parts = go Plain [] bodyLines}
  where
@@ -227,7 +228,11 @@ parseMail shown = MkMail{headers = mapMaybe field headerLines, parts = go Plain 
     line : rest
       | marker line → part format acc <> go (if "render=" `Text.isInfixOf` line then Markdown else Plain) [] rest
       | otherwise → go format (line : acc) rest
-  part format acc = [MkPart format body | let body = Text.strip (Text.unlines (withoutGithubFooter (reverse acc))), not (Text.null body)]
+  part format acc =
+    [ MkPart format body
+    | let body = Text.strip (Text.unlines (squeezeBlank (withoutGithubFooter (reverse acc))))
+    , not (Text.null body)
+    ]
   marker line =
     let (number, rest) = Text.span isDigit (dropLevels line)
      in "--- " `Text.isPrefixOf` line && not (Text.null number) && ": " `Text.isPrefixOf` rest
@@ -247,6 +252,12 @@ withoutGithubFooter ls = case break ((== "—") . Text.strip) (reverse ls) of
     , all (`Text.isInfixOf` squashed) ["Youarereceivingthisbecause", "@github.com"] →
         reverse body
   _ → ls
+
+-- | The lines with every run of blank lines, those holding only white space, reduced to one empty line.
+squeezeBlank ∷ [Text] → [Text]
+squeezeBlank =
+  concatMap (\run → if Text.all isSpace (NonEmpty.head run) then [""] else toList run)
+    . NonEmpty.groupWith (Text.all isSpace)
 
 -- | The whole mail for reading in full, link targets kept readable.
 mailText ∷ Mail → IO Text
