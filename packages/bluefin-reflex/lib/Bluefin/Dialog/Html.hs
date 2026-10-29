@@ -220,9 +220,9 @@ renderPage n input fire p = do
         { question = n
         , msg
         , controls = \q → do
-            div_ [class_ "flex shrink-0 gap-[6px]"] do
+            div_ [class_ "flex shrink-0 gap-[3px]"] do
               input_ [id_ "dialog-filter", name_ "q", value_ q, autofocus_, class_ (inputClasses <> " flex-1 min-w-0")]
-              button_ [type_ "submit", formmethod_ "get", class_ (secondaryClasses <> " rounded-full")] "Suchen"
+              button_ [type_ "submit", formmethod_ "get", class_ (choiceClasses <> " shrink-0 " <> segmentClasses 1 0)] "Suchen"
             optionButtons (filter (matches q) (fst <$> toList p.opts))
         , answer = choose p.opts fire
         }
@@ -241,9 +241,9 @@ renderPage n input fire p = do
                   , autofocus_
                   , class_ inputClasses
                   ]
-                div_ [class_ "flex flex-row-reverse flex-1 gap-[6px]"] do
-                  button_ [type_ "submit", class_ (choiceClasses <> " flex-1 " <> segmentClasses 1 0)] "OK"
-                  button_ [type_ "submit", name_ "back", class_ (secondaryClasses <> " rounded-l-[26px]")] "Zurück"
+                div_ [class_ "flex flex-row-reverse flex-1 gap-[3px]"] do
+                  button_ [type_ "submit", class_ (choiceClasses <> " flex-1 " <> segmentClasses 2 1)] "OK"
+                  button_ [type_ "submit", name_ "back", class_ (choiceClasses <> " shrink-0 " <> segmentClasses 2 0)] "Zurück"
             , answer = \fields →
                 if isJust (lookup "back" fields)
                   then Accepted (fire Nothing)
@@ -306,15 +306,10 @@ segmentClasses total i =
  where
   capAt columns = i `mod` columns == columns - 1 || i == total - 1
 
--- | An outlined button for actions beside the answers (Suchen, Zurück); the caller adds its rounding.
-secondaryClasses ∷ Text
-secondaryClasses =
-  "flex shrink-0 items-center justify-center min-h-[3.5rem] px-5 border border-[#2b3f66] text-[#e6eefb] text-base font-bold active:bg-[#1c2a48] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff]"
-
 -- | A single-line text field.
 inputClasses ∷ Text
 inputClasses =
-  "min-h-[3.5rem] px-3 text-base bg-[#f8fafc] text-[#0b1422] border-t-2 border-[#6f8cff] focus:outline focus:outline-2 focus:outline-[#9fb4ff]"
+  "min-h-[2.75rem] px-3 text-base bg-[#f8fafc] text-[#0b1422] border-t-2 border-[#6f8cff] focus:outline focus:outline-2 focus:outline-[#9fb4ff]"
 
 -- | The id of this server run as sent on the wire, followed by a counter.
 wireId ∷ Text → Int → Text
