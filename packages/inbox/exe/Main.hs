@@ -16,7 +16,7 @@ main =
   getArgs >>= \case
     [] → do
       opts ← defaultOptions
-      runEff \io → runTermDialog io True (inboxApp io (queues Listed opts))
+      runEff \io → runTermDialog io (inboxApp io (queues Listed opts))
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
       runEff \io → runHtmlDialog io port (inboxApp io (queues Clickable opts))

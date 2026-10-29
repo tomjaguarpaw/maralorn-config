@@ -152,7 +152,7 @@ arrow input, usually a tuple; only static values can go in the function argument
 ### 10. Running it
 
 ```haskell
-runTermDialog io clearScreen (app ∷ ∀ t. Reflex t ⇒ App es t)
+runTermDialog io (app ∷ ∀ t. Reflex t ⇒ App es t)
 ```
 
 Keep the app polymorphic in the timeline `t`; the backend chooses it. In the terminal backend,

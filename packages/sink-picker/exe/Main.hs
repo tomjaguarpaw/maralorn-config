@@ -328,4 +328,4 @@ main = do
       Just o → activate o
       Nothing → putTextLn ("sink-picker: keine verfügbare Ausgabe namens " <> toText wanted)
     (_, Empty) → putTextLn "sink-picker: keine Audio-Ausgaben verfügbar."
-    _ → runEff \io → runTermDialog io True (app io outs)
+    _ → runEff \io → runTermDialog io (app io outs)

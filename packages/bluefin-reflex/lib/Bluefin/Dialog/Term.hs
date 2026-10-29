@@ -41,15 +41,13 @@ import UnliftIO.Temporary (withSystemTempFile)
 runTermDialog
   ∷ ∀ es
    . IOE es
-  → Bool
-  -- ^ Clear the screen before every prompt.
   → (∀ t. Reflex.Reflex t ⇒ App es t)
   → Eff es ()
-runTermDialog io = \clear app → effIO io do
+runTermDialog io = \app → effIO io do
   prompts ← newTChanIO
   -- TODO: Get rid of this unsafeUnEff
   race_ (supervisePrompts prompts) $ Internal.unsafeUnEff $ runReflexHeadless \r →
-    let MkReflexAction act = runWidget' (runApp io clear prompts app)
+    let MkReflexAction act = runWidget' (runApp io prompts app)
      in runEffReader r act
 
 -- | Run queued prompts on a dedicated thread, off the reflex host thread, so a
@@ -60,8 +58,8 @@ supervisePrompts ∷ TChan (IO ()) → IO ()
 supervisePrompts prompts = forever (join (atomically (readTChan prompts)))
 
 -- | Interpret the dialog program into a 'Widget'.
-runApp ∷ ∀ h t e. Handle (h t) ⇒ IOE e → Bool → TChan (IO ()) → App e t → Widget h t e ()
-runApp io clear prompts = \app → runKleisliProgram interpret app ()
+runApp ∷ ∀ h t e. Handle (h t) ⇒ IOE e → TChan (IO ()) → App e t → Widget h t e ()
+runApp io prompts = \app → runKleisliProgram interpret app ()
  where
   interpret ∷ Cmd e t i o → i → Widget h t e o
   interpret = \case
@@ -77,7 +75,7 @@ runApp io clear prompts = \app → runKleisliProgram interpret app ()
       -- prompt and, on every update, kills the in-flight prompt thread and
       -- redraws with the fresh value; 'fire' delivers the final answer back
       -- through the trigger queue once the supervisor thread has run it.
-      effIO io $ atomically $ writeTChan prompts $ runPromptSession clear input updates fire initial
+      effIO io $ atomically $ writeTChan prompts $ runPromptSession input updates fire initial
       pure ev
 
 -- TODO: This can certainly be done more elegantly.
@@ -87,9 +85,7 @@ runApp io clear prompts = \app → runKleisliProgram interpret app ()
 -- the in-flight prompt thread and redraws, so the terminal always reflects the
 -- latest state.
 runPromptSession
-  ∷ Bool
-  -- ^ Clear the screen before every (re)draw.
-  → Input opts res
+  ∷ Input opts res
   → TChan (Prompt opts)
   -- ^ Later values of the prompt 'Dynamic'.
   → (res → IO ())
@@ -97,10 +93,10 @@ runPromptSession
   → Prompt opts
   -- ^ Initial prompt to draw.
   → IO ()
-runPromptSession clear input updates fire = go
+runPromptSession input updates fire = go
  where
   go prompt = do
-    when clear (clearScreen >> setCursorPosition 0 0)
+    clearScreen >> setCursorPosition 0 0
     running ← async (runPrompt input prompt)
     outcome ←
       atomically $
