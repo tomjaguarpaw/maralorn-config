@@ -198,6 +198,7 @@ let
                   }
                 )
               } \
+              --set INBOX_PANDOC_FILTER ${simplifyHtml} \
               --set MAILFILTER ${stable-pkgs.writeText "inbox-mailfilter" "text/html: pandoc -f html -t gfm-raw_html --wrap=none --lua-filter=${simplifyHtml}\n"}
           '';
       };

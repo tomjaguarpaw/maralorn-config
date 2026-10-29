@@ -357,11 +357,16 @@ partTypst part = case part.format of
   Plain → pure (plainTypst part.text)
   Markdown → fromMaybe (typstText part.text) <$> fromMarkdown ["-t", "typst"] part.text
 
--- | A Markdown part converted by pandoc with the given output options; 'Nothing' when pandoc fails.
+-- | A Markdown part converted by pandoc with the given output options, through the mail filter when
+--   INBOX_PANDOC_FILTER names one; 'Nothing' when pandoc fails.
 fromMarkdown ∷ [String] → Text → IO (Maybe Text)
-fromMarkdown options markdown =
+fromMarkdown options markdown = do
+  filterOptions ← maybe [] (\path → ["--lua-filter=" <> path]) <$> lookupEnv "INBOX_PANDOC_FILTER"
   readProcess
-    (setStdin (byteStringInput (encodeUtf8 markdown)) (Process.proc "pandoc" (["-f", "gfm", "--wrap=none"] <> options)))
+    ( setStdin
+        (byteStringInput (encodeUtf8 markdown))
+        (Process.proc "pandoc" (["-f", "gfm", "--wrap=none"] <> filterOptions <> options))
+    )
     <&> \case
       (ExitSuccess, out, _) → Just (decodeUtf8 out)
       _ → Nothing
