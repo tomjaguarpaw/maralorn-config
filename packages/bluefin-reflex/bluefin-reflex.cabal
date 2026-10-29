@@ -49,6 +49,7 @@ library
     Control.Arrow.Operational
     Control.Arrow.Operational.Debug
     Term.Image
+    Term.Key
     Term.Size
     Typst
 
