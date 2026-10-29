@@ -2,22 +2,17 @@
   "nodes": {
     "agenix": {
       "inputs": {
-        "darwin": [
-          "secrets"
-        ],
-        "home-manager": "home-manager_3",
         "nixpkgs": [
           "secrets",
           "nixpkgs"
-        ],
-        "systems": "systems_4"
+        ]
       },
       "locked": {
-        "lastModified": 1762618334,
-        "narHash": "sha256-wyT7Pl6tMFbFrs8Lk/TlEs81N6L+VSybPfiIgzU8lbQ=",
+        "lastModified": 1790734419,
+        "narHash": "sha256-n7wew722m1OTBT9DOIMxNX/NF4zfsSUABAO5eW3wikE=",
         "owner": "ryantm",
         "repo": "agenix",
-        "rev": "fcdea223397448d35d9b31f798479227e80183f6",
+        "rev": "3daa710894355fa2fad8243380af373a2b4046ef",
         "type": "github"
       },
       "original": {
@@ -91,11 +86,11 @@
     "cdarknet-hosts": {
       "flake": false,
       "locked": {
-        "lastModified": 1768160665,
-        "narHash": "sha256-bHl6RBSr7Z4D+BzksMd0fRE2csmLTGGIUGw1t9tC3R0=",
+        "lastModified": 1769949154,
+        "narHash": "sha256-6pyYcUYLvwaNaSJPhyCxfQ+CwfASy3jA8dHuoeIBdgo=",
         "ref": "refs/heads/master",
-        "rev": "c8c78f8939f9d51382df4236848f7df8edd62bc4",
-        "revCount": 269,
+        "rev": "7d000d3c43dd3a0c709289a31067ba4e6380344c",
+        "revCount": 272,
         "type": "git",
         "url": "ssh://git@git.darmstadt.ccc.de/cdark.net/hosts.git"
       },
@@ -395,28 +390,6 @@
         "type": "github"
       }
     },
-    "home-manager_3": {
-      "inputs": {
-        "nixpkgs": [
-          "secrets",
-          "agenix",
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1745494811,
-        "narHash": "sha256-YZCh2o9Ua1n9uCvrvi5pRxtuVNml8X2a03qIFfRKpFs=",
-        "owner": "nix-community",
-        "repo": "home-manager",
-        "rev": "abfad3d2958c9e6300a883bd443512c55dfeb1be",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-community",
-        "repo": "home-manager",
-        "type": "github"
-      }
-    },
     "impermanence": {
       "inputs": {
         "home-manager": "home-manager_2",
@@ -666,11 +639,11 @@
     },
     "nixpkgs_9": {
       "locked": {
-        "lastModified": 1769461804,
-        "narHash": "sha256-msG8SU5WsBUfVVa/9RPLaymvi5bI8edTavbIq3vRlhI=",
+        "lastModified": 1791956154,
+        "narHash": "sha256-jBYGPi4udQ9uo4KQp9m2J0546nJVQitG15gvZSaVVAs=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "bfc1b8a4574108ceef22f02bafcf6611380c100d",
+        "rev": "55bfb4d7437bd4e09ab7cba58a43bd68eb310044",
         "type": "github"
       },
       "original": {
@@ -704,11 +677,11 @@
         "nixpkgs": "nixpkgs_9"
       },
       "locked": {
-        "lastModified": 1791405578,
-        "narHash": "sha256-kH4xkJZ9P5iYk1Nt7bEwOm0h3LgNsiprPEUreG5Q6kY=",
+        "lastModified": 1793268061,
+        "narHash": "sha256-yd30uH+DsTajGoFnIWGXddaHvrdnYHlmtPRZy41uLYo=",
         "ref": "refs/heads/main",
-        "rev": "a0a5f8b324c5d95f769925b7ce58af6d91e38a22",
-        "revCount": 411,
+        "rev": "d0192ef88a4826f1ad0ebefd3a8128bf2118c8bf",
+        "revCount": 416,
         "type": "git",
         "url": "ssh://forgejo@code.maralorn.de/maralorn/config-secrets"
       },
@@ -748,21 +721,6 @@
       }
     },
     "systems_3": {
-      "locked": {
-        "lastModified": 1681028828,
-        "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
-        "owner": "nix-systems",
-        "repo": "default",
-        "rev": "da67096a3b9bf56a91d16901293e51ba5b49a27e",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nix-systems",
-        "repo": "default",
-        "type": "github"
-      }
-    },
-    "systems_4": {
       "locked": {
         "lastModified": 1681028828,
         "narHash": "sha256-Vy1rq5AaRuLzOxct8nz4T6wlgyUR7zLU309k9mBC768=",
