@@ -5,4 +5,4 @@
   margin: 10 * px,
   fill: rgb("#eff1f5"),
 )
-#set text(font: "B612", size: 12 * px)
+#set text(font: "Libertinus Serif", size: 12 * px)
