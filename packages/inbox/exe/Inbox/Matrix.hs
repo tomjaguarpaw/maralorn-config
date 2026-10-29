@@ -29,7 +29,8 @@ data Room = MkRoom
   , messages ∷ [Message]
   -- ^ The synced messages, oldest first, decrypted where possible, without edits and redacted events.
   , done ∷ Maybe Text
-  -- ^ The event id “Erledigt” stored for the room.
+  -- ^ The event id “Erledigt” stored for the room, or, when that event is synced but not among
+  --   'messages' (e.g. redacted since), the newest message before it.
   , readAt ∷ Maybe UTCTime
   -- ^ When the user last sent a read receipt for the room's main timeline.
   , context ∷ Context
@@ -122,14 +123,8 @@ parseRoom displayName decrypted roomId room =
         fromMaybe
           roomId
           (asum [present (stateText "m.room.name" "name"), present (stateText "m.room.canonical_alias" "alias"), heroNames])
-    , messages = mapMaybe message (listAt ["timeline", "events"] room)
-    , done =
-        listToMaybe
-          [ eventId
-          | ev ← listAt ["account_data", "events"] room
-          , textAt ["type"] ev == Just doneType
-          , Just eventId ← [textAt ["content", "event_id"] ev]
-          ]
+    , messages = mapMaybe message timeline
+    , done = anchor <$> storedDone
     , readAt = viaNonEmpty head (sortOn Down receipts)
     , context =
         MkContext
@@ -145,6 +140,17 @@ parseRoom displayName decrypted roomId room =
           }
     }
  where
+  timeline = listAt ["timeline", "events"] room
+  storedDone =
+    listToMaybe
+      [ eventId
+      | ev ← listAt ["account_data", "events"] room
+      , textAt ["type"] ev == Just doneType
+      , Just eventId ← [textAt ["content", "event_id"] ev]
+      ]
+  anchor ev = case break (\raw → textAt ["event_id"] raw == Just ev) timeline of
+    (before, at : _) → maybe ev (.eventId) (viaNonEmpty last (mapMaybe message (before <> [at])))
+    (_, []) → ev
   stateEvents = listAt ["state", "events"] room
   stateText kind key = listToMaybe [t | ev ← stateEvents, textAt ["type"] ev == Just kind, Just t ← [textAt ["content", key] ev]]
   names =

@@ -83,13 +83,14 @@ parsePushRules = withObject "PushRules" \top → do
   pure MkPushRules{..}
  where
   conditionsRule obj = do
-    raw ← obj .:? "conditions" .!= Null
+    raw ← obj .:? "conditions"
     pure case raw of
-      Array items → map (fromMaybe Unknown . parseMaybe parseCondition) (toList items)
-      _ → [Unknown]
+      Nothing → []
+      Just (Array items) → map (fromMaybe Unknown . parseMaybe parseCondition) (toList items)
+      Just _ → [Unknown]
   idRule key obj = do
-    rule ← obj .:? "rule_id" .!= ""
-    pure [EventMatch key rule]
+    ruleId ← obj .:? "rule_id" .!= ""
+    pure [EventMatch key ruleId]
   parseEnabled parseConditions obj = do
     enabled ← obj .:? "enabled" .!= True
     if enabled
