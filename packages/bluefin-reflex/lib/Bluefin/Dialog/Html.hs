@@ -242,7 +242,7 @@ renderPage n input fire p = do
                   , class_ inputClasses
                   ]
                 div_ [class_ "flex flex-row-reverse flex-1 gap-[6px]"] do
-                  button_ [type_ "submit", class_ choiceClasses] "OK"
+                  button_ [type_ "submit", class_ (choiceClasses <> " flex-1 " <> segmentClasses 1 0)] "OK"
                   button_ [type_ "submit", name_ "back", class_ (secondaryClasses <> " rounded-l-[26px]")] "Zurück"
             , answer = \fields →
                 if isJust (lookup "back" fields)
@@ -261,7 +261,8 @@ renderPage n input fire p = do
                   "flex-1 min-h-0 p-3 text-base resize-none bg-[#f8fafc] text-[#0b1422] border-t-2 border-[#6f8cff] focus:outline focus:outline-2 focus:outline-[#9fb4ff]"
               ]
               (toHtml p.opts)
-            div_ [class_ "flex shrink-0"] $ button_ [type_ "submit", class_ choiceClasses] "OK"
+            div_ [class_ "flex shrink-0"] $
+              button_ [type_ "submit", class_ (choiceClasses <> " flex-1 " <> segmentClasses 1 0)] "OK"
         , answer = \fields →
             maybe Unfit (Accepted . fire . Text.replace "\r\n" "\n") (lookup "answer" fields)
         }
@@ -269,8 +270,15 @@ renderPage n input fire p = do
   matches q label = Text.toLower q `Text.isInfixOf` Text.toLower label
   optionButtons ∷ [Text] → Html ()
   optionButtons labels =
-    div_ [id_ "dialog-options", class_ "flex flex-wrap min-h-0 overflow-y-auto gap-[6px]"] $
-      forM_ labels \label → button_ [type_ "submit", name_ "choice", value_ label, class_ choiceClasses] (toHtml label)
+    div_
+      [ id_ "dialog-options"
+      , class_
+          "grid grid-cols-3 lg:grid-cols-6 auto-rows-[minmax(2.75rem,auto)] gap-x-[3px] gap-y-[6px] min-h-0 overflow-y-auto"
+      ]
+      $ forM_ (zip [0 ..] labels) \(i, label) →
+        button_
+          [type_ "submit", name_ "choice", value_ label, class_ (choiceClasses <> " " <> segmentClasses (length labels) i)]
+          (toHtml label)
 
 -- | Map the submitted option label back to its value, matching the first option
 -- with that label.
@@ -279,10 +287,24 @@ choose opts fire fields = case lookup "choice" fields of
   Nothing → Unfit
   Just label → maybe Vanished (Accepted . fire) (lookup (Text.replace "\r\n" "\n" label) (toList opts))
 
--- | A large answer button that grows to fill its row.
+-- | The look shared by all buttons: one segment of an LCARS bar with its label in small caps.
+-- The caller adds 'segmentClasses' and its sizing.
 choiceClasses ∷ Text
 choiceClasses =
-  "flex flex-[1_1_auto] min-w-[7rem] min-h-[6rem] items-end justify-end p-3 text-right [overflow-wrap:anywhere] rounded-r-[26px] bg-[#2040ff] text-[#f4f8ff] text-base font-bold active:bg-[#6f8cff] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff] focus-visible:outline-offset-[-2px]"
+  "flex items-center justify-end min-h-[2.75rem] px-3 py-1 text-right [overflow-wrap:anywhere] text-base font-bold [font-variant:small-caps] tracking-[1.5px] active:bg-[#9fb4ff] active:text-[#070d18] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff] focus-visible:outline-offset-[-2px]"
+
+-- | Colour and rounding of button @i@ of @total@ laid out in rows of 3, of 6 from @lg@ on:
+-- rows alternate between the two signal blues and the last button of a row gets the rounded cap.
+segmentClasses ∷ Int → Int → Text
+segmentClasses total i =
+  unwords
+    [ if even (i `div` 3) then "bg-[#2040ff] text-[#f4f8ff]" else "bg-[#6f8cff] text-[#070d18]"
+    , if even (i `div` 6) then "lg:bg-[#2040ff] lg:text-[#f4f8ff]" else "lg:bg-[#6f8cff] lg:text-[#070d18]"
+    , if capAt 3 then "rounded-r-[22px]" else "rounded-none"
+    , if capAt 6 then "lg:rounded-r-[22px]" else "lg:rounded-none"
+    ]
+ where
+  capAt columns = i `mod` columns == columns - 1 || i == total - 1
 
 -- | An outlined button for actions beside the answers (Suchen, Zurück); the caller adds its rounding.
 secondaryClasses ∷ Text
@@ -447,8 +469,8 @@ pageStyle =
     .arrived { animation: dialog-arrive 450ms ease-out; }
     form.pending :is(button, input, textarea) { opacity: .4; }
     form.pending .submitting { opacity: 1; animation: dialog-pulse 700ms ease-in-out infinite alternate; }
-    @keyframes dialog-pulse { to { background-color: \#6f8cff; } }
-    @media (prefers-reduced-motion: reduce) { form.pending .submitting { animation: none; background-color: \#6f8cff; } }
+    @keyframes dialog-pulse { to { background-color: \#9fb4ff; } }
+    @media (prefers-reduced-motion: reduce) { form.pending .submitting { animation: none; background-color: \#9fb4ff; } }
   |]
 
 -- | Follows the screen version over server-sent events and swaps the dialog
