@@ -1,4 +1,4 @@
-module Typst (typstPNG, typstSVG, typstHTML, bodyContent, typstPlain, typstEscape, typstLines, typstString) where
+module Typst (typstPNG, typstPNGPages, typstSVG, typstHTML, bodyContent, typstPlain, typstEscape, typstLines, typstString) where
 
 import Data.ByteString.Lazy qualified as LBS
 import Data.String.Interpolate (i)
@@ -7,6 +7,8 @@ import Language.Haskell.TH.Syntax (bindCode, liftTyped)
 import Relude
 import System.Exit (ExitCode (..))
 import System.Process.Typed (byteStringInput, proc, readProcess, setStdin)
+import UnliftIO.Directory (listDirectory)
+import UnliftIO.Temporary (withSystemTempDirectory)
 
 typstHeader ∷ Text
 typstHeader = $$(bindCode (liftIO $ decodeUtf8 <$> readFileBS "lib/typst-header.typ") liftTyped)
@@ -14,29 +16,42 @@ typstHeader = $$(bindCode (liftIO $ decodeUtf8 <$> readFileBS "lib/typst-header.
 -- | Compile a typst document (the given @header@ prepended to @input@) to the
 -- format selected by @args@. A non-zero exit (e.g. a prompt referencing a
 -- missing/moving image) is returned as 'Left' with typst's stderr, so callers can
--- fall back gracefully rather than crash.
-typst ∷ Text → [String] → Text → IO (Either Text ByteString)
-typst = \header args input → do
+-- fall back gracefully rather than crash. The result goes to @output@, @"-"@
+-- meaning stdout.
+typst ∷ Text → [String] → FilePath → Text → IO (Either Text ByteString)
+typst = \header args output input → do
   let document ∷ Text = unlines [header, input]
   let pc =
         setStdin (byteStringInput (LBS.fromStrict (encodeUtf8 document))) $
           proc "typst" $
-            "compile" : ["--root", "/"] <> args <> ["-", "-"]
+            "compile" : ["--root", "/"] <> args <> ["-", output]
   readProcess pc <&> \case
     (ExitSuccess, out, _) → Right (LBS.toStrict out)
     (ExitFailure code, _, err) → Left [i|typst compile failed (exit #{code}):\n#{decodeUtf8 err ∷ Text}|]
 
 typstPNG ∷ Text → IO (Either Text ByteString)
-typstPNG = typst typstHeader ["--format", "png", "--ppi", "96"]
+typstPNG = typst typstHeader ["--format", "png", "--ppi", "96"] "-"
+
+-- | Render typst source to PNG pages, in page order. Rendered at 96 ppi with the
+-- header's margin and background, so each page is exactly @width@ x @height@
+-- pixels.
+typstPNGPages ∷ Int → Int → Text → IO (Either Text [ByteString])
+typstPNGPages = \width height input → withSystemTempDirectory "dialog-typst" \dir → do
+  let pageSize = "\n#set page(width: " <> show width <> " * px, height: " <> show height <> " * px)\n"
+  typst (typstHeader <> pageSize) ["--format", "png", "--ppi", "96"] (dir <> "/page-{0p}.png") input >>= \case
+    Left err → pure (Left err)
+    Right _ → do
+      names ← sort . filter ("page-" `isPrefixOf`) <$> listDirectory dir
+      Right <$> traverse (\name → readFileBS (dir <> "/" <> name)) names
 
 typstSVG ∷ Text → IO (Either Text Text)
-typstSVG = fmap (fmap decodeUtf8) . typst typstHeader ["--format", "svg"]
+typstSVG = fmap (fmap decodeUtf8) . typst typstHeader ["--format", "svg"] "-"
 
 -- | Render to HTML via typst's in-development HTML export. The output reflows, so
 -- the paged 'typstHeader' is dropped. Note: typst currently omits math from HTML
 -- export.
 typstHTML ∷ Text → IO (Either Text Text)
-typstHTML = fmap (fmap decodeUtf8) . typst "" ["--features", "html", "--format", "html"]
+typstHTML = fmap (fmap decodeUtf8) . typst "" ["--features", "html", "--format", "html"] "-"
 
 -- | Best-effort plain-text rendering of typst source via @pandoc@. Used as a
 -- graceful fallback when compilation to an image fails, and to show readable prompt
