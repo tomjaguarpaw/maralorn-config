@@ -38,6 +38,9 @@ import Term.Size (TermSize (..), getTermSize, withResizeCounter)
 import Typst (typstPNG, typstPNGPages, typstPlain)
 import UnliftIO.Temporary (withSystemTempFile)
 
+-- | Run the app in the terminal. Every prompt clears the screen; a select
+-- pages its message to fit the window and shows its options as a key bar below
+-- it.
 runTermDialog
   ∷ ∀ es
    . IOE es

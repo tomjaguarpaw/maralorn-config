@@ -16,8 +16,9 @@ typstHeader = $$(bindCode (liftIO $ decodeUtf8 <$> readFileBS "lib/typst-header.
 -- | Compile a typst document (the given @header@ prepended to @input@) to the
 -- format selected by @args@. A non-zero exit (e.g. a prompt referencing a
 -- missing/moving image) is returned as 'Left' with typst's stderr, so callers can
--- fall back gracefully rather than crash. The result goes to @output@, @"-"@
--- meaning stdout.
+-- fall back gracefully rather than crash. Writes to @output@; with @"-"@ the
+-- output is stdout and becomes the 'Right' value, otherwise 'Right' holds the
+-- (empty) stdout.
 typst ∷ Text → [String] → FilePath → Text → IO (Either Text ByteString)
 typst = \header args output input → do
   let document ∷ Text = unlines [header, input]
