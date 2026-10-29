@@ -327,7 +327,14 @@ threadTypst ∷ [(Text, Text)] → Mail → [Mail] → Maybe Int → IO Text
 threadTypst rows newest shown cut = do
   bodies ← forM shown \mail → (byline mail <>) <$> traverse partTypst mail.parts
   pure . Text.intercalate "\n\n" $
-    ["#let horizontalrule = line(length: 100%)", headerTypst newest.headers rows]
+    [ Text.unlines
+        [ "#let horizontalrule = line(length: 100%)"
+        , "#show figure.where(kind: table): it => { set align(start); it.body.body }"
+        , "#set table(stroke: none)"
+        , "#set table.hline(stroke: none)"
+        ]
+    , headerTypst newest.headers rows
+    ]
       <> concat bodies
       <> [typstText ("[… " <> show n <> " Zeilen gekürzt]") | n ← toList cut]
  where
