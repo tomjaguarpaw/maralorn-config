@@ -273,7 +273,7 @@ renderPage n input fire p = do
     div_
       [ id_ "dialog-options"
       , class_
-          "grid grid-cols-3 lg:grid-cols-6 auto-rows-[minmax(2.75rem,auto)] gap-x-[3px] gap-y-[6px] min-h-0 overflow-y-auto"
+          "grid grid-cols-3 lg:grid-cols-6 auto-rows-[minmax(4rem,auto)] gap-x-[3px] gap-y-[6px] min-h-0 overflow-y-auto"
       ]
       $ forM_ (zip [0 ..] labels) \(i, label) →
         button_
@@ -291,7 +291,7 @@ choose opts fire fields = case lookup "choice" fields of
 -- The caller adds 'segmentClasses' and its sizing.
 choiceClasses ∷ Text
 choiceClasses =
-  "flex items-center justify-end min-h-[2.75rem] px-3 py-1 text-right [overflow-wrap:anywhere] text-base font-bold [font-variant:small-caps] tracking-[1.5px] active:bg-[#9fb4ff] active:text-[#070d18] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff] focus-visible:outline-offset-[-2px]"
+  "flex items-center justify-end min-h-[4rem] px-3 py-1 text-right [overflow-wrap:anywhere] text-base font-bold [font-variant:small-caps] tracking-[1.5px] active:bg-[#9fb4ff] active:text-[#070d18] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff] focus-visible:outline-offset-[-2px]"
 
 -- | Colour and rounding of button @i@ of @total@ laid out in rows of 3, of 6 from @lg@ on:
 -- rows alternate between the two signal blues and the last button of a row gets the rounded cap.
@@ -300,8 +300,8 @@ segmentClasses total i =
   unwords
     [ if even (i `div` 3) then "bg-[#2040ff] text-[#f4f8ff]" else "bg-[#6f8cff] text-[#070d18]"
     , if even (i `div` 6) then "lg:bg-[#2040ff] lg:text-[#f4f8ff]" else "lg:bg-[#6f8cff] lg:text-[#070d18]"
-    , if capAt 3 then "rounded-r-[22px]" else "rounded-none"
-    , if capAt 6 then "lg:rounded-r-[22px]" else "lg:rounded-none"
+    , if capAt 3 then "rounded-r-[32px]" else "rounded-none"
+    , if capAt 6 then "lg:rounded-r-[32px]" else "lg:rounded-none"
     ]
  where
   capAt columns = i `mod` columns == columns - 1 || i == total - 1
