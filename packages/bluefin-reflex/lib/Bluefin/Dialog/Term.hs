@@ -238,9 +238,11 @@ selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
             KeyPageDown → loop st (min (length pages - 1) (page + 1))
             KeyChar ' ' → loop st (min (length pages - 1) (page + 1))
             KeyPageUp → loop st (max 0 (page - 1))
-            KeyChar c | Just (_, (_, x)) ← find ((== toLower c) . toLower . fst) keyed → pure x
+            KeyChar c
+              | Just (_, (_, x)) ← find ((== toLower c) . toLower . fst) keyed →
+                  x <$ (setCursorPosition (max 0 (size.rows - 1)) 0 >> putTextLn "")
             _ → loop st page
-  layout >>= \l → loop l 0 <* putTextLn ""
+  layout >>= \l → loop l 0
 
 -- | Assign each option a single-key hint, preferring an (alphanumeric) character
 -- taken from its own label so hints are mnemonic (e.g. @[y] Yes@, @[n] No@).
