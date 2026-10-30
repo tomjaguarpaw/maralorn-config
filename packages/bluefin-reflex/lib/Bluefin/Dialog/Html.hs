@@ -399,12 +399,12 @@ dialog boot v = \mp q → case mp of
       , data_ "version" (wireId boot v)
       ]
       do
-        div_ [class_ "w-[36px] max-lg:w-3 shrink-0 mr-[6px] bg-[#2040ff] rounded-tl-[16px] rounded-bl-[14px]"] ""
-        div_ [class_ "flex flex-col flex-1 min-w-0 gap-[8px]"] do
+        div_ [class_ "w-[36px] max-lg:w-3 shrink-0 bg-[#2040ff] rounded-tl-[16px] rounded-bl-[14px]"] ""
+        div_ [class_ "flex flex-col flex-1 min-w-0"] do
           div_ [class_ "flex shrink-0 gap-[6px] h-[26px] max-lg:h-3"] do
             div_ [class_ "flex-1 bg-[#2040ff]"] ""
             div_ [class_ "w-[26px] max-lg:w-3 bg-[#6f8cff] rounded-r-full"] ""
-          div_ [class_ "flex flex-col flex-1 min-h-0 gap-[6px]"] do
+          div_ [id_ "dialog-body", class_ "flex flex-col flex-1 min-h-0 gap-[6px] pt-[8px] pl-[6px]"] do
             div_
               [ id_ "dialog-message"
               , class_
@@ -469,6 +469,7 @@ pageStyle =
     html, body { margin: 0; height: 100%; }
     body { font-family: "B612", "DejaVu Sans", sans-serif; }
     \#dialog-message { font-family: "Libertinus Serif", serif; }
+    \#dialog-body { background: radial-gradient(circle at 100% 100%, transparent 8px, \#2040ff 8.5px) left top / 8px 8px no-repeat; }
     \#dialog-message a { color: \#1830c0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; border-radius: 2px; }
     \#dialog-message a:hover { text-decoration-thickness: 2px; }
     \#dialog-message a:active { background-color: \#9fb4ff; color: \#070d18; }
