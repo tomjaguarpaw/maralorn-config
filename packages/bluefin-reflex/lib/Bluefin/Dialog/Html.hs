@@ -394,28 +394,33 @@ dialog boot v = \mp q → case mp of
   Just p →
     div_
       [ id_ "dialog"
-      , class_ "group flex flex-col gap-[6px] flex-1 min-h-0"
+      , class_ "group flex flex-1 min-h-0"
       , data_ "question" (wireId boot p.question)
       , data_ "version" (wireId boot v)
       ]
       do
-        div_ [class_ "flex flex-1 min-h-0 group-has-[textarea]:flex-initial group-has-[textarea]:max-h-[40%]"] do
-          div_ [class_ "w-[36px] max-lg:w-3 shrink-0 mr-[6px] bg-[#2040ff] rounded-tl-[16px] rounded-bl-[14px]"] ""
-          div_ [class_ "flex flex-col flex-1 min-w-0 gap-[8px]"] do
-            div_ [class_ "flex shrink-0 gap-[6px] h-[26px] max-lg:h-3"] do
-              div_ [class_ "flex-1 bg-[#2040ff]"] ""
-              div_ [class_ "w-[26px] max-lg:w-3 bg-[#6f8cff] rounded-r-full"] ""
-            div_ [id_ "dialog-message", class_ "flex-1 min-h-0 overflow-y-auto bg-[#e8edf3] border-t-2 border-[#6f8cff]"] p.msg
-        form_
-          [ id_ "dialog-form"
-          , class_ "flex flex-col shrink-0 max-h-[60%] min-h-0 gap-[6px] has-[textarea]:flex-1 has-[textarea]:max-h-none"
-          , method_ "post"
-          , action_ "/"
-          , target_ "_self"
-          ]
-          do
-            input_ [type_ "hidden", name_ "question", value_ (wireId boot p.question)]
-            p.controls q
+        div_ [class_ "w-[36px] max-lg:w-3 shrink-0 mr-[6px] bg-[#2040ff] rounded-tl-[16px] rounded-bl-[14px]"] ""
+        div_ [class_ "flex flex-col flex-1 min-w-0 gap-[8px]"] do
+          div_ [class_ "flex shrink-0 gap-[6px] h-[26px] max-lg:h-3"] do
+            div_ [class_ "flex-1 bg-[#2040ff]"] ""
+            div_ [class_ "w-[26px] max-lg:w-3 bg-[#6f8cff] rounded-r-full"] ""
+          div_ [class_ "flex flex-col flex-1 min-h-0 gap-[6px]"] do
+            div_
+              [ id_ "dialog-message"
+              , class_
+                  "flex-1 min-h-0 overflow-y-auto bg-[#e8edf3] border-t-2 border-[#6f8cff] group-has-[textarea]:flex-initial group-has-[textarea]:max-h-[40%]"
+              ]
+              p.msg
+            form_
+              [ id_ "dialog-form"
+              , class_ "flex flex-col shrink-0 max-h-[60%] min-h-0 gap-[6px] has-[textarea]:flex-1 has-[textarea]:max-h-none"
+              , method_ "post"
+              , action_ "/"
+              , target_ "_self"
+              ]
+              do
+                input_ [type_ "hidden", name_ "question", value_ (wireId boot p.question)]
+                p.controls q
   Nothing →
     div_
       [id_ "dialog", class_ "flex-1 p-4 text-[#98abcc]", data_ "question" "", data_ "version" (wireId boot v)]
