@@ -1,17 +1,25 @@
-module Term.Image (showImage, pngHeight) where
+module Term.Image (showImage, placeImage, pngHeight) where
 
 import Data.ByteString qualified as BS
 import Data.ByteString.Base64 qualified as B64
 import Relude
 
+-- | Show a PNG at the cursor and move the cursor below it.
 showImage ∷ ByteString → IO ()
-showImage png = do
+showImage = transmit "f=100,a=T"
+
+-- | Show a PNG at the cursor and leave the cursor where it is.
+placeImage ∷ ByteString → IO ()
+placeImage = transmit "f=100,a=T,C=1"
+
+transmit ∷ ByteString → ByteString → IO ()
+transmit keys png = do
   let allChunks = chunks (B64.encode png)
       lastIdx = length allChunks - 1
       output = mconcat (zipWith mkChunk [0 ..] allChunks)
       mkChunk i c
-        | lastIdx == 0 = "\ESC_Gf=100,a=T;" <> c <> "\ESC\\"
-        | i == 0 = "\ESC_Gf=100,a=T,m=1;" <> c <> "\ESC\\"
+        | lastIdx == 0 = "\ESC_G" <> keys <> ";" <> c <> "\ESC\\"
+        | i == 0 = "\ESC_G" <> keys <> ",m=1;" <> c <> "\ESC\\"
         | i == lastIdx = "\ESC_Gm=0;" <> c <> "\ESC\\"
         | otherwise = "\ESC_Gm=1;" <> c <> "\ESC\\"
   BS.hPutStr stdout output

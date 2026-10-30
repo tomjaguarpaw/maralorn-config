@@ -31,7 +31,7 @@ import System.Console.Haskeline
 import System.Exit (ExitCode (..))
 import System.IO (hClose)
 import System.Process.Typed (byteStringInput, proc, readProcessStdout, runProcess_, setStdin)
-import Term.Image (pngHeight, showImage)
+import Term.Image (placeImage, pngHeight, showImage)
 import Term.Key (Key (..), readKey, withRawInput)
 import Term.KeyBar (layoutBar, renderBar)
 import Term.Size (TermSize (..), getTermSize, withResizeCounter)
@@ -136,18 +136,25 @@ data Page
   | -- | Plain-text fallback lines, each at most as wide as the terminal.
     TextPage [Text]
 
--- | Split the message into pages of @msgRows@ terminal rows, rendered by typst
--- and falling back to plain text when typst fails.
+-- | Height in pixels of the smallest typst message page that still shows a line of text inside its frame.
+minPagePixels ∷ Int
+minPagePixels = 80
+
+-- | Split the message into pages of @msgRows@ terminal rows, rendered by typst, falling back to plain text when typst
+-- fails or the area is too short for the frame.
 messagePages ∷ TermSize → Int → Text → IO [Page]
-messagePages = \size msgRows msg →
-  typstPNGPages (min 1080 size.pixelWidth) (msgRows * (size.pixelHeight `div` size.rows)) msg >>= \case
-    Right pngs → pure (ImagePage <$> pngs)
-    Left _ → do
-      plain ← fromMaybe msg <$> typstPlain msg
-      let wrapped = concatMap (\l → if Text.null l then [l] else Text.chunksOf size.cols l) (Text.lines plain)
-          pages = TextPage <$> chunksOfList msgRows wrapped
-      pure (if null pages then [TextPage []] else pages)
+messagePages size msgRows msg
+  | msgRows * cellHeight < minPagePixels = textPages
+  | otherwise =
+      typstPNGPages (min 1080 size.pixelWidth) (msgRows * cellHeight) msg
+        >>= either (const textPages) (pure . fmap ImagePage)
  where
+  cellHeight = max 1 (size.pixelHeight `div` size.rows)
+  textPages = do
+    plain ← fromMaybe msg <$> typstPlain msg
+    let wrapped = concatMap (\l → if Text.null l then [l] else Text.chunksOf size.cols l) (Text.lines plain)
+        pages = TextPage <$> chunksOfList msgRows wrapped
+    pure (if null pages then [TextPage []] else pages)
   chunksOfList n xs = case splitAt n xs of
     (h, []) → [h | not (null h)]
     (h, t) → h : chunksOfList n t
@@ -168,14 +175,14 @@ optionsSource width entries =
     <> "#dialog-options("
     <> show columns
     <> ", ("
-    <> foldMap (\(k, l) → "(\"" <> typstString k <> "\", \"" <> typstString (Text.unwords (Text.words l)) <> "\"),") entries
+    <> foldMap entry entries
     <> "))\n"
  where
-  columns = max 1 (min 6 (width `div` 260))
+  columns = max 1 (width `div` 260)
+  entry (k, l) = "(\"" <> typstString k <> "\", \"" <> typstString (Text.unwords (Text.words l)) <> "\"),"
 
--- | Small closed set: show the message in pages that fit the terminal and the
--- options as large typst-rendered buttons below it (a key bar if typst fails); Space/PageDown/PageUp flip pages and an option
--- key answers.
+-- | Small closed set: show the message in pages that fit the terminal and the options as large typst-rendered
+-- buttons below it (a key bar if typst fails); Space/PageDown/PageUp flip pages and an option key answers.
 selectInput ∷ Text → Seq (Text, a) → IO a
 selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
   let keyed = assignKeys (toList opts)
@@ -188,10 +195,15 @@ selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
         size ← getTermSize
         let width = min 1080 size.pixelWidth
             cellHeight = max 1 (size.pixelHeight `div` size.rows)
+            minMsgRows = (minPagePixels + cellHeight - 1) `div` cellHeight
             barRows = length (renderBar (layoutBar size.cols (entries <> [navEntry 999 999])))
         footer ←
           typstPNG (optionsSource width entries) <&> \case
-            Right png | Just h ← pngHeight png → FooterImage png ((h + cellHeight - 1) `div` cellHeight)
+            Right png
+              | Just h ← pngHeight png
+              , let rows = (h + cellHeight - 1) `div` cellHeight
+              , size.rows - rows >= minMsgRows →
+                  FooterImage png rows
             _ → FooterBar
         let reserved = case footer of
               FooterImage _ rows → rows
@@ -206,15 +218,16 @@ selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
         clearScreen
         setCursorPosition 0 0
         case pages !!? page of
-          Just (ImagePage png) → showImage png
+          Just (ImagePage png) → placeImage png
           Just (TextPage ls) → traverse_ putTextLn ls
           Nothing → pass
         case footer of
-          FooterImage png rows → setCursorPosition (max 0 (size.rows - rows)) 0 >> showImage png
+          FooterImage png rows → setCursorPosition (max 0 (size.rows - rows)) 0 >> placeImage png
           FooterBar → do
             let n = length pages
                 bar = renderBar (layoutBar size.cols (entries <> [navEntry (page + 1) n | n > 1]))
-            forM_ (zip [max 0 (size.rows - length bar) ..] (take size.rows bar)) \(r, line) → setCursorPosition r 0 >> putText line
+            forM_ (zip [max 0 (size.rows - length bar) ..] (take size.rows bar)) \(r, line) →
+              setCursorPosition r 0 >> putText line
         hFlush stdout
       loop st@(seen, size, footer, pages) page = do
         draw size footer pages page
