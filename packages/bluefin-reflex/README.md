@@ -34,7 +34,7 @@ One `App` runs on different backends:
 
 - `runTermDialog` (terminal): renders the prompt with typst as an inline image, and uses fzf, haskeline and
   `$EDITOR`. `select` shows the message in pages that fit the window (Space/PgDn, PgUp) with its
-  options as a key bar below.
+  options as large typst-rendered buttons below, each showing its key.
 - `runDomDialog` (browser): buttons, a filter field, `<input>` and `<textarea>`.
 - `runHtmlDialog` (browser): the same widgets as plain HTML forms served by a small web server. All
   browsers share the one running dialog.

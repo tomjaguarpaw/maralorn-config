@@ -60,3 +60,42 @@
   background: dialog-frame(),
 )
 #set text(font: "Libertinus Serif", size: 15 * px, fill: ink)
+#let page-label = context {
+  let total = counter(page).final().first()
+  if total > 1 [Seite #counter(page).get().first()/#total ␣]
+}
+#let options-frame = place(top + left, rect(
+  width: arm,
+  height: 100%,
+  fill: signal-deep,
+  radius: (bottom-left: 14 * px),
+))
+#let dialog-options(columns, entries) = {
+  set text(font: chrome-font, size: 16 * px, weight: "bold")
+  grid(
+    columns: (1fr,) * columns,
+    column-gutter: 3 * px,
+    row-gutter: 6 * px,
+    ..entries.enumerate().map(((i, (key, label))) => {
+      let (fill, fg, badge, badge-fg) = if calc.even(calc.quo(i, columns)) {
+        (signal-deep, on-signal, signal, hull)
+      } else {
+        (signal, hull, signal-deep, on-signal)
+      }
+      let cap = calc.rem(i, columns) == columns - 1 or i == entries.len() - 1
+      block(
+        width: 100%,
+        fill: fill,
+        inset: 12 * px,
+        radius: if cap { (right: 24 * px) } else { 0pt },
+        grid(
+          columns: (auto, 1fr),
+          column-gutter: 8 * px,
+          align: (left + horizon, right + horizon),
+          box(fill: badge, inset: (x: 6 * px, y: 3 * px), text(fill: badge-fg, key)),
+          text(fill: fg, label),
+        ),
+      )
+    }),
+  )
+}

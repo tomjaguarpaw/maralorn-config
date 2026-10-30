@@ -35,10 +35,16 @@ typstPNG = typst typstHeader ["--format", "png", "--ppi", "96"] "-"
 
 -- | Render typst source to PNG pages, in page order. Rendered at 96 ppi with the
 -- header's margin and background, so each page is exactly @width@ x @height@
--- pixels.
+-- pixels. The pages show their number in the band and leave the elbow open at
+-- the bottom for what is drawn below them.
 typstPNGPages ∷ Int → Int → Text → IO (Either Text [ByteString])
 typstPNGPages = \width height input → withSystemTempDirectory "dialog-typst" \dir → do
-  let pageSize = "\n#set page(width: " <> show width <> " * px, height: " <> show height <> " * px)\n"
+  let pageSize =
+        "\n#set page(width: "
+          <> show width
+          <> " * px, height: "
+          <> show height
+          <> " * px, background: dialog-frame(end: false, label: page-label))\n"
   typst (typstHeader <> pageSize) ["--format", "png", "--ppi", "96"] (dir <> "/page-{0p}.png") input >>= \case
     Left err → pure (Left err)
     Right _ → do

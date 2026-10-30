@@ -31,7 +31,7 @@ import System.Console.Haskeline
 import System.Exit (ExitCode (..))
 import System.IO (hClose)
 import System.Process.Typed (byteStringInput, proc, readProcessStdout, runProcess_, setStdin)
-import Term.Image (showImage)
+import Term.Image (pngHeight, showImage)
 import Term.Key (Key (..), readKey, withRawInput)
 import Term.KeyBar (layoutBar, renderBar)
 import Term.Size (TermSize (..), getTermSize, withResizeCounter)
@@ -39,8 +39,8 @@ import Typst (typstPNG, typstPNGPages, typstPlain)
 import UnliftIO.Temporary (withSystemTempFile)
 
 -- | Run the app in the terminal. Every prompt clears the screen; a select
--- pages its message to fit the window and shows its options as a key bar below
--- it.
+-- pages its message to fit the window and shows its options as large buttons
+-- below it, rendered by typst (a key bar if typst fails).
 runTermDialog
   ∷ ∀ es
    . IOE es
@@ -152,8 +152,29 @@ messagePages = \size msgRows msg →
     (h, []) → [h | not (null h)]
     (h, t) → h : chunksOfList n t
 
+-- | What a select shows below its message pages.
+data Footer
+  = -- | The options rendered by typst, and the terminal rows the image takes.
+    FooterImage ByteString Int
+  | -- | The options as the ANSI key bar, used when typst fails.
+    FooterBar
+
+-- | Typst source for the options strip, @columns@ of LCARS buttons each showing its key and label.
+optionsSource ∷ Int → [(Text, Text)] → Text
+optionsSource width entries =
+  "#set page(width: "
+    <> show width
+    <> " * px, margin: (left: arm + gap, rest: 6 * px), background: options-frame)\n"
+    <> "#dialog-options("
+    <> show columns
+    <> ", ("
+    <> foldMap (\(k, l) → "(\"" <> typstString k <> "\", \"" <> typstString (Text.unwords (Text.words l)) <> "\"),") entries
+    <> "))\n"
+ where
+  columns = max 1 (min 6 (width `div` 260))
+
 -- | Small closed set: show the message in pages that fit the terminal and the
--- options as a key bar below it; Space/PageDown/PageUp flip pages and an option
+-- options as large typst-rendered buttons below it (a key bar if typst fails); Space/PageDown/PageUp flip pages and an option
 -- key answers.
 selectInput ∷ Text → Seq (Text, a) → IO a
 selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
@@ -165,28 +186,40 @@ selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
       layout = do
         seen ← readTVarIO resizes
         size ← getTermSize
-        let reserved = length (renderBar (layoutBar size.cols (entries <> [navEntry 999 999])))
+        let width = min 1080 size.pixelWidth
+            cellHeight = max 1 (size.pixelHeight `div` size.rows)
+            barRows = length (renderBar (layoutBar size.cols (entries <> [navEntry 999 999])))
+        footer ←
+          typstPNG (optionsSource width entries) <&> \case
+            Right png | Just h ← pngHeight png → FooterImage png ((h + cellHeight - 1) `div` cellHeight)
+            _ → FooterBar
+        let reserved = case footer of
+              FooterImage _ rows → rows
+              FooterBar → barRows
             msgRows = max 1 (size.rows - reserved)
         pages ←
           if size.rows - reserved < 1
             then pure [TextPage []]
             else messagePages size msgRows msg
-        pure (seen, size, pages)
-      draw size pages page = do
+        pure (seen, size, footer, pages)
+      draw size footer pages page = do
         clearScreen
         setCursorPosition 0 0
         case pages !!? page of
           Just (ImagePage png) → showImage png
           Just (TextPage ls) → traverse_ putTextLn ls
           Nothing → pass
-        let n = length pages
-            bar = renderBar (layoutBar size.cols (entries <> [navEntry (page + 1) n | n > 1]))
-        forM_ (zip [max 0 (size.rows - length bar) ..] (take size.rows bar)) \(r, line) → setCursorPosition r 0 >> putText line
+        case footer of
+          FooterImage png rows → setCursorPosition (max 0 (size.rows - rows)) 0 >> showImage png
+          FooterBar → do
+            let n = length pages
+                bar = renderBar (layoutBar size.cols (entries <> [navEntry (page + 1) n | n > 1]))
+            forM_ (zip [max 0 (size.rows - length bar) ..] (take size.rows bar)) \(r, line) → setCursorPosition r 0 >> putText line
         hFlush stdout
-      loop st@(seen, size, pages) page = do
-        draw size pages page
+      loop st@(seen, size, footer, pages) page = do
+        draw size footer pages page
         race (atomically (readTVar resizes >>= check . (/= seen))) readKey >>= \case
-          Left () → layout >>= \l@(_, _, pages') → loop l (min page (length pages' - 1))
+          Left () → layout >>= \l@(_, _, _, pages') → loop l (min page (length pages' - 1))
           Right key → case key of
             KeyEof → fail "selectInput: Aborted by user"
             KeyPageDown → loop st (min (length pages - 1) (page + 1))
