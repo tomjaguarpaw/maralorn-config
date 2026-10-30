@@ -464,6 +464,10 @@ pageStyle =
     html, body { margin: 0; height: 100%; }
     body { font-family: "B612", "DejaVu Sans", sans-serif; }
     \#dialog-message { font-family: "Libertinus Serif", serif; }
+    \#dialog-message a { color: \#1830c0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; border-radius: 2px; }
+    \#dialog-message a:hover { text-decoration-thickness: 2px; }
+    \#dialog-message a:active { background-color: \#9fb4ff; color: \#070d18; }
+    \#dialog-message a:focus-visible { outline: 2px solid \#9fb4ff; outline-offset: 1px; }
     pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
     @keyframes dialog-arrive { from { background-color: \#9fb4ff; } }
     .arrived { animation: dialog-arrive 450ms ease-out; }
@@ -526,7 +530,7 @@ liveScript =
         delay = Math.min(delay * 2, 30000);
       };
     };
-    if (navigator.vibrate) document.addEventListener("click", (event) => { if (event.target.closest?.("\#dialog button")) navigator.vibrate(10); });
+    if (navigator.vibrate) document.addEventListener("click", (event) => { if (event.target.closest?.("\#dialog :is(button, a)")) navigator.vibrate(10); });
     document.addEventListener("submit", (event) => {
       const form = event.target;
       if (form.id !== "dialog-form") return;
