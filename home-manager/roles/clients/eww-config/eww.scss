@@ -153,6 +153,21 @@ progressbar.meter.critical progress {
   background-color: transparent;
 }
 
+.elbow {
+  margin-right: 0;
+}
+
+.elbow-fillet {
+  min-width: $slate-gap;
+  min-height: $slate-gap;
+  background-image: radial-gradient(circle at 100% 100%, transparent $slate-gap, $signal-deep $slate-gap + 0.5px);
+}
+
+.panel-body {
+  margin-top: 0;
+  margin-left: $gap;
+}
+
 .meter .label {
   font-variant: small-caps;
 }
