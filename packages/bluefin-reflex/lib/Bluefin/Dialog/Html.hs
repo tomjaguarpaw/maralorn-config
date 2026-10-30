@@ -202,11 +202,11 @@ renderPage ∷ Int → Input opts res → (res → IO ()) → Prompt opts → IO
 renderPage n input fire p = do
   rendered ← typstHTML p.msg
   (msg ∷ Html ()) ← case rendered of
-    Right html → pure $ div_ [class_ "px-3 py-2 text-[15px] lg:text-[13px] break-words"] (toHtmlRaw (bodyContent html))
+    Right html → pure $ div_ [class_ "px-3 py-2 text-[18px] lg:text-[16px] break-words"] (toHtmlRaw (bodyContent html))
     Left _ → do
       plain ← typstPlain p.msg
       pure $
-        pre_ [class_ "px-3 py-2 text-[15px] lg:text-[13px] whitespace-pre-wrap break-words"] (toHtml (fromMaybe p.msg plain))
+        pre_ [class_ "px-3 py-2 text-[18px] lg:text-[16px] whitespace-pre-wrap break-words"] (toHtml (fromMaybe p.msg plain))
   pure case input of
     InputSelect →
       MkPage
