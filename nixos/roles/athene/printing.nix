@@ -5,7 +5,7 @@
     ensurePrinters = [
       {
         name = "Klio";
-        location = "Flurschrank";
+        location = "Maltes Arbeitszimmer";
         description = "Klio (Brother MFC-L3750CDW)";
         deviceUri = "ipp://klio.fritz.box";
         model = "everywhere";
