@@ -273,6 +273,21 @@ mailText mail = do
 links ∷ Text → [Text]
 links = ordNub . mapMaybe (urlAt . snd . Text.breakOn "http") . Text.split (\c → isSpace c || c `elem` ("<>\"" ∷ String))
 
+-- | The anchor text of each URL in pandoc's reference-link lines (@[text]: url@), the first one
+--   per URL. Numbered references, written when an anchor text is reused, give no anchor.
+anchors ∷ Text → Map Text Text
+anchors t =
+  Map.fromListWith
+    (\_ first → first)
+    [ (url, anchor)
+    | line ← lines t
+    , Just rest ← [Text.stripPrefix "[" (Text.strip line)]
+    , let (anchor, target) = Text.breakOn "]: " rest
+    , not (Text.all isDigit anchor)
+    , Just url ← [urlAt (Text.drop 3 target)]
+    , anchor /= url
+    ]
+
 -- | Start the desktop's default handler for a URL in its own session, without waiting for it.
 openUrl ∷ Text → IO ()
 openUrl url =
