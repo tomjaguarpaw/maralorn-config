@@ -5,7 +5,7 @@ import Data.Aeson (Value, decodeStrict')
 import Data.Map.Strict qualified as Map
 import Database.SQLite.Simple (Only (..), execute_, query, withConnection)
 import Relude
-import System.Directory (doesFileExist)
+import System.Directory (XdgDirectory (..), doesFileExist, getXdgDirectory)
 
 -- | An encrypted event's decrypted type and content, as gomuks stored them.
 data Decrypted = MkDecrypted
@@ -19,9 +19,10 @@ data Decrypted = MkDecrypted
 decryptedEvents ∷ [Text] → IO (Map Text Decrypted)
 decryptedEvents [] = pure mempty
 decryptedEvents ids = do
+  database ← databasePath
   exists ← doesFileExist database
   if exists
-    then withConnection databaseUri \conn → do
+    then withConnection (databaseUri database) \conn → do
       execute_ conn "PRAGMA busy_timeout = 5000"
       fmap (Map.fromList . catMaybes) . forM ids $ \eventId → do
         rows ←
@@ -35,10 +36,10 @@ decryptedEvents ids = do
             <$> listToMaybe (mapMaybe (\(eventType, raw) → MkDecrypted eventType <$> decodeStrict' (encodeUtf8 raw)) rows)
     else pure mempty
 
--- | Gomuks's database.
-database ∷ FilePath
-database = "/var/lib/gomuks/data/gomuks.db"
+-- | Gomuks's database, in the data directory gomuks uses when no @GOMUKS_*@ variable is set.
+databasePath ∷ IO FilePath
+databasePath = getXdgDirectory XdgData "gomuks/gomuks.db"
 
--- | 'database' opened read-only, so closing the connection never touches gomuks's write-ahead log.
-databaseUri ∷ String
-databaseUri = "file:" <> database <> "?mode=ro"
+-- | The database at the given path opened read-only, so closing the connection never touches gomuks's write-ahead log.
+databaseUri ∷ FilePath → String
+databaseUri database = "file:" <> database <> "?mode=ro"

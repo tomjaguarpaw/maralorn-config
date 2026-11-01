@@ -5,7 +5,6 @@
   ...
 }:
 let
-  gomuksDatabase = "/disk/persist/var/lib/gomuks/data/gomuks.db";
   sourceDirectories = [
     "/disk/persist/etc/ssh"
     "/disk/persist/machine-id"
@@ -15,7 +14,6 @@ let
     "/disk/persist/var/lib/kanidm/backups"
     "/disk/persist/var/lib/outline"
     "/disk/persist/var/lib/audiobookshelf"
-    "/disk/persist/var/lib/gomuks"
     "/disk/persist/var/www/rss"
     "/disk/persist/var/lib/private/gitea-runner/athene"
     "/disk/persist/var/lib/private/gitea-runner/forgejo-runner-key"
@@ -23,6 +21,8 @@ let
     "/disk/persist/media"
     "/disk/persist/syncthing"
     "/disk/persist/home/maralorn/.kodi"
+    "/disk/persist/home/maralorn/.config/gomuks"
+    "/disk/persist/home/maralorn/.local/share/gomuks"
   ];
 
   # Every persisted path that is not in sourceDirectories, with the reason. The assertion below
@@ -86,7 +86,6 @@ in
         # Dumped via sqlite_databases below.
         "/disk/persist/home-assistant/home-assistant_v2.db*"
         "/disk/persist/var/lib/audiobookshelf/config/absdatabase.sqlite*"
-        "${gomuksDatabase}*"
       ];
       repositories = [
         {
@@ -151,18 +150,6 @@ in
         {
           name = "audiobookshelf";
           path = "/disk/persist/var/lib/audiobookshelf/config/absdatabase.sqlite";
-        }
-        # Runs sqlite3 as gomuks's user so it never leaves root-owned database files gomuks cannot
-        # open, and skips the dump until gomuks has created its database.
-        {
-          name = "gomuks";
-          path = gomuksDatabase;
-          sqlite_command = toString (
-            pkgs.writeShellScript "gomuks-sqlite3" ''
-              [ -e ${gomuksDatabase} ] || exit 0
-              exec ${lib.getExe' pkgs.util-linux "setpriv"} --reuid=maralorn --regid=users --init-groups ${lib.getExe pkgs.sqlite} "$@"
-            ''
-          );
         }
       ];
     };
