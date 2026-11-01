@@ -90,6 +90,7 @@ in
             "books"
             "cache"
             "firefox-sync"
+            "gomuks"
             "graphs"
             "grist"
             "habitica"
