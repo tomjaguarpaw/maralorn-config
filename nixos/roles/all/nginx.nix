@@ -22,7 +22,6 @@ in
           forceSSL = true;
           enableACME = true;
           extraConfig = lib.optionalString (!(builtins.elem name (publicAliases.${hostName} or [ ]))) ''
-            satisfy any;
             ${lib.concatMapStringsSep "\n" (ip_range: "allow ${ip_range};") [
               "127.0.0.1/30"
               "::1/128"
