@@ -24,6 +24,7 @@ module Vikunja
   , openParents
   , setParent
   , descendants
+  , isCategory
   )
 where
 

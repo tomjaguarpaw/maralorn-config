@@ -56,12 +56,40 @@ unsortedItem opts (value, task) =
     fromList
       [
         ( "Einsortieren"
-        , Load (parentSearch opts task <$> fetchOpenTasks opts)
+        , Load (parentTree opts task <$> fetchOpenTasks opts)
         )
       , renameAction opts (value, task)
       , doneAction opts (value, task)
       , deleteAction opts (value, task)
       ]
+
+-- | Find the new parent of the task by walking down the task tree. The top lists the tasks without
+--   an open parent that have open subtasks or are categories, and “Suchen” for any task; every
+--   further step offers the task chosen above itself and its open subtasks.
+parentTree ∷ Options → Task → Seq Task → Action
+parentTree opts self tasks = level []
+ where
+  excluded = descendants self tasks
+  candidates = Seq.filter (\t → t.id /= self.id && t.id `Set.notMember` excluded) tasks
+  known = Set.fromList (toList ((.id) <$> candidates))
+  children = Map.fromListWith (<>) [(p, one t) | t ← toList candidates, p ← openParents t, Set.member p known]
+  isTop t = not (any (`Set.member` known) (openParents t)) && (Map.member t.id children || isCategory t)
+  pick = Act . setParent opts self
+  level path =
+    Choose (question path) $
+      fromList
+        ( [("Eine Ebene hoch", level rest) | _ : rest ← [path]]
+            <> [("Hierher", pick t) | t : _ ← [path]]
+            <> [("Suchen", parentSearch opts self tasks) | null path]
+        )
+        <> fmap (entry path) (Seq.sortOn (.title) (maybe (Seq.filter isTop candidates) below (viaNonEmpty head path)))
+  below t = Map.findWithDefault mempty t.id children
+  entry path t
+    | Map.member t.id children = (t.title <> " ›", level (t : path))
+    | otherwise = (t.title, pick t)
+  question path =
+    "Unter welche Aufgabe?"
+      <> if null path then "" else "\n\n" <> typstText (Text.intercalate " › " (reverse ((.title) <$> path)))
 
 -- | Find the new parent of the task by its path in the task tree.
 parentSearch ∷ Options → Task → Seq Task → Action
