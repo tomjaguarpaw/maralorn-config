@@ -6,6 +6,8 @@
   ...
 }:
 let
+  domain = config.myOptions.local.virtualHosts.inbox;
+  clientId = "inbox";
   port = 3798;
   restartSec = 10;
   manifest = builtins.toFile "app.webmanifest" (
@@ -50,7 +52,19 @@ in
     };
     unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
   };
-  services.nginx.virtualHosts.${config.myOptions.local.virtualHosts.inbox}.locations = {
+  services.kanidm.provision = {
+    groups.maralorn-only.members = [ "maralorn" ];
+    systems.oauth2.${clientId} = {
+      displayName = "Inbox";
+      originUrl = "https://${domain}/oauth2/callback";
+      originLanding = "https://${domain}/";
+      scopeMaps.maralorn-only = [
+        "openid"
+        "email"
+      ];
+    };
+  };
+  services.nginx.virtualHosts.${domain}.locations = {
     "/".proxyPass = "http://127.0.0.1:${toString port}";
     "= /events" = {
       proxyPass = "http://127.0.0.1:${toString port}";
