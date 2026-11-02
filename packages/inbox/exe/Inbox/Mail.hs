@@ -149,10 +149,14 @@ mailItem opts linkMode folder ref files =
               <> fromList [("Auf GitHub öffnen", Update (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
               <> fromList [("Ganz lesen", Display full) | isJust short]
               <> fromList
-                [ ("Links", Search "Welcher Link?" (pure (fromList [(label url, Update (openUrl url)) | url ← urls])))
+                [ ( "Links"
+                  , Search
+                      (numberLinks urls body <> "\n\nWelcher Link?")
+                      (pure (fromList [(label n url, Update (openUrl url)) | (n, url) ← zip [1 ∷ Int ..] urls]))
+                  )
                 | let urls = links full
                       named = anchors full
-                      label url = maybe url (\anchor → anchor <> " — " <> url) (Map.lookup url named)
+                      label n url = show n <> ". " <> maybe url (\anchor → anchor <> " — " <> url) (Map.lookup url named)
                 , not (null urls)
                 , Listed ← [linkMode]
                 ]
@@ -289,6 +293,18 @@ anchors t =
     , Just url ← [urlAt (Text.drop 3 target)]
     , anchor /= url
     ]
+
+-- | The given typst with each link to one of the URLs followed by the URL's position in the
+--   list, counting from 1, e.g. “ [3]”.
+numberLinks ∷ [Text] → Text → Text
+numberLinks urls typst =
+  Text.unlines
+    [ "#let linkNumbers = ("
+        <> Text.intercalate ", " [typstLiteral url <> ": " <> show n | (n, url) ← zip [1 ∷ Int ..] urls]
+        <> ")"
+    , "#show link: it => if type(it.dest) == str and it.dest in linkNumbers { it; \" [\" + str(linkNumbers.at(it.dest)) + \"]\" } else { it }"
+    ]
+    <> typst
 
 -- | Start the desktop's default handler for a URL in its own session, without waiting for it.
 openUrl ∷ Text → IO ()
