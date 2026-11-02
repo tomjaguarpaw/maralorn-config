@@ -518,11 +518,10 @@ liveScript =
     };
     document.addEventListener("input", (event) => { if (event.target.id === "dialog-filter") filterOptions(); });
     document.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" || event.target.id !== "dialog-filter") return;
-      const top = document.querySelector("\#dialog-options > button:not([hidden])");
-      if (!top) return;
+      if (event.key !== "Enter" || event.isComposing || event.target.id !== "dialog-filter") return;
       event.preventDefault();
-      top.form.requestSubmit(top);
+      const top = document.querySelector("\#dialog-options > button:not([hidden])");
+      if (top) top.form.requestSubmit(top);
     });
     const refresh = async (version) => {
       if (version === box().dataset.version) return;
