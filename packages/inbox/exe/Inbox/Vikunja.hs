@@ -56,12 +56,17 @@ unsortedItem opts (value, task) =
     fromList
       [
         ( "Einsortieren"
-        , Search "Unter welche Aufgabe?" (fmap (fmap (Act . setParent opts task)) . parentChoices task <$> fetchOpenTasks opts)
+        , Load (parentSearch opts task <$> fetchOpenTasks opts)
         )
       , renameAction opts (value, task)
       , doneAction opts (value, task)
       , deleteAction opts (value, task)
       ]
+
+-- | Find the new parent of the task by its path in the task tree.
+parentSearch ∷ Options → Task → Seq Task → Action
+parentSearch opts self tasks =
+  Search "Unter welche Aufgabe?" (pure (fmap (Act . setParent opts self) <$> parentChoices self tasks))
 
 -- | The tasks labelled with their path from the top of the task tree, sorted by it.
 --   Leaves out the given task and everything below it.

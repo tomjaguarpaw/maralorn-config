@@ -79,6 +79,9 @@ data Action
     Ask Text Text (Text → Either Text Action)
   | -- | Show plain text in full, outside the typst prompt, then return to the item's choices.
     Display Text
+  | -- | Run the IO once chosen and continue with the action it returns, e.g. to fetch what
+    --   a series of follow-up questions is built from.
+    Load (IO Action)
 
 -- | Work through the queues in order, one item at a time, for as long as the page is open.
 --   The list of queues is asked for again before every item.
@@ -132,6 +135,9 @@ runAction io = untilLeft step
     Display full → do
       _ ← editor ⤙ MkPrompt "" full
       returnA ⤙ Left False
+    Load load → do
+      next ← effectIO io id ⤙ load
+      returnA ⤙ Right next
 
 -- | The key, the full prompt (queue header and item text) and the choices of the next item.
 nextItem ∷ [Queue] → Set Text → IO (Maybe (Text, Text, Seq (Text, Action)))
