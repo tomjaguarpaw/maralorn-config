@@ -17,6 +17,8 @@ import Data.List (lookup)
 import Data.String.Interpolate (__i)
 import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
+import Data.Time.Format (defaultTimeLocale, formatTime)
+import Data.Time.LocalTime (getZonedTime)
 import Language.Haskell.TH (bindCode)
 import Language.Haskell.TH.Syntax (liftTyped)
 import Lucid
@@ -54,6 +56,7 @@ import Lucid
   , rel_
   , renderBS
   , script_
+  , span_
   , style_
   , target_
   , textarea_
@@ -120,6 +123,8 @@ data Page = MkPage
   -- ^ The question this page renders; stable across prompt updates.
   , msg ∷ Html ()
   -- ^ The prompt, compiled from typst.
+  , rendered ∷ Text
+  -- ^ The local time this rendering was made, as HH:MM:SS.
   , controls ∷ Text → Html ()
   -- ^ The inputs and buttons inside the page's form, given the search text
   --   from the query string (only the search input uses it).
@@ -203,18 +208,20 @@ renderLoop screen pending = forever do
 -- | Render one snapshot of a question: the typst message and the form controls.
 renderPage ∷ Int → Input opts res → (res → IO ()) → Prompt opts → IO Page
 renderPage n input fire p = do
-  rendered ← typstHTML p.msg
-  (msg ∷ Html ()) ← case rendered of
+  compiled ← typstHTML p.msg
+  (msg ∷ Html ()) ← case compiled of
     Right html → pure $ div_ [class_ "px-3 py-2 text-[18px] lg:text-[16px] break-words"] (toHtmlRaw (bodyContent html))
     Left _ → do
       plain ← typstPlain p.msg
       pure $
         pre_ [class_ "px-3 py-2 text-[18px] lg:text-[16px] whitespace-pre-wrap break-words"] (toHtml (fromMaybe p.msg plain))
+  rendered ← toText . formatTime defaultTimeLocale "%H:%M:%S" <$> getZonedTime
   pure case input of
     InputSelect →
       MkPage
         { question = n
         , msg
+        , rendered
         , controls = \_ → optionButtons (const True) (fst <$> toList p.opts)
         , answer = choose p.opts fire
         }
@@ -222,6 +229,7 @@ renderPage n input fire p = do
       MkPage
         { question = n
         , msg
+        , rendered
         , controls = \q → do
             div_ [class_ "flex shrink-0 gap-[3px]"] do
               input_ [id_ "dialog-filter", name_ "q", value_ q, autofocus_, class_ (inputClasses <> " flex-1 min-w-0")]
@@ -234,6 +242,7 @@ renderPage n input fire p = do
        in MkPage
             { question = n
             , msg
+            , rendered
             , controls = \_ → do
                 datalist_ [id_ "dialog-suggestions"] $ forM_ suggestions \s → option_ [value_ s] ""
                 input_
@@ -256,6 +265,7 @@ renderPage n input fire p = do
       MkPage
         { question = n
         , msg
+        , rendered
         , controls = \_ → do
             textarea_
               [ id_ "dialog-answer"
@@ -407,11 +417,11 @@ dialog boot v = \mp q → case mp of
       , data_ "version" (wireId boot v)
       ]
       do
-        div_ [class_ "w-[36px] max-lg:w-3 shrink-0 bg-[#2040ff] rounded-tl-[16px] rounded-bl-[14px]"] ""
+        div_ [id_ "dialog-elbow", class_ "w-[36px] max-lg:w-3 shrink-0 bg-[#2040ff] rounded-tl-[16px] rounded-bl-[14px]"] ""
         div_ [class_ "flex flex-col flex-1 min-w-0"] do
-          div_ [class_ "flex shrink-0 gap-[6px] h-[26px] max-lg:h-3"] do
-            div_ [class_ "flex-1 bg-[#2040ff]"] ""
-            div_ [class_ "w-[26px] max-lg:w-3 bg-[#6f8cff] rounded-r-full"] ""
+          div_ [class_ "flex shrink-0 gap-[6px] h-[26px] max-lg:h-4"] do
+            div_ [id_ "dialog-band", class_ "flex-1 bg-[#2040ff]"] $ span_ [id_ "dialog-time"] (toHtml p.rendered)
+            div_ [id_ "dialog-cap", class_ "w-[26px] max-lg:w-4 bg-[#6f8cff] rounded-r-full"] ""
           div_ [id_ "dialog-body", class_ "flex flex-col flex-1 min-h-0 gap-[6px] pt-[8px] pl-[6px]"] do
             div_
               [ id_ "dialog-message"
@@ -473,12 +483,18 @@ pageStyle =
     @font-face { font-family: "Libertinus Serif"; font-weight: 400; font-style: italic; font-display: swap; src: local("Libertinus Serif Italic"), local("LibertinusSerif-Italic"), url(/fonts/libertinus/LibertinusSerif-Italic.otf); }
     @font-face { font-family: "Libertinus Serif"; font-weight: 700; font-display: swap; src: local("Libertinus Serif Bold"), local("LibertinusSerif-Bold"), url(/fonts/libertinus/LibertinusSerif-Bold.otf); }
     @font-face { font-family: "Libertinus Serif"; font-weight: 700; font-style: italic; font-display: swap; src: local("Libertinus Serif Bold Italic"), local("LibertinusSerif-BoldItalic"), url(/fonts/libertinus/LibertinusSerif-BoldItalic.otf); }
+    @font-face { font-family: "Oxanium"; font-weight: 100 900; font-display: swap; src: url("/fonts/google/Oxanium[wght].ttf"); }
+    @font-face { font-family: "Saira"; font-weight: 100 900; font-display: swap; src: url("/fonts/google/Saira[wdth,wght].ttf"); }
+    @font-face { font-family: "Saira"; font-weight: 100 900; font-style: italic; font-display: swap; src: url("/fonts/google/Saira-Italic[wdth,wght].ttf"); }
     html { background: \#070d18; color: \#0b1422; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
     * { touch-action: manipulation; }
     html, body { margin: 0; height: 100%; }
     body { font-family: "B612", "DejaVu Sans", sans-serif; }
     \#dialog-message { font-family: "Libertinus Serif", serif; }
     \#dialog-body { background: radial-gradient(circle at 100% 100%, transparent 8px, \#2040ff 8.5px) left top / 8px 8px no-repeat; }
+    \#dialog-band { position: relative; }
+    \#dialog-time { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font: 700 11px/1 "Oxanium", sans-serif; letter-spacing: 1.5px; color: rgba(240, 244, 255, .92); }
+    @media (max-width: 1023.98px) { \#dialog-time { right: 6px; } }
     \#dialog-message a { color: \#1830c0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; border-radius: 2px; }
     \#dialog-message a:hover { text-decoration-thickness: 2px; }
     \#dialog-message a:active { background-color: \#9fb4ff; color: \#070d18; }
