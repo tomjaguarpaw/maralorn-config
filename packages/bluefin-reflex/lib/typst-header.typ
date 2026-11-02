@@ -93,7 +93,7 @@
           column-gutter: 8 * px,
           align: (left + horizon, right + horizon),
           box(fill: badge, inset: (x: 6 * px, y: 3 * px), text(fill: badge-fg, key)),
-          text(fill: fg, label),
+          text(fill: fg, label.replace(regex("[_./]"), m => m.text + "\u{200B}")),
         ),
       )
     }),

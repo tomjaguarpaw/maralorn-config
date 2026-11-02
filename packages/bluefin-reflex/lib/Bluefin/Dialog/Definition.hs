@@ -71,11 +71,13 @@ data Prompt opts = MkPrompt
 -- 'opts' and of the result. The 'Bluefin.Dialog.select' family pairs each tag
 -- with 'Bluefin.Dialog.query' for everyday use.
 data Input opts res where
-  -- | Small closed set: each option is a @(label, value)@ pair. The backend
-  --   shows them all at once and auto-assigns single-key hints.
+  -- | Small closed set: each option is a @(label, value)@ pair. The label is
+  --   plain text, shown as is; unlike the prompt's 'msg' it is not typst
+  --   markup. The backend shows them all at once and auto-assigns single-key
+  --   hints.
   InputSelect ∷ Input (Seq (Text, a)) a
-  -- | Large closed set: each option is a @(label, value)@ pair, filtered
-  --   interactively (e.g. via @fzf@).
+  -- | Large closed set: each option is a plain-text @(label, value)@ pair as
+  --   for 'InputSelect', filtered interactively (e.g. via @fzf@).
   InputSearch ∷ Input (Seq (Text, a)) a
   -- | Free text: an initial value plus static completion suggestions. 'Nothing' when
   --   the user cancels instead of answering.
