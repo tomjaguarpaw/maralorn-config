@@ -143,21 +143,24 @@ mailItem opts linkMode folder ref files =
         rows ← maybe (pure []) (\r → statusRows r <$> fetchStatus r) ref
         body ← threadTypst rows (last mails) (maybe (toList mails) fst short) (snd <$> short)
         full ← Text.intercalate "\n\n" <$> traverse mailText (toList mails)
+        let urls = links full
+            named = anchors full
+            label n url = show n <> ". " <> maybe url (\anchor → anchor <> " — " <> url) (Map.lookup url named)
+            shown = case linkMode of
+              Clickable → body
+              Listed → numberLinks urls body
         pure
-          ( body
+          ( shown
           , mailActions opts folder files unsubscribeUrl
               <> fromList [("Auf GitHub öffnen", Update (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
               <> fromList [("Ganz lesen", Display full) | isJust short]
               <> fromList
                 [ ( "Links"
                   , Search
-                      (numberLinks urls body <> "\n\nWelcher Link?")
+                      (shown <> "\n\nWelcher Link?")
                       (pure (fromList [(label n url, Update (openUrl url)) | (n, url) ← zip [1 ∷ Int ..] urls]))
                   )
-                | let urls = links full
-                      named = anchors full
-                      label n url = show n <> ". " <> maybe url (\anchor → anchor <> " — " <> url) (Map.lookup url named)
-                , not (null urls)
+                | not (null urls)
                 , Listed ← [linkMode]
                 ]
           )
@@ -294,14 +297,16 @@ anchors t =
     , anchor /= url
     ]
 
--- | The given typst with each link to one of the URLs followed by the URL's position in the
---   list, counting from 1, e.g. “ [3]”.
+-- | The given typst with links in blue and underlined, each link to one of the URLs followed by the
+--   URL's position in the list, counting from 1, e.g. “ [3]”.
 numberLinks ∷ [Text] → Text → Text
 numberLinks urls typst =
   Text.unlines
     [ "#let linkNumbers = ("
         <> Text.intercalate ", " [typstLiteral url <> ": " <> show n | (n, url) ← zip [1 ∷ Int ..] urls]
         <> ")"
+    , "#show link: set text(fill: rgb(\"#2040ff\"))"
+    , "#show link: underline"
     , "#show link: it => if type(it.dest) == str and it.dest in linkNumbers { it; \" [\" + str(linkNumbers.at(it.dest)) + \"]\" } else { it }"
     ]
     <> typst
