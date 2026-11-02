@@ -280,7 +280,7 @@ links = ordNub . mapMaybe (urlAt . snd . Text.breakOn "http") . Text.split (\c �
 anchors ∷ Text → Map Text Text
 anchors t =
   Map.fromListWith
-    (\_ first → first)
+    (\_ old → old)
     [ (url, anchor)
     | line ← lines t
     , Just rest ← [Text.stripPrefix "[" (Text.strip line)]
