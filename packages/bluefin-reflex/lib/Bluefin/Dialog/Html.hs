@@ -32,14 +32,16 @@ import Lucid
   , data_
   , datalist_
   , div_
-  , doctypehtml_
+  , doctype_
   , form_
   , formmethod_
   , head_
   , href_
+  , html_
   , httpEquiv_
   , id_
   , input_
+  , lang_
   , link_
   , list_
   , meta_
@@ -273,7 +275,7 @@ renderPage n input fire p = do
     div_
       [ id_ "dialog-options"
       , class_
-          "grid grid-cols-3 lg:grid-cols-6 auto-rows-[minmax(4rem,auto)] gap-x-[3px] gap-y-[6px] min-h-0 overflow-y-auto"
+          "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 auto-rows-[minmax(4rem,auto)] gap-x-[3px] gap-y-[6px] min-h-0 overflow-y-auto"
       ]
       $ forM_ (zip [0 ..] labels) \(i, label) →
         button_
@@ -291,16 +293,19 @@ choose opts fire fields = case lookup "choice" fields of
 -- The caller adds 'segmentClasses' and its sizing.
 choiceClasses ∷ Text
 choiceClasses =
-  "flex items-center justify-end min-h-[4rem] px-3 py-1 text-right [overflow-wrap:anywhere] text-base font-bold [font-variant:small-caps] tracking-[1.5px] active:bg-[#9fb4ff] active:text-[#070d18] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff] focus-visible:outline-offset-[-2px]"
+  "flex items-center justify-end min-h-[4rem] px-3 py-1 text-right [overflow-wrap:anywhere] hyphens-auto text-base font-bold [font-variant:small-caps] tracking-[1.5px] active:bg-[#9fb4ff] active:text-[#070d18] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff] focus-visible:outline-offset-[-2px]"
 
--- | Colour and rounding of button @i@ of @total@ laid out in rows of 3, of 6 from @lg@ on:
--- rows alternate between the two signal blues and the last button of a row gets the rounded cap.
+-- | Colour and rounding of button @i@ of @total@ laid out in rows of 2, of 3 from @sm@ and of 6
+-- from @lg@ on: rows alternate between the two signal blues and the last button of a row gets the
+-- rounded cap.
 segmentClasses ∷ Int → Int → Text
 segmentClasses total i =
   unwords
-    [ if even (i `div` 3) then "bg-[#2040ff] text-[#f4f8ff]" else "bg-[#6f8cff] text-[#070d18]"
+    [ if even (i `div` 2) then "bg-[#2040ff] text-[#f4f8ff]" else "bg-[#6f8cff] text-[#070d18]"
+    , if even (i `div` 3) then "sm:bg-[#2040ff] sm:text-[#f4f8ff]" else "sm:bg-[#6f8cff] sm:text-[#070d18]"
     , if even (i `div` 6) then "lg:bg-[#2040ff] lg:text-[#f4f8ff]" else "lg:bg-[#6f8cff] lg:text-[#070d18]"
-    , if capAt 3 then "rounded-r-[32px]" else "rounded-none"
+    , if capAt 2 then "rounded-r-[32px]" else "rounded-none"
+    , if capAt 3 then "sm:rounded-r-[32px]" else "sm:rounded-none"
     , if capAt 6 then "lg:rounded-r-[32px]" else "lg:rounded-none"
     ]
  where
@@ -438,19 +443,20 @@ notice = \case
 
 -- | A whole page. Without a rendered question it asks the browser to retry.
 layout ∷ Bool → Html () → Html ()
-layout ready body = doctypehtml_ do
-  head_ do
-    meta_ [charset_ "utf-8"]
-    unless ready $ meta_ [httpEquiv_ "refresh", content_ "1"]
-    meta_ [name_ "viewport", content_ "width=device-width, initial-scale=1, interactive-widget=resizes-content"]
-    meta_ [name_ "theme-color", content_ "#070d18"]
-    meta_ [name_ "color-scheme", content_ "dark"]
-    link_ [rel_ "manifest", href_ "/app.webmanifest"]
-    base_ [target_ "_blank"]
-    style_ (css <> pageStyle)
-  body_ [class_ "flex flex-col gap-[6px] p-[6px] lg:p-4"] do
-    body
-    when ready $ script_ liveScript
+layout ready body =
+  doctype_ *> html_ [lang_ "de"] do
+    head_ do
+      meta_ [charset_ "utf-8"]
+      unless ready $ meta_ [httpEquiv_ "refresh", content_ "1"]
+      meta_ [name_ "viewport", content_ "width=device-width, initial-scale=1, interactive-widget=resizes-content"]
+      meta_ [name_ "theme-color", content_ "#070d18"]
+      meta_ [name_ "color-scheme", content_ "dark"]
+      link_ [rel_ "manifest", href_ "/app.webmanifest"]
+      base_ [target_ "_blank"]
+      style_ (css <> pageStyle)
+    body_ [class_ "flex flex-col gap-[6px] p-[6px] lg:p-4"] do
+      body
+      when ready $ script_ liveScript
 
 -- | Plain CSS appended after the Tailwind output so that it wins over preflight.
 pageStyle ∷ Text
