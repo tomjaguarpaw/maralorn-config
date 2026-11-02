@@ -14,6 +14,5 @@
   services.nginx.virtualHosts.${config.myOptions.local.virtualHosts.gomuks}.locations."/" = {
     proxyPass = "http://localhost:29325";
     proxyWebsockets = true;
-    extraConfig = "proxy_set_header Host $host;";
   };
 }

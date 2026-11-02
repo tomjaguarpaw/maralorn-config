@@ -79,7 +79,11 @@ in
       };
     };
     nginx.virtualHosts = lib.optionalAttrs (uiAlias != null) {
-      ${uiAlias}.locations."/".proxyPass = "http://127.0.0.1:8384";
+      ${uiAlias}.locations."/" = {
+        proxyPass = "http://127.0.0.1:8384";
+        recommendedProxySettings = false;
+        extraConfig = "proxy_set_header Host $proxy_host;";
+      };
     };
   };
 }

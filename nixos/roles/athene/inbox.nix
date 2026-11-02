@@ -64,15 +64,18 @@ in
       ];
     };
   };
-  services.nginx.virtualHosts.${domain}.locations = {
-    "/".proxyPass = "http://127.0.0.1:${toString port}";
-    "= /events" = {
-      proxyPass = "http://127.0.0.1:${toString port}";
-      extraConfig = "proxy_buffering off;";
+  services.nginx = {
+    recommendedProxySettings = true;
+    virtualHosts.${domain}.locations = {
+      "/".proxyPass = "http://127.0.0.1:${toString port}";
+      "= /events" = {
+        proxyPass = "http://127.0.0.1:${toString port}";
+        extraConfig = "proxy_buffering off;";
+      };
+      "= /app.webmanifest".root = webapp;
+      "/icons/".root = webapp;
+      "/fonts/".alias = "${pkgs.b612}/share/fonts/truetype/";
+      "/fonts/libertinus/".alias = "${pkgs.libertinus}/share/fonts/opentype/";
     };
-    "= /app.webmanifest".root = webapp;
-    "/icons/".root = webapp;
-    "/fonts/".alias = "${pkgs.b612}/share/fonts/truetype/";
-    "/fonts/libertinus/".alias = "${pkgs.libertinus}/share/fonts/opentype/";
   };
 }
