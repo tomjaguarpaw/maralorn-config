@@ -210,7 +210,7 @@ renderPage ∷ Int → Input opts res → (res → IO ()) → Prompt opts → IO
 renderPage n input fire p = do
   compiled ← typstHTML p.msg
   (msg ∷ Html ()) ← case compiled of
-    Right html → pure $ div_ [class_ "px-3 py-2 text-[18px] lg:text-[16px] break-words"] (toHtmlRaw (bodyContent html))
+    Right html → pure $ div_ [class_ "px-3 py-2 text-[17px] leading-[1.5] break-words"] (toHtmlRaw (bodyContent html))
     Left _ → do
       plain ← typstPlain p.msg
       pure $
@@ -302,11 +302,11 @@ choose opts fire fields = case lookup "choice" fields of
   Nothing → Unfit
   Just label → maybe Vanished (Accepted . fire) (lookup (Text.replace "\r\n" "\n" label) (toList opts))
 
--- | The look shared by all buttons: one segment of an LCARS bar with its label in small caps.
+-- | The look shared by all buttons: one segment of an LCARS bar with its label in capitals.
 -- The caller adds 'segmentClasses' and its sizing.
 choiceClasses ∷ Text
 choiceClasses =
-  "flex items-center justify-end min-h-[4rem] px-3 py-1 text-right [overflow-wrap:anywhere] hyphens-auto text-base font-bold [font-variant:small-caps] tracking-[1.5px] active:bg-[#9fb4ff] active:text-[#070d18] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#9fb4ff] focus-visible:outline-offset-[-2px]"
+  "segment flex items-center justify-end min-h-[4rem] px-3 py-1 text-right [overflow-wrap:anywhere] hyphens-auto text-[15px] leading-[1.35] font-bold uppercase tracking-[1.5px]"
 
 -- | Colour and rounding of button @i@ of @total@ laid out in rows of 2, of 3 from @sm@ and of 6
 -- from @lg@ on: rows alternate between the two signal blues and the last button of a row gets the
@@ -314,9 +314,9 @@ choiceClasses =
 segmentClasses ∷ Int → Int → Text
 segmentClasses total i =
   unwords
-    [ if even (i `div` 2) then "bg-[#2040ff] text-[#f4f8ff]" else "bg-[#6f8cff] text-[#070d18]"
-    , if even (i `div` 3) then "sm:bg-[#2040ff] sm:text-[#f4f8ff]" else "sm:bg-[#6f8cff] sm:text-[#070d18]"
-    , if even (i `div` 6) then "lg:bg-[#2040ff] lg:text-[#f4f8ff]" else "lg:bg-[#6f8cff] lg:text-[#070d18]"
+    [ if even (i `div` 2) then "tone2-deep" else "tone2-light"
+    , if even (i `div` 3) then "tone3-deep" else "tone3-light"
+    , if even (i `div` 6) then "tone6-deep" else "tone6-light"
     , if capAt 2 then "rounded-r-[32px]" else "rounded-none"
     , if capAt 3 then "sm:rounded-r-[32px]" else "sm:rounded-none"
     , if capAt 6 then "lg:rounded-r-[32px]" else "lg:rounded-none"
@@ -417,16 +417,16 @@ dialog boot v = \mp q → case mp of
       , data_ "version" (wireId boot v)
       ]
       do
-        div_ [id_ "dialog-elbow", class_ "w-[36px] max-lg:w-3 shrink-0 bg-[#2040ff] rounded-tl-[16px] rounded-bl-[14px]"] ""
+        div_ [id_ "dialog-elbow", class_ "w-[36px] max-lg:w-3 shrink-0 rounded-tl-[16px] rounded-bl-[14px]"] ""
         div_ [class_ "flex flex-col flex-1 min-w-0"] do
           div_ [class_ "flex shrink-0 gap-[6px] h-[26px] max-lg:h-4"] do
-            div_ [id_ "dialog-band", class_ "flex-1 bg-[#2040ff]"] $ span_ [id_ "dialog-time"] (toHtml p.rendered)
-            div_ [id_ "dialog-cap", class_ "w-[26px] max-lg:w-4 bg-[#6f8cff] rounded-r-full"] ""
+            div_ [id_ "dialog-band", class_ "flex-1"] $ span_ [id_ "dialog-time"] (toHtml p.rendered)
+            div_ [id_ "dialog-cap", class_ "w-[26px] max-lg:w-4 rounded-r-full"] ""
           div_ [id_ "dialog-body", class_ "flex flex-col flex-1 min-h-0 gap-[6px] pt-[8px] pl-[6px]"] do
             div_
               [ id_ "dialog-message"
               , class_
-                  "flex-1 min-h-0 overflow-y-auto bg-[#e8edf3] border-t-2 border-[#6f8cff] group-has-[textarea]:flex-initial group-has-[textarea]:max-h-[40%]"
+                  "flex-1 min-h-0 overflow-y-auto group-has-[textarea]:flex-initial group-has-[textarea]:max-h-[40%]"
               ]
               p.msg
             form_
@@ -462,7 +462,7 @@ layout ready body =
       meta_ [charset_ "utf-8"]
       unless ready $ meta_ [httpEquiv_ "refresh", content_ "1"]
       meta_ [name_ "viewport", content_ "width=device-width, initial-scale=1, interactive-widget=resizes-content"]
-      meta_ [name_ "theme-color", content_ "#070d18"]
+      meta_ [name_ "theme-color", content_ "#000000"]
       meta_ [name_ "color-scheme", content_ "dark"]
       link_ [rel_ "manifest", href_ "/app.webmanifest"]
       base_ [target_ "_blank"]
@@ -476,37 +476,73 @@ pageStyle ∷ Text
 pageStyle =
   [__i|
     @font-face { font-family: "B612"; font-weight: 400; font-display: swap; src: local("B612 Regular"), local("B612-Regular"), url(/fonts/B612-Regular.ttf); }
-    @font-face { font-family: "B612"; font-weight: 700; font-display: swap; src: local("B612 Bold"), local("B612-Bold"), url(/fonts/B612-Bold.ttf); }
     @font-face { font-family: "B612 Mono"; font-weight: 400; font-display: swap; src: local("B612 Mono Regular"), local("B612Mono-Regular"), url(/fonts/B612Mono-Regular.ttf); }
-    @font-face { font-family: "B612 Mono"; font-weight: 700; font-display: swap; src: local("B612 Mono Bold"), local("B612Mono-Bold"), url(/fonts/B612Mono-Bold.ttf); }
-    @font-face { font-family: "Libertinus Serif"; font-weight: 400; font-display: swap; src: local("Libertinus Serif Regular"), local("LibertinusSerif-Regular"), url(/fonts/libertinus/LibertinusSerif-Regular.otf); }
-    @font-face { font-family: "Libertinus Serif"; font-weight: 400; font-style: italic; font-display: swap; src: local("Libertinus Serif Italic"), local("LibertinusSerif-Italic"), url(/fonts/libertinus/LibertinusSerif-Italic.otf); }
-    @font-face { font-family: "Libertinus Serif"; font-weight: 700; font-display: swap; src: local("Libertinus Serif Bold"), local("LibertinusSerif-Bold"), url(/fonts/libertinus/LibertinusSerif-Bold.otf); }
-    @font-face { font-family: "Libertinus Serif"; font-weight: 700; font-style: italic; font-display: swap; src: local("Libertinus Serif Bold Italic"), local("LibertinusSerif-BoldItalic"), url(/fonts/libertinus/LibertinusSerif-BoldItalic.otf); }
     @font-face { font-family: "Oxanium"; font-weight: 100 900; font-display: swap; src: url("/fonts/google/Oxanium[wght].ttf"); }
     @font-face { font-family: "Saira"; font-weight: 100 900; font-display: swap; src: url("/fonts/google/Saira[wdth,wght].ttf"); }
     @font-face { font-family: "Saira"; font-weight: 100 900; font-style: italic; font-display: swap; src: url("/fonts/google/Saira-Italic[wdth,wght].ttf"); }
-    html { background: \#070d18; color: \#0b1422; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+    :root { --band: 16px; --fil: 8px; --ew: 2px; --gr: 26px;
+      --deep-f: rgba(32, 64, 255, .46); --deep-e: \#94a9ff; --deep-g: rgba(32, 64, 255, .85);
+      --light-e: \#e0e7ff; --light-g: rgba(111, 140, 255, .8);
+      --deep-bg: linear-gradient(180deg, rgba(140, 165, 255, .55) 0%, rgba(32, 64, 255, .30) 48%, rgba(32, 64, 255, .46) 100%);
+      --light-bg: linear-gradient(180deg, rgba(205, 218, 255, .62) 0%, rgba(111, 140, 255, .40) 48%, rgba(111, 140, 255, .56) 100%);
+      --band-bg: linear-gradient(90deg, rgba(32, 64, 255, .46), rgba(32, 64, 255, .30) 70%, rgba(90, 120, 255, .50));
+      --elbow-bg: linear-gradient(90deg, rgba(110, 140, 255, .52), rgba(32, 64, 255, .46)); }
+    @media (min-width: 1024px) { :root { --band: 26px; } }
+    html { background: linear-gradient(rgba(40, 70, 255, .07) 1px, transparent 1px) 0 0 / 32px 32px, linear-gradient(90deg, rgba(40, 70, 255, .07) 1px, transparent 1px) 0 0 / 32px 32px, radial-gradient(ellipse at 50% 45%, \#081646 0%, \#020514 55%, \#000 85%) fixed \#000; color: \#0b1422; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
     * { touch-action: manipulation; }
     html, body { margin: 0; height: 100%; }
     body { font-family: "B612", "DejaVu Sans", sans-serif; }
-    \#dialog-message { font-family: "Libertinus Serif", serif; }
-    \#dialog-body { background: radial-gradient(circle at 100% 100%, transparent 8px, \#2040ff 8.5px) left top / 8px 8px no-repeat; }
-    \#dialog-band { position: relative; }
-    \#dialog-time { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font: 700 11px/1 "Oxanium", sans-serif; letter-spacing: 1.5px; color: rgba(240, 244, 255, .92); }
-    @media (max-width: 1023.98px) { \#dialog-time { right: 6px; } }
     \#dialog-message a { color: \#1830c0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; border-radius: 2px; }
     \#dialog-message a:hover { text-decoration-thickness: 2px; }
     \#dialog-message a:active { background-color: \#9fb4ff; color: \#070d18; }
     \#dialog-message a:focus-visible { outline: 2px solid \#9fb4ff; outline-offset: 1px; }
     \#dialog-options > [hidden] { display: none; }
     pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
-    @keyframes dialog-arrive { from { background-color: \#9fb4ff; } }
+    body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(0deg, rgba(150, 175, 255, .035) 0 1px, transparent 1px 3px); }
+    \#dialog-elbow, \#dialog-band, \#dialog-cap { filter: drop-shadow(0 0 14px rgba(40, 80, 255, .85)); }
+    \#dialog-elbow {
+      background: linear-gradient(var(--deep-e), var(--deep-e)) 100% calc(var(--band) + var(--fil)) / var(--ew) 100% no-repeat, var(--elbow-bg);
+      box-shadow: inset var(--ew) 0 0 var(--deep-e), inset 0 var(--ew) 0 var(--deep-e), inset 0 calc(-1 * var(--ew)) 0 var(--deep-e), 0 0 var(--gr) var(--deep-g);
+      clip-path: polygon(-60px -60px, 100% -60px, 100% calc(var(--band) + var(--fil)), calc(100% + 60px) calc(var(--band) + var(--fil)), calc(100% + 60px) calc(100% + 60px), -60px calc(100% + 60px)); }
+    \#dialog-band {
+      position: relative; overflow: hidden;
+      background: linear-gradient(var(--deep-e), var(--deep-e)) var(--fil) 100% / calc(100% - var(--fil)) var(--ew) no-repeat, var(--band-bg);
+      box-shadow: inset 0 var(--ew) 0 var(--deep-e), inset calc(-1 * var(--ew)) 0 0 var(--deep-e), 0 0 var(--gr) var(--deep-g);
+      clip-path: inset(-60px -60px -60px 0); }
+    \#dialog-band::before { content: ""; position: absolute; inset: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(200, 215, 255, .25), transparent); animation: dialog-shimmer 9s linear infinite; }
+    @keyframes dialog-shimmer { from { transform: translateX(-100%); } to { transform: translateX(400%); } }
+    \#dialog-time { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font: 700 11px/1 "Oxanium", sans-serif; letter-spacing: 1.5px; color: rgba(240, 244, 255, .92); }
+    @media (max-width: 1023.98px) { \#dialog-time { right: 6px; } }
+    \#dialog-cap { background: var(--light-bg); box-shadow: inset 0 0 0 var(--ew) var(--light-e), 0 0 var(--gr) var(--light-g); }
+    \#dialog-body { background: radial-gradient(circle at 100% 100%, transparent calc(var(--fil) - var(--ew)), var(--deep-e) calc(var(--fil) - var(--ew) + .6px), var(--deep-e) var(--fil), var(--deep-f) calc(var(--fil) + .6px)) left top / var(--fil) var(--fil) no-repeat; }
+    \#dialog-message {
+      font-family: "Saira", sans-serif;
+      background: linear-gradient(115deg, rgba(255, 255, 255, .45) 0, rgba(255, 255, 255, 0) 35%), linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 64px), linear-gradient(rgba(32, 64, 255, .07) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, rgba(32, 64, 255, .07) 1px, transparent 1px) 0 0 / 24px 24px, rgba(220, 229, 255, .88);
+      backdrop-filter: blur(12px) saturate(1.2); border-top: 2px solid \#fff;
+      box-shadow: 0 0 0 2px \#94a9ff, 0 0 6px 2px \#c0ceff, 0 0 30px 6px rgba(40, 80, 255, .85), 0 0 90px 10px rgba(32, 64, 255, .5), inset 0 0 30px rgba(111, 140, 255, .18), inset 0 0 0 100vmax transparent; }
+    .segment, .tone2-deep { --f: var(--deep-bg); --e: var(--deep-e); --g: var(--deep-g); }
+    .tone2-light { --f: var(--light-bg); --e: var(--light-e); --g: var(--light-g); }
+    @media (min-width: 640px) {
+      .tone3-deep { --f: var(--deep-bg); --e: var(--deep-e); --g: var(--deep-g); }
+      .tone3-light { --f: var(--light-bg); --e: var(--light-e); --g: var(--light-g); } }
+    @media (min-width: 1024px) {
+      .tone6-deep { --f: var(--deep-bg); --e: var(--deep-e); --g: var(--deep-g); }
+      .tone6-light { --f: var(--light-bg); --e: var(--light-e); --g: var(--light-g); } }
+    .segment { font-family: "Oxanium", sans-serif; background: var(--f); color: \#fff;
+      box-shadow: inset 0 0 0 var(--ew) var(--e), inset 0 0 16px var(--g), 0 0 4px var(--e), 0 0 18px var(--g), 0 0 44px rgba(32, 64, 255, .45);
+      text-shadow: 0 0 2px rgba(7, 13, 40, .6), 0 0 8px \#9fb4ff, 0 0 16px \#2040ff; }
+    .segment:is(:hover, :focus-visible, :active) { outline: none;
+      background: linear-gradient(180deg, rgba(215, 225, 255, .72), rgba(140, 165, 255, .55) 50%, rgba(140, 165, 255, .66));
+      box-shadow: inset 0 0 0 2.5px \#fff, inset 0 0 22px rgba(200, 215, 255, .8), 0 0 8px \#fff, 0 0 30px rgba(111, 140, 255, .95), 0 0 70px rgba(32, 64, 255, .7);
+      text-shadow: 0 0 2px rgba(7, 13, 40, .95), 0 0 6px rgba(7, 13, 40, .7), 0 0 12px \#2040ff; }
+    @keyframes dialog-arrive { from { box-shadow: 0 0 0 2px \#fff, 0 0 12px 4px \#e0e7ff, 0 0 60px 16px rgba(60, 100, 255, 1), 0 0 140px 20px rgba(32, 64, 255, .7), inset 0 0 30px rgba(111, 140, 255, .18), inset 0 0 0 100vmax rgba(255, 255, 255, .95); } }
     .arrived { animation: dialog-arrive 450ms ease-out; }
-    form.pending :is(button, input, textarea) { opacity: .4; }
-    form.pending .submitting { opacity: 1; animation: dialog-pulse 700ms ease-in-out infinite alternate; }
-    @keyframes dialog-pulse { to { background-color: \#9fb4ff; } }
-    @media (prefers-reduced-motion: reduce) { form.pending .submitting { animation: none; background-color: \#9fb4ff; } }
+    form.pending :is(button, input, textarea) { opacity: .35; }
+    form.pending .submitting { opacity: 1; animation: dialog-pulse 700ms ease-in-out infinite alternate; text-shadow: 0 0 2px rgba(7, 13, 40, .95), 0 0 6px rgba(7, 13, 40, .7); }
+    @keyframes dialog-pulse { to { background: rgba(170, 190, 255, .72); box-shadow: inset 0 0 0 3px \#fff, inset 0 0 16px \#fff, 0 0 12px \#fff, 0 0 40px rgba(140, 165, 255, 1), 0 0 90px rgba(32, 64, 255, .8); } }
+    @media (prefers-reduced-motion: reduce) {
+      \#dialog-band::before { display: none; }
+      form.pending .submitting { animation: none; background: rgba(170, 190, 255, .72); box-shadow: inset 0 0 0 3px \#fff, inset 0 0 16px \#fff, 0 0 12px \#fff, 0 0 40px rgba(140, 165, 255, 1), 0 0 90px rgba(32, 64, 255, .8); } }
   |]
 
 -- | Follows the screen version over server-sent events and swaps the dialog

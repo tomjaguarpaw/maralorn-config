@@ -17,8 +17,8 @@ let
       short_name = "Inbox";
       start_url = "/";
       display = "standalone";
-      theme_color = "#070d18";
-      background_color = "#070d18";
+      theme_color = "#000000";
+      background_color = "#000000";
       icons =
         map
           (size: {
@@ -117,10 +117,6 @@ in
         };
         "/fonts/" = {
           alias = "${pkgs.b612}/share/fonts/truetype/";
-          extraConfig = "auth_request off;";
-        };
-        "/fonts/libertinus/" = {
-          alias = "${pkgs.libertinus}/share/fonts/opentype/";
           extraConfig = "auth_request off;";
         };
         "/fonts/google/" = {
