@@ -149,8 +149,10 @@ mailItem opts linkMode folder ref files =
               <> fromList [("Auf GitHub öffnen", Update (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
               <> fromList [("Ganz lesen", Display full) | isJust short]
               <> fromList
-                [ ("Links", Choose "Welcher Link?" (fromList [(url, Update (openUrl url)) | url ← urls]))
+                [ ("Links", Search "Welcher Link?" (pure (fromList [(label url, Update (openUrl url)) | url ← urls])))
                 | let urls = links full
+                      named = anchors full
+                      label url = maybe url (\anchor → anchor <> " — " <> url) (Map.lookup url named)
                 , not (null urls)
                 , Listed ← [linkMode]
                 ]
