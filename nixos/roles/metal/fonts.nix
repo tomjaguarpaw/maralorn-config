@@ -37,6 +37,12 @@
         work-sans
         ;
       inherit (pkgs.nerd-fonts) jetbrains-mono;
+      google-fonts = pkgs.google-fonts.override {
+        fonts = [
+          "Oxanium"
+          "Saira"
+        ];
+      };
     };
   };
 }
