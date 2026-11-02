@@ -36,6 +36,7 @@ import Lucid
   , form_
   , formmethod_
   , head_
+  , hidden_
   , href_
   , html_
   , httpEquiv_
@@ -214,7 +215,7 @@ renderPage n input fire p = do
       MkPage
         { question = n
         , msg
-        , controls = \_ → optionButtons (fst <$> toList p.opts)
+        , controls = \_ → optionButtons (const True) (fst <$> toList p.opts)
         , answer = choose p.opts fire
         }
     InputSearch →
@@ -225,7 +226,7 @@ renderPage n input fire p = do
             div_ [class_ "flex shrink-0 gap-[3px]"] do
               input_ [id_ "dialog-filter", name_ "q", value_ q, autofocus_, class_ (inputClasses <> " flex-1 min-w-0")]
               button_ [type_ "submit", formmethod_ "get", class_ (choiceClasses <> " shrink-0 " <> segmentClasses 1 0)] "Suchen"
-            optionButtons (filter (matches q) (fst <$> toList p.opts))
+            optionButtons (matches q) (fst <$> toList p.opts)
         , answer = choose p.opts fire
         }
     InputText →
@@ -270,8 +271,8 @@ renderPage n input fire p = do
         }
  where
   matches q label = Text.toLower q `Text.isInfixOf` Text.toLower label
-  optionButtons ∷ [Text] → Html ()
-  optionButtons labels =
+  optionButtons ∷ (Text → Bool) → [Text] → Html ()
+  optionButtons shown labels =
     div_
       [ id_ "dialog-options"
       , class_
@@ -279,7 +280,9 @@ renderPage n input fire p = do
       ]
       $ forM_ (zip [0 ..] labels) \(i, label) →
         button_
-          [type_ "submit", name_ "choice", value_ label, class_ (choiceClasses <> " " <> segmentClasses (length labels) i)]
+          ( [type_ "submit", name_ "choice", value_ label, class_ (choiceClasses <> " " <> segmentClasses (length labels) i)]
+              <> [hidden_ "" | not (shown label)]
+          )
           (toHtml label)
 
 -- | Map the submitted option label back to its value, matching the first option
@@ -480,6 +483,7 @@ pageStyle =
     \#dialog-message a:hover { text-decoration-thickness: 2px; }
     \#dialog-message a:active { background-color: \#9fb4ff; color: \#070d18; }
     \#dialog-message a:focus-visible { outline: 2px solid \#9fb4ff; outline-offset: 1px; }
+    \#dialog-options > [hidden] { display: none; }
     pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
     @keyframes dialog-arrive { from { background-color: \#9fb4ff; } }
     .arrived { animation: dialog-arrive 450ms ease-out; }
@@ -492,6 +496,7 @@ pageStyle =
 -- | Follows the screen version over server-sent events and swaps the dialog
 -- area when it changes, keeping what the user typed and where they scrolled in the same question.
 -- Marks a submitted form as pending and flashes the message when a new question arrives.
+-- Filters the search options as the user types; Enter picks the first one shown.
 liveScript ∷ Text
 liveScript =
   [__i|
@@ -505,6 +510,20 @@ liveScript =
       } catch { return; }
       dialog.querySelector("[id=dialog-message]")?.classList.add("arrived");
     };
+    const filterOptions = () => {
+      const filter = document.getElementById("dialog-filter");
+      if (!filter) return;
+      const q = filter.value.toLowerCase();
+      for (const option of document.querySelectorAll("\#dialog-options > button")) option.hidden = !option.value.toLowerCase().includes(q);
+    };
+    document.addEventListener("input", (event) => { if (event.target.id === "dialog-filter") filterOptions(); });
+    document.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.target.id !== "dialog-filter") return;
+      const top = document.querySelector("\#dialog-options > button:not([hidden])");
+      if (!top) return;
+      event.preventDefault();
+      top.form.requestSubmit(top);
+    });
     const refresh = async (version) => {
       if (version === box().dataset.version) return;
       const mine = ++latest;
@@ -524,6 +543,7 @@ liveScript =
         }
       old.replaceWith(next);
       arrived(next);
+      filterOptions();
       if (same && scrolled) { const options = document.getElementById("dialog-options"); if (options) options.scrollTop = scrolled; }
       if (!same) next.querySelector("[autofocus]")?.focus();
       else if (active?.id) {
