@@ -40,6 +40,12 @@ let
       rsvg-convert -w $size -h $size ${./inbox-icon.svg} -o $out/icons/$size.png
     done
   '';
+  googleFonts = pkgs.google-fonts.override {
+    fonts = [
+      "Oxanium"
+      "Saira"
+    ];
+  };
 in
 {
   systemd.services.inbox = {
@@ -115,6 +121,10 @@ in
         };
         "/fonts/libertinus/" = {
           alias = "${pkgs.libertinus}/share/fonts/opentype/";
+          extraConfig = "auth_request off;";
+        };
+        "/fonts/google/" = {
+          alias = "${googleFonts}/share/fonts/truetype/";
           extraConfig = "auth_request off;";
         };
       };
