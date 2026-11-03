@@ -104,8 +104,13 @@ menuitem:disabled {
   font-feature-settings: "tnum";
 }
 
+// Saira's line height pushes the 20px bar to 21-22px at 12px.
 .topbar label {
   font-size: 11px;
+}
+
+.topbar .icon label {
+  font-size: $size-body;
 }
 
 // 192px: 10% of an assumed 1920px-wide monitor. GTK CSS has no percentage unit,
@@ -198,7 +203,7 @@ progressbar.meter.critical progress {
   background-image: none;
 }
 
-// Light-on-dark is fine here: short, spaced-out small-caps chrome, never body text. B612 ships no
+// Light-on-dark is fine here: short, spaced-out small-caps chrome, never body text. Oxanium ships no
 // smcp feature, so Pango synthesises the small capitals by scaling -- the title text in yuck must
 // stay mixed case, not shouted, or there is nothing left for it to shrink.
 .band {
@@ -291,7 +296,7 @@ calendar:selected {
 }
 
 .overlay {
-  background-color: rgba(0, 0, 0, 0.85);
+  background-color: transparent;
   background-image:
     linear-gradient(rgba(40, 70, 255, 0.07) 1px, transparent 1px),
     linear-gradient(90deg, rgba(40, 70, 255, 0.07) 1px, transparent 1px),
