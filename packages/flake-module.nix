@@ -90,9 +90,9 @@ let
                     pulseaudio
                     bluez
                     iputils
-                    typst
                     pandoc
                     ;
+                  inherit (unstable-pkgs) typst;
                 }
               )
             }
@@ -189,12 +189,12 @@ let
                 lib.makeBinPath (
                   builtins.attrValues {
                     inherit (stable-pkgs)
-                      typst
                       pandoc
                       mblaze
                       xdg-utils
                       fzf
                       ;
+                    inherit (unstable-pkgs) typst;
                   }
                 )
               } \
