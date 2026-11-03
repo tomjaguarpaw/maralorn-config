@@ -3,6 +3,12 @@
 $alert: #ff5577;
 $font-text: "Saira", "B612", "DejaVu Sans", sans-serif;
 $font-chrome: "Oxanium", "B612", "DejaVu Sans", sans-serif;
+$holo-edge: #94a9ff;
+$holo-fill: rgba(32, 64, 255, 0.46);
+$holo-glow: rgba(32, 64, 255, 0.85);
+$holo-light-edge: #e0e7ff;
+$holo-light-glow: rgba(111, 140, 255, 0.8);
+$holo-text-shadow: 0 0 2px rgba(7, 13, 40, 0.6), 0 0 8px $focus, 0 0 16px $signal-deep;
 
 menu {
   background-color: $slate;
@@ -167,6 +173,16 @@ progressbar.meter.critical progress {
   font-size: 16px;
   font-variant: small-caps;
   letter-spacing: 2px;
+  color: #fff;
+  text-shadow: $holo-text-shadow;
+  background-color: transparent;
+  background-image:
+    linear-gradient($holo-edge, $holo-edge),
+    linear-gradient(90deg, $holo-fill, rgba(32, 64, 255, 0.3) 70%, rgba(90, 120, 255, 0.5));
+  background-size: 100% 2px, 100% 100%;
+  background-position: $slate-gap 100%, 0 0;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 2px 0 $holo-edge, inset -2px 0 0 $holo-edge, 0 0 26px $holo-glow;
 }
 
 .panel {
@@ -176,12 +192,26 @@ progressbar.meter.critical progress {
 
 .elbow {
   margin-right: 0;
+  background-color: transparent;
+  background-image:
+    linear-gradient($holo-edge, $holo-edge),
+    linear-gradient(90deg, rgba(110, 140, 255, 0.52), $holo-fill);
+  background-size: 2px 100%, 100% 100%;
+  background-position: 100% ($module + $slate-gap), 0 0;
+  background-repeat: no-repeat;
+  box-shadow: inset 2px 0 0 $holo-edge, inset 0 2px 0 $holo-edge, inset 0 -2px 0 $holo-edge, 0 0 26px $holo-glow;
+}
+
+.cap {
+  background-color: transparent;
+  background-image: linear-gradient(180deg, rgba(205, 218, 255, 0.62) 0%, rgba(111, 140, 255, 0.4) 48%, rgba(111, 140, 255, 0.56) 100%);
+  box-shadow: inset 0 0 0 2px $holo-light-edge, 0 0 26px $holo-light-glow;
 }
 
 .elbow-fillet {
   min-width: $slate-gap;
   min-height: $slate-gap;
-  background-image: radial-gradient(circle at 100% 100%, transparent $slate-gap, $signal-deep $slate-gap + 0.5px);
+  background-image: radial-gradient(circle at 100% 100%, transparent ($slate-gap - 2px), $holo-edge ($slate-gap - 1.4px), $holo-edge $slate-gap, $holo-fill ($slate-gap + 0.6px));
 }
 
 .panel-body {
