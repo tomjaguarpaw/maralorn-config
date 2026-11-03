@@ -10,6 +10,8 @@ $holo-light-edge: #e0e7ff;
 $holo-light-glow: rgba(111, 140, 255, 0.8);
 $holo-text-shadow: 0 0 2px rgba(7, 13, 40, 0.6), 0 0 8px $focus, 0 0 16px $signal-deep;
 $frost: rgba(220, 229, 255, 0.88);
+$holo-deep-bg: linear-gradient(180deg, rgba(140, 165, 255, 0.55) 0%, rgba(32, 64, 255, 0.3) 48%, rgba(32, 64, 255, 0.46) 100%);
+$holo-light-bg: linear-gradient(180deg, rgba(205, 218, 255, 0.62) 0%, rgba(111, 140, 255, 0.4) 48%, rgba(111, 140, 255, 0.56) 100%);
 
 menu {
   background-color: $slate;
@@ -52,6 +54,29 @@ menuitem:disabled {
 .chip,
 .btn {
   font-family: $font-chrome;
+}
+
+.topbar {
+  background-color: #000;
+}
+
+.topbar .cap-l,
+.topbar .fill {
+  background-color: transparent;
+  background-image: $holo-deep-bg;
+  box-shadow: inset 0 0 0 2px $holo-edge, inset 0 0 8px $holo-glow, 0 0 8px $holo-glow;
+}
+
+.topbar .cap-r {
+  background-color: transparent;
+  background-image: $holo-light-bg;
+  box-shadow: inset 0 0 0 2px $holo-light-edge, 0 0 8px $holo-light-glow;
+}
+
+.topbar .seg {
+  background-color: $frost;
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0));
+  box-shadow: inset 0 0 0 1px $holo-edge;
 }
 
 .topbar > * {
@@ -294,7 +319,7 @@ calendar:selected {
 
 @keyframes blinking {
   0% {
-    background-color: $slate;
+    background-color: $frost;
   }
 
   50% {
@@ -302,10 +327,11 @@ calendar:selected {
   }
 
   100% {
-    background-color: $slate;
+    background-color: $frost;
   }
 }
 
 .blink {
+  background-image: none;
   animation: blinking 1s infinite;
 }
