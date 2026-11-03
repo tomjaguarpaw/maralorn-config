@@ -17,20 +17,20 @@ in
       # layer the surface mapped last wins, and niri.nix's toggle-overlay opens
       # eww before it runs `makoctl mode -a show`.
       layer = "overlay";
-      # A Nightwatch slate: $slate, $ink and $signal from eww-config/_nightwatch.scss.
-      background-color = "#e8edf3";
+      # The frost slate and holo edge from eww-config/eww.scss.
+      background-color = "#dce5ff";
       text-color = "#0b1422";
-      border-color = "#6f8cff";
+      border-color = "#94a9ff";
       # mako's background is near enough to kitty's that without a border a
       # popup over a terminal has no visible edge at all.
       border-size = 2;
       padding = "6,12";
       margin = 8;
       progress-color = "over #2040ff40";
-      font = "B612";
+      font = "Saira";
       # letter_spacing is in 1024ths of a point: 1536 is the 2px tracking (at 96 dpi) of
       # eww.scss's small-caps .band.
-      format = "<span letter_spacing='1536' weight='bold' font_variant='small-caps'>%s</span>\\n%b";
+      format = "<span font_family='Oxanium' letter_spacing='1536' weight='bold' font_variant='small-caps'>%s</span>\\n%b";
       "mode=default".invisible = 1;
       # always-visible exceptions:
       # Criteria have to start with "mode=default" so that they sort *after*
