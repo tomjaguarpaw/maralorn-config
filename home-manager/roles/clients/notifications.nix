@@ -39,8 +39,8 @@ in
       "mode=default app-name=kitty summary=\"Claude Code\"" = always-visible;
       "mode=default desktop-entry=org.freedesktop.network-manager-applet" = always-visible;
       "mode=show".invisible = 0;
-      # mako is urgency-blind by default. eww.scss's $alert marks critical popups, and the
-      # plate stays $slate so the body text keeps its contrast.
+      # mako is urgency-blind by default. eww.scss's $alert marks critical popups. The critical
+      # section only changes the border, so the frost plate and ink text keep their contrast.
       "urgency=critical" = {
         border-color = "#ff5577";
         border-size = 3;
