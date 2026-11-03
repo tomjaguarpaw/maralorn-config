@@ -9,6 +9,7 @@ $holo-glow: rgba(32, 64, 255, 0.85);
 $holo-light-edge: #e0e7ff;
 $holo-light-glow: rgba(111, 140, 255, 0.8);
 $holo-text-shadow: 0 0 2px rgba(7, 13, 40, 0.6), 0 0 8px $focus, 0 0 16px $signal-deep;
+$frost: rgba(220, 229, 255, 0.88);
 
 menu {
   background-color: $slate;
@@ -162,8 +163,14 @@ menuitem:disabled {
 // The accent bar reads identically at 5% and at 95%, so low health — the one thing on this
 // panel that has to survive a glance — gets the alert hue instead. Threshold is ours, not
 // Habitica's.
+progressbar.meter progress {
+  background-image: linear-gradient(180deg, #8ca5ff, $signal-deep);
+  box-shadow: inset 0 0 0 1px $holo-edge, 0 0 6px $holo-glow;
+}
+
 progressbar.meter.critical progress {
   background-color: $alert;
+  background-image: none;
 }
 
 // Light-on-dark is fine here: short, spaced-out small-caps chrome, never body text. B612 ships no
@@ -267,9 +274,20 @@ calendar:selected {
   background-size: 32px 32px, 32px 32px, 100% 100%;
 }
 
+.slate,
 .systray-row {
-  background-color: $slate;
-  border-top: 2px solid $signal;
+  background-color: $frost;
+  background-image:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 35%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 64px),
+    linear-gradient(rgba(32, 64, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(32, 64, 255, 0.07) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px;
+  border-top: 2px solid #fff;
+  box-shadow: 0 0 0 2px $holo-edge, 0 0 6px 2px #c0ceff, 0 0 30px 6px $holo-glow, inset 0 0 30px rgba(111, 140, 255, 0.18);
+}
+
+.systray-row {
   padding: 4px 12px;
   margin-bottom: $panel-gap;
 }
