@@ -138,7 +138,7 @@ data Page
 
 -- | Height in pixels of the smallest typst message page that still shows a line of text inside its frame.
 minPagePixels ∷ Int
-minPagePixels = 80
+minPagePixels = 100
 
 -- | Split the message into pages of @msgRows@ terminal rows, rendered by typst, falling back to plain text when typst
 -- fails or the area is too short for the frame.
@@ -171,7 +171,7 @@ optionsSource ∷ Int → [(Text, Text)] → Text
 optionsSource width entries =
   "#set page(width: "
     <> show width
-    <> " * px, margin: (left: arm + gap, rest: 6 * px), background: options-frame)\n"
+    <> " * px, margin: (left: pad + arm + gap, rest: pad), background: options-frame)\n"
     <> "#dialog-options("
     <> show columns
     <> ", ("
