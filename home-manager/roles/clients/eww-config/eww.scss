@@ -229,7 +229,12 @@ calendar:selected {
 }
 
 .overlay {
-  background-color: rgba($hull, 0.6);
+  background-color: rgba(0, 0, 0, 0.85);
+  background-image:
+    linear-gradient(rgba(40, 70, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(40, 70, 255, 0.07) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 45%, rgba(8, 22, 70, 0.85) 0%, rgba(2, 5, 20, 0.85) 55%, rgba(0, 0, 0, 0.85) 85%);
+  background-size: 32px 32px, 32px 32px, 100% 100%;
 }
 
 .systray-row {
