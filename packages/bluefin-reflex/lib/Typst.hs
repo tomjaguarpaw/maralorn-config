@@ -3,6 +3,8 @@ module Typst (typstPNG, typstPNGPages, typstSVG, typstHTML, bodyContent, typstPl
 import Data.ByteString.Lazy qualified as LBS
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
+import Data.Time.Format (defaultTimeLocale, formatTime)
+import Data.Time.LocalTime (getZonedTime)
 import Language.Haskell.TH.Syntax (bindCode, liftTyped)
 import Relude
 import System.Exit (ExitCode (..))
@@ -30,22 +32,26 @@ typst = \header args output input → do
     (ExitSuccess, out, _) → Right (LBS.toStrict out)
     (ExitFailure code, _, err) → Left [i|typst compile failed (exit #{code}):\n#{decodeUtf8 err ∷ Text}|]
 
+renderedStamp ∷ IO [String]
+renderedStamp = getZonedTime <&> \now → ["--input", "rendered=" <> formatTime defaultTimeLocale "%H:%M:%S" now]
+
 typstPNG ∷ Text → IO (Either Text ByteString)
-typstPNG = typst typstHeader ["--format", "png", "--ppi", "96"] "-"
+typstPNG = \input → renderedStamp >>= \stamp → typst typstHeader (["--format", "png", "--ppi", "96"] <> stamp) "-" input
 
 -- | Render typst source to PNG pages, in page order. Rendered at 96 ppi with the
 -- header's margin and background, so each page is exactly @width@ x @height@
--- pixels. The pages show their number in the band and leave the elbow open at
+-- pixels. The pages show their number and the time of rendering in the band and leave the elbow open at
 -- the bottom for what is drawn below them.
 typstPNGPages ∷ Int → Int → Text → IO (Either Text [ByteString])
 typstPNGPages = \width height input → withSystemTempDirectory "dialog-typst" \dir → do
+  stamp ← renderedStamp
   let pageSize =
         "\n#set page(width: "
           <> show width
           <> " * px, height: "
           <> show height
           <> " * px, background: dialog-frame(end: false, label: page-label))\n"
-  typst (typstHeader <> pageSize) ["--format", "png", "--ppi", "96"] (dir <> "/page-{0p}.png") input >>= \case
+  typst (typstHeader <> pageSize) (["--format", "png", "--ppi", "96"] <> stamp) (dir <> "/page-{0p}.png") input >>= \case
     Left err → pure (Left err)
     Right _ → do
       names ← sort . filter ("page-" `isPrefixOf`) <$> listDirectory dir
