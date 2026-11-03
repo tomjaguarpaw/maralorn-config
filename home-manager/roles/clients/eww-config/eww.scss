@@ -1,6 +1,8 @@
 @import "nightwatch";
 
 $alert: #ff5577;
+$font-text: "Saira", "B612", "DejaVu Sans", sans-serif;
+$font-chrome: "Oxanium", "B612", "DejaVu Sans", sans-serif;
 
 menu {
   background-color: $slate;
@@ -34,6 +36,17 @@ menuitem:disabled {
   color: $ink-muted;
 }
 
+* {
+  font-family: $font-text;
+}
+
+.band,
+.label,
+.chip,
+.btn {
+  font-family: $font-chrome;
+}
+
 .topbar > * {
   margin-right: 0;
 }
@@ -53,6 +66,14 @@ menuitem:disabled {
 .topbar .seg,
 .topbar .fill {
   min-height: 20px;
+}
+
+.topbar .seg {
+  font-feature-settings: "tnum";
+}
+
+.topbar label {
+  font-size: 11px;
 }
 
 // 192px: 10% of an assumed 1920px-wide monitor. GTK CSS has no percentage unit,
