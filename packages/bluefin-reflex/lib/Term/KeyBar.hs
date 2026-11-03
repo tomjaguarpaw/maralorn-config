@@ -14,17 +14,17 @@ data Chip = MkChip
 -- | Flow @(key, label)@ entries into rows that fit @width@ cells, in order.
 --
 -- >>> layoutBar 30 [("A", "Archive"), ("D", "Delete"), ("S", "Skip")]
--- [[MkChip {key = "A", label = ["Archive"]},MkChip {key = "D", label = ["Delete"]}],[MkChip {key = "S", label = ["Skip"]}]]
+-- [[MkChip {key = "A", label = ["ARCHIVE"]},MkChip {key = "D", label = ["DELETE"]}],[MkChip {key = "S", label = ["SKIP"]}]]
 --
 -- >>> layoutBar 16 [("M", "Move to the inbox folder")]
--- [[MkChip {key = "M", label = ["Move to","the inbox","folder"]}]]
+-- [[MkChip {key = "M", label = ["MOVE TO","THE INBOX","FOLDER"]}]]
 --
 -- >>> layoutBar 30 [("A", "Archive\n  now")]
--- [[MkChip {key = "A", label = ["Archive now"]}]]
+-- [[MkChip {key = "A", label = ["ARCHIVE NOW"]}]]
 layoutBar ∷ Int → [(Text, Text)] → [[Chip]]
 layoutBar = \width entries →
   let labelMax = max 1 (width - chromeWidth)
-      chips = [MkChip k (wrapLabel labelMax l) | (k, l) ← entries]
+      chips = [MkChip k (wrapLabel labelMax (Text.toUpper l)) | (k, l) ← entries]
       place rows chip = case rows of
         (row : rest)
           | rowWidth row + 1 + chipWidth chip <= width → (row <> [chip]) : rest
@@ -78,7 +78,7 @@ renderLine = \i chip →
    in keySgr <> keyCell <> labelSgr <> " " <> text <> Text.replicate (width - cellWidth text) " " <> " " <> capSgr <> "\xE0B4"
 
 keySgr, labelSgr, capSgr, reset ∷ Text
-keySgr = "\ESC[0;1;38;2;11;20;34;48;2;111;140;255m"
-labelSgr = "\ESC[0;1;38;2;244;248;255;48;2;32;64;255m"
-capSgr = "\ESC[0;38;2;32;64;255m"
+keySgr = "\ESC[0;1;38;2;11;20;34;48;2;224;231;255m"
+labelSgr = "\ESC[0;1;38;2;255;255;255;48;2;26;47;176m"
+capSgr = "\ESC[0;38;2;26;47;176m"
 reset = "\ESC[0m"
