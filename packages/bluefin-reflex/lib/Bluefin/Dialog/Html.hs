@@ -480,7 +480,7 @@ pageStyle =
     @font-face { font-family: "Oxanium"; font-weight: 100 900; font-display: swap; src: url("/fonts/google/Oxanium[wght].ttf"); }
     @font-face { font-family: "Saira"; font-weight: 100 900; font-display: swap; src: url("/fonts/google/Saira[wdth,wght].ttf"); }
     @font-face { font-family: "Saira"; font-weight: 100 900; font-style: italic; font-display: swap; src: url("/fonts/google/Saira-Italic[wdth,wght].ttf"); }
-    :root { --band: 16px; --fil: 8px; --ew: 2px; --gr: 26px;
+    :root { --band: 16px; --ew: 2px; --gr: 26px;
       --deep-f: rgba(32, 64, 255, .46); --deep-e: \#94a9ff; --deep-g: rgba(32, 64, 255, .85);
       --light-e: \#e0e7ff; --light-g: rgba(111, 140, 255, .8);
       --deep-bg: linear-gradient(180deg, rgba(140, 165, 255, .55) 0%, rgba(32, 64, 255, .30) 48%, rgba(32, 64, 255, .46) 100%);
@@ -501,12 +501,12 @@ pageStyle =
     body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(0deg, rgba(150, 175, 255, .035) 0 1px, transparent 1px 3px); }
     \#dialog-elbow, \#dialog-band, \#dialog-cap { filter: drop-shadow(0 0 14px rgba(40, 80, 255, .85)); }
     \#dialog-elbow {
-      background: linear-gradient(var(--deep-e), var(--deep-e)) 100% calc(var(--band) + var(--fil)) / var(--ew) 100% no-repeat, var(--elbow-bg);
+      background: linear-gradient(var(--deep-e), var(--deep-e)) 100% calc(var(--band) - var(--ew)) / var(--ew) 100% no-repeat, var(--elbow-bg);
       box-shadow: inset var(--ew) 0 0 var(--deep-e), inset 0 var(--ew) 0 var(--deep-e), inset 0 calc(-1 * var(--ew)) 0 var(--deep-e), 0 0 var(--gr) var(--deep-g);
-      clip-path: polygon(-60px -60px, 100% -60px, 100% calc(var(--band) + var(--fil)), calc(100% + 60px) calc(var(--band) + var(--fil)), calc(100% + 60px) calc(100% + 60px), -60px calc(100% + 60px)); }
+      clip-path: polygon(-60px -60px, 100% -60px, 100% var(--band), calc(100% + 60px) var(--band), calc(100% + 60px) calc(100% + 60px), -60px calc(100% + 60px)); }
     \#dialog-band {
       position: relative; overflow: hidden;
-      background: linear-gradient(var(--deep-e), var(--deep-e)) var(--fil) 100% / calc(100% - var(--fil)) var(--ew) no-repeat, var(--band-bg);
+      background: linear-gradient(var(--deep-e), var(--deep-e)) 0 100% / 100% var(--ew) no-repeat, var(--band-bg);
       box-shadow: inset 0 var(--ew) 0 var(--deep-e), inset calc(-1 * var(--ew)) 0 0 var(--deep-e), 0 0 var(--gr) var(--deep-g);
       clip-path: inset(-60px -60px -60px 0); }
     \#dialog-band::before { content: ""; position: absolute; inset: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(200, 215, 255, .25), transparent); animation: dialog-shimmer 9s linear infinite; }
@@ -514,7 +514,6 @@ pageStyle =
     \#dialog-time { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font: 700 11px/1 "Oxanium", sans-serif; letter-spacing: 1.5px; color: rgba(240, 244, 255, .92); }
     @media (max-width: 1023.98px) { \#dialog-time { right: 6px; } }
     \#dialog-cap { background: var(--light-bg); box-shadow: inset 0 0 0 var(--ew) var(--light-e), 0 0 var(--gr) var(--light-g); }
-    \#dialog-body { background: radial-gradient(circle at 100% 100%, transparent calc(var(--fil) - var(--ew)), var(--deep-e) calc(var(--fil) - var(--ew) + .6px), var(--deep-e) var(--fil), var(--deep-f) calc(var(--fil) + .6px)) left top / var(--fil) var(--fil) no-repeat; }
     \#dialog-message {
       font-family: "Saira", sans-serif;
       background: linear-gradient(115deg, rgba(255, 255, 255, .45) 0, rgba(255, 255, 255, 0) 35%), linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0) 64px), linear-gradient(rgba(32, 64, 255, .07) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, rgba(32, 64, 255, .07) 1px, transparent 1px) 0 0 / 24px 24px, rgba(220, 229, 255, .88);
