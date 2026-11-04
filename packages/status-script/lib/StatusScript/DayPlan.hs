@@ -7,6 +7,7 @@ module StatusScript.DayPlan
   , Entry (..)
   , Document (..)
   , singleKey
+  , parseSingle
   , PlannedItem (..)
   , Block (..)
   , Template (..)

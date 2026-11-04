@@ -16,6 +16,7 @@ module StatusScript.DayPlan.Syntax
   , itemText
   , entryRef
   , singleKey
+  , parseSingle
   , weekdayNames
   )
 where
@@ -136,16 +137,13 @@ parseItem stripped
   knownPrefixes = ["vikunja", "vikunja-bucket", "habitica", "github", "github-project", "habitica-tag"]
   entry ∷ Text → Text → Maybe Entry
   entry = \case
-    "vikunja" → fmap (Single . VikunjaTask) . parseNat
-    "habitica" → \value → Single (HabiticaTodo value) <$ guard (not (Text.null value))
-    "github" → fmap (Single . GitHubIssue) . parseIssueRef
     "vikunja-bucket" → \value → case traverse parseNat (Text.splitOn "/" value) of
       Just [project, view, bucket] → Just (Live (VikunjaBucket MkBucketRef{project, view, bucket}))
       _ → Nothing
     "github-project" → \value → case Text.splitOn "/" value of
       [owner, number] | not (Text.null owner) → Live . GitHubProject . MkProjectRef owner <$> parseNat number
       _ → Nothing
-    _ → const Nothing
+    prefix → fmap Single . singleRef prefix
 
 parseNat ∷ Text → Maybe Int
 parseNat t = do
@@ -217,3 +215,17 @@ singleKey = \case
   VikunjaTask n → "vikunja:" <> show n
   HabiticaTodo todoId → "habitica:" <> todoId
   GitHubIssue MkIssueRef{owner, repo, number} → "github:" <> owner <> "/" <> repo <> "#" <> show number
+
+-- | The inverse of 'singleKey'.
+parseSingle ∷ Text → Maybe Single
+parseSingle key = singleRef prefix (Text.drop 1 value)
+ where
+  (prefix, value) = Text.breakOn ":" key
+
+-- | The value of a 'singleKey' after its prefix.
+singleRef ∷ Text → Text → Maybe Single
+singleRef = \case
+  "vikunja" → fmap VikunjaTask . parseNat
+  "habitica" → \value → HabiticaTodo value <$ guard (not (Text.null value))
+  "github" → fmap GitHubIssue . parseIssueRef
+  _ → const Nothing

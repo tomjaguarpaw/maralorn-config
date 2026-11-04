@@ -469,7 +469,7 @@ fetchTags options = fetch options "/tags"
 post ∷ Wreq.Options → Text → IO ()
 post options path = void (Wreq.postWith options [i|#{apiUrl}#{path}|] (Aeson.object []))
 
--- | Check off a todo.
+-- | Check off a todo, or a daily.
 completeTodo ∷ Wreq.Options → Text → IO ()
 completeTodo options todoId = post options [i|/tasks/#{todoId}/score/up|]
 
