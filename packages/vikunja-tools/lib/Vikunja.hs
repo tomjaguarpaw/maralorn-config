@@ -310,7 +310,7 @@ fetchOpenTasks opts =
 fetchTask ∷ Options → Int → IO (Maybe Task)
 fetchTask opts n = do
   response ← Wreq.getWith (opts & lensVL checkResponse ?~ (\_ _ → pure ())) [i|#{url}/tasks/#{n}|]
-  case response ^. lensVL responseStatus % #statusCode of
+  case response ^. lensVL (responseStatus . statusCode) of
     404 → pure Nothing
     code
       | code >= 200 && code < 300 → Just . view (lensVL responseBody) <$> Wreq.asJSON response
