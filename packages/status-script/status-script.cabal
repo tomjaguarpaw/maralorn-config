@@ -81,6 +81,7 @@ library
     Niri
     StatusScript.App
     StatusScript.CommandUtil
+    StatusScript.DayPlan
     StatusScript.DayPlan.Syntax
     StatusScript.Env
     StatusScript.FileWatch
