@@ -21,6 +21,7 @@ import Bluefin.Dialog
   )
 import Bluefin.IO (IOE)
 import Control.Arrow (arr, returnA)
+import Control.Exception (Handler (..), catches)
 import Data.Char (isSpace)
 import Data.List (lookup)
 import Data.Sequence (Seq (..))
@@ -41,8 +42,13 @@ import Data.Time
   , zonedTimeToLocalTime
   , zonedTimeToUTC
   )
+import Network.HTTP.Client (HttpException (..), HttpExceptionContent (..), host, responseStatus)
+import Network.HTTP.Types (statusCode, statusMessage)
 import Reflex qualified
 import Relude
+import System.Exit (ExitCode (..))
+import System.IO (hPutStrLn)
+import System.Process.Typed (ExitCodeException (..))
 import Vikunja (NewTask (..))
 
 -- | A source of items to decide on one at a time, e.g. the Vikunja inbox or a mail folder.
@@ -99,9 +105,12 @@ data Handled = MkHandled
 -- | Offer the next item, or a reload when there is none; the remembered keys afterwards.
 processNext ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t Handled Handled
 processNext io queues = proc handled → do
-  next ← effectIO io (\h → queues >>= \qs → nextItem qs (h.done <> h.skipped)) ⤙ handled
+  next ← effectIO io (\h → attempt (queues >>= \qs → nextItem qs (h.done <> h.skipped))) ⤙ handled
   case next of
-    Nothing
+    Left err → do
+      _ ← runAction io ⤙ Display err
+      returnA ⤙ handled
+    Right Nothing
       | null handled.skipped → select ⤙ MkPrompt "Alles erledigt." (one ("Neu laden", handled))
       | otherwise → do
           let count = Set.size handled.skipped
@@ -110,7 +119,7 @@ processNext io queues = proc handled → do
               MkPrompt
                 [i|Alles erledigt – #{count} übersprungen.|]
                 (("Übersprungene zeigen", handled{skipped = mempty}) :<| one ("Neu laden", handled))
-    Just (key, msg, actions) → do
+    Right (Just (key, msg, actions)) → do
       choice ← select ⤙ MkPrompt msg (fmap (fmap Just) actions <> one ("Überspringen", Nothing))
       case choice of
         Nothing → returnA ⤙ handled{skipped = Set.insert key handled.skipped}
@@ -123,12 +132,14 @@ runAction ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t Action Bool
 runAction io = untilLeft step
  where
   step = proc action → case action of
-    Act act → effectIO io (Left True <$) ⤙ act
-    Update act → effectIO io (Left False <$) ⤙ act
+    Act act → effectIO io (fmap (either (Right . Display) (const (Left True))) . attempt) ⤙ act
+    Update act → effectIO io (fmap (either (Right . Display) (const (Left False))) . attempt) ⤙ act
     Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left False))
     Search question load → do
-      opts ← effectIO io id ⤙ load
-      search ⤙ MkPrompt question (one ("Zurück", Left False) <> fmap (fmap Right) opts)
+      loaded ← effectIO io attempt ⤙ load
+      case loaded of
+        Left err → returnA ⤙ Right (Display err)
+        Right opts → search ⤙ MkPrompt question (one ("Zurück", Left False) <> fmap (fmap Right) opts)
     Ask question prefill parse → do
       answer ← validatedText ⤙ (question, parse . Text.strip, prefill)
       returnA ⤙ maybe (Left False) Right answer
@@ -136,7 +147,7 @@ runAction io = untilLeft step
       _ ← editor ⤙ MkPrompt "" full
       returnA ⤙ Left False
     Load load → do
-      next ← effectIO io id ⤙ load
+      next ← effectIO io (fmap (either Display id) . attempt) ⤙ load
       returnA ⤙ Right next
 
 -- | The key, the full prompt (queue header and item text) and the choices of the next item.
@@ -147,11 +158,40 @@ nextItem queues handled = case queues of
     pending ← Seq.filter ((`Set.notMember` handled) . (.key)) <$> queue.fetch
     case pending of
       item :<| _ → do
-        (body, actions) ← item.open
+        (body, actions) ← either (\err → (plainTypst err, mempty)) id <$> attempt item.open
         let name = queue.name
             count = length pending
         pure $ Just (item.key, [i|#{typstText name} — #{count} offen\n\n#{body}|], actions)
       Empty → nextItem rest handled
+
+-- | Run the IO, giving the message of a failed HTTP request or external command instead
+--   of throwing it. The full exception also goes to stderr.
+attempt ∷ IO a → IO (Either Text a)
+attempt act = (Right <$> act) `catches` [Handler (failed httpSummary), Handler (failed processSummary)]
+
+-- | Log the exception and describe it: “Fehlgeschlagen:” with the summary, then the full text.
+failed ∷ Exception x ⇒ (x → Text) → x → IO (Either Text a)
+failed summary e = do
+  hPutStrLn stderr (displayException e)
+  pure $ Left [i|Fehlgeschlagen: #{summary e}\n\n#{displayException e}|]
+
+-- | Status, reason and host of a failed HTTP request, otherwise what went wrong.
+httpSummary ∷ HttpException → Text
+httpSummary = \case
+  HttpExceptionRequest request (StatusCodeException response _) →
+    let status = responseStatus response
+     in [i|HTTP #{statusCode status} #{decodeUtf8 @Text (statusMessage status)} von #{decodeUtf8 @Text (host request)}|]
+  HttpExceptionRequest _ content → show content
+  InvalidUrlException url reason → [i|#{url}: #{reason}|]
+
+-- | The command and the exit code it failed with.
+processSummary ∷ ExitCodeException → Text
+processSummary e = [i|#{Text.strip (show (eceProcessConfig e))} endete mit #{exitCode}|]
+ where
+  exitCode ∷ Text
+  exitCode = case eceExitCode e of
+    ExitFailure n → show n
+    ExitSuccess → "0"
 
 -- | When a message was sent, short and relative to now: “heute 14:07, vor 3 Stunden”,
 --   “gestern 14:07”, otherwise “Mo 26.10. 14:07, vor 5 Tagen”, with the year when it is not the
