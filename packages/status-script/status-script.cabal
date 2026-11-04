@@ -82,6 +82,7 @@ library
     StatusScript.App
     StatusScript.CommandUtil
     StatusScript.DayPlan
+    StatusScript.DayPlan.Files
     StatusScript.DayPlan.Syntax
     StatusScript.Env
     StatusScript.FileWatch
