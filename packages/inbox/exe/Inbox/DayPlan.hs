@@ -1,7 +1,7 @@
 -- | The day plan in inbox: the main menu's summary with “what now”, and editing a day block by
 --   block. Every edit re-reads the day file and is written at once, so hand edits and syncs in
 --   between are respected.
-module Inbox.DayPlan (dayMenu, editPlan) where
+module Inbox.DayPlan (dayMenu, editPlan, newTodo, planAction) where
 
 import Data.Sequence qualified as Seq
 import Data.Text qualified as Text
@@ -17,7 +17,6 @@ import Data.Time
   , zonedTimeToLocalTime
   )
 import Inbox (Action (..), Menu (..), MenuEntry (..), Queue, attempt, parseDay, plainTypst, typstText)
-import Inbox.Vikunja (newTodo)
 import Network.Wreq (Options)
 import Relude
 import StatusScript.DayPlan
@@ -36,6 +35,7 @@ import Vikunja
   , fetchOpenTasks
   , scheduleBucketNames
   )
+import Vikunja qualified
 
 -- | The main menu: the plan's “what now” and “what next” as summary, then the actions.
 dayMenu ∷ Options → Config → IO [Queue] → IO Menu
@@ -64,6 +64,37 @@ agendaSummary agenda = Text.intercalate "\n\n" (catMaybes [Just nowLine, nextBlo
 
 bullets ∷ [Text] → Text
 bullets = Text.intercalate "\n" . fmap (\t → "- " <> typstText t)
+
+-- | Ask for a title and create a task with it in the Vikunja inbox.
+newTodo ∷ Options → Action
+newTodo opts =
+  Ask "Neues Todo" "" \case
+    "" → Left "Der Titel darf nicht leer sein."
+    title → Right (Act (Vikunja.createTask opts Vikunja.NewTask{title, description = ""}))
+
+-- | “In Tagesplan” for a task: pick a day, then a block of that day or a new one, and append the
+--   task. The function wraps the final write, as the item's other actions are wrapped.
+planAction ∷ Config → (IO () → Action) → Single → Text → Action
+planAction cfg wrap single label = pickDay \day →
+  Load do
+    (_, plan, _) ← readDay cfg day
+    let blockOption (n, block) =
+          ( windowLabel block <> " (" <> show (length block.items) <> " Einträge)"
+          , wrap (addTo day (const n))
+          )
+        newBlockOption = ("Neuer Block", pickWindow \from to → wrap (appendBlockTo day from to))
+    pure (Choose "In welchen Block?" (fromList ((blockOption <$> zip [0 ..] plan.blocks) <> [newBlockOption])))
+ where
+  entry = Single single
+  cleanLabel = Text.unwords (Text.words label)
+  addTo day pick = do
+    problem ← edit cfg day \document plan →
+      inBlock (pick plan) (\block → Right . addItem block entry cleanLabel) document plan
+    traverse_ (fail . toString) problem
+  appendBlockTo day from to = do
+    appendProblem ← edit cfg day \document _ → Right (appendBlock from to document)
+    traverse_ (fail . toString) appendProblem
+    addTo day \plan → length plan.blocks - 1
 
 editPlan ∷ Options → Config → Action
 editPlan opts cfg = pickDay (dayScreen opts cfg)

@@ -1,6 +1,6 @@
 -- | Vikunja tasks: the inbox filter's items, and the unsortiert filter as a queue, whose tasks get
 --   placed below a parent task.
-module Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaUnsorted) where
+module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted) where
 
 import Data.Aeson (Value)
 import Data.ByteString.Lazy qualified as LBS
@@ -22,34 +22,30 @@ import Data.Time
   , midnight
   )
 import Inbox (Action (..), Item (..), Queue (..), parseDay, typstText)
+import Inbox.DayPlan (planAction)
 import Network.Wreq (Options)
 import Relude
+import StatusScript.DayPlan (Single (..))
+import StatusScript.DayPlan.Files (Config)
 import System.Exit (ExitCode (..))
 import System.Process.Typed (byteStringInput, readProcess, setStdin)
 import System.Process.Typed qualified as Process
 import Vikunja
 
 -- | The tasks of the inbox filter.
-vikunjaInboxItems ∷ Options → IO (Seq Item)
-vikunjaInboxItems opts = fmap (taskItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)
-
--- | Ask for a title and create a task with it in the Vikunja inbox.
-newTodo ∷ Options → Action
-newTodo opts =
-  Ask "Neues Todo" "" \case
-    "" → Left "Der Titel darf nicht leer sein."
-    title → Right (Act (createTask opts NewTask{title, description = ""}))
+vikunjaInboxItems ∷ Options → Maybe Config → IO (Seq Item)
+vikunjaInboxItems opts cfg = fmap (taskItem opts cfg) <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)
 
 -- | The tasks of the unsortiert filter, to be placed below a parent task.
-vikunjaUnsorted ∷ Options → Queue
-vikunjaUnsorted opts =
+vikunjaUnsorted ∷ Options → Maybe Config → Queue
+vikunjaUnsorted opts cfg =
   MkQueue
     { name = "Sortieren"
-    , fetch = fmap (unsortedItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
+    , fetch = fmap (unsortedItem opts cfg) <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
     }
 
-unsortedItem ∷ Options → (Value, Task) → Item
-unsortedItem opts (value, task) =
+unsortedItem ∷ Options → Maybe Config → (Value, Task) → Item
+unsortedItem opts cfg (value, task) =
   MkItem
     { key = "vikunja:" <> show task.id
     , open = (,actions) <$> taskText task
@@ -61,10 +57,14 @@ unsortedItem opts (value, task) =
         ( "Einsortieren"
         , Load (parentTree opts task <$> fetchOpenTasks opts)
         )
-      , renameAction opts (value, task)
-      , doneAction opts (value, task)
-      , deleteAction opts (value, task)
       ]
+      <> planActions
+      <> fromList
+        [ renameAction opts (value, task)
+        , doneAction opts (value, task)
+        , deleteAction opts (value, task)
+        ]
+  planActions = fromList [("In Tagesplan", planAction config Act (VikunjaTask task.id) task.title) | Just config ← [cfg]]
 
 -- | Find the new parent of the task by walking down the task tree. The top lists the tasks without
 --   an open parent that have open subtasks or are categories, and “Suchen” for any task; every
@@ -117,8 +117,8 @@ parentChoices self tasks =
     | Set.member t.id seen = []
     | otherwise = t : maybe [] (go (Set.insert t.id seen)) ((`Map.lookup` byId) =<< viaNonEmpty head (openParents t))
 
-taskItem ∷ Options → (Value, Task) → Item
-taskItem opts (value, task) =
+taskItem ∷ Options → Maybe Config → (Value, Task) → Item
+taskItem opts cfg (value, task) =
   MkItem
     { key = "vikunja:" <> show task.id
     , open = (,actions) <$> taskText task
@@ -139,10 +139,14 @@ taskItem opts (value, task) =
         )
       , ("Einplanen", Choose "In welche Spalte?" (fmap (\b → Act (void (move b))) <$> scheduleBucketNames))
       , ("Unteraufgaben anlegen", subtasks mempty)
-      , renameAction opts (value, task)
-      , doneAction opts (value, task)
-      , deleteAction opts (value, task)
       ]
+      <> planActions
+      <> fromList
+        [ renameAction opts (value, task)
+        , doneAction opts (value, task)
+        , deleteAction opts (value, task)
+        ]
+  planActions = fromList [("In Tagesplan", planAction config Act (VikunjaTask task.id) task.title) | Just config ← [cfg]]
   move = ensureBucket opts task defaultProject defaultKanban
   subtasks ∷ Seq Text → Action
   subtasks titles =

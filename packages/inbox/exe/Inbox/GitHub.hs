@@ -1,6 +1,6 @@
 -- | The state of GitHub issues and pull requests that notification mails are about, read with
 --   the read-only token.
-module Inbox.GitHub (Ref, Status, githubRef, refUrl, fetchStatus, statusRows) where
+module Inbox.GitHub (Ref, Status, githubRef, issueRef, refUrl, fetchStatus, statusRows) where
 
 import Control.Exception (try)
 import Data.Aeson (Value, eitherDecode', object, withObject, (.:), (.:?), (.=))
@@ -13,6 +13,7 @@ import Network.HTTP.Client (HttpException)
 import Network.Wreq qualified as Wreq
 import Optics (lensVL, (.~), (^.))
 import Relude
+import StatusScript.DayPlan.Syntax (IssueRef (..))
 
 -- | Whether a GitHub thread is an issue or a pull request.
 data Kind = Issue | PullRequest
@@ -26,6 +27,10 @@ data Ref = MkRef
   , number ∷ Int
   }
   deriving stock (Eq, Show)
+
+-- | The issue a reference names; 'Nothing' for a pull request.
+issueRef ∷ Ref → Maybe IssueRef
+issueRef MkRef{owner, repo, kind, number} = guard (kind == Issue) $> MkIssueRef{owner, repo, number}
 
 -- | The current state of an issue or pull request. Enum fields hold GitHub's GraphQL
 --   values as GitHub spells them, e.g. @OPEN@.

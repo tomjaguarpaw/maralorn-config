@@ -4,9 +4,9 @@ import Bluefin.Dialog.Html (runHtmlDialog)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
 import Inbox (Menu (..), MenuEntry (..), Queue (..), inboxApp)
-import Inbox.DayPlan (dayMenu)
+import Inbox.DayPlan (dayMenu, newTodo)
 import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue)
-import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaUnsorted)
+import Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Network.Wreq (Options)
 import Relude
@@ -19,11 +19,11 @@ main =
     [] → do
       opts ← defaultOptions
       cfg ← readConfig
-      runEff \io → runTermDialog io (inboxApp io (queues Listed opts) (menu opts cfg (queues Listed opts)))
+      runEff \io → runTermDialog io (inboxApp io (queues Listed opts cfg) (menu opts cfg (queues Listed opts cfg)))
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
       cfg ← readConfig
-      runEff \io → runHtmlDialog io port (inboxApp io (queues Clickable opts) (menu opts cfg (queues Clickable opts)))
+      runEff \io → runHtmlDialog io port (inboxApp io (queues Clickable opts cfg) (menu opts cfg (queues Clickable opts cfg)))
     _ → die "usage: inbox [PORT]"
 
 menu ∷ Options → Maybe Config → IO [Queue] → IO Menu
@@ -56,9 +56,9 @@ mailQueues =
 
 -- | All queues in processing order for the current work mode: the unread pass of every mail queue,
 --   then the read pass, then the Vikunja inbox, then the unsortiert Vikunja tasks.
-queues ∷ Links → Options → IO [Queue]
-queues linkMode opts = do
+queues ∷ Links → Options → Maybe Config → IO [Queue]
+queues linkMode opts cfg = do
   mode ← fetchWorkMode
   pure $
-    [mailQueue opts linkMode mode selection queue | selection ← [Unread, Read], queue ← mailQueues]
-      <> [MkQueue{name = "Inbox", fetch = vikunjaInboxItems opts}, vikunjaUnsorted opts]
+    [mailQueue opts cfg linkMode mode selection queue | selection ← [Unread, Read], queue ← mailQueues]
+      <> [MkQueue{name = "Inbox", fetch = vikunjaInboxItems opts cfg}, vikunjaUnsorted opts cfg]

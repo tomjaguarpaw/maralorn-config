@@ -12,10 +12,14 @@ import Data.Text qualified as Text
 import Data.Time (ZonedTime, getZonedTime, utcToLocalZonedTime)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Inbox (Action (..), Item (..), Queue (..), plainTypst, shortDate, typstLiteral, typstText, urlAt, withNote)
-import Inbox.GitHub (Ref, fetchStatus, githubRef, refUrl, statusRows)
+import Inbox.DayPlan (planAction)
+import Inbox.GitHub (Ref, fetchStatus, githubRef, issueRef, refUrl, statusRows)
 import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
+import StatusScript.DayPlan (Entry (..), Single (..))
+import StatusScript.DayPlan.Files (Config)
+import StatusScript.DayPlan.Syntax (entryRef)
 import StatusScript.MailKind (MailThread (..), classifyMail, shownIn)
 import StatusScript.Mode (Mode (..))
 import System.Directory (removeFile)
@@ -97,16 +101,16 @@ data Links
 
 -- | The threads of a queue's folders in one pass that are offered in the given work mode: each
 --   folder's threads ordered by their oldest mail, the folders in order.
-mailQueue ∷ Options → Links → WorkMode → Pass → MailQueue → Queue
-mailQueue opts linkMode mode selection queue =
+mailQueue ∷ Options → Maybe Config → Links → WorkMode → Pass → MailQueue → Queue
+mailQueue opts cfg linkMode mode selection queue =
   MkQueue
     { name = queue.name
-    , fetch = fold <$> traverse (folderItems opts linkMode mode selection) queue.folders
+    , fetch = fold <$> traverse (folderItems opts cfg linkMode mode selection) queue.folders
     }
 
 -- | The offered threads of one folder in one pass, ordered by their oldest mail.
-folderItems ∷ Options → Links → WorkMode → Pass → Folder → IO (Seq Item)
-folderItems opts linkMode mode selection folder = do
+folderItems ∷ Options → Maybe Config → Links → WorkMode → Pass → Folder → IO (Seq Item)
+folderItems opts cfg linkMode mode selection folder = do
   listed ← readProcessStdout_ (Process.proc "mlist" [maildir </> folder.path])
   sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
   threaded ← readProcessStdout_ (setStdin (byteStringInput sorted) (Process.proc "mthread" []))
@@ -131,12 +135,12 @@ folderItems opts linkMode mode selection folder = do
          in any (\overlayMode → shownIn (overlayMode, mode) (selection == Unread) kind) [Normal, Sort]
       offered thread = wanted thread && (folder.shownFrom <= mode || overlayShows thread)
   pure . fromList $
-    (\thread → mailItem opts linkMode folder (refOf thread) thread)
+    (\thread → mailItem opts cfg linkMode folder (refOf thread) thread)
       <$> filter offered (threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
 
 -- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any.
-mailItem ∷ Options → Links → Folder → Maybe Ref → NonEmpty FilePath → Item
-mailItem opts linkMode folder ref files =
+mailItem ∷ Options → Maybe Config → Links → Folder → Maybe Ref → NonEmpty FilePath → Item
+mailItem opts cfg linkMode folder ref files =
   MkItem
     { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName (last files)))
     , open = do
@@ -161,6 +165,11 @@ mailItem opts linkMode folder ref files =
           ( shown
           , mailActions opts folder files unsubscribeUrl
               <> fromList [("Auf GitHub öffnen", Update (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
+              <> fromList
+                [ ("In Tagesplan", planAction config Update (GitHubIssue issue) (entryRef (Single (GitHubIssue issue))))
+                | Just config ← [cfg]
+                , Just issue ← [ref >>= issueRef]
+                ]
               <> fromList [("Ganz lesen", Display full) | isJust short]
               <> fromList
                 [ ( "Links"
