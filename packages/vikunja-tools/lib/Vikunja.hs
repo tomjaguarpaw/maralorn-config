@@ -33,7 +33,7 @@ where
 
 import Control.Concurrent (threadDelay)
 import Control.Monad.Trans.State.Strict (modifyM)
-import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), encode, fromJSON, withText)
+import Data.Aeson (FromJSON (..), Result (..), ToJSON (..), Value (..), encode, fromJSON, withText)
 import Data.Aeson.Optics
 import Data.Map.Optics (toMapOf)
 import Data.Map.Strict qualified as Map
@@ -306,14 +306,19 @@ fetchOpenTasks opts =
         , inBuckets = False
         }
 
--- | A single task by id; 'Nothing' if Vikunja has no such task.
-fetchTask ∷ Options → Int → IO (Maybe Task)
+-- | A single task by id with its JSON, as 'ensureChange' needs it; 'Nothing' if Vikunja has no
+--   such task.
+fetchTask ∷ Options → Int → IO (Maybe (Value, Task))
 fetchTask opts n = do
   response ← Wreq.getWith (opts & lensVL checkResponse ?~ (\_ _ → pure ())) [i|#{url}/tasks/#{n}|]
   case response ^. lensVL (responseStatus . statusCode) of
     404 → pure Nothing
     code
-      | code >= 200 && code < 300 → Just . view (lensVL responseBody) <$> Wreq.asJSON response
+      | code >= 200 && code < 300 → do
+          value ← view (lensVL responseBody) <$> Wreq.asJSON response
+          case fromJSON value of
+            Success task → pure (Just (value, task))
+            Error err → fail [i|Decoding task #{n} failed: #{err}|]
       | otherwise → fail [i|Fetching task #{n} failed with status #{code}|]
 
 -- | The ids of a task's parents that are not done.

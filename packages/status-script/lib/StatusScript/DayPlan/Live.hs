@@ -75,7 +75,7 @@ openItems config entries = do
   let expand = \case
         Single (VikunjaTask n) →
           Vikunja.fetchTask vikunja n <&> \case
-            Just task | not task.done → [vikunjaItem task]
+            Just (_, task) | not task.done → [vikunjaItem task]
             _ → []
         Single (HabiticaTodo todoId) → do
           todos ← todosOrFail
