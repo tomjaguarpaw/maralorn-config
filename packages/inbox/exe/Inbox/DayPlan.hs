@@ -26,7 +26,7 @@ import StatusScript.DayPlan.Files (Config (..), dayPath, plannedDays, readDay, r
 import StatusScript.DayPlan.Live (Agenda (..), ChecklistRef (..), OpenItem (..), currentAgenda, renderProblem)
 import StatusScript.DayPlan.Syntax (entryRef, parseIssueRef, parseWindow, weekdayNames, windowText)
 import StatusScript.Modules.GitHub (FoundIssue (..), getToken, openIssueTitle, searchIssues)
-import StatusScript.Modules.Habitica (Todo (..), fetchTodos, habiticaOptions, tickChecklistItem)
+import StatusScript.Modules.Habitica (Todo (..), completeTodo, fetchTodos, habiticaOptions, tickChecklistItem)
 import Vikunja
   ( Bucket (..)
   , Project (..)
@@ -39,32 +39,41 @@ import Vikunja
   )
 import Vikunja qualified
 
--- | The main menu: the plan's “what now” and “what next” as summary, then the actions.
+-- | The main menu: the plan's “what now” and “what next” as summary, then the actions, among them marking “what now” done where it comes from.
 dayMenu ∷ Options → Config → IO [Queue] → IO Menu
 dayMenu opts cfg queues = do
   agenda ← attempt (currentAgenda cfg)
   names ← either (const []) (fmap (.name)) <$> attempt queues
   let summary = either plainTypst agendaSummary agenda
+      now = listToMaybe . (.now) =<< rightToMaybe agenda
+      tick checklist = do
+        options ← habiticaOptions cfg.habiticaUserId
+        tickChecklistItem options checklist.task checklist.item
       focus = do
-        now ← listToMaybe . (.now) =<< rightToMaybe agenda
-        checklist ← now.checklist
+        item ← now
+        checklist ← item.checklist
         guard (checklist.text `elem` names)
-        pure
-          ( now.title
-          , WorkOn
-              MkFocus
-                { queue = checklist.text
-                , finish = do
-                    options ← habiticaOptions cfg.habiticaUserId
-                    tickChecklistItem options checklist.task checklist.item
-                }
-          )
+        pure (item.title, WorkOn MkFocus{queue = checklist.text, finish = tick checklist})
+      done = do
+        item ← now
+        finish ← case item.checklist of
+          Just checklist → Just (tick checklist)
+          Nothing →
+            parseSingle item.key >>= \case
+              VikunjaTask n →
+                Just (Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value)
+              HabiticaTodo habiticaId → Just do
+                options ← habiticaOptions cfg.habiticaUserId
+                completeTodo options habiticaId
+              GitHubIssue _ → Nothing
+        pure ("Erledigt: " <> item.title, Perform (Act finish))
   pure
     MkMenu
       { summary
       , entries =
           fromList
             ( maybeToList focus
+                <> maybeToList done
                 <> [ ("Neues Todo", Perform (newTodo opts))
                    , ("Inbox abarbeiten", WorkThrough)
                    , ("Tagesplan bearbeiten", Perform (editPlan opts cfg))
