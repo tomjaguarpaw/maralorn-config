@@ -94,6 +94,7 @@ library
     StatusScript.Modules.Alerts
     StatusScript.Modules.Audio
     StatusScript.Modules.Calendar
+    StatusScript.Modules.DayPlan
     StatusScript.Modules.GitHub
     StatusScript.Modules.Habitica
     StatusScript.Modules.IdleState
