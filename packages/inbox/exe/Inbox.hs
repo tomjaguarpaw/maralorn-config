@@ -51,7 +51,7 @@ import System.IO (hPutStrLn)
 import System.Process.Typed (ExitCodeException (..))
 import Vikunja (NewTask (..))
 
--- | A source of items to decide on one at a time, e.g. the Vikunja inbox or a mail folder.
+-- | A source of items to decide on one at a time, e.g. a group of mail folders or the Vikunja inbox.
 data Queue = MkQueue
   { name ∷ Text
   -- ^ Shown above every item of this queue.

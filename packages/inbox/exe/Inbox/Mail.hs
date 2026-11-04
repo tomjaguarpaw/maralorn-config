@@ -53,7 +53,7 @@ data Folder = MkFolder
 -- | Mail folders worked through as one queue.
 data MailQueue = MkMailQueue
   { name ∷ Text
-  -- ^ The queue's name in both passes; what a hook matches.
+  -- ^ The queue's name in both passes, shown above every item.
   , folders ∷ [Folder]
   -- ^ Worked through in this order, each folder's threads oldest first.
   }
