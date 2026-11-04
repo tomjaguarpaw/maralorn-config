@@ -3,6 +3,7 @@ module StatusScript.DayPlan.Files
   , readConfig
   , readTemplates
   , readDay
+  , dayPath
   , writeDay
   , scheduled
   )
