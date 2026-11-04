@@ -13,7 +13,6 @@ import Data.Aeson qualified as Aeson
 import Data.Set qualified as Set
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
-import Data.Text.IO qualified as Text
 import Data.Time (Day, LocalTime (..), defaultTimeLocale, formatTime, localDay, parseTimeM)
 import GHC.Generics (Generically (..))
 import Relude
@@ -55,7 +54,7 @@ dayPath config day = config.folder </> dayName day <.> "txt"
 readDocument ∷ FilePath → IO Document
 readDocument path = do
   exists ← Directory.doesFileExist path
-  if exists then parseDocument <$> Text.readFile path else pure (parseDocument "")
+  if exists then parseDocument . decodeUtf8 <$> readFileBS path else pure (parseDocument "")
 
 -- | Sync conflict copies of the file, reported but never read.
 conflicts ∷ Config → String → IO [Problem]
@@ -90,7 +89,7 @@ writeDay config day document = do
   Directory.createDirectoryIfMissing True config.folder
   let path = dayPath config day
       temporary = config.folder </> ('.' : takeFileName path) <.> "tmp"
-  Text.writeFile temporary (renderDocument document)
+  writeFileText temporary (renderDocument document)
   Directory.renameFile temporary path
 
 -- | Tasks referenced by a block not yet over: today's from the given time on, every later day's in full.
