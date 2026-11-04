@@ -8,6 +8,8 @@ module StatusScript.Modules.Habitica
   , fetchDailies
   , fetchTodos
   , fetchTags
+  , completeTodo
+  , tickChecklistItem
   )
 where
 
@@ -462,6 +464,26 @@ fetchTodos options = fetch options "/tasks/user?type=todos"
 -- | All tags of the user.
 fetchTags ∷ Wreq.Options → IO [Tag]
 fetchTags options = fetch options "/tags"
+
+-- | POST to a path below 'apiUrl' with an empty JSON object as body. A non-2xx status throws.
+post ∷ Wreq.Options → Text → IO ()
+post options path = void (Wreq.postWith options [i|#{apiUrl}#{path}|] (Aeson.object []))
+
+-- | Check off a todo.
+completeTodo ∷ Wreq.Options → Text → IO ()
+completeTodo options todoId = post options [i|/tasks/#{todoId}/score/up|]
+
+-- | Tick one checklist entry of a daily; the entry is left alone when it is already ticked, because
+-- the call toggles. When that leaves every entry ticked, the daily itself is checked off, unless it
+-- already is.
+tickChecklistItem ∷ Wreq.Options → Text → Text → IO ()
+tickChecklistItem options dailyId itemId = do
+  daily ← fetch @Daily options [i|/tasks/#{dailyId}|]
+  let open = [item | item ← fromMaybe [] daily.checklist, not item.completed]
+  when (any ((== itemId) . (.id)) open) do
+    post options [i|/tasks/#{dailyId}/checklist/#{itemId}/score|]
+    when (all ((== itemId) . (.id)) open && not daily.completed) do
+      post options [i|/tasks/#{dailyId}/score/up|]
 
 -- | The content entry for one quest key, resolved at most once per process. Nothing retries inside
 -- the bound: the retry is simply the next poll. A read that fails or runs out of budget yields
