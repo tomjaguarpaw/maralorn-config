@@ -3,7 +3,7 @@ module Inbox.Habitica (habiticaTodoItems) where
 
 import Data.Set qualified as Set
 import Data.Time (getZonedTime, zonedTimeToLocalTime)
-import Inbox (Action (..), Item (..), typstText)
+import Inbox (Action (..), Item (..), attempt, plainTypst, typstText)
 import Inbox.DayPlan (planAction)
 import Network.Wreq qualified as Wreq
 import Relude
@@ -12,8 +12,16 @@ import StatusScript.DayPlan.Files (Config (..), scheduled)
 import StatusScript.Modules.Habitica (Todo (..), completeTodo, fetchTodos, habiticaOptions)
 
 -- | The open todos that are not referenced by a block of a day plan that is not yet over.
+--   A failure to fetch them becomes a single item showing the error, so it does not hide the
+--   rest of the queue.
 habiticaTodoItems ∷ Config → IO (Seq Item)
-habiticaTodoItems cfg = do
+habiticaTodoItems cfg = either (pure . errorItem) id <$> attempt (fetchItems cfg)
+
+errorItem ∷ Text → Item
+errorItem err = MkItem{key = "habitica:error", open = pure (plainTypst ("Habitica: " <> err), mempty)}
+
+fetchItems ∷ Config → IO (Seq Item)
+fetchItems cfg = do
   options ← habiticaOptions cfg.habiticaUserId
   todos ← fetchTodos options
   now ← zonedTimeToLocalTime <$> getZonedTime
