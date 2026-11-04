@@ -39,6 +39,7 @@ import Bluefin.Dialog
   )
 import Bluefin.IO (IOE)
 import Control.Arrow (arr, returnA)
+import Control.Concurrent.Async (mapConcurrently)
 import Control.Exception (Handler (..), IOException, catches)
 import Data.Char (isSpace)
 import Data.List (lookup)
@@ -138,17 +139,18 @@ data Focus = MkFocus
 
 -- | Show the menu for as long as the page is open; it is loaded again each time it is shown.
 --   Working through the queues asks for their list again before every item.
+--   Showing it fetches every queue to count the items left.
 inboxApp ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → IO Menu → App e t
 inboxApp io queues menu = proc () → untilLeft (menuStep io queues menu) ⤙ MkHandled mempty mempty
 
 -- | One visit of the menu; the remembered keys afterwards.
 menuStep ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → IO Menu → Dialog e t Handled (Either () Handled)
 menuStep io queues menu = proc handled → do
-  loaded ← effectIO io attempt ⤙ menu
+  (loaded, counts) ← effectIO io (\h → (,) <$> attempt menu <*> queueCounts queues (h.done <> h.skipped)) ⤙ handled
   let (summary, entries) = case loaded of
         Left err → (plainTypst err, mempty)
         Right m → (m.summary, m.entries)
-  choice ← select ⤙ MkPrompt summary (fmap (fmap Just) entries <> one ("Aktualisieren", Nothing))
+  choice ← select ⤙ MkPrompt (summary <> "\n\n" <> counts) (fmap (fmap Just) entries <> one ("Aktualisieren", Nothing))
   case choice of
     Nothing → returnA ⤙ Right handled
     Just WorkThrough → do
@@ -273,6 +275,27 @@ nextItem queues handled = case queues of
             count = length pending
         pure $ Just (item.key, [i|#{typstText name} — #{count} offen\n\n#{body}|], actions)
       Empty → nextItem rest handled
+
+-- | Pending items per queue name in queue order, “Name n”, joined by “ · ”, or “Alles erledigt”
+--   when there are none: items handled this session are not counted, queues sharing a name are
+--   summed and names without items left out. The queues are fetched concurrently; a name with a
+--   queue that could not be fetched shows “Name: Fehler”.
+queueCounts ∷ IO [Queue] → Set Text → IO Text
+queueCounts queues handled =
+  attempt queues >>= \case
+    Left _ → pure "Warteschlangen: Fehler"
+    Right qs → do
+      counts ←
+        mapConcurrently
+          (\queue → (queue.name,) . fmap (length . Seq.filter ((`Set.notMember` handled) . (.key))) <$> attempt queue.fetch)
+          qs
+      let shown name = case sum <$> traverse snd (filter ((== name) . fst) counts) of
+            Left _ → Just [i|#{typstText name}: Fehler|]
+            Right 0 → Nothing
+            Right n → Just [i|#{typstText name} #{n}|]
+      pure case mapMaybe shown (ordNub (fst <$> counts)) of
+        [] → "Alles erledigt"
+        parts → Text.intercalate " · " parts
 
 -- | Run the IO, giving the message of a failed HTTP request, external command, file access,
 --   GitHub request or JSON response instead of throwing it. The full exception also goes to stderr.
