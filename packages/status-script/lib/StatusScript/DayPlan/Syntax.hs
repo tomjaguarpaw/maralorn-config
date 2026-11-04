@@ -21,7 +21,7 @@ where
 
 import Data.Char (isDigit, isSpace)
 import Data.Text qualified as Text
-import Data.Time (DayOfWeek (..), TimeOfDay (..), defaultTimeLocale, formatTime, makeTimeOfDayValid)
+import Data.Time (DayOfWeek (..), TimeOfDay (..), defaultTimeLocale, formatTime, makeTimeOfDayValid, midnight)
 import Relude
 
 data BucketRef = MkBucketRef {project ∷ Int, view ∷ Int, bucket ∷ Int}
@@ -57,7 +57,7 @@ data Entry = Single Single | Live Source
 -- | One line of a plan or templates file, as written.
 data SourceLine = MkSourceLine
   { number ∷ Int
-  -- ^ 1-based, for problem messages and edits
+  -- ^ 1-based, for problem messages and edits.
   , raw ∷ Text
   -- ^ The line verbatim; rendering writes it back unchanged.
   , line ∷ Line
@@ -126,12 +126,13 @@ parseItem stripped
       ItemLine (Live (HabiticaTag (Text.strip tag))) (Text.strip tag)
   | otherwise = case Text.breakOn ":" word of
       (prefix, value)
-        | not (Text.null value) → maybe invalid (`ItemLine` label) (entry prefix (Text.drop 1 value))
+        | prefix `elem` knownPrefixes → maybe invalid (`ItemLine` label) (entry prefix (Text.drop 1 value))
       _ → Unparsed "Unbekannte Zeile"
  where
   (word, labelRaw) = Text.break isSpace stripped
   label = Text.strip labelRaw
   invalid = Unparsed "Ungültige Referenz"
+  knownPrefixes = ["vikunja", "vikunja-bucket", "habitica", "github", "github-project", "habitica-tag"]
   entry ∷ Text → Text → Maybe Entry
   entry = \case
     "vikunja" → fmap (Single . VikunjaTask) . parseNat
@@ -146,7 +147,11 @@ parseItem stripped
     _ → const Nothing
 
 parseNat ∷ Text → Maybe Int
-parseNat t = guard (not (Text.null t) && Text.all isDigit t) *> readMaybe (toString t)
+parseNat t = do
+  guard (not (Text.null t) && Text.all isDigit t)
+  n ← readMaybe @Integer (toString t)
+  guard (n <= toInteger (maxBound ∷ Int))
+  pure (fromInteger n)
 
 -- | @owner/repo#42@
 parseIssueRef ∷ Text → Maybe IssueRef
@@ -165,7 +170,7 @@ parseWindow t = do
   start ← optionalTime startText
   end ← optionalTime endText
   case (start, end) of
-    (Just s, Just e) | s >= e → Nothing
+    (_, Just e) | fromMaybe midnight start >= e → Nothing
     _ → Just (start, end)
  where
   optionalTime x
@@ -193,7 +198,9 @@ windowText start end = case (start, end) of
 itemText ∷ Entry → Text → Text
 itemText entry label = case entry of
   Live (HabiticaTag tag) → "  habitica-tag:" <> tag
-  _ → "  " <> entryRef entry <> (if Text.null label then "" else " " <> label)
+  _ → "  " <> entryRef entry <> (if Text.null cleaned then "" else " " <> cleaned)
+ where
+  cleaned = Text.strip (Text.map (\c → if c == '\n' || c == '\r' then ' ' else c) label)
 
 entryRef ∷ Entry → Text
 entryRef = \case
