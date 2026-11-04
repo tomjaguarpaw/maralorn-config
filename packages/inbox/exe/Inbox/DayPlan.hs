@@ -1,7 +1,7 @@
--- | The day plan in inbox: the main menu's summary with “what now”, and editing a day block by
---   block. Every edit re-reads the day file and is written at once, so hand edits and syncs in
+-- | The day plan in inbox: the main menu's summary with “what now”, editing a day block by block,
+--   creating a todo, and planning an item. Every edit re-reads the day file and is written at once, so hand edits and syncs in
 --   between are respected.
-module Inbox.DayPlan (dayMenu, editPlan, newTodo, planAction) where
+module Inbox.DayPlan (dayMenu, editPlan, newTodo, planAction, issueLabel) where
 
 import Data.Sequence qualified as Seq
 import Data.Text qualified as Text
@@ -72,29 +72,31 @@ newTodo opts =
     "" → Left "Der Titel darf nicht leer sein."
     title → Right (Act (Vikunja.createTask opts Vikunja.NewTask{title, description = ""}))
 
--- | “In Tagesplan” for a task: pick a day, then a block of that day or a new one, and append the
---   task. The function wraps the final write, as the item's other actions are wrapped.
+-- | “In Tagesplan” for an item: pick a day, then a block of that day or a new one, and append the
+--   item. The function builds the action that follows the write, as for the item's other actions;
+--   a problem with the edit is shown instead.
 planAction ∷ Config → (IO () → Action) → Single → Text → Action
 planAction cfg wrap single label = pickDay \day →
   Load do
     (_, plan, _) ← readDay cfg day
     let blockOption (n, block) =
           ( windowLabel block <> " (" <> show (length block.items) <> " Einträge)"
-          , wrap (addTo day (const n))
+          , Load (planned day (const n))
           )
-        newBlockOption = ("Neuer Block", pickWindow \from to → wrap (appendBlockTo day from to))
+        newBlockOption = ("Neuer Block", pickWindow \from to → Load (appendBlockTo day from to))
     pure (Choose "In welchen Block?" (fromList ((blockOption <$> zip [0 ..] plan.blocks) <> [newBlockOption])))
  where
   entry = Single single
   cleanLabel = Text.unwords (Text.words label)
-  addTo day pick = do
-    problem ← edit cfg day \document plan →
+  planned day pick = maybe (wrap (pure ())) Display <$> addTo day pick
+  addTo day pick =
+    edit cfg day \document plan →
       inBlock (pick plan) (\block → Right . addItem block entry cleanLabel) document plan
-    traverse_ (fail . toString) problem
   appendBlockTo day from to = do
     appendProblem ← edit cfg day \document _ → Right (appendBlock from to document)
-    traverse_ (fail . toString) appendProblem
-    addTo day \plan → length plan.blocks - 1
+    case appendProblem of
+      Just problem → pure (Display problem)
+      Nothing → planned day \plan → length plan.blocks - 1
 
 editPlan ∷ Options → Config → Action
 editPlan opts cfg = pickDay (dayScreen opts cfg)
@@ -309,4 +311,7 @@ addSource opts cfg day n =
         getToken >>= (`openIssueTitle` ref) <&> \case
           Nothing → Display ("Kein offenes Issue: " <> answer)
           Just title → add (Single (GitHubIssue ref)) (issueLabel ref title)
-  issueLabel MkIssueRef{owner, repo, number} title = owner <> "/" <> repo <> "#" <> show number <> ": " <> title
+
+-- | The label a planned issue gets: @owner/repo#N: title@.
+issueLabel ∷ IssueRef → Text → Text
+issueLabel MkIssueRef{owner, repo, number} title = owner <> "/" <> repo <> "#" <> show number <> ": " <> title

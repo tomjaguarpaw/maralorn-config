@@ -1,6 +1,6 @@
 -- | The state of GitHub issues and pull requests that notification mails are about, read with
 --   the read-only token.
-module Inbox.GitHub (Ref, Status, githubRef, issueRef, refUrl, fetchStatus, statusRows) where
+module Inbox.GitHub (Ref, Status (..), githubRef, issueRef, refUrl, fetchStatus, statusRows) where
 
 import Control.Exception (try)
 import Data.Aeson (Value, eitherDecode', object, withObject, (.:), (.:?), (.=))
@@ -35,7 +35,9 @@ issueRef MkRef{owner, repo, kind, number} = guard (kind == Issue) $> MkIssueRef{
 -- | The current state of an issue or pull request. Enum fields hold GitHub's GraphQL
 --   values as GitHub spells them, e.g. @OPEN@.
 data Status = MkStatus
-  { state ∷ Text
+  { title ∷ Text
+  -- ^ The title of the issue or pull request.
+  , state ∷ Text
   -- ^ @OPEN@, @CLOSED@ or @MERGED@.
   , reason ∷ Maybe Text
   -- ^ An issue's @stateReason@, e.g. @NOT_PLANNED@; 'Nothing' for pull requests.
@@ -91,7 +93,7 @@ fetchStatus ref = do
 
 statusQuery ∷ Text
 statusQuery =
-  "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issueOrPullRequest(number: $number) { ... on Issue { state stateReason assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } } } ... on PullRequest { state isDraft reviewDecision assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }"
+  "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issueOrPullRequest(number: $number) { ... on Issue { title state stateReason assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } } } ... on PullRequest { title state isDraft reviewDecision assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }"
 
 -- | Read the answer to 'statusQuery'. Fails when GitHub returned no issue or pull request.
 parseStatus ∷ Value → Parser Status
@@ -99,6 +101,7 @@ parseStatus = withObject "response" \response → do
   answer ← response .: "data"
   repository ← answer .: "repository"
   item ← repository .: "issueOrPullRequest"
+  title ← item .: "title"
   itemState ← item .: "state"
   reason ← item .:? "stateReason"
   draft ← fromMaybe False <$> item .:? "isDraft"
@@ -116,7 +119,7 @@ parseStatus = withObject "response" \response → do
           commit ← node .: "commit"
           rollup ← commit .:? "statusCheckRollup"
           traverse (.: "state") rollup
-  pure MkStatus{state = itemState, reason, draft, review, checks, assignees, labels}
+  pure MkStatus{title, state = itemState, reason, draft, review, checks, assignees, labels}
 
 -- | Header-table rows for the issue or pull request: its name linked to its page, then its state
 --   when known. Values are typst code.

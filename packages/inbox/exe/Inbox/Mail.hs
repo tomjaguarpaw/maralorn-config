@@ -12,14 +12,13 @@ import Data.Text qualified as Text
 import Data.Time (ZonedTime, getZonedTime, utcToLocalZonedTime)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Inbox (Action (..), Item (..), Queue (..), plainTypst, shortDate, typstLiteral, typstText, urlAt, withNote)
-import Inbox.DayPlan (planAction)
-import Inbox.GitHub (Ref, fetchStatus, githubRef, issueRef, refUrl, statusRows)
+import Inbox.DayPlan (issueLabel, planAction)
+import Inbox.GitHub (Ref, Status (..), fetchStatus, githubRef, issueRef, refUrl, statusRows)
 import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
-import StatusScript.DayPlan (Entry (..), Single (..))
+import StatusScript.DayPlan (Single (..))
 import StatusScript.DayPlan.Files (Config)
-import StatusScript.DayPlan.Syntax (entryRef)
 import StatusScript.MailKind (MailThread (..), classifyMail, shownIn)
 import StatusScript.Mode (Mode (..))
 import System.Directory (removeFile)
@@ -152,7 +151,8 @@ mailItem opts cfg linkMode folder ref files =
           maybe shown (\sent → withDate (shortDate now sent) shown) <$> sentAt file
         unsubscribeUrl ← asum <$> traverse unsubscribeUrlOf (reverse (toList files))
         let short = shortenThread mails
-        rows ← maybe (pure []) (\r → statusRows r <$> fetchStatus r) ref
+        status ← join <$> traverse fetchStatus ref
+        let rows = maybe [] (`statusRows` status) ref
         body ← threadTypst rows (last mails) (maybe (toList mails) fst short) (snd <$> short)
         full ← Text.intercalate "\n\n" <$> traverse mailText (toList mails)
         let urls = links full
@@ -166,7 +166,7 @@ mailItem opts cfg linkMode folder ref files =
           , mailActions opts folder files unsubscribeUrl
               <> fromList [("Auf GitHub öffnen", Update (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
               <> fromList
-                [ ("In Tagesplan", planAction config Update (GitHubIssue issue) (entryRef (Single (GitHubIssue issue))))
+                [ ("In Tagesplan", planAction config Update (GitHubIssue issue) (foldMap (issueLabel issue . (.title)) status))
                 | Just config ← [cfg]
                 , Just issue ← [ref >>= issueRef]
                 ]
