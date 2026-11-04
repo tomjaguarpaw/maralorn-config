@@ -28,6 +28,10 @@ in
       }
       {
         timeout = 600;
+        command = "${lib.getBin pkgs.systemd}/bin/systemd-ac-power || ${lib.getBin pkgs.systemd}/bin/systemctl suspend";
+      }
+      {
+        timeout = 3600;
         command = "${lib.getBin pkgs.systemd}/bin/systemctl suspend";
       }
     ];
