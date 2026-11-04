@@ -3,9 +3,9 @@ module Main (main) where
 import Bluefin.Dialog.Html (runHtmlDialog)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
-import Inbox (Queue (..), inboxApp)
+import Inbox (Menu (..), MenuEntry (..), Queue (..), inboxApp)
 import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue)
-import Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted)
+import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaUnsorted)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Network.Wreq (Options)
 import Relude
@@ -16,11 +16,19 @@ main =
   getArgs >>= \case
     [] → do
       opts ← defaultOptions
-      runEff \io → runTermDialog io (inboxApp io (queues Listed opts))
+      runEff \io → runTermDialog io (inboxApp io (queues Listed opts) (menu opts))
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
-      runEff \io → runHtmlDialog io port (inboxApp io (queues Clickable opts))
+      runEff \io → runHtmlDialog io port (inboxApp io (queues Clickable opts) (menu opts))
     _ → die "usage: inbox [PORT]"
+
+menu ∷ Options → IO Menu
+menu opts =
+  pure
+    MkMenu
+      { summary = "Inbox"
+      , entries = fromList [("Neues Todo", Perform (newTodo opts)), ("Inbox abarbeiten", WorkThrough)]
+      }
 
 mailQueues ∷ [MailQueue]
 mailQueues =

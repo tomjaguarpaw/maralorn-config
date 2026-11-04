@@ -1,6 +1,6 @@
 -- | Vikunja tasks: the inbox filter's items, and the unsortiert filter as a queue, whose tasks get
 --   placed below a parent task.
-module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted) where
+module Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaUnsorted) where
 
 import Data.Aeson (Value)
 import Data.ByteString.Lazy qualified as LBS
@@ -33,6 +33,13 @@ import Vikunja
 -- | The tasks of the inbox filter.
 vikunjaInboxItems ∷ Options → IO (Seq Item)
 vikunjaInboxItems opts = fmap (taskItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)
+
+-- | Ask for a title and create a task with it in the Vikunja inbox.
+newTodo ∷ Options → Action
+newTodo opts =
+  Ask "Neues Todo" "" \case
+    "" → Left "Der Titel darf nicht leer sein."
+    title → Right (Act (createTask opts NewTask{title, description = ""}))
 
 -- | The tasks of the unsortiert filter, to be placed below a parent task.
 vikunjaUnsorted ∷ Options → Queue
