@@ -1,6 +1,6 @@
--- | Vikunja tasks as queues: the inbox filter, and the unsortiert filter, whose tasks get
+-- | Vikunja tasks: the inbox filter's items, and the unsortiert filter as a queue, whose tasks get
 --   placed below a parent task.
-module Inbox.Vikunja (vikunjaInbox, vikunjaUnsorted) where
+module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted) where
 
 import Data.Aeson (Value)
 import Data.ByteString.Lazy qualified as LBS
@@ -30,18 +30,15 @@ import System.Process.Typed (byteStringInput, readProcess, setStdin)
 import System.Process.Typed qualified as Process
 import Vikunja
 
-vikunjaInbox ∷ Options → Queue
-vikunjaInbox opts =
-  MkQueue
-    { name = "Vikunja-Inbox"
-    , fetch = fmap (taskItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)
-    }
+-- | The tasks of the inbox filter.
+vikunjaInboxItems ∷ Options → IO (Seq Item)
+vikunjaInboxItems opts = fmap (taskItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)
 
 -- | The tasks of the unsortiert filter, to be placed below a parent task.
 vikunjaUnsorted ∷ Options → Queue
 vikunjaUnsorted opts =
   MkQueue
-    { name = "Vikunja-Unsortiert"
+    { name = "Sortieren"
     , fetch = fmap (unsortedItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
     }
 
