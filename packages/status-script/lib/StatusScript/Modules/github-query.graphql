@@ -1,11 +1,14 @@
-query {
-  search(query: "is:issue is:open assignee:maralorn org:heilmannsoftware project:heilmannsoftware/17 sort:updated-desc", type: ISSUE, first: 30) {
+query($search: String!) {
+  search(query: $search, type: ISSUE, first: 100) {
     nodes {
       ... on Issue {
         number
         title
         repository {
           name
+          owner {
+            login
+          }
         }
         projectItems(first: 10) {
           nodes {

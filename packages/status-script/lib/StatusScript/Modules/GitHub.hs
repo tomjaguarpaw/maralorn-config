@@ -1,9 +1,23 @@
-module StatusScript.Modules.GitHub (runs, reviews, discussIssues, graphqlIssues, mkGraphQLIssueWarning, GraphQLIssue (..), IssueStatus (..)) where
+module StatusScript.Modules.GitHub
+  ( runs
+  , reviews
+  , discussIssues
+  , graphqlIssues
+  , mkGraphQLIssueWarning
+  , GraphQLIssue (..)
+  , IssueStatus (..)
+  , FoundIssue (..)
+  , searchIssues
+  , openIssueTitle
+  , getToken
+  )
+where
 
 import Control.Exception.Safe (throwIO)
 import Data.Aeson (Value (..), eitherDecode, object, toJSON, withObject, (.:), (.:?), (.=))
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString.Char8 qualified as Bytestring
+import Data.List (lookup)
 import Data.List.Extra (notNull, nubSort)
 import Data.Map.Strict qualified as M
 import Data.String.Interpolate (i)
@@ -34,11 +48,13 @@ import Reflex.Host.Headless (MonadHeadlessApp)
 import Reflex.Network (networkView)
 import Relude
 import StatusScript.CommandUtil
+import StatusScript.DayPlan.Syntax (IssueRef (..))
 import StatusScript.Env
 import StatusScript.Mode
 import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import System.FilePath (takeDirectory, (</>))
+import System.IO.Error (userError)
 
 data IsActive = IsActive deriving (Show, Eq)
 
@@ -266,11 +282,9 @@ fetchRuns token = do
 unpackError ∷ Either Error a → IO a
 unpackError = either throwIO pure
 
--- Status data type for project issues
 data IssueStatus = ToDo | InProgress
   deriving (Show, Eq)
 
--- Data type for GraphQL issues (customize as needed)
 data GraphQLIssue = GraphQLIssue
   { number ∷ Int
   , title ∷ Text
@@ -279,100 +293,84 @@ data GraphQLIssue = GraphQLIssue
   }
   deriving Show
 
--- GraphQL query function that follows the same pattern as existing functions
+-- | An open issue found by a search, with its Status field value in every project it is on.
+data FoundIssue = MkFoundIssue
+  { ref ∷ IssueRef
+  , title ∷ Text
+  , statuses ∷ [(Int, Text)]
+  -- ^ (project number, Status field value)
+  }
+  deriving Show
+
 fetchGraphQLIssues ∷ Auth → IO ([GraphQLIssue], Maybe IsActive)
 fetchGraphQLIssues token = do
-  let graphqlQuery = loadGraphQLQuery
-  result ← executeGraphQLQuery token graphqlQuery
-  case result of
-    Left err → error $ toText $ "GraphQL query failed: " <> err
-    Right issues → do
-      -- Issues are already filtered during parsing for status "ToDo" or "In Progress" in project 17
-      pure (issues, if null issues then Nothing else Just IsActive)
+  found ←
+    searchIssues
+      token
+      "is:issue is:open assignee:maralorn org:heilmannsoftware project:heilmannsoftware/17 sort:updated-desc"
+  let issues = flip fmapMaybe found \issue → do
+        status ← lookup 17 issue.statuses >>= parseIssueStatus
+        pure GraphQLIssue{number = issue.ref.number, title = issue.title, repo = issue.ref.repo, status}
+  pure (issues, if null issues then Nothing else Just IsActive)
 
--- Load GraphQL query from external file at compile time using Template Haskell
-loadGraphQLQuery ∷ Value
-loadGraphQLQuery =
-  let queryText =
-        $( do
-             loc ← qLocation
-             let sourceDir = takeDirectory (loc_filename loc)
-                 queryFile = sourceDir </> "github-query.graphql"
-             content ← runIO (readFileBS queryFile)
-             stringE (toString (decodeUtf8 @Text content))
-         )
-   in object ["query" .= queryText]
+graphQLQuery ∷ Text
+graphQLQuery =
+  $( do
+       loc ← qLocation
+       let sourceDir = takeDirectory (loc_filename loc)
+           queryFile = sourceDir </> "github-query.graphql"
+       content ← runIO (readFileBS queryFile)
+       stringE (toString (decodeUtf8 @Text content))
+   )
 
--- Execute GraphQL query using wreq (simplified version)
-executeGraphQLQuery ∷ Auth → Value → IO (Either String [GraphQLIssue])
-executeGraphQLQuery auth graphqlQuery = do
+-- | Searches issues with GitHub search syntax; returns the first 100 results.
+searchIssues ∷ Auth → Text → IO [FoundIssue]
+searchIssues auth search = do
   let authHeaderValue = case auth of
         OAuth token → encodeUtf8 "Bearer " <> token
         _ → error "Unsupported auth type for GraphQL query"
-
       opts =
         defaults
           & lensVL (header "Authorization") .~ [authHeaderValue]
           & lensVL (header "User-Agent") .~ ["status-script"]
           & lensVL (header "Content-Type") .~ ["application/json"]
+      body = object ["query" .= graphQLQuery, "variables" .= object ["search" .= search]]
+  response ← postWith opts "https://api.github.com/graphql" (toJSON body)
+  either (throwIO . userError . ("GraphQL response: " <>)) pure $
+    eitherDecode (response ^. lensVL responseBody) >>= parseSearchResponse
 
-  response ← postWith opts "https://api.github.com/graphql" (toJSON graphqlQuery)
-  case eitherDecode $ response ^. lensVL responseBody of
-    Left err → pure $ Left $ "JSON decode error: " <> err
-    Right jsonValue → pure $ parseGraphQLResponse jsonValue
-
--- Parse the GraphQL response (customize for your query structure)
-parseGraphQLResponse ∷ Value → Either String [GraphQLIssue]
-parseGraphQLResponse = parseEither $ withObject "response" $ \obj → do
+parseSearchResponse ∷ Value → Either String [FoundIssue]
+parseSearchResponse = parseEither $ withObject "response" \obj → do
   data_ ← obj .: "data"
   search ← data_ .: "search"
   nodes ← search .: "nodes"
-  catMaybes <$> mapM parseGraphQLIssue nodes
+  traverse parseFoundIssue nodes
 
--- Parse individual GraphQL issue (customize as needed)
-parseGraphQLIssue ∷ Value → Parser (Maybe GraphQLIssue)
-parseGraphQLIssue = withObject "issue" $ \obj → do
+parseFoundIssue ∷ Value → Parser FoundIssue
+parseFoundIssue = withObject "issue" \obj → do
   number ← obj .: "number"
   title ← obj .: "title"
   repository ← obj .: "repository"
-  repoName ← repository .: "name"
+  repo ← repository .: "name"
+  owner ← (.: "login") =<< repository .: "owner"
   projectItems ← obj .: "projectItems"
-  nodes ← projectItems .: "nodes"
+  items ← projectItems .: "nodes"
+  statuses ← catMaybes <$> traverse parseProjectStatus items
+  pure MkFoundIssue{ref = MkIssueRef{owner, repo, number}, title, statuses}
 
-  -- Find the status from project 17
-  statusText ← findProject17Status nodes
-
-  pure $ ffor (statusText >>= parseIssueStatus) $ \status →
-    GraphQLIssue
-      { number = number
-      , title = title
-      , repo = repoName
-      , status = status
-      }
-
-findProject17Status ∷ [Value] → Parser (Maybe Text)
-findProject17Status nodes = do
-  -- Look for project items where project.number == 17
-  project17Items ← filterM isProject17 nodes
-  case viaNonEmpty head project17Items of
-    Nothing → pure Nothing
-    Just item → do
-      -- Get the fieldValueByName from the first matching project item
-      withObject
-        "projectItem"
-        ( \itemObj → do
-            fieldValue ← itemObj .:? "fieldValueByName"
-            traverse
-              (withObject "fieldValue" (.: "name"))
-              fieldValue
-        )
-        item
-
-isProject17 ∷ Value → Parser Bool
-isProject17 = withObject "projectItem" $ \itemObj → do
-  project ← itemObj .: "project"
+parseProjectStatus ∷ Value → Parser (Maybe (Int, Text))
+parseProjectStatus = withObject "projectItem" \item → do
+  project ← item .: "project"
   projectNumber ← project .: "number"
-  pure (projectNumber == (17 ∷ Int))
+  fieldValue ← item .:? "fieldValueByName"
+  name ← traverse (withObject "fieldValue" (.:? "name")) fieldValue
+  pure $ (projectNumber,) <$> join name
+
+-- | The title of the issue, or Nothing once it is closed.
+openIssueTitle ∷ Auth → IssueRef → IO (Maybe Text)
+openIssueTitle auth MkIssueRef{owner, repo, number} = do
+  issue ← unpackError =<< github auth (issueR (mkName Proxy owner) (mkName Proxy repo) (IssueNumber number))
+  pure $ if issue.issueState == StateOpen then Just issue.issueTitle else Nothing
 
 -- Parse text status into IssueStatus
 parseIssueStatus ∷ Text → Maybe IssueStatus
