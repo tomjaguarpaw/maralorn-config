@@ -39,7 +39,6 @@ import Bluefin.Dialog
   )
 import Bluefin.IO (IOE)
 import Control.Arrow (arr, returnA)
-import Control.Arrow qualified as Arrow
 import Control.Exception (Handler (..), IOException, catches)
 import Data.Char (isSpace)
 import Data.List (lookup)
@@ -176,12 +175,12 @@ data Choice = Do Action | Skip | BackToMenu
 -- | Offer the next item, or a reload when there is none; the remembered keys afterwards.
 --   'Left' when the user went back to the menu or the focus was finished. With a focus only the
 --   queues it names are offered; once none has an item left apart from handled ones, its action runs.
---   The focus is part of the state because the menu only learns it once an entry is chosen.
 processNext
   ∷ Reflex.Reflex t
   ⇒ IOE e → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either (Maybe Focus, Handled) (Maybe Focus, Handled))
-processNext io queues =
-  arr (\w → (fst w, w)) >>> Arrow.second (offerNext io queues) >>> arr (\(focus, result) → bimap (focus,) (focus,) result)
+processNext io queues = proc (focus, handled) → do
+  result ← offerNext io queues ⤙ (focus, handled)
+  returnA ⤙ bimap (focus,) (focus,) result
 
 offerNext ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either Handled Handled)
 offerNext io queues = proc (focus, handled) → do
@@ -190,8 +189,10 @@ offerNext io queues = proc (focus, handled) → do
     Left err → do
       _ ← runAction io ⤙ Display err
       select ⤙ MkPrompt "Laden fehlgeschlagen." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
-    Right (Nothing, Just finish) → do
-      finished ← effectIO io attempt ⤙ finish
+    Right (Nothing, Just focus') → do
+      let name = focus'.queue
+      _ ← runAction io ⤙ Display [i|#{name} erledigt.|]
+      finished ← effectIO io attempt ⤙ focus'.finish
       case finished of
         Left err → do
           _ ← runAction io ⤙ Display err
@@ -230,7 +231,9 @@ offerNext io queues = proc (focus, handled) → do
   pending focus h qs = do
     next ← nextItem (offered focus qs) (h.done <> h.skipped)
     finish ← case (next, focus) of
-      (Nothing, Just f) → (\left → guard (isNothing left) $> f.finish) <$> nextItem (offered focus qs) h.done
+      (Nothing, Just f) → do
+        remaining ← traverse (.fetch) (offered focus qs)
+        pure (guard (all (all ((`Set.member` h.done) . (.key))) remaining) $> f)
       _ → pure Nothing
     pure (next, finish)
 
