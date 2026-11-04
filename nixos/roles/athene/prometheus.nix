@@ -1,7 +1,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
@@ -107,74 +106,7 @@ in
         "--storage.tsdb.retention.time=180d"
       ];
       webExternalUrl = "https://${virtualHosts.monitoring}";
-      ruleFiles =
-        let
-          fine_sensors = [
-            {
-              metric = "hass_sensor_temperature_celsius";
-              entity = "sensor.670dcb_bme280_temperature";
-            }
-            {
-              metric = "hass_sensor_temperature_celsius";
-              entity = "sensor.670dbe_bme280_temperature";
-            }
-            {
-              metric = "hass_sensor_humidity_percent";
-              entity = "sensor.670dcb_bme280_humidity";
-            }
-            {
-              metric = "hass_sensor_humidity_percent";
-              entity = "sensor.670dbe_bme280_humidity";
-            }
-            {
-              metric = "hass_sensor_humidity_percent";
-              entity = "sensor.wall_humidity_schlafzimmer";
-            }
-            {
-              metric = "hass_sensor_temperature_celsius ";
-              entity = "sensor.smoothed_outside_temperature";
-            }
-          ];
-          entities = [
-            "climate.kueche"
-            "climate.schlafzimmer"
-            "climate.wohnzimmer"
-            "binary_sensor.schlafzimmerfenster"
-          ]
-          ++ builtins.map (x: "switch.${x}") [
-            "lichterkette_kartenwand"
-            "lueftung_bad"
-            "luftentfeuchter"
-            "lichterkette_schrank"
-            "stern"
-          ]
-          ++ builtins.map (x: x.entity) fine_sensors;
-          rules =
-            (builtins.map (entity: {
-              alert = builtins.replaceStrings [ "." ] [ "_" ] "hass_${entity}_unavailable";
-              expr = "hass_entity_available{entity=\"${entity}\"} == 0";
-              for = if entity == "binary_sensor.schlafzimmerfenster" then "48h" else "1h";
-              labels.severity = "critical";
-              annotations.description = "{{ $labels.friendly_name }} is unavailable.";
-            }) entities)
-            ++ builtins.map (sensor: {
-              alert = builtins.replaceStrings [ "." ] [ "_" ] "hass_${sensor.entity}_stale";
-              expr = "changes(${sensor.metric}{entity=\"${sensor.entity}\"}[12h]) == 0";
-              for = "5m";
-              labels.severity = "critical";
-              annotations.description = "{{ $labels.friendly_name }} is not updating.";
-            }) fine_sensors;
-          alerts.groups = [
-            {
-              name = "nix-source-rules";
-              inherit rules;
-            }
-          ];
-        in
-        [
-          ./rules.yml
-          ((pkgs.formats.yaml { }).generate "nix-sourced-rules.yaml" alerts)
-        ];
+      ruleFiles = [ ./rules.yml ];
       scrapeConfigs =
         let
           alert_type = "infrastructure";

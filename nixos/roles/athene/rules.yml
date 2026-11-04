@@ -80,7 +80,7 @@ groups:
 
       # home assistant
       - alert: home_device_battery_low
-        expr: hass_sensor_battery_percent{entity!~"sensor.schlafzimmerfenster_battery"} <= 25
+        expr: hass_sensor_battery_percent <= 25 and on (entity) hass_entity_available == 1
         for: 5m
         labels:
           severity: warning
