@@ -237,7 +237,7 @@ blockScreen opts cfg day n = Load do
               <> typstText (windowLabel block)
               <> "*\n\n"
               <> if null block.items then "Keine Einträge." else bullets (itemLabel <$> block.items)
-          itemOption (i, item) = (itemLabel item, itemScreen opts cfg day n i item)
+          itemOption (i, item) = (itemLabel item, itemScreen opts cfg day n i item.entry)
        in Choose prompt . fromList $
             [("Hinzufügen", addSource opts cfg day n)]
               <> (itemOption <$> zip [0 ..] block.items)
@@ -249,32 +249,45 @@ deleteBlock ∷ Options → Config → Day → Int → Action
 deleteBlock opts cfg day n =
   editThen cfg day (inBlock n \block document → Right (removeBlock block document)) (dayScreen opts cfg day)
 
-itemScreen ∷ Options → Config → Day → Int → Int → PlannedItem → Action
-itemScreen opts cfg day n i item =
-  Choose
-    (typstText (itemLabel item))
-    ( fromList
-        [ ("Ganz nach oben", move (const 0))
-        , ("Eins hoch", move (const (i - 1)))
-        , ("Eins runter", move (const (i + 1)))
-        , ("Ganz nach unten", move (\block → length block.items - 1))
-        , ("Entfernen", change (\_ planned document → removeItem planned document))
-        , ("Zurück zum Block", back)
-        ]
-    )
+-- | One item among its block's items, re-read each time it is shown.
+itemScreen ∷ Options → Config → Day → Int → Int → Entry → Action
+itemScreen opts cfg day n i entry = Load do
+  (_, plan, _) ← readDay cfg day
+  pure case plan.blocks !!? n of
+    Just block
+      | Just item ← block.items !!? i
+      , item.entry == entry →
+          let marked j other
+                | j == i = "- *" <> typstText (itemLabel other) <> "*"
+                | otherwise = "- " <> typstText (itemLabel other)
+              prompt =
+                "*"
+                  <> typstText (windowLabel block)
+                  <> "*\n\n"
+                  <> Text.intercalate "\n" (zipWith marked [0 ∷ Int ..] block.items)
+              lastIndex = length block.items - 1
+              move j = change (\b _ → moveItem b i j) (itemScreen opts cfg day n (max 0 (min lastIndex j)) entry)
+           in Choose prompt . fromList $
+                [ ("Ganz nach oben", move 0)
+                , ("Eins hoch", move (i - 1))
+                , ("Eins runter", move (i + 1))
+                , ("Ganz nach unten", move lastIndex)
+                , ("Entfernen", change (\_ planned document → removeItem planned document) back)
+                , ("Zurück zum Block", back)
+                ]
+    _ → Display "Eintrag nicht mehr vorhanden."
  where
   back = blockScreen opts cfg day n
-  change f = Load do
+  change f next = Load do
     (_, before, _) ← readDay cfg day
-    problem ← edit cfg day (inItem n i item.entry f)
+    problem ← edit cfg day (inItem n i entry f)
     (_, after, _) ← readDay cfg day
     let window = fmap \block → (block.from, block.to)
         sameBlock = length before.blocks == length after.blocks && window (before.blocks !!? n) == window (after.blocks !!? n)
     pure $ case problem of
       Just err → Display err
-      Nothing | sameBlock → back
+      Nothing | sameBlock → next
       Nothing → dayScreen opts cfg day
-  move target = change \block _ → moveItem block i (target block)
 
 addSource ∷ Options → Config → Day → Int → Action
 addSource opts cfg day n =
