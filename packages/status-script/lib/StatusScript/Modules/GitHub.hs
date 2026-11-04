@@ -41,6 +41,8 @@ import Data.Time.Format (defaultTimeLocale)
 import GitHub
 import Language.Haskell.TH (runIO, stringE)
 import Language.Haskell.TH.Syntax (loc_filename, qLocation)
+import Network.HTTP.Client (HttpException (..), HttpExceptionContent (..), responseStatus)
+import Network.HTTP.Types.Status (notFound404)
 import Network.Wreq (defaults, header, postWith, responseBody)
 import Optics
 import Reflex
@@ -366,11 +368,14 @@ parseProjectStatus = withObject "projectItem" \item → do
   name ← traverse (withObject "fieldValue" (.:? "name")) fieldValue
   pure $ (projectNumber,) <$> join name
 
--- | The title of the issue, or Nothing once it is closed.
+-- | The title of the issue, or Nothing once it is closed or does not exist.
 openIssueTitle ∷ Auth → IssueRef → IO (Maybe Text)
 openIssueTitle auth MkIssueRef{owner, repo, number} = do
-  issue ← unpackError =<< github auth (issueR (mkName Proxy owner) (mkName Proxy repo) (IssueNumber number))
-  pure $ if issue.issueState == StateOpen then Just issue.issueTitle else Nothing
+  github auth (issueR (mkName Proxy owner) (mkName Proxy repo) (IssueNumber number)) >>= \case
+    Left (HTTPError (HttpExceptionRequest _ (StatusCodeException response _)))
+      | responseStatus response == notFound404 → pure Nothing
+    Left err → throwIO err
+    Right issue → pure $ if issue.issueState == StateOpen then Just issue.issueTitle else Nothing
 
 -- Parse text status into IssueStatus
 parseIssueStatus ∷ Text → Maybe IssueStatus

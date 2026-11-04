@@ -7,6 +7,7 @@ module StatusScript.DayPlan.Live
   )
 where
 
+import Control.Exception.Safe (throwIO, tryAny)
 import Data.Aeson qualified as Aeson
 import Data.List.Extra (nubOrdOn)
 import Data.String.Interpolate (i)
@@ -18,6 +19,7 @@ import Relude
 import Say (sayErr)
 import StatusScript.DayPlan
 import StatusScript.DayPlan.Files
+import StatusScript.DayPlan.Syntax (entryRef)
 import StatusScript.Modules.GitHub (FoundIssue (..), getToken, openIssueTitle, searchIssues)
 import StatusScript.Modules.Habitica
   ( ChecklistItem (..)
@@ -55,25 +57,27 @@ data Agenda = MkAgenda {now ∷ [OpenItem], next ∷ [OpenItem], problems ∷ [T
   deriving Aeson.ToJSON via (Generically Agenda)
 
 githubIcon, habiticaIcon ∷ Char
-githubIcon = toEnum 0xf09b
-habiticaIcon = toEnum 0xf04e5
+githubIcon = toEnum 0xf09b -- nf-fa-github
+habiticaIcon = toEnum 0xf04e5 -- nf-md-sword
 
 -- | Expanded in order, done items dropped, de-duplicated by key at the first position.
-openItems ∷ Config → [Entry] → IO [OpenItem]
+-- An entry that fails to expand is dropped and reported as a problem line.
+openItems ∷ Config → [Entry] → IO ([OpenItem], [Text])
 openItems config entries = do
   today ← localDay . zonedTimeToLocalTime <$> getZonedTime
   vikunja ← Vikunja.defaultOptions
   github ← getToken
   habitica ← habiticaOptions config.habiticaUserId
-  todos ← lazily (any isTodo entries) (fetchTodos habitica)
-  tags ← lazily (any isTag entries) (fetchTags habitica)
-  dailies ← lazily (any isTag entries) (fetchDailies habitica today)
+  todosOrFail ← lazily (any isTodo entries) (fetchTodos habitica)
+  tagsOrFail ← lazily (any isTag entries) (fetchTags habitica)
+  dailiesOrFail ← lazily (any isTag entries) (fetchDailies habitica today)
   let expand = \case
         Single (VikunjaTask n) →
           Vikunja.fetchTask vikunja n <&> \case
             Just task | not task.done → [vikunjaItem task]
             _ → []
-        Single (HabiticaTodo todoId) →
+        Single (HabiticaTodo todoId) → do
+          todos ← todosOrFail
           pure [habiticaItem todo | todo ← todos, todo.id == todoId]
         Single (GitHubIssue ref) →
           openIssueTitle github ref <&> foldMap \title → [issueItem ref title]
@@ -85,19 +89,22 @@ openItems config entries = do
               , inBuckets = False
               }
             <&> \found → vikunjaItem <$> sortOn (.position) (filter (not . (.done)) (snd <$> toList found))
-        Live (HabiticaTag name) → case [tag.id | tag ← tags, tag.name == name] of
-          [] → do
-            sayErr [i|Unknown Habitica tag #{name}|]
-            pure []
-          tagIds →
-            pure
-              [ item
-              | daily ← dailies
-              , daily.isDue
-              , not daily.completed
-              , any (`elem` tagIds) (fromMaybe [] daily.tags)
-              , item ← dailyItems daily
-              ]
+        Live (HabiticaTag name) → do
+          tags ← tagsOrFail
+          dailies ← dailiesOrFail
+          case [tag.id | tag ← tags, tag.name == name] of
+            [] → do
+              sayErr [i|Unknown Habitica tag #{name}|]
+              pure []
+            tagIds →
+              pure
+                [ item
+                | daily ← dailies
+                , daily.isDue
+                , not daily.completed
+                , any (`elem` tagIds) (fromMaybe [] daily.tags)
+                , item ← dailyItems daily
+                ]
         Live (GitHubProject MkProjectRef{owner, number}) →
           searchIssues github [i|is:issue is:open assignee:@me project:#{owner}/#{number} sort:updated-desc|]
             <&> \issues →
@@ -105,9 +112,16 @@ openItems config entries = do
               | issue ← issues
               , any (\(project, status) → project == number && status `elem` ["ToDo", "In Progress"]) issue.statuses
               ]
-  nubOrdOn (.key) . concat <$> traverse expand entries
+      expandEntry entry =
+        tryAny (expand entry) <&> \case
+          Right found → (found, [])
+          Left err → ([], [entryRef entry <> ": " <> toText (displayException err)])
+  results ← traverse expandEntry entries
+  pure (nubOrdOn (.key) (concatMap fst results), concatMap snd results)
  where
-  lazily needed act = if needed then act else pure []
+  lazily needed act = do
+    fetched ← if needed then tryAny act else pure (Right [])
+    pure (either throwIO pure fetched)
   isTodo = \case Single (HabiticaTodo _) → True; _ → False
   isTag = \case Live (HabiticaTag _) → True; _ → False
 
@@ -147,14 +161,16 @@ currentAgenda config = do
   (templates, templateProblems) ← readTemplates config
   (_, plan, dayProblems) ← readDay config today
   let (template, chosenProblems) = dayTemplate (dayPath config today) templates today plan
-  items ← openItems config (orderedEntries template plan localTimeOfDay)
+  (items, itemProblems) ← openItems config (orderedEntries template plan localTimeOfDay)
   pure
     MkAgenda
       { now = take 1 items
       , next = drop 1 items
-      , problems = renderProblem <$> templateProblems <> dayProblems <> chosenProblems
+      , problems = (renderProblem <$> templateProblems <> dayProblems <> chosenProblems) <> itemProblems
       }
 
 renderProblem ∷ Problem → Text
 renderProblem MkProblem{file, line, message} =
-  toText (takeFileName file) <> ":" <> maybe "" ((<> ": ") . show) line <> (if isJust line then "" else " ") <> message
+  toText (takeFileName file) <> case line of
+    Just n → ":" <> show n <> ": " <> message
+    Nothing → ": " <> message

@@ -14,6 +14,7 @@ module StatusScript.DayPlan.Syntax
   , parseIssueRef
   , windowText
   , itemText
+  , entryRef
   , singleKey
   , weekdayNames
   )
