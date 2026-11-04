@@ -7,10 +7,12 @@ import Data.Sequence qualified as Seq
 import Data.Text qualified as Text
 import Data.Time
   ( Day
+  , DayOfWeek (..)
   , TimeOfDay
   , addDays
   , dayOfWeek
   , defaultTimeLocale
+  , diffDays
   , formatTime
   , getZonedTime
   , localDay
@@ -20,7 +22,7 @@ import Inbox (Action (..), Focus (..), Menu (..), MenuEntry (..), Queue (..), at
 import Network.Wreq (Options)
 import Relude
 import StatusScript.DayPlan
-import StatusScript.DayPlan.Files (Config (..), dayPath, readDay, readTemplates, writeDay)
+import StatusScript.DayPlan.Files (Config (..), dayPath, plannedDays, readDay, readTemplates, writeDay)
 import StatusScript.DayPlan.Live (Agenda (..), ChecklistRef (..), OpenItem (..), currentAgenda, renderProblem)
 import StatusScript.DayPlan.Syntax (entryRef, parseIssueRef, parseWindow, weekdayNames, windowText)
 import StatusScript.Modules.GitHub (FoundIssue (..), getToken, openIssueTitle, searchIssues)
@@ -94,7 +96,7 @@ newTodo opts =
 --   item. The function builds the action that follows the write, as for the item's other actions;
 --   a problem with the edit is shown instead.
 planAction ∷ Config → (IO () → Action) → Single → Text → Action
-planAction cfg wrap single label = pickDay \day →
+planAction cfg wrap single label = pickDay cfg \day →
   Load do
     (_, plan, _) ← readDay cfg day
     let blockOption (n, block) =
@@ -117,20 +119,33 @@ planAction cfg wrap single label = pickDay \day →
       Nothing → planned day \plan → length plan.blocks - 1
 
 editPlan ∷ Options → Config → Action
-editPlan opts cfg = pickDay (dayScreen opts cfg)
+editPlan opts cfg = pickDay cfg (dayScreen opts cfg)
 
-pickDay ∷ (Day → Action) → Action
-pickDay k =
-  Choose
-    "Welcher Tag?"
-    ( fromList
-        [ ("Heute", Load (k <$> today))
-        , ("Morgen", Load (k . addDays 1 <$> today))
-        , ("Datum eingeben", Ask "Datum (JJJJ-MM-TT)" "" (fmap k . parseDay))
-        ]
-    )
- where
-  today = localDay . zonedTimeToLocalTime <$> getZonedTime
+-- | Today and the next six days, then every later day that has a day file, or a typed date.
+pickDay ∷ Config → (Day → Action) → Action
+pickDay cfg k = Load do
+  today ← localDay . zonedTimeToLocalTime <$> getZonedTime
+  planned ← plannedDays cfg
+  let days = sortNub ([today .. addDays 6 today] <> filter (>= today) planned)
+      label day = case diffDays day today of
+        0 → "Heute"
+        1 → "Morgen"
+        n
+          | n < 7 → weekdayName (dayOfWeek day)
+          | otherwise → weekdayName (dayOfWeek day) <> " " <> toText (formatTime defaultTimeLocale "%d.%m.%Y" day)
+  pure . Choose "Welcher Tag?" . fromList $
+    [(label day, k day) | day ← days]
+      <> [("Datum eingeben", Ask "Datum (JJJJ-MM-TT)" "" (fmap k . parseDay))]
+
+weekdayName ∷ DayOfWeek → Text
+weekdayName = \case
+  Monday → "Montag"
+  Tuesday → "Dienstag"
+  Wednesday → "Mittwoch"
+  Thursday → "Donnerstag"
+  Friday → "Freitag"
+  Saturday → "Samstag"
+  Sunday → "Sonntag"
 
 pickWindow ∷ (Maybe TimeOfDay → Maybe TimeOfDay → Action) → Action
 pickWindow k =
