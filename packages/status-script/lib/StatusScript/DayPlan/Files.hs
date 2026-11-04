@@ -4,6 +4,7 @@ module StatusScript.DayPlan.Files
   , readTemplates
   , readDay
   , dayPath
+  , plannedDays
   , writeDay
   , scheduled
   )
@@ -93,19 +94,24 @@ writeDay config day document = do
   writeFileText temporary (renderDocument document)
   Directory.renameFile temporary path
 
+-- | The days that have a day file, earliest first.
+plannedDays ∷ Config → IO [Day]
+plannedDays config = do
+  exists ← Directory.doesDirectoryExist config.folder
+  names ← if exists then Directory.listDirectory config.folder else pure []
+  pure $
+    sort
+      [ day
+      | name ← names
+      , Just stem ← [fmap toString (Text.stripSuffix ".txt" (toText name))]
+      , Just day ← [parseTimeM False defaultTimeLocale "%F" stem]
+      ]
+
 -- | Tasks referenced by a block not yet over: today's from the given time on, every later day's in full.
 scheduled ∷ Config → LocalTime → IO (Set Single)
 scheduled config now = do
-  exists ← Directory.doesDirectoryExist config.folder
-  names ← if exists then Directory.listDirectory config.folder else pure []
   let today = localDay now
-      days =
-        [ day
-        | name ← names
-        , Just stem ← [fmap toString (Text.stripSuffix ".txt" (toText name))]
-        , Just day ← [parseTimeM False defaultTimeLocale "%F" stem]
-        , day >= today
-        ]
+  days ← filter (>= today) <$> plannedDays config
   Set.unions <$> forM days \day → do
     (_, plan, _) ← readDay config day
     pure (scheduledIn (if day == today then Just (localTimeOfDay now) else Nothing) plan)
