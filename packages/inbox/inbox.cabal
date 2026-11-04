@@ -42,6 +42,7 @@ executable inbox
     Inbox
     Inbox.DayPlan
     Inbox.GitHub
+    Inbox.Habitica
     Inbox.Mail
     Inbox.Matrix
     Inbox.Matrix.Decrypted

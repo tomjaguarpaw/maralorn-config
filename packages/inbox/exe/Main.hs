@@ -5,6 +5,7 @@ import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
 import Inbox (Menu (..), MenuEntry (..), Queue (..), inboxApp)
 import Inbox.DayPlan (dayMenu, newTodo)
+import Inbox.Habitica (habiticaTodoItems)
 import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue)
 import Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
@@ -61,4 +62,6 @@ queues linkMode opts cfg = do
   mode ← fetchWorkMode
   pure $
     [mailQueue opts cfg linkMode mode selection queue | selection ← [Unread, Read], queue ← mailQueues]
-      <> [MkQueue{name = "Inbox", fetch = vikunjaInboxItems opts cfg}, vikunjaUnsorted opts cfg]
+      <> [ MkQueue{name = "Inbox", fetch = (<>) <$> vikunjaInboxItems opts cfg <*> maybe (pure mempty) habiticaTodoItems cfg}
+         , vikunjaUnsorted opts cfg
+         ]
