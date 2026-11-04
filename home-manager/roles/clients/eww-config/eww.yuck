@@ -8,6 +8,7 @@
 (deflisten monitors          :initial "[]" "status-listen workspaces")
 (deflisten idle_state        :initial "{\"at\":1000000000000000,\"idle\":false}" "status-listen idle_state")
 (deflisten habitica          :initial "[]" "status-listen habitica")
+(deflisten dayplan           :initial "{\"now\":[],\"next\":[],\"problems\":[]}" "status-listen dayplan")
 
 (defpoll host :interval "1440m" :initial "unknown" "cat /etc/hostname")
 (defvar disks '{"hephaistos":["/","/efi"],"zeus":["/","/efi"],"unknown":[]}')
@@ -65,7 +66,7 @@
 
 (defwidget icon-bar []
   (box :space-evenly false
-    (label :text "${warnings}${warninggroups}}${players}${networks}${habitica}" :visible false)
+    (label :text "${warnings}${warninggroups}}${players}${networks}${habitica}${dayplan}" :visible false)
     (box :space-evenly false (for group in warninggroups
         (box :class "seg" :space-evenly false
           (icon {group.name})
@@ -292,6 +293,35 @@
     ; and a section must not carry a halign, or it stops matching its neighbours' width.
     (box :orientation "horizontal" :halign "center" :valign "start" :vexpand true :space-evenly true :spacing 40
       (box :orientation "vertical" :halign "center" :space-evenly false
+        (when :if {dayplan.now != [] || dayplan.problems != []}
+          (panel :title "Plan"
+            (box :class "slate" :orientation "vertical" :space-evenly false
+              (box :class "plan-now" :orientation "vertical" :space-evenly false
+                (for item in {dayplan.now}
+                  (box :class "slate-row" :spacing 10 :space-evenly false :hexpand true
+                    (box :valign "start" (icon {item.icon}))
+                    (label :class "strong" :wrap true :hexpand true :halign "start" :text {item.title})
+                  )
+                )
+              )
+              (box :class "plan-next" :orientation "vertical" :space-evenly false
+                (for item in {dayplan.next}
+                  (box :class "slate-row" :spacing 10 :space-evenly false :hexpand true
+                    (box :valign "start" (icon {item.icon}))
+                    (label :wrap true :hexpand true :halign "start" :text {item.title})
+                  )
+                )
+              )
+              (box :class "plan-problems" :orientation "vertical" :space-evenly false
+                (for problem in {dayplan.problems}
+                  (box :class "slate-row" :space-evenly false :hexpand true
+                    (label :class "muted" :wrap true :hexpand true :halign "start" :text problem)
+                  )
+                )
+              )
+            )
+          )
+        )
         (when :if {networks != []}
           (panel :title "Network"
             (box :class "slate" :orientation "vertical" :space-evenly false
