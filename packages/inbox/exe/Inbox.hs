@@ -13,6 +13,7 @@ module Inbox
   , Menu (..)
   , MenuEntry (..)
   , inboxApp
+  , parseDay
   , plainTypst
   , shortDate
   , typstLiteral
@@ -45,7 +46,8 @@ import Data.Set qualified as Set
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Data.Time
-  ( DayOfWeek (..)
+  ( Day
+  , DayOfWeek (..)
   , LocalTime (..)
   , ZonedTime
   , dayOfWeek
@@ -57,6 +59,7 @@ import Data.Time
   , zonedTimeToLocalTime
   , zonedTimeToUTC
   )
+import Data.Time.Format.ISO8601 (iso8601ParseM)
 import Network.HTTP.Client (HttpException (..), HttpExceptionContent (..), host, responseStatus)
 import Network.HTTP.Types (statusCode, statusMessage)
 import Reflex qualified
@@ -286,6 +289,10 @@ shortDate now sent = case diffDays (localDay nowLocal) day of
     | seconds >= 60 = unit (seconds `div` 60) "Minute" "Minuten"
     | otherwise = unit seconds "Sekunde" "Sekunden"
   unit n singular plural = show n <> " " <> if n == 1 then singular else plural
+
+-- | A date as @JJJJ-MM-TT@.
+parseDay ∷ Text → Either Text Day
+parseDay = maybeToRight "Kein Datum im Format JJJJ-MM-TT." . iso8601ParseM . toString
 
 -- | Typst that shows the text literally, with its http(s) URLs as links.
 plainTypst ∷ Text → Text

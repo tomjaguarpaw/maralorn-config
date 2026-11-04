@@ -4,6 +4,7 @@ module StatusScript.DayPlan.Live
   , Agenda (..)
   , openItems
   , currentAgenda
+  , renderProblem
   )
 where
 

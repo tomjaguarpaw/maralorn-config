@@ -40,6 +40,7 @@ executable inbox
   ghc-options: -threaded
   other-modules:
     Inbox
+    Inbox.DayPlan
     Inbox.GitHub
     Inbox.Mail
     Inbox.Matrix
@@ -62,6 +63,7 @@ executable inbox
     optics,
     reflex,
     relude,
+    safe-exceptions,
     sqlite-simple,
     status-script,
     string-interpolate,

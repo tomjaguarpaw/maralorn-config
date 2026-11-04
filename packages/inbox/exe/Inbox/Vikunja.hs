@@ -21,8 +21,7 @@ import Data.Time
   , localTimeToUTC
   , midnight
   )
-import Data.Time.Format.ISO8601 (iso8601ParseM)
-import Inbox (Action (..), Item (..), Queue (..), typstText)
+import Inbox (Action (..), Item (..), Queue (..), parseDay, typstText)
 import Network.Wreq (Options)
 import Relude
 import System.Exit (ExitCode (..))
@@ -180,9 +179,6 @@ postponeBy ∷ Options → (Value, Task) → Integer → IO ()
 postponeBy opts vt n = do
   today ← localDay . zonedTimeToLocalTime <$> getZonedTime
   postponeUntil opts vt (addDays n today)
-
-parseDay ∷ Text → Either Text Day
-parseDay = maybeToRight "Kein Datum im Format JJJJ-MM-TT." . iso8601ParseM . toString
 
 htmlToPlain ∷ Text → IO Text
 htmlToPlain input =

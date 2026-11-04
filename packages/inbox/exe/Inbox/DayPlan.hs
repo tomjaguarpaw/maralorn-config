@@ -1,0 +1,278 @@
+-- | The day plan in inbox: the main menu's summary with “what now”, and editing a day block by
+--   block. Every edit re-reads the day file and is written at once, so hand edits and syncs in
+--   between are respected.
+module Inbox.DayPlan (dayMenu, editPlan) where
+
+import Control.Exception.Safe (tryAny)
+import Data.Sequence qualified as Seq
+import Data.Text qualified as Text
+import Data.Time
+  ( Day
+  , TimeOfDay
+  , addDays
+  , dayOfWeek
+  , defaultTimeLocale
+  , formatTime
+  , getZonedTime
+  , localDay
+  , zonedTimeToLocalTime
+  )
+import Inbox (Action (..), Menu (..), MenuEntry (..), Queue, parseDay, plainTypst, typstText)
+import Inbox.Vikunja (newTodo)
+import Network.Wreq (Options)
+import Relude
+import StatusScript.DayPlan
+import StatusScript.DayPlan.Files (Config (..), dayPath, readDay, readTemplates, writeDay)
+import StatusScript.DayPlan.Live (Agenda (..), OpenItem (..), currentAgenda, renderProblem)
+import StatusScript.DayPlan.Syntax (entryRef, parseIssueRef, parseWindow, weekdayNames, windowText)
+import StatusScript.Modules.GitHub (FoundIssue (..), getToken, openIssueTitle, searchIssues)
+import StatusScript.Modules.Habitica (Todo (..), fetchTodos, habiticaOptions)
+import Vikunja
+  ( Bucket (..)
+  , Project (..)
+  , Task (..)
+  , View (..)
+  , defaultKanban
+  , defaultProject
+  , fetchOpenTasks
+  , scheduleBucketNames
+  )
+
+-- | The main menu: the plan's “what now” and “what next” as summary, then the actions.
+dayMenu ∷ Options → Config → IO [Queue] → IO Menu
+dayMenu opts cfg _queues = do
+  summary ← either (plainTypst . toText . displayException) agendaSummary <$> tryAny (currentAgenda cfg)
+  pure
+    MkMenu
+      { summary
+      , entries =
+          fromList
+            [ ("Neues Todo", Perform (newTodo opts))
+            , ("Inbox abarbeiten", WorkThrough)
+            , ("Tagesplan bearbeiten", Perform (editPlan opts cfg))
+            ]
+      }
+
+agendaSummary ∷ Agenda → Text
+agendaSummary agenda = Text.intercalate "\n\n" (catMaybes [Just nowLine, nextBlock, problemBlock])
+ where
+  nowLine =
+    "*Jetzt:* " <> case agenda.now of
+      [] → "Nichts geplant"
+      item : _ → typstText item.title
+  nextBlock = guard (not (null agenda.next)) $> ("*Danach:*\n" <> bullets ((.title) <$> agenda.next))
+  problemBlock = guard (not (null agenda.problems)) $> ("*Probleme:*\n" <> bullets agenda.problems)
+
+bullets ∷ [Text] → Text
+bullets = Text.intercalate "\n" . fmap (\t → "- " <> typstText t)
+
+-- | Pick a day, then show its plan.
+editPlan ∷ Options → Config → Action
+editPlan opts cfg = pickDay (dayScreen opts cfg)
+
+-- | Heute, Morgen or a typed date; every way has a way back.
+pickDay ∷ (Day → Action) → Action
+pickDay k =
+  Choose
+    "Welcher Tag?"
+    ( fromList
+        [ ("Heute", Load (k <$> today))
+        , ("Morgen", Load (k . addDays 1 <$> today))
+        , ("Datum eingeben", Ask "Datum (JJJJ-MM-TT)" "" (fmap k . parseDay))
+        ]
+    )
+ where
+  today = localDay . zonedTimeToLocalTime <$> getZonedTime
+
+-- | A window, whole day or typed, then the continuation.
+pickWindow ∷ (Maybe TimeOfDay → Maybe TimeOfDay → Action) → Action
+pickWindow k =
+  Choose
+    "Zeitfenster"
+    ( fromList
+        [ ("Ganzer Tag", k Nothing Nothing)
+        ,
+          ( "Zeitfenster eingeben"
+          , Ask "Zeitfenster (HH:MM-HH:MM, -HH:MM, HH:MM-)" "" \answer →
+              maybe (Left "Kein gültiges Zeitfenster.") (Right . uncurry k) (parseWindow answer)
+          )
+        ]
+    )
+
+windowLabel ∷ Block → Text
+windowLabel block
+  | isNothing block.from && isNothing block.to = "Ganzer Tag"
+  | otherwise = windowText block.from block.to
+
+itemLabel ∷ PlannedItem → Text
+itemLabel item = if Text.null item.label then entryRef item.entry else item.label
+
+-- | Re-read the day and apply the edit to what was read; the message when it does not apply.
+edit ∷ Config → Day → (Document → DayPlan → Either Text Document) → IO (Maybe Text)
+edit cfg day change = do
+  (document, plan, _) ← readDay cfg day
+  case change document plan of
+    Left err → pure (Just err)
+    Right changed → Nothing <$ writeDay cfg day changed
+
+-- | Edit, then continue with the screen, or show why the edit does not apply.
+editThen ∷ Config → Day → (Document → DayPlan → Either Text Document) → Action → Action
+editThen cfg day change next = Load (maybe next Display <$> edit cfg day change)
+
+-- | An edit of the block at the index, as found in the freshly read plan.
+inBlock ∷ Int → (Block → Document → Either Text Document) → Document → DayPlan → Either Text Document
+inBlock n change document plan = case plan.blocks !!? n of
+  Nothing → Left "Block nicht mehr vorhanden."
+  Just block → change block document
+
+-- | An edit of the item at the index in the block at the index, if it still is the same entry.
+inItem
+  ∷ Int → Int → Entry → (Block → PlannedItem → Document → Document) → Document → DayPlan → Either Text Document
+inItem n i entry change = inBlock n \block document → case block.items !!? i of
+  Just item | item.entry == entry → Right (change block item document)
+  _ → Left "Eintrag nicht mehr vorhanden."
+
+-- | The day: template, blocks and problems, re-read each time it is shown.
+dayScreen ∷ Options → Config → Day → Action
+dayScreen opts cfg day = Load do
+  (templates, templateProblems) ← readTemplates cfg
+  (_, plan, dayProblems) ← readDay cfg day
+  let (used, chosenProblems) = dayTemplate (dayPath cfg day) templates day plan
+      suggested = suggestedTemplate templates day
+      problems = renderProblem <$> templateProblems <> dayProblems <> chosenProblems
+      templateLine = case used of
+        Nothing → "keine"
+        Just t
+          | plan.template == Just t.name → t.name
+          | otherwise → t.name <> " (Vorschlag)"
+      blockLines = [windowLabel b <> ": " <> Text.intercalate ", " (itemLabel <$> b.items) | b ← plan.blocks]
+      weekday = maybe "" fst (find ((== dayOfWeek day) . snd) weekdayNames)
+      heading = Text.unwords [weekday, toText (formatTime defaultTimeLocale "%d.%m.%Y" day)]
+      prompt =
+        Text.intercalate
+          "\n\n"
+          ( ["*Tagesplan " <> typstText heading <> "*", "Vorlage: " <> typstText templateLine]
+              <> [bullets blockLines | not (null blockLines)]
+              <> ["*Probleme:*\n" <> bullets problems | not (null problems)]
+          )
+      back = dayScreen opts cfg day
+      templateOption t =
+        let isSuggested = ((.name) <$> suggested) == Just t.name
+         in ( t.name <> if isSuggested then " (Vorschlag)" else ""
+            , editThen cfg day (\document _ → Right (chooseTemplate t.name document)) back
+            )
+      ordered = maybe templates (\s → s : filter (\t → t.name /= s.name) templates) suggested
+      blockOption (n, b) =
+        (windowLabel b <> " (" <> show (length b.items) <> " Einträge)", blockScreen opts cfg day n)
+  pure . Choose prompt . fromList $
+    [("Vorlage wählen", Choose "Vorlage wählen" (fromList (templateOption <$> ordered))) | not (null templates)]
+      <> (blockOption <$> zip [0 ..] plan.blocks)
+      <> [ ("Neuer Block", pickWindow (newBlock opts cfg day))
+         , ("Fertig", Act pass)
+         ]
+
+-- | Append a block, then show it.
+newBlock ∷ Options → Config → Day → Maybe TimeOfDay → Maybe TimeOfDay → Action
+newBlock opts cfg day from to =
+  Load do
+    problem ← edit cfg day \document _ → Right (appendBlock from to document)
+    (_, plan, _) ← readDay cfg day
+    pure (maybe (blockScreen opts cfg day (length plan.blocks - 1)) Display problem)
+
+-- | One block with its items, re-read each time it is shown.
+blockScreen ∷ Options → Config → Day → Int → Action
+blockScreen opts cfg day n = Load do
+  (_, plan, _) ← readDay cfg day
+  pure case plan.blocks !!? n of
+    Nothing → Display "Block nicht mehr vorhanden."
+    Just block →
+      let prompt =
+            "*"
+              <> typstText (windowLabel block)
+              <> "*\n\n"
+              <> if null block.items then "Keine Einträge." else bullets (itemLabel <$> block.items)
+          itemOption (i, item) = (itemLabel item, itemScreen opts cfg day n i item)
+       in Choose prompt . fromList $
+            [("Hinzufügen", addSource opts cfg day n)]
+              <> (itemOption <$> zip [0 ..] block.items)
+              <> [ ("Block löschen", Choose "Block wirklich löschen?" (one ("Löschen", deleteBlock opts cfg day n)))
+                 , ("Zurück zum Tag", dayScreen opts cfg day)
+                 ]
+
+deleteBlock ∷ Options → Config → Day → Int → Action
+deleteBlock opts cfg day n =
+  editThen cfg day (inBlock n \block document → Right (removeBlock block document)) (dayScreen opts cfg day)
+
+-- | Move or remove one item.
+itemScreen ∷ Options → Config → Day → Int → Int → PlannedItem → Action
+itemScreen opts cfg day n i item =
+  Choose
+    (typstText (itemLabel item))
+    ( fromList
+        [ ("Ganz nach oben", move (const 0))
+        , ("Eins hoch", move (const (i - 1)))
+        , ("Eins runter", move (const (i + 1)))
+        , ("Ganz nach unten", move (\block → length block.items - 1))
+        , ("Entfernen", change (\_ planned document → removeItem planned document))
+        , ("Zurück zum Block", back)
+        ]
+    )
+ where
+  back = blockScreen opts cfg day n
+  change f = editThen cfg day (inItem n i item.entry f) back
+  move target = change \block _ → moveItem block i (target block)
+
+-- | Choose what kind of task to add, then which one.
+addSource ∷ Options → Config → Day → Int → Action
+addSource opts cfg day n =
+  Choose
+    "Was hinzufügen?"
+    ( fromList
+        [
+          ( "Vikunja-Aufgabe"
+          , Search "Vikunja-Aufgabe" (fmap (\t → (t.title, add (Single (VikunjaTask t.id)) t.title)) <$> fetchOpenTasks opts)
+          )
+        ,
+          ( "Vikunja-Spalte"
+          , Choose
+              "Vikunja-Spalte"
+              ( fmap
+                  ( \(name, Bucket b) → let Project p = defaultProject; View v = defaultKanban in (name, add (Live (VikunjaBucket (MkBucketRef p v b))) name)
+                  )
+                  scheduleBucketNames
+              )
+          )
+        ,
+          ( "Habitica-Todo"
+          , Search "Habitica-Todo" do
+              todos ← fetchTodos =<< habiticaOptions cfg.habiticaUserId
+              pure (fromList [(todo.text, add (Single (HabiticaTodo todo.id)) todo.text) | todo ← todos])
+          )
+        , ("GitHub-Issue", Search "GitHub-Issue" githubOptions)
+        ]
+    )
+ where
+  back = blockScreen opts cfg day n
+  add entry label =
+    editThen
+      cfg
+      day
+      (inBlock n \block document → Right (addItem block entry (Text.unwords (Text.words label)) document))
+      back
+  githubOptions = do
+    token ← getToken
+    found ← searchIssues token "is:issue is:open assignee:@me archived:false sort:updated-desc"
+    pure $
+      one ("Issue eingeben", Ask "Issue (owner/repo#N)" "" typed)
+        <> Seq.fromList
+          [ (issueLabel issue.ref issue.title, add (Single (GitHubIssue issue.ref)) (issueLabel issue.ref issue.title))
+          | issue ← found
+          ]
+  typed answer = case parseIssueRef (Text.strip answer) of
+    Nothing → Left "Kein Issue im Format owner/repo#N."
+    Just ref →
+      Right . Load $
+        getToken >>= (`openIssueTitle` ref) <&> \case
+          Nothing → Display ("Kein offenes Issue: " <> Text.strip answer)
+          Just title → add (Single (GitHubIssue ref)) (issueLabel ref title)
+  issueLabel MkIssueRef{owner, repo, number} title = owner <> "/" <> repo <> "#" <> show number <> ": " <> title

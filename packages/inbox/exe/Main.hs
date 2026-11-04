@@ -4,11 +4,13 @@ import Bluefin.Dialog.Html (runHtmlDialog)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
 import Inbox (Menu (..), MenuEntry (..), Queue (..), inboxApp)
+import Inbox.DayPlan (dayMenu)
 import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaUnsorted)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Network.Wreq (Options)
 import Relude
+import StatusScript.DayPlan.Files (Config, readConfig)
 import Vikunja (defaultOptions)
 
 main ∷ IO ()
@@ -16,19 +18,23 @@ main =
   getArgs >>= \case
     [] → do
       opts ← defaultOptions
-      runEff \io → runTermDialog io (inboxApp io (queues Listed opts) (menu opts))
+      cfg ← readConfig
+      runEff \io → runTermDialog io (inboxApp io (queues Listed opts) (menu opts cfg (queues Listed opts)))
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
-      runEff \io → runHtmlDialog io port (inboxApp io (queues Clickable opts) (menu opts))
+      cfg ← readConfig
+      runEff \io → runHtmlDialog io port (inboxApp io (queues Clickable opts) (menu opts cfg (queues Clickable opts)))
     _ → die "usage: inbox [PORT]"
 
-menu ∷ Options → IO Menu
-menu opts =
-  pure
-    MkMenu
-      { summary = "Inbox"
-      , entries = fromList [("Neues Todo", Perform (newTodo opts)), ("Inbox abarbeiten", WorkThrough)]
-      }
+menu ∷ Options → Maybe Config → IO [Queue] → IO Menu
+menu opts cfg queueList = case cfg of
+  Just config → dayMenu opts config queueList
+  Nothing →
+    pure
+      MkMenu
+        { summary = "Inbox"
+        , entries = fromList [("Neues Todo", Perform (newTodo opts)), ("Inbox abarbeiten", WorkThrough)]
+        }
 
 mailQueues ∷ [MailQueue]
 mailQueues =
