@@ -29,6 +29,7 @@ where
 
 import Data.List (lookup)
 import Data.Set qualified as Set
+import Data.Text qualified as Text
 import Data.Time (Day, DayOfWeek, TimeOfDay, dayOfWeek, midnight)
 import Relude
 import StatusScript.DayPlan.Syntax
@@ -55,6 +56,7 @@ data Block = MkBlock
   }
   deriving stock (Eq, Show)
 
+-- | A named set of blocks from the templates file, used on the days it is chosen for or default on.
 data Template = MkTemplate
   { name ∷ Text
   , defaultOn ∷ [DayOfWeek]
@@ -63,6 +65,7 @@ data Template = MkTemplate
   }
   deriving stock (Eq, Show)
 
+-- | The parsed day file.
 data DayPlan = MkDayPlan
   { template ∷ Maybe Text
   -- ^ The chosen template's name.
@@ -109,39 +112,51 @@ rejectInDay = \case
   Live (VikunjaBucket _) → Nothing
   Live _ → Just "Diese Quelle gehört in die Vorlagen, nicht in einen Tagesplan"
 
+-- | The templates of a templates file. A broken @=@ line drops its template; of two templates with
+-- the same name the first wins.
 templatesOf ∷ FilePath → Document → ([Template], [Problem])
-templatesOf file (MkDocument sourceLines) = (templates, strayProblems <> concat sectionProblems)
+templatesOf file (MkDocument sourceLines) = (templates, strayProblems <> concat sectionProblems <> duplicateProblems)
  where
   (strays, sections) = splitSections sourceLines
-  strayProblems =
-    [ MkProblem{file, line = Just l.number, message = "Zeile vor der ersten Vorlage"}
-    | l ← strays
-    , isContent l.line
-    ]
-  (templates, sectionProblems) = unzip (section <$> sections)
-  section (header, body) =
+  problemAt number message = MkProblem{file, line = Just number, message}
+  strayProblems = [problemAt l.number "Zeile vor der ersten Vorlage" | l ← strays, isContent l.line]
+  results = section <$> sections
+  sectionProblems = snd <$> results
+  named = [(t, number) | (Just (t, number), _) ← results]
+  (templates, duplicateProblems) = dedupe Set.empty named
+  dedupe seen = \case
+    [] → ([], [])
+    ((t, number) : more)
+      | t.name `Set.member` seen → second (problemAt number ("Vorlage doppelt: " <> t.name) :) (dedupe seen more)
+      | otherwise → first (t :) (dedupe (Set.insert t.name seen) more)
+  section (Left (number, message), _) = (Nothing, [problemAt number message])
+  section (Right header, body) =
     let (blocks, problems) = groupBlocks file rejectInTemplate body
-     in (MkTemplate{name = header.name, defaultOn = header.days, blocks}, problems)
+     in (Just (MkTemplate{name = header.name, defaultOn = header.days, blocks}, header.number), problems)
   isContent = \case
     Blank → False
     _ → True
 
-data TemplateHeader = MkTemplateHeader {name ∷ Text, days ∷ [DayOfWeek]}
+data TemplateHeader = MkTemplateHeader {name ∷ Text, days ∷ [DayOfWeek], number ∷ Int}
 
-splitSections ∷ [SourceLine] → ([SourceLine], [(TemplateHeader, [SourceLine])])
+-- | Sections start at each @=@ line; a broken one yields its line number and message, and its body is
+-- skipped by the caller.
+splitSections ∷ [SourceLine] → ([SourceLine], [(Either (Int, Text) TemplateHeader, [SourceLine])])
 splitSections sourceLines = (strays, go rest)
  where
-  (strays, rest) = break isTemplate sourceLines
-  isTemplate l = case l.line of
-    TemplateLine{} → True
-    _ → False
+  (strays, rest) = break (isJust . header) sourceLines
+  header l = case l.line of
+    TemplateLine name days → Just (Right MkTemplateHeader{name, days, number = l.number})
+    Unparsed message | "=" `Text.isPrefixOf` Text.strip l.raw → Just (Left (l.number, message))
+    _ → Nothing
   go = \case
     (l : more)
-      | TemplateLine name days ← l.line →
-          let (body, after) = break isTemplate more
-           in (MkTemplateHeader{name, days}, body) : go after
+      | Just h ← header l →
+          let (body, after) = break (isJust . header) more
+           in (h, body) : go after
     _ → []
 
+-- | The day file's plan: its first template line and its blocks.
 dayPlanOf ∷ FilePath → Document → (DayPlan, [Problem])
 dayPlanOf file (MkDocument sourceLines) = (MkDayPlan{template = viaNonEmpty head (fst <$> templateLines), blocks}, extra <> problems)
  where
@@ -152,10 +167,15 @@ dayPlanOf file (MkDocument sourceLines) = (MkDayPlan{template = viaNonEmpty head
     | (_, number) ← drop 1 templateLines
     ]
 
--- | The chosen template, else 'suggestedTemplate'.
-dayTemplate ∷ [Template] → Day → DayPlan → Maybe Template
-dayTemplate templates day plan =
-  (plan.template >>= \chosen → find (\t → t.name == chosen) templates) <|> suggestedTemplate templates day
+-- | The chosen template, else 'suggestedTemplate'; a chosen name matching no template is a problem in
+-- the day file.
+dayTemplate ∷ FilePath → [Template] → Day → DayPlan → (Maybe Template, [Problem])
+dayTemplate file templates day plan = case plan.template of
+  Just chosen
+    | Just found ← find (\t → t.name == chosen) templates → (Just found, [])
+    | otherwise →
+        (suggestedTemplate templates day, [MkProblem{file, line = Nothing, message = "Unbekannte Vorlage: " <> chosen}])
+  Nothing → (suggestedTemplate templates day, [])
 
 -- | The first template whose 'defaultOn' has the day's weekday.
 suggestedTemplate ∷ [Template] → Day → Maybe Template
@@ -196,19 +216,17 @@ insertAfter anchor new sourceLines = case anchor of
     (before, hit : after) → before <> (hit : new) <> after
     (_, []) → sourceLines <> new
 
--- | Replace the first template line, else prepend one.
+-- | Replace the first template line, else prepend one. This and the edit functions below locate
+-- lines by number, so re-parse the document between edits.
 chooseTemplate ∷ Text → Document → Document
 chooseTemplate name (MkDocument sourceLines) = MkDocument case break isTemplate sourceLines of
-  (before, hit : after) → before <> (replaced hit : after)
-  (_, []) → chosen 0 <> sourceLines
+  (before, hit : after) → before <> (chosen hit.number : after)
+  (_, []) → chosen 0 : sourceLines
  where
   isTemplate l = case l.line of
     TemplateLine{} → True
     _ → False
-  chosen number = [MkSourceLine{number, raw = "= " <> name, line = TemplateLine name []}]
-  replaced old = case chosen old.number of
-    (l : _) → l
-    [] → old
+  chosen number = MkSourceLine{number, raw = "= " <> name, line = TemplateLine name []}
 
 -- | A blank line (unless one is already there) and the header, at the end.
 appendBlock ∷ Maybe TimeOfDay → Maybe TimeOfDay → Document → Document
@@ -247,6 +265,7 @@ moveItem block i j (MkDocument sourceLines)
   reassigned = zipWith (\n l → (n, MkSourceLine{number = n, raw = l.raw, line = l.line})) slots moved
   replaceSlot l = fromMaybe l (lookup l.number reassigned)
 
+-- | Drops the item's line.
 removeItem ∷ PlannedItem → Document → Document
 removeItem item (MkDocument sourceLines) = MkDocument (filter (\l → l.number /= item.line) sourceLines)
 
