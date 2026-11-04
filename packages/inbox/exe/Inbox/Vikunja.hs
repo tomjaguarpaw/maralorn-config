@@ -20,13 +20,14 @@ import Data.Time
   , getZonedTime
   , localTimeToUTC
   , midnight
+  , zonedTimeToLocalTime
   )
 import Inbox (Action (..), Item (..), Queue (..), parseDay, typstText)
 import Inbox.DayPlan (planAction)
 import Network.Wreq (Options)
 import Relude
 import StatusScript.DayPlan (Single (..))
-import StatusScript.DayPlan.Files (Config)
+import StatusScript.DayPlan.Files (Config, scheduled)
 import System.Exit (ExitCode (..))
 import System.Process.Typed (byteStringInput, readProcess, setStdin)
 import System.Process.Typed qualified as Process
@@ -34,15 +35,26 @@ import Vikunja
 
 -- | The tasks of the inbox filter.
 vikunjaInboxItems ∷ Options → Maybe Config → IO (Seq Item)
-vikunjaInboxItems opts cfg = fmap (taskItem opts cfg) <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)
+vikunjaInboxItems opts cfg = fmap (taskItem opts cfg) <$> unscheduled cfg (fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
 
 -- | The tasks of the unsortiert filter, to be placed below a parent task.
 vikunjaUnsorted ∷ Options → Maybe Config → Queue
 vikunjaUnsorted opts cfg =
   MkQueue
     { name = "Sortieren"
-    , fetch = fmap (unsortedItem opts cfg) <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
+    , fetch = fmap (unsortedItem opts cfg) <$> unscheduled cfg (fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
     }
+
+-- | Drops the tasks that a day plan still schedules; without a day-plan config nothing is dropped.
+unscheduled ∷ Maybe Config → IO (Seq (a, Task)) → IO (Seq (a, Task))
+unscheduled cfg fetch = do
+  found ← fetch
+  case cfg of
+    Nothing → pure found
+    Just config → do
+      now ← zonedTimeToLocalTime <$> getZonedTime
+      planned ← scheduled config now
+      pure $ Seq.filter (\(_, t) → not (Set.member (VikunjaTask t.id) planned)) found
 
 unsortedItem ∷ Options → Maybe Config → (Value, Task) → Item
 unsortedItem opts cfg (value, task) =
