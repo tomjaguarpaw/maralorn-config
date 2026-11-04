@@ -16,15 +16,15 @@ import Data.Time
   , localDay
   , zonedTimeToLocalTime
   )
-import Inbox (Action (..), Menu (..), MenuEntry (..), Queue, attempt, parseDay, plainTypst, typstText)
+import Inbox (Action (..), Focus (..), Menu (..), MenuEntry (..), Queue (..), attempt, parseDay, plainTypst, typstText)
 import Network.Wreq (Options)
 import Relude
 import StatusScript.DayPlan
 import StatusScript.DayPlan.Files (Config (..), dayPath, readDay, readTemplates, writeDay)
-import StatusScript.DayPlan.Live (Agenda (..), OpenItem (..), currentAgenda, renderProblem)
+import StatusScript.DayPlan.Live (Agenda (..), ChecklistRef (..), OpenItem (..), currentAgenda, renderProblem)
 import StatusScript.DayPlan.Syntax (entryRef, parseIssueRef, parseWindow, weekdayNames, windowText)
 import StatusScript.Modules.GitHub (FoundIssue (..), getToken, openIssueTitle, searchIssues)
-import StatusScript.Modules.Habitica (Todo (..), fetchTodos, habiticaOptions)
+import StatusScript.Modules.Habitica (Todo (..), fetchTodos, habiticaOptions, tickChecklistItem)
 import Vikunja
   ( Bucket (..)
   , Project (..)
@@ -39,17 +39,35 @@ import Vikunja qualified
 
 -- | The main menu: the plan's “what now” and “what next” as summary, then the actions.
 dayMenu ∷ Options → Config → IO [Queue] → IO Menu
-dayMenu opts cfg _queues = do
-  summary ← either plainTypst agendaSummary <$> attempt (currentAgenda cfg)
+dayMenu opts cfg queues = do
+  agenda ← attempt (currentAgenda cfg)
+  names ← either (const []) (fmap (.name)) <$> attempt queues
+  let summary = either plainTypst agendaSummary agenda
+      focus = do
+        now ← listToMaybe . (.now) =<< rightToMaybe agenda
+        checklist ← now.checklist
+        guard (checklist.text `elem` names)
+        pure
+          ( now.title
+          , WorkOn
+              MkFocus
+                { queue = checklist.text
+                , finish = do
+                    options ← habiticaOptions cfg.habiticaUserId
+                    tickChecklistItem options checklist.task checklist.item
+                }
+          )
   pure
     MkMenu
       { summary
       , entries =
           fromList
-            [ ("Neues Todo", Perform (newTodo opts))
-            , ("Inbox abarbeiten", WorkThrough)
-            , ("Tagesplan bearbeiten", Perform (editPlan opts cfg))
-            ]
+            ( maybeToList focus
+                <> [ ("Neues Todo", Perform (newTodo opts))
+                   , ("Inbox abarbeiten", WorkThrough)
+                   , ("Tagesplan bearbeiten", Perform (editPlan opts cfg))
+                   ]
+            )
       }
 
 agendaSummary ∷ Agenda → Text

@@ -12,6 +12,7 @@ module Inbox
   , Action (..)
   , Menu (..)
   , MenuEntry (..)
+  , Focus (..)
   , attempt
   , inboxApp
   , parseDay
@@ -37,7 +38,8 @@ import Bluefin.Dialog
   , validatedText
   )
 import Bluefin.IO (IOE)
-import Control.Arrow (returnA)
+import Control.Arrow (arr, returnA)
+import Control.Arrow qualified as Arrow
 import Control.Exception (Handler (..), IOException, catches)
 import Data.Char (isSpace)
 import Data.List (lookup)
@@ -124,6 +126,16 @@ data MenuEntry
     WorkThrough
   | -- | Follow the action, then show the menu again.
     Perform Action
+  | -- | Work through only the queues the focus names.
+    WorkOn Focus
+
+-- | A Habitica checklist entry bound to a queue by name.
+data Focus = MkFocus
+  { queue ∷ Text
+  -- ^ Queues with exactly this name are worked through; both mail passes share their name.
+  , finish ∷ IO ()
+  -- ^ Run once those queues have no item left apart from ones handled this session.
+  }
 
 -- | Show the menu for as long as the page is open; it is loaded again each time it is shown.
 --   Working through the queues asks for their list again before every item.
@@ -141,7 +153,10 @@ menuStep io queues menu = proc handled → do
   case choice of
     Nothing → returnA ⤙ Right handled
     Just WorkThrough → do
-      handled' ← untilLeft (processNext io queues) ⤙ handled
+      handled' ← untilLeft (processNext io queues) >>> arr snd ⤙ (Nothing, handled)
+      returnA ⤙ Right handled'
+    Just (WorkOn focus) → do
+      handled' ← untilLeft (processNext io queues) >>> arr snd ⤙ (Just focus, handled)
       returnA ⤙ Right handled'
     Just (Perform action) → do
       _ ← runAction io ⤙ action
@@ -159,15 +174,30 @@ data Handled = MkHandled
 data Choice = Do Action | Skip | BackToMenu
 
 -- | Offer the next item, or a reload when there is none; the remembered keys afterwards.
---   'Left' when the user went back to the menu.
-processNext ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t Handled (Either Handled Handled)
-processNext io queues = proc handled → do
-  next ← effectIO io (\h → attempt (queues >>= \qs → nextItem qs (h.done <> h.skipped))) ⤙ handled
+--   'Left' when the user went back to the menu or the focus was finished. With a focus only the
+--   queues it names are offered; once none has an item left apart from handled ones, its action runs.
+--   The focus is part of the state because the menu only learns it once an entry is chosen.
+processNext
+  ∷ Reflex.Reflex t
+  ⇒ IOE e → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either (Maybe Focus, Handled) (Maybe Focus, Handled))
+processNext io queues =
+  arr (\w → (fst w, w)) >>> Arrow.second (offerNext io queues) >>> arr (\(focus, result) → bimap (focus,) (focus,) result)
+
+offerNext ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either Handled Handled)
+offerNext io queues = proc (focus, handled) → do
+  next ← effectIO io (\(f, h) → attempt (queues >>= pending f h)) ⤙ (focus, handled)
   case next of
     Left err → do
       _ ← runAction io ⤙ Display err
       select ⤙ MkPrompt "Laden fehlgeschlagen." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
-    Right Nothing
+    Right (Nothing, Just finish) → do
+      finished ← effectIO io attempt ⤙ finish
+      case finished of
+        Left err → do
+          _ ← runAction io ⤙ Display err
+          returnA ⤙ Left handled
+        Right () → returnA ⤙ Left handled
+    Right (Nothing, Nothing)
       | null handled.skipped →
           select ⤙ MkPrompt "Alles erledigt." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
       | otherwise → do
@@ -182,7 +212,7 @@ processNext io queues = proc handled → do
                     , ("Hauptmenü", Left handled)
                     ]
                 )
-    Right (Just (key, msg, actions)) → do
+    Right (Just (key, msg, actions), _) → do
       choice ←
         select
           ⤙
@@ -195,6 +225,14 @@ processNext io queues = proc handled → do
         Do action → do
           finished ← runAction io ⤙ action
           returnA ⤙ Right (if finished then handled{done = Set.insert key handled.done} else handled)
+ where
+  offered focus qs = maybe qs (\f → filter ((== f.queue) . (.name)) qs) focus
+  pending focus h qs = do
+    next ← nextItem (offered focus qs) (h.done <> h.skipped)
+    finish ← case (next, focus) of
+      (Nothing, Just f) → (\left → guard (isNothing left) $> f.finish) <$> nextItem (offered focus qs) h.done
+      _ → pure Nothing
+    pure (next, finish)
 
 -- | Follow the action through its questions; 'False' when the item is still open.
 runAction ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t Action Bool
