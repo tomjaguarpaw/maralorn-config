@@ -1,6 +1,7 @@
 {-# LANGUAGE Arrows #-}
 
 -- | @inbox@ — decide on one item at a time, taken from a list of queues.
+-- It starts in a main menu with a summary, from which the queues are worked through.
 --
 -- Items that were handled or skipped are remembered by key for the session,
 -- because sources such as vikunja-watch lag behind and would otherwise list
@@ -108,7 +109,7 @@ data Menu = MkMenu
   { summary ∷ Text
   -- ^ Typst, e.g. the day plan's “what now”.
   , entries ∷ Seq (Text, MenuEntry)
-  -- ^ In display order; “Aktualisieren” is appended by 'inboxApp'.
+  -- ^ In display order; “Aktualisieren” is appended after these.
   }
 
 -- | What choosing a menu entry does.
@@ -159,7 +160,7 @@ processNext io queues = proc handled → do
   case next of
     Left err → do
       _ ← runAction io ⤙ Display err
-      returnA ⤙ Right handled
+      select ⤙ MkPrompt "Laden fehlgeschlagen." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
     Right Nothing
       | null handled.skipped →
           select ⤙ MkPrompt "Alles erledigt." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
