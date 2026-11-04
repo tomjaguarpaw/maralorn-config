@@ -12,6 +12,7 @@ module Inbox
   , Action (..)
   , Menu (..)
   , MenuEntry (..)
+  , attempt
   , inboxApp
   , parseDay
   , plainTypst
@@ -37,7 +38,7 @@ import Bluefin.Dialog
   )
 import Bluefin.IO (IOE)
 import Control.Arrow (returnA)
-import Control.Exception (Handler (..), catches)
+import Control.Exception (Handler (..), IOException, catches)
 import Data.Char (isSpace)
 import Data.List (lookup)
 import Data.Sequence (Seq (..))
@@ -60,8 +61,10 @@ import Data.Time
   , zonedTimeToUTC
   )
 import Data.Time.Format.ISO8601 (iso8601ParseM)
+import GitHub qualified
 import Network.HTTP.Client (HttpException (..), HttpExceptionContent (..), host, responseStatus)
 import Network.HTTP.Types (statusCode, statusMessage)
+import Network.Wreq (JSONError)
 import Reflex qualified
 import Relude
 import System.Exit (ExitCode (..))
@@ -230,10 +233,17 @@ nextItem queues handled = case queues of
         pure $ Just (item.key, [i|#{typstText name} — #{count} offen\n\n#{body}|], actions)
       Empty → nextItem rest handled
 
--- | Run the IO, giving the message of a failed HTTP request or external command instead
---   of throwing it. The full exception also goes to stderr.
+-- | Run the IO, giving the message of a failed HTTP request, external command, file access,
+--   GitHub request or JSON response instead of throwing it. The full exception also goes to stderr.
 attempt ∷ IO a → IO (Either Text a)
-attempt act = (Right <$> act) `catches` [Handler (failed httpSummary), Handler (failed processSummary)]
+attempt act =
+  (Right <$> act)
+    `catches` [ Handler (failed httpSummary)
+              , Handler (failed processSummary)
+              , Handler \(e ∷ IOException) → failed (const "Ein-/Ausgabefehler") e
+              , Handler \(e ∷ GitHub.Error) → failed (const "GitHub-Fehler") e
+              , Handler \(e ∷ JSONError) → failed (const "Ungültige JSON-Antwort") e
+              ]
 
 -- | Log the exception and describe it: “Fehlgeschlagen:” with the summary, then the full text.
 failed ∷ Exception x ⇒ (x → Text) → x → IO (Either Text a)

@@ -3,7 +3,6 @@
 --   between are respected.
 module Inbox.DayPlan (dayMenu, editPlan) where
 
-import Control.Exception.Safe (tryAny)
 import Data.Sequence qualified as Seq
 import Data.Text qualified as Text
 import Data.Time
@@ -17,7 +16,7 @@ import Data.Time
   , localDay
   , zonedTimeToLocalTime
   )
-import Inbox (Action (..), Menu (..), MenuEntry (..), Queue, parseDay, plainTypst, typstText)
+import Inbox (Action (..), Menu (..), MenuEntry (..), Queue, attempt, parseDay, plainTypst, typstText)
 import Inbox.Vikunja (newTodo)
 import Network.Wreq (Options)
 import Relude
@@ -41,7 +40,7 @@ import Vikunja
 -- | The main menu: the plan's “what now” and “what next” as summary, then the actions.
 dayMenu ∷ Options → Config → IO [Queue] → IO Menu
 dayMenu opts cfg _queues = do
-  summary ← either (plainTypst . toText . displayException) agendaSummary <$> tryAny (currentAgenda cfg)
+  summary ← either plainTypst agendaSummary <$> attempt (currentAgenda cfg)
   pure
     MkMenu
       { summary
@@ -66,11 +65,9 @@ agendaSummary agenda = Text.intercalate "\n\n" (catMaybes [Just nowLine, nextBlo
 bullets ∷ [Text] → Text
 bullets = Text.intercalate "\n" . fmap (\t → "- " <> typstText t)
 
--- | Pick a day, then show its plan.
 editPlan ∷ Options → Config → Action
 editPlan opts cfg = pickDay (dayScreen opts cfg)
 
--- | Heute, Morgen or a typed date; every way has a way back.
 pickDay ∷ (Day → Action) → Action
 pickDay k =
   Choose
@@ -84,7 +81,6 @@ pickDay k =
  where
   today = localDay . zonedTimeToLocalTime <$> getZonedTime
 
--- | A window, whole day or typed, then the continuation.
 pickWindow ∷ (Maybe TimeOfDay → Maybe TimeOfDay → Action) → Action
 pickWindow k =
   Choose
@@ -171,7 +167,6 @@ dayScreen opts cfg day = Load do
          , ("Fertig", Act pass)
          ]
 
--- | Append a block, then show it.
 newBlock ∷ Options → Config → Day → Maybe TimeOfDay → Maybe TimeOfDay → Action
 newBlock opts cfg day from to =
   Load do
@@ -203,7 +198,6 @@ deleteBlock ∷ Options → Config → Day → Int → Action
 deleteBlock opts cfg day n =
   editThen cfg day (inBlock n \block document → Right (removeBlock block document)) (dayScreen opts cfg day)
 
--- | Move or remove one item.
 itemScreen ∷ Options → Config → Day → Int → Int → PlannedItem → Action
 itemScreen opts cfg day n i item =
   Choose
@@ -219,10 +213,18 @@ itemScreen opts cfg day n i item =
     )
  where
   back = blockScreen opts cfg day n
-  change f = editThen cfg day (inItem n i item.entry f) back
+  change f = Load do
+    (_, before, _) ← readDay cfg day
+    problem ← edit cfg day (inItem n i item.entry f)
+    (_, after, _) ← readDay cfg day
+    let window = fmap \block → (block.from, block.to)
+        sameBlock = length before.blocks == length after.blocks && window (before.blocks !!? n) == window (after.blocks !!? n)
+    pure $ case problem of
+      Just err → Display err
+      Nothing | sameBlock → back
+      Nothing → dayScreen opts cfg day
   move target = change \block _ → moveItem block i (target block)
 
--- | Choose what kind of task to add, then which one.
 addSource ∷ Options → Config → Day → Int → Action
 addSource opts cfg day n =
   Choose
@@ -249,6 +251,8 @@ addSource opts cfg day n =
               pure (fromList [(todo.text, add (Single (HabiticaTodo todo.id)) todo.text) | todo ← todos])
           )
         , ("GitHub-Issue", Search "GitHub-Issue" githubOptions)
+        , ("GitHub-Issue eingeben", Ask "Issue (owner/repo#N)" "" typed)
+        , ("Zurück zum Block", back)
         ]
     )
  where
@@ -263,16 +267,15 @@ addSource opts cfg day n =
     token ← getToken
     found ← searchIssues token "is:issue is:open assignee:@me archived:false sort:updated-desc"
     pure $
-      one ("Issue eingeben", Ask "Issue (owner/repo#N)" "" typed)
-        <> Seq.fromList
-          [ (issueLabel issue.ref issue.title, add (Single (GitHubIssue issue.ref)) (issueLabel issue.ref issue.title))
-          | issue ← found
-          ]
-  typed answer = case parseIssueRef (Text.strip answer) of
+      Seq.fromList
+        [ (issueLabel issue.ref issue.title, add (Single (GitHubIssue issue.ref)) (issueLabel issue.ref issue.title))
+        | issue ← found
+        ]
+  typed answer = case parseIssueRef answer of
     Nothing → Left "Kein Issue im Format owner/repo#N."
     Just ref →
       Right . Load $
         getToken >>= (`openIssueTitle` ref) <&> \case
-          Nothing → Display ("Kein offenes Issue: " <> Text.strip answer)
+          Nothing → Display ("Kein offenes Issue: " <> answer)
           Just title → add (Single (GitHubIssue ref)) (issueLabel ref title)
   issueLabel MkIssueRef{owner, repo, number} title = owner <> "/" <> repo <> "#" <> show number <> ": " <> title
