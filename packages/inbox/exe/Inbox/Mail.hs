@@ -1,7 +1,7 @@
 -- | Folders of the local Maildir as queues. Most actions only change the Maildir, and mbsync carries
 --   those changes to the server; “Aufgabe” creates a task in Vikunja and “Abbestellen” sends an
 --   unsubscribe request, both over HTTP.
-module Inbox.Mail (Folder (..), Links (..), Pass (..), mailQueue) where
+module Inbox.Mail (Folder (..), MailQueue (..), Links (..), Pass (..), mailQueue) where
 
 import Data.Char (isDigit, isSpace)
 import Data.List (lookup)
@@ -12,10 +12,13 @@ import Data.Text qualified as Text
 import Data.Time (ZonedTime, getZonedTime, utcToLocalZonedTime)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Inbox (Action (..), Item (..), Queue (..), plainTypst, shortDate, typstLiteral, typstText, urlAt, withNote)
-import Inbox.GitHub (Ref, fetchStatus, githubRef, refUrl, statusRows)
+import Inbox.DayPlan (issueLabel, planAction)
+import Inbox.GitHub (Ref, Status (..), fetchStatus, githubRef, issueRef, refUrl, statusRows)
 import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
+import StatusScript.DayPlan (Single (..))
+import StatusScript.DayPlan.Files (Config)
 import StatusScript.MailKind (MailThread (..), classifyMail, shownIn)
 import StatusScript.Mode (Mode (..))
 import System.Directory (removeFile)
@@ -36,12 +39,10 @@ import System.Process.Typed
 import System.Process.Typed qualified as Process
 import Vikunja (createTask, mailTask)
 
--- | A local maildir folder to work through and where its mails are filed. Paths are
---   relative to the Maildir base directory.
+-- | A local maildir folder and where its mails are filed. Paths are relative to the Maildir
+--   base directory.
 data Folder = MkFolder
-  { name ∷ Text
-  -- ^ Queue name shown above every mail.
-  , path ∷ FilePath
+  { path ∷ FilePath
   -- ^ The folder to work through, e.g. @hera/Inbox@.
   , archive ∷ FilePath
   -- ^ Where “Archivieren” and “Abbestellen” file a mail.
@@ -50,6 +51,14 @@ data Folder = MkFolder
   , shownFrom ∷ WorkMode
   -- ^ From this work mode on the whole folder is offered; below it only the threads the
   --   status overlay shows.
+  }
+
+-- | Mail folders worked through as one queue.
+data MailQueue = MkMailQueue
+  { name ∷ Text
+  -- ^ The queue's name in both passes, shown above every item.
+  , folders ∷ [Folder]
+  -- ^ Worked through in this order, each folder's threads oldest first.
   }
 
 -- | Which threads of a folder a queue offers.
@@ -89,46 +98,48 @@ data Links
   | -- | The terminal frontend: a “Links” action lists the mail's links and opens the chosen one.
     Listed
 
--- | The threads of a folder in one pass that are offered in the given work mode, ordered by their oldest mail.
-mailQueue ∷ Options → Links → WorkMode → Pass → Folder → Queue
-mailQueue opts linkMode mode selection folder =
+-- | The threads of a queue's folders in one pass that are offered in the given work mode: each
+--   folder's threads ordered by their oldest mail, the folders in order.
+mailQueue ∷ Options → Maybe Config → Links → WorkMode → Pass → MailQueue → Queue
+mailQueue opts cfg linkMode mode selection queue =
   MkQueue
-    { name =
-        folder.name <> case selection of
-          Unread → " (ungelesen)"
-          Read → " (gelesen)"
-    , fetch = do
-        listed ← readProcessStdout_ (Process.proc "mlist" [maildir </> folder.path])
-        sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
-        threaded ← readProcessStdout_ (setStdin (byteStringInput sorted) (Process.proc "mthread" []))
-        (_, ids, _) ← readProcess (setStdin (byteStringInput sorted) (Process.proc "mhdr" ["-H", "-M", "-h", "message-id"]))
-        (_, froms, _) ← readProcess (setStdin (byteStringInput sorted) (Process.proc "mhdr" ["-H", "-d", "-h", "from"]))
-        (_, subjects, _) ← readProcess (setStdin (byteStringInput sorted) (Process.proc "mhdr" ["-H", "-d", "-h", "subject"]))
-        let messageIdOf = headerValues (decodeUtf8 ids)
-            fromOf = headerValues (decodeUtf8 froms)
-            subjectOf = headerValues (decodeUtf8 subjects)
-            refOf thread = asum (githubRef <$> reverse (mapMaybe (`Map.lookup` messageIdOf) (toList thread)))
-            wanted thread = case selection of
-              Unread → not (all seen thread)
-              Read → all seen thread
-            overlayShows thread =
-              let kind =
-                    classifyMail
-                      MkMailThread
-                        { subject = fromMaybe "" (Map.lookup (last thread) subjectOf)
-                        , authors = Text.intercalate ", " (mapMaybe (`Map.lookup` fromOf) (toList thread))
-                        , messageIds = Text.unwords (mapMaybe (`Map.lookup` messageIdOf) (toList thread))
-                        }
-               in any (\overlayMode → shownIn (overlayMode, mode) (selection == Unread) kind) [Normal, Sort]
-            offered thread = wanted thread && (folder.shownFrom <= mode || overlayShows thread)
-        pure . fromList $
-          (\thread → mailItem opts linkMode folder (refOf thread) thread)
-            <$> filter offered (threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
+    { name = queue.name
+    , fetch = fold <$> traverse (folderItems opts cfg linkMode mode selection) queue.folders
     }
 
+-- | The offered threads of one folder in one pass, ordered by their oldest mail.
+folderItems ∷ Options → Maybe Config → Links → WorkMode → Pass → Folder → IO (Seq Item)
+folderItems opts cfg linkMode mode selection folder = do
+  listed ← readProcessStdout_ (Process.proc "mlist" [maildir </> folder.path])
+  sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
+  threaded ← readProcessStdout_ (setStdin (byteStringInput sorted) (Process.proc "mthread" []))
+  (_, ids, _) ← readProcess (setStdin (byteStringInput sorted) (Process.proc "mhdr" ["-H", "-M", "-h", "message-id"]))
+  (_, froms, _) ← readProcess (setStdin (byteStringInput sorted) (Process.proc "mhdr" ["-H", "-d", "-h", "from"]))
+  (_, subjects, _) ← readProcess (setStdin (byteStringInput sorted) (Process.proc "mhdr" ["-H", "-d", "-h", "subject"]))
+  let messageIdOf = headerValues (decodeUtf8 ids)
+      fromOf = headerValues (decodeUtf8 froms)
+      subjectOf = headerValues (decodeUtf8 subjects)
+      refOf thread = asum (githubRef <$> reverse (mapMaybe (`Map.lookup` messageIdOf) (toList thread)))
+      wanted thread = case selection of
+        Unread → not (all seen thread)
+        Read → all seen thread
+      overlayShows thread =
+        let kind =
+              classifyMail
+                MkMailThread
+                  { subject = fromMaybe "" (Map.lookup (last thread) subjectOf)
+                  , authors = Text.intercalate ", " (mapMaybe (`Map.lookup` fromOf) (toList thread))
+                  , messageIds = Text.unwords (mapMaybe (`Map.lookup` messageIdOf) (toList thread))
+                  }
+         in any (\overlayMode → shownIn (overlayMode, mode) (selection == Unread) kind) [Normal, Sort]
+      offered thread = wanted thread && (folder.shownFrom <= mode || overlayShows thread)
+  pure . fromList $
+    (\thread → mailItem opts cfg linkMode folder (refOf thread) thread)
+      <$> filter offered (threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
+
 -- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any.
-mailItem ∷ Options → Links → Folder → Maybe Ref → NonEmpty FilePath → Item
-mailItem opts linkMode folder ref files =
+mailItem ∷ Options → Maybe Config → Links → Folder → Maybe Ref → NonEmpty FilePath → Item
+mailItem opts cfg linkMode folder ref files =
   MkItem
     { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName (last files)))
     , open = do
@@ -140,7 +151,8 @@ mailItem opts linkMode folder ref files =
           maybe shown (\sent → withDate (shortDate now sent) shown) <$> sentAt file
         unsubscribeUrl ← asum <$> traverse unsubscribeUrlOf (reverse (toList files))
         let short = shortenThread mails
-        rows ← maybe (pure []) (\r → statusRows r <$> fetchStatus r) ref
+        status ← join <$> traverse fetchStatus ref
+        let rows = maybe [] (`statusRows` status) ref
         body ← threadTypst rows (last mails) (maybe (toList mails) fst short) (snd <$> short)
         full ← Text.intercalate "\n\n" <$> traverse mailText (toList mails)
         let urls = links full
@@ -153,6 +165,11 @@ mailItem opts linkMode folder ref files =
           ( shown
           , mailActions opts folder files unsubscribeUrl
               <> fromList [("Auf GitHub öffnen", Update (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
+              <> fromList
+                [ ("In Tagesplan", planAction config Update (GitHubIssue issue) (foldMap (issueLabel issue . (.title)) status))
+                | Just config ← [cfg]
+                , Just issue ← [ref >>= issueRef]
+                ]
               <> fromList [("Ganz lesen", Display full) | isJust short]
               <> fromList
                 [ ( "Links"

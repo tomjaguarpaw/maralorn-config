@@ -1,11 +1,29 @@
 {-# LANGUAGE Arrows #-}
 
 -- | @inbox@ — decide on one item at a time, taken from a list of queues.
+-- It starts in a main menu with a summary, from which the queues are worked through.
 --
 -- Items that were handled or skipped are remembered by key for the session,
 -- because sources such as vikunja-watch lag behind and would otherwise list
 -- them again. Skipped items stay hidden until “Übersprungene zeigen” on the end screen.
-module Inbox (Queue (..), Item (..), Action (..), inboxApp, plainTypst, shortDate, typstLiteral, typstText, urlAt, withNote) where
+module Inbox
+  ( Queue (..)
+  , Item (..)
+  , Action (..)
+  , Menu (..)
+  , MenuEntry (..)
+  , Focus (..)
+  , attempt
+  , inboxApp
+  , parseDay
+  , plainTypst
+  , shortDate
+  , typstLiteral
+  , typstText
+  , urlAt
+  , withNote
+  )
+where
 
 import Bluefin.Dialog
   ( App
@@ -21,7 +39,7 @@ import Bluefin.Dialog
   )
 import Bluefin.IO (IOE)
 import Control.Arrow (arr, returnA)
-import Control.Exception (Handler (..), catches)
+import Control.Exception (Handler (..), IOException, catches)
 import Data.Char (isSpace)
 import Data.List (lookup)
 import Data.Sequence (Seq (..))
@@ -30,7 +48,8 @@ import Data.Set qualified as Set
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Data.Time
-  ( DayOfWeek (..)
+  ( Day
+  , DayOfWeek (..)
   , LocalTime (..)
   , ZonedTime
   , dayOfWeek
@@ -42,8 +61,11 @@ import Data.Time
   , zonedTimeToLocalTime
   , zonedTimeToUTC
   )
+import Data.Time.Format.ISO8601 (iso8601ParseM)
+import GitHub qualified
 import Network.HTTP.Client (HttpException (..), HttpExceptionContent (..), host, responseStatus)
 import Network.HTTP.Types (statusCode, statusMessage)
+import Network.Wreq (JSONError)
 import Reflex qualified
 import Relude
 import System.Exit (ExitCode (..))
@@ -51,7 +73,7 @@ import System.IO (hPutStrLn)
 import System.Process.Typed (ExitCodeException (..))
 import Vikunja (NewTask (..))
 
--- | A source of items to decide on one at a time, e.g. the Vikunja inbox or a mail folder.
+-- | A source of items to decide on one at a time, e.g. a group of mail folders or the Vikunja inbox.
 data Queue = MkQueue
   { name ∷ Text
   -- ^ Shown above every item of this queue.
@@ -89,10 +111,55 @@ data Action
     --   a series of follow-up questions is built from.
     Load (IO Action)
 
--- | Work through the queues in order, one item at a time, for as long as the page is open.
---   The list of queues is asked for again before every item.
-inboxApp ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → App e t
-inboxApp io queues = proc () → untilLeft (processNext io queues >>> arr Right) ⤙ MkHandled mempty mempty
+-- | The start screen, shown again whenever a run through the queues or a menu action ends.
+data Menu = MkMenu
+  { summary ∷ Text
+  -- ^ Typst, e.g. the day plan's “what now”.
+  , entries ∷ Seq (Text, MenuEntry)
+  -- ^ In display order; “Aktualisieren” is appended after these.
+  }
+
+-- | What choosing a menu entry does.
+data MenuEntry
+  = -- | Work through all queues until “Hauptmenü”.
+    WorkThrough
+  | -- | Follow the action, then show the menu again.
+    Perform Action
+  | -- | Work through only the queues the focus names.
+    WorkOn Focus
+
+-- | A Habitica checklist entry bound to a queue by name.
+data Focus = MkFocus
+  { queue ∷ Text
+  -- ^ Queues with exactly this name are worked through; both mail passes share their name.
+  , finish ∷ IO ()
+  -- ^ Run once those queues have no item left apart from ones handled this session.
+  }
+
+-- | Show the menu for as long as the page is open; it is loaded again each time it is shown.
+--   Working through the queues asks for their list again before every item.
+inboxApp ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → IO Menu → App e t
+inboxApp io queues menu = proc () → untilLeft (menuStep io queues menu) ⤙ MkHandled mempty mempty
+
+-- | One visit of the menu; the remembered keys afterwards.
+menuStep ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → IO Menu → Dialog e t Handled (Either () Handled)
+menuStep io queues menu = proc handled → do
+  loaded ← effectIO io attempt ⤙ menu
+  let (summary, entries) = case loaded of
+        Left err → (plainTypst err, mempty)
+        Right m → (m.summary, m.entries)
+  choice ← select ⤙ MkPrompt summary (fmap (fmap Just) entries <> one ("Aktualisieren", Nothing))
+  case choice of
+    Nothing → returnA ⤙ Right handled
+    Just WorkThrough → do
+      handled' ← untilLeft (processNext io queues) >>> arr snd ⤙ (Nothing, handled)
+      returnA ⤙ Right handled'
+    Just (WorkOn focus) → do
+      handled' ← untilLeft (processNext io queues) >>> arr snd ⤙ (Just focus, handled)
+      returnA ⤙ Right handled'
+    Just (Perform action) → do
+      _ ← runAction io ⤙ action
+      returnA ⤙ Right handled
 
 -- | Item keys remembered for the session, so lagging sources do not offer them again.
 data Handled = MkHandled
@@ -102,30 +169,73 @@ data Handled = MkHandled
   -- ^ Items passed over with “Überspringen”; offered again after “Übersprungene zeigen”.
   }
 
+-- | What the user picked for the item on screen.
+data Choice = Do Action | Skip | BackToMenu
+
 -- | Offer the next item, or a reload when there is none; the remembered keys afterwards.
-processNext ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t Handled Handled
-processNext io queues = proc handled → do
-  next ← effectIO io (\h → attempt (queues >>= \qs → nextItem qs (h.done <> h.skipped))) ⤙ handled
+--   'Left' when the user went back to the menu or the focus was finished. With a focus only the
+--   queues it names are offered; once none has an item left apart from handled ones, its action runs.
+processNext
+  ∷ Reflex.Reflex t
+  ⇒ IOE e → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either (Maybe Focus, Handled) (Maybe Focus, Handled))
+processNext io queues = proc (focus, handled) → do
+  result ← offerNext io queues ⤙ (focus, handled)
+  returnA ⤙ bimap (focus,) (focus,) result
+
+offerNext ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either Handled Handled)
+offerNext io queues = proc (focus, handled) → do
+  next ← effectIO io (\(f, h) → attempt (queues >>= pending f h)) ⤙ (focus, handled)
   case next of
     Left err → do
       _ ← runAction io ⤙ Display err
-      returnA ⤙ handled
-    Right Nothing
-      | null handled.skipped → select ⤙ MkPrompt "Alles erledigt." (one ("Neu laden", handled))
+      select ⤙ MkPrompt "Laden fehlgeschlagen." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
+    Right (Nothing, Just focus') → do
+      let name = focus'.queue
+      _ ← runAction io ⤙ Display [i|#{name} erledigt.|]
+      finished ← effectIO io attempt ⤙ focus'.finish
+      case finished of
+        Left err → do
+          _ ← runAction io ⤙ Display err
+          returnA ⤙ Left handled
+        Right () → returnA ⤙ Left handled
+    Right (Nothing, Nothing)
+      | null handled.skipped →
+          select ⤙ MkPrompt "Alles erledigt." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
       | otherwise → do
           let count = Set.size handled.skipped
           select
             ⤙
               MkPrompt
                 [i|Alles erledigt – #{count} übersprungen.|]
-                (("Übersprungene zeigen", handled{skipped = mempty}) :<| one ("Neu laden", handled))
-    Right (Just (key, msg, actions)) → do
-      choice ← select ⤙ MkPrompt msg (fmap (fmap Just) actions <> one ("Überspringen", Nothing))
+                ( fromList
+                    [ ("Übersprungene zeigen", Right handled{skipped = mempty})
+                    , ("Neu laden", Right handled)
+                    , ("Hauptmenü", Left handled)
+                    ]
+                )
+    Right (Just (key, msg, actions), _) → do
+      choice ←
+        select
+          ⤙
+            MkPrompt
+              msg
+              (fmap (fmap Do) actions <> fromList [("Überspringen", Skip), ("Hauptmenü", BackToMenu)])
       case choice of
-        Nothing → returnA ⤙ handled{skipped = Set.insert key handled.skipped}
-        Just action → do
+        BackToMenu → returnA ⤙ Left handled
+        Skip → returnA ⤙ Right handled{skipped = Set.insert key handled.skipped}
+        Do action → do
           finished ← runAction io ⤙ action
-          returnA ⤙ if finished then handled{done = Set.insert key handled.done} else handled
+          returnA ⤙ Right (if finished then handled{done = Set.insert key handled.done} else handled)
+ where
+  offered focus qs = maybe qs (\f → filter ((== f.queue) . (.name)) qs) focus
+  pending focus h qs = do
+    next ← nextItem (offered focus qs) (h.done <> h.skipped)
+    finish ← case (next, focus) of
+      (Nothing, Just f) → do
+        remaining ← traverse (.fetch) (offered focus qs)
+        pure (guard (all (all ((`Set.member` h.done) . (.key))) remaining) $> f)
+      _ → pure Nothing
+    pure (next, finish)
 
 -- | Follow the action through its questions; 'False' when the item is still open.
 runAction ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t Action Bool
@@ -164,10 +274,17 @@ nextItem queues handled = case queues of
         pure $ Just (item.key, [i|#{typstText name} — #{count} offen\n\n#{body}|], actions)
       Empty → nextItem rest handled
 
--- | Run the IO, giving the message of a failed HTTP request or external command instead
---   of throwing it. The full exception also goes to stderr.
+-- | Run the IO, giving the message of a failed HTTP request, external command, file access,
+--   GitHub request or JSON response instead of throwing it. The full exception also goes to stderr.
 attempt ∷ IO a → IO (Either Text a)
-attempt act = (Right <$> act) `catches` [Handler (failed httpSummary), Handler (failed processSummary)]
+attempt act =
+  (Right <$> act)
+    `catches` [ Handler (failed httpSummary)
+              , Handler (failed processSummary)
+              , Handler \(e ∷ IOException) → failed (const "Ein-/Ausgabefehler") e
+              , Handler \(e ∷ GitHub.Error) → failed (const "GitHub-Fehler") e
+              , Handler \(e ∷ JSONError) → failed (const "Ungültige JSON-Antwort") e
+              ]
 
 -- | Log the exception and describe it: “Fehlgeschlagen:” with the summary, then the full text.
 failed ∷ Exception x ⇒ (x → Text) → x → IO (Either Text a)
@@ -223,6 +340,10 @@ shortDate now sent = case diffDays (localDay nowLocal) day of
     | seconds >= 60 = unit (seconds `div` 60) "Minute" "Minuten"
     | otherwise = unit seconds "Sekunde" "Sekunden"
   unit n singular plural = show n <> " " <> if n == 1 then singular else plural
+
+-- | A date as @JJJJ-MM-TT@.
+parseDay ∷ Text → Either Text Day
+parseDay = maybeToRight "Kein Datum im Format JJJJ-MM-TT." . iso8601ParseM . toString
 
 -- | Typst that shows the text literally, with its http(s) URLs as links.
 plainTypst ∷ Text → Text

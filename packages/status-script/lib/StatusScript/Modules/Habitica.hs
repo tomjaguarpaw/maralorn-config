@@ -1,4 +1,17 @@
-module StatusScript.Modules.Habitica (habiticaState) where
+module StatusScript.Modules.Habitica
+  ( habiticaState
+  , Daily (..)
+  , ChecklistItem (..)
+  , Tag (..)
+  , Todo (..)
+  , habiticaOptions
+  , fetchDailies
+  , fetchTodos
+  , fetchTags
+  , completeTodo
+  , tickChecklistItem
+  )
+where
 
 import Control.Exception.Safe (handleAny)
 import Data.Aeson qualified as Aeson
@@ -240,7 +253,9 @@ data UserStats = MkUserStats
 -- the server only recomputes when the request carries a @dueDate@ parameter, so this type is
 -- only meaningful for a response to such a request.
 data Daily = MkDaily
-  { text ∷ Text
+  { id ∷ Text
+  -- ^ Decoded from @_id@, which is what a lean task document carries.
+  , text ∷ Text
   -- ^ Title of the daily.
   , isDue ∷ Bool
   , completed ∷ Bool
@@ -248,16 +263,46 @@ data Daily = MkDaily
   , checklist ∷ Maybe [ChecklistItem]
   -- ^ Absent for a daily last written before the field existed: the query is @.lean()@, so no
   --   schema default is applied on read. Absence and an empty array mean the same thing here.
+  , tags ∷ Maybe [Text]
+  -- ^ Ids of the tags the daily carries; absent on a document last written before the field existed.
   }
   deriving stock (Eq, Show, Generic)
-  deriving Aeson.FromJSON via (Generically Daily)
 
--- | One entry of a daily's checklist. Both fields are required for the reason 'Daily'\'s
+instance Aeson.FromJSON Daily where
+  parseJSON = Aeson.genericParseJSON taskOptions
+
+-- | An open todo as @GET \/tasks\/user?type=todos@ returns it.
+data Todo = MkTodo
+  { id ∷ Text
+  -- ^ Decoded from @_id@.
+  , text ∷ Text
+  -- ^ Title of the todo.
+  }
+  deriving stock (Eq, Show, Generic)
+
+instance Aeson.FromJSON Todo where
+  parseJSON = Aeson.genericParseJSON taskOptions
+
+-- | A tag as @GET \/tags@ returns it; tasks refer to it by 'id'.
+data Tag = MkTag
+  { id ∷ Text
+  , name ∷ Text
+  }
+  deriving stock (Eq, Show, Generic)
+  deriving Aeson.FromJSON via (Generically Tag)
+
+-- | Lean task documents name their id @_id@.
+taskOptions ∷ Aeson.Options
+taskOptions = Aeson.defaultOptions{Aeson.fieldLabelModifier = \case "id" → "_id"; other → other}
+
+-- | One entry of a daily's checklist. All fields are required for the reason 'Daily'\'s
 -- 'checklist' is not: an entry can only exist because the array was written, and a write applies the
--- schema defaults. Any further field an entry carries — its @id@, or the @linkId@ of an entry
--- inherited from a challenge — is ignored.
+-- schema defaults. Any further field an entry carries, such as the @linkId@ of an entry inherited
+-- from a challenge, is ignored.
 data ChecklistItem = MkChecklistItem
-  { text ∷ Text
+  { id ∷ Text
+  -- ^ Identifies the entry within its daily.
+  , text ∷ Text
   -- ^ Title of the entry; the empty string when the user left it blank.
   , completed ∷ Bool
   -- ^ Ticked off for the current day. Scoring the daily does not touch this, and ticking every
@@ -388,8 +433,11 @@ userId ∷ IO Text
 userId = toText <$> Environment.getEnv "HABITICA_USER_ID"
 
 wreqOptions ∷ IO Wreq.Options
-wreqOptions = do
-  user ← userId
+wreqOptions = habiticaOptions =<< userId
+
+-- | Request options authenticating as the given Habitica user with the token from 'tokenPath'.
+habiticaOptions ∷ Text → IO Wreq.Options
+habiticaOptions user = do
   token ← Text.strip . decodeUtf8 <$> readFileBS tokenPath
   pure $
     Wreq.defaults
@@ -404,6 +452,38 @@ fetch options path = do
   case Aeson.eitherDecode @(Envelope a) (response ^. lensVL Wreq.responseBody) of
     Left err → fail [i|Failed to parse #{path}: #{err}|]
     Right envelope → pure envelope.payload
+
+-- | The dailies of the user, with 'Daily.isDue' computed for the given day.
+fetchDailies ∷ Wreq.Options → Time.Day → IO [Daily]
+fetchDailies options day = fetch options [i|/tasks/user?type=dailys&dueDate=#{Time.formatTime Time.defaultTimeLocale "%F" day}|]
+
+-- | The user's open todos.
+fetchTodos ∷ Wreq.Options → IO [Todo]
+fetchTodos options = fetch options "/tasks/user?type=todos"
+
+-- | All tags of the user.
+fetchTags ∷ Wreq.Options → IO [Tag]
+fetchTags options = fetch options "/tags"
+
+-- | POST to a path below 'apiUrl' with an empty JSON object as body. A non-2xx status throws.
+post ∷ Wreq.Options → Text → IO ()
+post options path = void (Wreq.postWith options [i|#{apiUrl}#{path}|] (Aeson.object []))
+
+-- | Check off a todo.
+completeTodo ∷ Wreq.Options → Text → IO ()
+completeTodo options todoId = post options [i|/tasks/#{todoId}/score/up|]
+
+-- | Tick one checklist entry of a daily; the entry is left alone when it is already ticked, because
+-- the call toggles. When that leaves every entry ticked, the daily itself is checked off, unless it
+-- already is.
+tickChecklistItem ∷ Wreq.Options → Text → Text → IO ()
+tickChecklistItem options dailyId itemId = do
+  daily ← fetch @Daily options [i|/tasks/#{dailyId}|]
+  let open = [item | item ← fromMaybe [] daily.checklist, not item.completed]
+  when (any ((== itemId) . (.id)) open) do
+    post options [i|/tasks/#{dailyId}/checklist/#{itemId}/score|]
+    when (all ((== itemId) . (.id)) open && not daily.completed) do
+      post options [i|/tasks/#{dailyId}/score/up|]
 
 -- | The content entry for one quest key, resolved at most once per process. Nothing retries inside
 -- the bound: the retry is simply the next poll. A read that fails or runs out of budget yields
@@ -443,8 +523,8 @@ fetchState contentCache = do
   options ← wreqOptions
   ownId ← userId
   user ← fetch @User options "/user"
-  today ← Time.formatTime Time.defaultTimeLocale "%F" . Time.localDay . Time.zonedTimeToLocalTime <$> Time.getZonedTime
-  allDailies ← fetch @[Daily] options [i|/tasks/user?type=dailys&dueDate=#{today}|]
+  today ← Time.localDay . Time.zonedTimeToLocalTime <$> Time.getZonedTime
+  allDailies ← fetchDailies options today
   roster ← case user.party >>= (.partyId) of
     Nothing → pure Nothing
     Just _ → do

@@ -7,7 +7,9 @@ module Vikunja
   , Task (..)
   , defaultKanban
   , Query (..)
-  , Bucket
+  , Bucket (..)
+  , Project (..)
+  , View (..)
   , maybeBucket
   , scheduleBucketNames
   , ensureBucket
@@ -21,6 +23,7 @@ module Vikunja
   , createTask
   , mailTask
   , fetchOpenTasks
+  , fetchTask
   , openParents
   , setParent
   , descendants
@@ -302,6 +305,16 @@ fetchOpenTasks opts =
         , path = [i|#{url}/projects/#{defaultProject}/tasks|]
         , inBuckets = False
         }
+
+-- | A single task by id; 'Nothing' if Vikunja has no such task.
+fetchTask ∷ Options → Int → IO (Maybe Task)
+fetchTask opts n = do
+  response ← Wreq.getWith (opts & lensVL checkResponse ?~ (\_ _ → pure ())) [i|#{url}/tasks/#{n}|]
+  case response ^. lensVL responseStatus % #statusCode of
+    404 → pure Nothing
+    code
+      | code >= 200 && code < 300 → Just . view (lensVL responseBody) <$> Wreq.asJSON response
+      | otherwise → fail [i|Fetching task #{n} failed with status #{code}|]
 
 -- | The ids of a task's parents that are not done.
 openParents ∷ Task → [Int]

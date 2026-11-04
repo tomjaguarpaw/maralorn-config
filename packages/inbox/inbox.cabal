@@ -40,7 +40,9 @@ executable inbox
   ghc-options: -threaded
   other-modules:
     Inbox
+    Inbox.DayPlan
     Inbox.GitHub
+    Inbox.Habitica
     Inbox.Mail
     Inbox.Matrix
     Inbox.Matrix.Decrypted
@@ -57,6 +59,7 @@ executable inbox
     containers,
     directory,
     filepath,
+    github,
     http-client,
     http-types,
     optics,
