@@ -36,7 +36,10 @@ in
 {
   programs.kodi = {
     enable = true;
-    package = pkgs.kodi-gbm.withPackages (_: [ applianceSettings ]);
+    package = pkgs.kodi-gbm.withPackages (kodiPkgs: [
+      applianceSettings
+      kodiPkgs.inputstream-adaptive
+    ]);
     sources = {
       video = {
         default = "";
