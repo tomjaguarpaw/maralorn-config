@@ -2,7 +2,7 @@
 let
   stable-pkgs = inputs.nixos-stable.legacyPackages.x86_64-linux;
   unstable-pkgs = inputs.nixos-unstable.legacyPackages.x86_64-linux;
-  inherit (unstable-pkgs.haskell.lib.compose) overrideCabal disableLibraryProfiling;
+  inherit (unstable-pkgs.haskell.lib.compose) overrideCabal disableLibraryProfiling dontCheck;
   includePatterns = [
     ".hs"
     ".cabal"
@@ -55,6 +55,8 @@ let
             hash = "sha256-yq4Y8hwtLWYXwjfPzJgOyV+mM+v4DdWhNpYWl0A3/AA=";
           })
           prev.github;
+      # The test suite pulls in mysql-simple -> pcre-light, broken since nixpkgs dropped pcre1 (NixOS/nixpkgs#578893).
+      esqueleto = dontCheck prev.esqueleto;
     }
     // lib.mapAttrs (_: package: package final) myHaskellPackages;
   selectHaskellPackages = attrs: lib.mapAttrs (name: _: attrs.${name}) myHaskellPackages;
