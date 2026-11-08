@@ -78,6 +78,15 @@ groups:
         annotations:
           description: "mail queue {{ $labels.queue }} of {{ $labels.name }} has accumulated a waiting time of {{ $value | humanizeDuration }}."
 
+      # matrix federation
+      - alert: synapse_federation_stalled
+        expr: synapse_federation_transaction_queue_pending_pdus > 0 and rate(synapse_federation_client_sent_transactions_total[1h]) == 0
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          description: "{{ $labels.name }} has sent no federation transactions for over an hour while {{ $value }} PDUs are queued."
+
       # home assistant
       - alert: home_device_battery_low
         expr: hass_sensor_battery_percent <= 25 and on (entity) hass_entity_available == 1
