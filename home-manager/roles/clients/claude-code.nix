@@ -65,6 +65,49 @@ let
 
     printf '%b  %s\n' "$prefix" "$prompt"
   '';
+  agentStatusHook = pkgs.writeShellApplication {
+    name = "claude-agent-status";
+    runtimeInputs = builtins.attrValues { inherit (pkgs) coreutils jq; };
+    text = ''
+      [ -n "''${KITTY_PID-}" ] || exit 0
+      fields=$(jq -c '{
+        event: .hook_event_name,
+        session: .session_id,
+        cwd,
+        prompt: (.prompt // null | if . == null then null else gsub("\\s+"; " ") | .[0:200] end)
+      }')
+      event=$(jq -r .event <<<"$fields")
+      session=$(jq -r .session <<<"$fields")
+      dir="$HOME/.claude/agent-status"
+      file="$dir/$session.json"
+      case "$event" in
+        SessionEnd)
+          rm -f "$file"
+          exit 0
+          ;;
+        SessionStart | Stop) state=idle ;;
+        UserPromptSubmit | PostToolUse) state=busy ;;
+        Notification) state=waiting ;;
+        *) exit 0 ;;
+      esac
+      mkdir -p "$dir"
+      previous=$(cat "$file" 2>/dev/null || echo '{}')
+      tmp=$(mktemp "$dir/.$session.XXXXXX")
+      jq -n \
+        --argjson fields "$fields" \
+        --argjson previous "$previous" \
+        --argjson kittyPid "$KITTY_PID" \
+        --arg state "$state" \
+        '{
+          kittyPid: $kittyPid,
+          cwd: $fields.cwd,
+          state: $state,
+          since: (if $previous.state == $state then $previous.since else (now | floor) end),
+          prompt: (if $fields.event == "UserPromptSubmit" then $fields.prompt else $previous.prompt end)
+        }' >"$tmp"
+      mv "$tmp" "$file"
+    '';
+  };
 in
 {
   # Keep .claude.json inside the persisted ~/.claude directory, because claude-code doesn’t
@@ -96,6 +139,30 @@ in
         "WebSearch"
       ];
       permissions.defaultMode = "auto";
+      hooks =
+        let
+          agentStatus = matcher: [
+            (
+              lib.optionalAttrs (matcher != null) { inherit matcher; }
+              // {
+                hooks = [
+                  {
+                    type = "command";
+                    command = lib.getExe agentStatusHook;
+                  }
+                ];
+              }
+            )
+          ];
+        in
+        {
+          SessionStart = agentStatus null;
+          UserPromptSubmit = agentStatus null;
+          PostToolUse = agentStatus null;
+          Notification = agentStatus "permission_prompt|elicitation_dialog";
+          Stop = agentStatus null;
+          SessionEnd = agentStatus null;
+        };
       env = {
         CLAUDE_CODE_AUTO_CONNECT_IDE = "true";
         # Remote Control needs feature-flag evaluation, which CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,
