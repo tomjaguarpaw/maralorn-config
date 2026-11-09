@@ -174,6 +174,11 @@ let
       '';
     };
 
+  claudeCode = lib.getExe config.programs.claude-code.finalPackage;
+  # Every claude session starts as the coordinator; claude-simple is the plain one. Claude's
+  # subcommands accept the flag and ignore it.
+  coordinator = "${claudeCode} --append-system-prompt-file ${config.programs.claude-code.skills.coordinate}";
+
   vim-ai = pkgs.writeShellApplication {
     name = "vim-ai-inner";
     runtimeInputs = builtins.attrValues { inherit (pkgs) jujutsu; };
@@ -487,8 +492,9 @@ in
     (sandboxWrapper "vim-ai" [ ] (lib.getExe vim-ai))
     # programs.claude-code puts its own bin/claude in the same profile; hiPrio settles that
     # collision in favour of the wrapper.
-    (lib.hiPrio (sandboxWrapper "claude" [ ] (lib.getExe config.programs.claude-code.finalPackage)))
-    (sandboxWrapper "claude-gh" [ "--gh" ] (lib.getExe config.programs.claude-code.finalPackage))
+    (lib.hiPrio (sandboxWrapper "claude" [ ] coordinator))
+    (sandboxWrapper "claude-gh" [ "--gh" ] coordinator)
+    (sandboxWrapper "claude-simple" [ ] claudeCode)
   ];
 
   # One coding session per Backlog task, always picked from an fzf menu: workspace name =
