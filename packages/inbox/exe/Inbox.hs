@@ -264,7 +264,9 @@ runAction io = untilLeft step
       next ← effectIO io (fmap (either Display id) . attempt) ⤙ load
       returnA ⤙ Right next
 
--- | The key, the full prompt (queue header and item text) and the choices of the next item.
+-- | The key, the full prompt (queue header and item text) and the choices of the next item. The
+--   header counts the pending items of every queue sharing the item's queue name and, if any, how
+--   many of them are unread.
 nextItem ∷ [Queue] → Set Text → IO (Maybe (Text, Text, Seq (Text, Action)))
 nextItem queues handled = case queues of
   [] → pure Nothing
@@ -273,9 +275,16 @@ nextItem queues handled = case queues of
     case pending of
       item :<| _ → do
         (body, actions) ← either (\err → (plainTypst err, mempty)) id <$> attempt item.open
+        others ←
+          traverse
+            (\q → (q.unread,) . length . Seq.filter ((`Set.notMember` handled) . (.key)) <$> q.fetch)
+            (filter ((== queue.name) . (.name)) rest)
         let name = queue.name
-            count = length pending
-        pure $ Just (item.key, [i|#{typstText name} — #{count} offen\n\n#{body}|], actions)
+            counts = (queue.unread, length pending) : others
+            total = sum (snd <$> counts)
+            unread = sum [n | (True, n) ← counts]
+            unreadNote = if unread == 0 then "" else [i| (#{unread} ungelesen)|] ∷ Text
+        pure $ Just (item.key, [i|#{typstText name} — #{total} offen#{unreadNote}\n\n#{body}|], actions)
       Empty → nextItem rest handled
 
 -- | Pending items per queue name in queue order, “Name n”, joined by “ · ”, or “Alles erledigt”
