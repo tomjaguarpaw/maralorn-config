@@ -62,6 +62,10 @@ queues linkMode opts cfg = do
   mode ← fetchWorkMode
   pure $
     [mailQueue opts cfg linkMode mode selection queue | selection ← [Unread, Read], queue ← mailQueues]
-      <> [ MkQueue{name = "Inbox", fetch = (<>) <$> vikunjaInboxItems opts cfg <*> maybe (pure mempty) habiticaTodoItems cfg}
+      <> [ MkQueue
+             { name = "Inbox"
+             , unread = False
+             , fetch = (<>) <$> vikunjaInboxItems opts cfg <*> maybe (pure mempty) habiticaTodoItems cfg
+             }
          , vikunjaUnsorted opts cfg
          ]

@@ -104,6 +104,7 @@ mailQueue ∷ Options → Maybe Config → Links → WorkMode → Pass → MailQ
 mailQueue opts cfg linkMode mode selection queue =
   MkQueue
     { name = queue.name
+    , unread = selection == Unread
     , fetch = fold <$> traverse (folderItems opts cfg linkMode mode selection) queue.folders
     }
 

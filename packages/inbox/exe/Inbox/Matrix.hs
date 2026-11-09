@@ -54,6 +54,7 @@ matrixQueue ∷ Options → Queue
 matrixQueue opts =
   MkQueue
     { name = "Matrix"
+    , unread = False
     , fetch = do
         (rules, rooms) ← fetchRooms
         let pending = [(room, ms) | room ← rooms, Just ms ← [nonEmpty (pendingMessages rules room)]]

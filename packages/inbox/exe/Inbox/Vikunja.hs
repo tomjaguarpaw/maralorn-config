@@ -42,6 +42,7 @@ vikunjaUnsorted ∷ Options → Maybe Config → Queue
 vikunjaUnsorted opts cfg =
   MkQueue
     { name = "Sortieren"
+    , unread = False
     , fetch = fmap (unsortedItem opts cfg) <$> unscheduled cfg (fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
     }
 

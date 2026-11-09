@@ -78,6 +78,8 @@ import Vikunja (NewTask (..))
 data Queue = MkQueue
   { name ∷ Text
   -- ^ Shown above every item of this queue.
+  , unread ∷ Bool
+  -- ^ Whether its items count as unread in the item header.
   , fetch ∷ IO (Seq Item)
   -- ^ The items currently pending, in processing order. Called again before every item.
   }
