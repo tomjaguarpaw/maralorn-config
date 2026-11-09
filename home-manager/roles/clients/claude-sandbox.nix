@@ -148,9 +148,10 @@ let
     '';
   };
 
-  # An agent must not be reachable under its bare name outside the sandbox, so `claude`, `claude-gh`
-  # and `vim-ai` re-exec themselves through it. `unsandboxed` is a store path rather than a name in
-  # PATH, so the wrapper cannot call itself; CLAUDE_SANDBOX, set inside, ends the recursion.
+  # An agent must not be reachable under its bare name outside the sandbox, so `claude`,
+  # `claude-simple`, `claude-gh` and `vim-ai` re-exec themselves through it. `unsandboxed` starts
+  # with a store path rather than a name in PATH, so the wrapper cannot call itself; CLAUDE_SANDBOX,
+  # set inside, ends the recursion.
   sandboxWrapper =
     name: sandboxArgs: unsandboxed:
     pkgs.writeShellApplication {
