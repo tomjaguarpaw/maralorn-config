@@ -47,6 +47,7 @@ executable inbox
     Inbox.Matrix
     Inbox.Matrix.Decrypted
     Inbox.Matrix.PushRules
+    Inbox.Reviews
     Inbox.Vikunja
     Inbox.WorkMode
 

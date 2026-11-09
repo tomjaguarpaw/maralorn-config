@@ -1,7 +1,7 @@
 -- | Folders of the local Maildir as queues. Most actions only change the Maildir, and mbsync carries
 --   those changes to the server; “Aufgabe” creates a task in Vikunja and “Abbestellen” sends an
 --   unsubscribe request, both over HTTP.
-module Inbox.Mail (Folder (..), MailQueue (..), Links (..), Pass (..), mailQueue) where
+module Inbox.Mail (Folder (..), MailQueue (..), Links (..), Pass (..), mailQueue, openUrl) where
 
 import Data.Char (isDigit, isSpace)
 import Data.List (lookup)

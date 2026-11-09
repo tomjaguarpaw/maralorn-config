@@ -3,15 +3,18 @@ module Main (main) where
 import Bluefin.Dialog.Html (runHtmlDialog)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
+import Data.Time (getZonedTime)
 import Inbox (Menu (..), MenuEntry (..), Queue (..), inboxApp)
 import Inbox.DayPlan (dayMenu, newTodo)
 import Inbox.Habitica (habiticaTodoItems)
 import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue)
+import Inbox.Reviews (reviewQueue)
 import Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Network.Wreq (Options)
 import Relude
 import StatusScript.DayPlan.Files (Config, readConfig)
+import StatusScript.Modules.GitHub (reviewsWanted, workingHours)
 import Vikunja (defaultOptions)
 
 main ∷ IO ()
@@ -56,10 +59,12 @@ mailQueues =
   ]
 
 -- | All queues in processing order for the current work mode: the unread pass of every mail queue,
---   then the read pass, then the Vikunja inbox, then the unsortiert Vikunja tasks.
+--   then the read pass, then the Vikunja inbox, then the unsortiert Vikunja tasks,
+--   then the GitHub review requests when status-script would show them.
 queues ∷ Links → Options → Maybe Config → IO [Queue]
 queues linkMode opts cfg = do
   mode ← fetchWorkMode
+  now ← getZonedTime
   pure $
     [mailQueue opts cfg linkMode mode selection queue | selection ← [Unread, Read], queue ← mailQueues]
       <> [ MkQueue
@@ -69,3 +74,4 @@ queues linkMode opts cfg = do
              }
          , vikunjaUnsorted opts cfg
          ]
+      <> [reviewQueue linkMode | reviewsWanted mode (workingHours now)]
