@@ -98,10 +98,11 @@ in
       permissions.defaultMode = "auto";
       env = {
         CLAUDE_CODE_AUTO_CONNECT_IDE = "true";
-        # Presence-only switch: "0" and "false" disable the traffic just as "1" does, so the
-        # only way back is deleting the line.
-        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
+        # Remote Control needs feature-flag evaluation, which CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,
+        # DISABLE_TELEMETRY and DO_NOT_TRACK all switch off, so only the remaining switches are set.
         CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL = "1";
+        DISABLE_ERROR_REPORTING = "1";
+        DISABLE_BUG_COMMAND = "1";
       };
       statusLine = {
         type = "command";
