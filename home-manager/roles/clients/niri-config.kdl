@@ -18,8 +18,23 @@ input {
 output "eDP-1" { scale 1; }
 output "Panasonic Industry Company Panasonic-TV 0x01010101" { scale 1; mode "1920x1080";}
 output "HDMI-A-1" { scale 1; }
+output "HDMI-A-2" { scale 1; }
+output "DP-1" { scale 1; }
+output "DP-2" { scale 1; }
 output "DP-3" { scale 1; }
+output "DP-4" { scale 1; }
+output "DP-5" { scale 1; }
+output "DP-6" { scale 1; }
+output "DP-7" { scale 1; }
 output "DP-8" { scale 1; }
+output "DP-9" { scale 1; }
+output "DP-10" { scale 1; }
+output "DP-11" { scale 1; }
+output "DP-12" { scale 1; }
+output "DP-13" { scale 1; }
+output "DP-14" { scale 1; }
+output "DP-15" { scale 1; }
+output "DP-16" { scale 1; }
 
 hotkey-overlay { skip-at-startup; }
 
