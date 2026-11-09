@@ -48,16 +48,26 @@ let
   };
 in
 {
-  systemd.services.inbox = {
-    wantedBy = [ "multi-user.target" ];
-    description = "inbox";
-    serviceConfig = {
-      User = "maralorn";
-      ExecStart = "${lib.getExe pkgs.inbox} ${toString port}";
-      Restart = "always";
-      RestartSec = restartSec;
+  systemd.services = {
+    inbox = {
+      wantedBy = [ "multi-user.target" ];
+      description = "inbox";
+      serviceConfig = {
+        User = "maralorn";
+        ExecStart = "${lib.getExe pkgs.inbox} ${toString port}";
+        Restart = "always";
+        RestartSec = restartSec;
+      };
+      unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
     };
-    unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
+    oauth2-proxy = {
+      after = [
+        "kanidm.service"
+        "nginx.service"
+      ];
+      serviceConfig.RestartSec = restartSec;
+      unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
+    };
   };
   services = {
     kanidm.provision = {
