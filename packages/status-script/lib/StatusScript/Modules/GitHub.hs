@@ -1,6 +1,9 @@
 module StatusScript.Modules.GitHub
   ( runs
   , reviews
+  , workingHours
+  , reviewsWanted
+  , reviewRequests
   , discussIssues
   , graphqlIssues
   , mkGraphQLIssueWarning
@@ -66,21 +69,29 @@ repos = [("heilmannsoftware", "connect")]
 user ∷ Text
 user = "maralorn"
 
+-- | Whether it is a weekday afternoon, from 12:00 local time.
+workingHours ∷ ZonedTime → Bool
+workingHours zoned_time = case dayOfWeek d of
+  Saturday → False
+  Sunday → False
+  _ → todHour t_of_day >= 12
+ where
+  LocalTime d t_of_day = zonedTimeToLocalTime zoned_time
+
+-- | Whether review requests are wanted in the work mode, given whether it is 'workingHours':
+--   always when working, during working hours when available, never on holiday.
+reviewsWanted ∷ WorkMode → Bool → Bool
+reviewsWanted = \case
+  Holiday → const False
+  Available → id
+  Working → const True
+
 reviews ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
 reviews = \env mode_dyn → do
   tick_ev ← tickEvent 60
-  let workingHours = \zoned_time → do
-        let LocalTime d t_of_day = zonedTimeToLocalTime zoned_time
-        case dayOfWeek d of
-          Saturday → False
-          Sunday → False
-          _ → todHour t_of_day >= 12
   working_hours_dyn ← holdDyn False <=< performEvent $ tick_ev $> (workingHours <$> liftIO getZonedTime)
-  active_dyn ← holdUniqDyn $ ffor2 mode_dyn working_hours_dyn \case
-    (DND, _) → const False
-    (_, Holiday) → const False
-    (_, Working) → const True
-    _ → id
+  active_dyn ← holdUniqDyn $ ffor2 mode_dyn working_hours_dyn \(mode, work_mode) hours →
+    mode /= DND && reviewsWanted work_mode hours
   mkFetch fetchReviewRequests env active_dyn
 
 discussIssues ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
@@ -119,14 +130,16 @@ mkFetchPoll (inactive_us, active_us) fetch env active_dyn = do
   mk_poll ∷ (a, Maybe b) → (a, Int)
   mk_poll = second (maybe inactive_us (const active_us))
 
+-- | The open pull requests in heilmannsoftware that ask maralorn for a review.
+reviewRequests ∷ Auth → IO [Issue]
+reviewRequests token =
+  toList . (.searchResultResults)
+    <$> (unpackError =<< github token (searchIssuesR "is:pr state:open user-review-requested:@me org:heilmannsoftware" FetchAll))
+
 fetchReviewRequests ∷ Auth → IO ([Warning], Maybe IsActive)
 fetchReviewRequests token = do
-  req_res ←
-    unpackError =<< github token (searchIssuesR "is:pr state:open user-review-requested:@me org:heilmannsoftware" FetchAll)
-  pure
-    ( ffor (toList req_res.searchResultResults) mkReviewWarning
-    , if req_res.searchResultTotalCount > 0 then Just IsActive else Nothing
-    )
+  requests ← reviewRequests token
+  pure (mkReviewWarning <$> requests, guard (notNull requests) $> IsActive)
 
 mkReviewWarning ∷ Issue → Warning
 mkReviewWarning issue =
