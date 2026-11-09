@@ -571,7 +571,7 @@ in
           { [[ -n $tmp ]] && rm -f -- "$tmp"; print -ru2 -- "cw: could not pre-trust $ws"; }
       fi
       # Re-entering starts a fresh session too; the task state is on disk.
-      cd "$ws" && claude "/coordinate Load ''${id:u} and tell me where we stand."
+      cd "$ws" && claude "Load ''${id:u} and tell me where we stand."
     '';
     cw-rm = ''
       local root id ws
