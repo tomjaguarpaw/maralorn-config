@@ -518,18 +518,7 @@ in
       live=(''${live%%$'\t'*})
       # The jj:<change id> references cw keeps on a task: the change its pruned workspace was on.
       jjrefs='.tasks[] | select((.id | ascii_downcase) == $id) | .references[] | select(startswith("jj:"))'
-      choice=$({
-        print -r -- $'new\t\t(fresh task)'
-        [[ -n $open ]] && print -r -- "$open"
-      } | ${lib.getExe pkgs.fzf} --delimiter=$'\t' --with-nth=1.. --prompt='task> ') || return
-      id=''${choice%%$'\t'*}
-      if [[ $id == new ]]; then
-        read -r "title?title: " && [[ -n $title ]] || return
-        id=$(${lib.getExe backlog} task create -- "$title" | sed -n 's/^Created task //p') || return
-        id=''${id:l}
-        [[ -n $id ]] || return
-      fi
-      # Every task-N workspace but the one cw runs from and the one picked goes once nothing works in it. For an open
+      # Every task-N workspace but the one cw runs from goes once nothing works in it. For an open
       # task the change it was on is recorded on the task first, so cw can recreate it there; done
       # tasks lose that record. `jj status` snapshots the working copy first, so edits not yet
       # snapshotted reach jj history before the directory goes. An empty listing (say, a freshly
@@ -537,7 +526,6 @@ in
       if print -r -- "$tasks" | ${lib.getExe pkgs.jq} -e '.tasks | length > 0' >/dev/null; then
         jj workspace list -T 'name ++ "\n"' | while IFS= read -r name; do
           [[ $name == task-<-> && $root-$name != "$cur" ]] || continue
-          [[ $name == "$id" && -d $root-$name ]] && continue
           # Committed changes survive forget and rm -rf; only work still going on in the
           # directory could be lost. A sandboxed agent counts too: the sandbox binds the
           # workspace at its own realpath, so its working directory reads the same from here.
@@ -565,6 +553,17 @@ in
           while IFS=$'\t' read -r name ref; do
             ${lib.getExe backlog} task edit "$name" --remove-ref="$ref" >/dev/null
           done
+      fi
+      choice=$({
+        print -r -- $'new\t\t(fresh task)'
+        [[ -n $open ]] && print -r -- "$open"
+      } | ${lib.getExe pkgs.fzf} --delimiter=$'\t' --with-nth=1.. --prompt='task> ') || return
+      id=''${choice%%$'\t'*}
+      if [[ $id == new ]]; then
+        read -r "title?title: " && [[ -n $title ]] || return
+        id=$(${lib.getExe backlog} task create -- "$title" | sed -n 's/^Created task //p') || return
+        id=''${id:l}
+        [[ -n $id ]] || return
       fi
       ws="$root-$id"
       if [[ ! -d $ws ]]; then
