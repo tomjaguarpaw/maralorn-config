@@ -518,7 +518,18 @@ in
       live=(''${live%%$'\t'*})
       # The jj:<change id> references cw keeps on a task: the change its pruned workspace was on.
       jjrefs='.tasks[] | select((.id | ascii_downcase) == $id) | .references[] | select(startswith("jj:"))'
-      # Every task-N workspace but the one cw runs from goes once nothing works in it. For an open
+      choice=$({
+        print -r -- $'new\t\t(fresh task)'
+        [[ -n $open ]] && print -r -- "$open"
+      } | ${lib.getExe pkgs.fzf} --delimiter=$'\t' --with-nth=1.. --prompt='task> ') || return
+      id=''${choice%%$'\t'*}
+      if [[ $id == new ]]; then
+        read -r "title?title: " && [[ -n $title ]] || return
+        id=$(${lib.getExe backlog} task create -- "$title" | sed -n 's/^Created task //p') || return
+        id=''${id:l}
+        [[ -n $id ]] || return
+      fi
+      # Every task-N workspace but the one cw runs from and the one picked goes once nothing works in it. For an open
       # task the change it was on is recorded on the task first, so cw can recreate it there; done
       # tasks lose that record. `jj status` snapshots the working copy first, so edits not yet
       # snapshotted reach jj history before the directory goes. An empty listing (say, a freshly
@@ -526,6 +537,7 @@ in
       if print -r -- "$tasks" | ${lib.getExe pkgs.jq} -e '.tasks | length > 0' >/dev/null; then
         jj workspace list -T 'name ++ "\n"' | while IFS= read -r name; do
           [[ $name == task-<-> && $root-$name != "$cur" ]] || continue
+          [[ $name == "$id" && -d $root-$name ]] && continue
           # Committed changes survive forget and rm -rf; only work still going on in the
           # directory could be lost. A sandboxed agent counts too: the sandbox binds the
           # workspace at its own realpath, so its working directory reads the same from here.
@@ -546,7 +558,7 @@ in
             fi &&
             jj workspace forget "$name" &&
             rm -rf -- "$root-$name" &&
-            print -r -- "cw: pruned $name" || print -ru2 -- "cw: could not prune $name (see jj -R $root-$name status)"
+            print -r -- "cw: pruned $name" || print -ru2 -- "cw: could not prune $name"
         done
         print -r -- "$tasks" |
           ${lib.getExe pkgs.jq} -r '.tasks[] | select(.status == "done") | .id as $id | .references[] | select(startswith("jj:")) | [$id, .] | @tsv' |
@@ -554,23 +566,12 @@ in
             ${lib.getExe backlog} task edit "$name" --remove-ref="$ref" >/dev/null
           done
       fi
-      choice=$({
-        print -r -- $'new\t\t(fresh task)'
-        [[ -n $open ]] && print -r -- "$open"
-      } | ${lib.getExe pkgs.fzf} --delimiter=$'\t' --with-nth=1.. --prompt='task> ') || return
-      id=''${choice%%$'\t'*}
-      if [[ $id == new ]]; then
-        read -r "title?title: " && [[ -n $title ]] || return
-        id=$(${lib.getExe backlog} task create -- "$title" | sed -n 's/^Created task //p') || return
-        id=''${id:l}
-        [[ -n $id ]] || return
-      fi
       ws="$root-$id"
       if [[ ! -d $ws ]]; then
         # Back onto the change a pruned workspace of this task was on while that is still there,
         # unambiguous and not landed; else fork from the default workspace's parent, not the
         # current workspace's, so task workspaces never stack on each other, wherever cw is run from.
-        refs=(''${(f)"$(print -r -- "$tasks" | ${lib.getExe pkgs.jq} -r --arg id "$id" "$jjrefs")"})
+        refs=(''${(f)"$(${lib.getExe backlog} task "$id" --json | ${lib.getExe pkgs.jq} -r '.task.references[] | select(startswith("jj:"))')"})
         revs=()
         if (( $#refs )); then
           revs=(''${(f)"$(jj log --no-graph -r "(change_id(''${(j:) | change_id(:)''${refs#jj:}})) & mutable()" -T 'commit_id ++ "\n"')"})
