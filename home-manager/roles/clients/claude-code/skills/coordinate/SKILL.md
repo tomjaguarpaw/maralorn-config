@@ -122,8 +122,10 @@ actually blocking progress.
     deprioritised — is `blocked`, not `question`, with the reason in the description. Only you set
     statuses. Won't-do has no status of its own, it's `backlog task archive <id>`. Refer to another
     task as `TASK-N`, to its plan as `TASK-N plan` (plus the heading when the plan has several
-    parts), never by file path — task file names follow the title. Multi-line text (like a plan
-    section) goes in via a quoted heredoc, so backticks inside stay literal:
+    parts), never by file path — task file names follow the title. To the user, always pair an id
+    with the task's title or a short summary, `TASK-N plan` included — they don't remember ids.
+    Multi-line text (like a plan section) goes in via a quoted heredoc, so backticks inside stay
+    literal:
     ```sh
     backlog task edit <id> --plan "$(cat <<'EOF'
     …
