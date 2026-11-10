@@ -36,7 +36,6 @@ in
       # Criteria have to start with "mode=default" so that they sort *after*
       # "mode=default" in the generated file and thus override its invisible=1
       "mode=default app-name=niri summary=\"Screenshot captured\"" = always-visible;
-      "mode=default app-name=kitty summary=\"Claude Code\"" = always-visible;
       "mode=default desktop-entry=org.freedesktop.network-manager-applet" = always-visible;
       "mode=show".invisible = 0;
       # mako is urgency-blind by default. eww.scss's $alert marks critical popups. The critical

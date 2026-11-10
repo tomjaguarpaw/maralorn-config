@@ -120,6 +120,7 @@ in
     settings = {
       theme = "light-daltonized";
       awaySummaryEnabled = false;
+      preferredNotifChannel = "notifications_disabled";
       subagentModel = "sonnet";
       skillOverrides = {
         dataviz = "off";
