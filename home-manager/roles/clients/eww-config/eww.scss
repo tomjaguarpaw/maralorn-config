@@ -153,6 +153,18 @@ menuitem:disabled {
   min-width: 6px;
 }
 
+.agent-Waiting {
+  background-color: $alert;
+}
+
+.agent-Busy {
+  background-color: $signal;
+}
+
+.agent-Idle {
+  box-shadow: inset 0 0 0 1px $signal;
+}
+
 .window-Focused {
   background-color: $slate-well;
 }
