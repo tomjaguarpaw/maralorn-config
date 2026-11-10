@@ -67,31 +67,49 @@ let
   '';
   agentStatusHook = pkgs.writeShellApplication {
     name = "claude-agent-status";
-    runtimeInputs = builtins.attrValues { inherit (pkgs) coreutils jq; };
+    runtimeInputs = builtins.attrValues { inherit (pkgs) coreutils jq util-linux; };
     text = ''
       trap '[ -z "''${tmp:-}" ] || rm -f "$tmp"; exit 0' EXIT
       [ -n "''${KITTY_PID-}" ] || exit 0
       fields=$(jq -c '{
-        event: .hook_event_name,
+        event: (.hook_event_name // "StatusLine"),
         session: .session_id,
         cwd,
-        prompt: (.prompt // null | if . == null then null else gsub("\\s+"; " ") | .[0:200] end)
+        subagent: (.agent_id != null),
+        background: ([.background_tasks[]? | select(.type == "subagent")] != []),
+        prompt: (.prompt // null | if . == null then null else gsub("\\s+"; " ") | .[0:200] end),
+        name: .session_name,
+        contextPercent: .context_window.used_percentage,
+        contextTokens: .context_window.total_input_tokens
       }')
       event=$(jq -r .event <<<"$fields")
       session=$(jq -r .session <<<"$fields")
       dir="$HOME/.claude/agent-status"
       file="$dir/$session.json"
+      mkdir -p "$dir"
+      exec 9<"$dir"
+      flock 9
       case "$event" in
         SessionEnd)
           rm -f "$file"
           exit 0
           ;;
-        SessionStart | Stop | StopFailure) state=idle ;;
-        UserPromptSubmit | PostToolUse) state=busy ;;
-        Notification) state=waiting ;;
+        StatusLine)
+          [ -e "$file" ] || exit 0
+          state=""
+          ;;
+        SessionStart | StopFailure) state=idle ;;
+        Stop)
+          if [ "$(jq -r .background <<<"$fields")" = true ]; then state=background; else state=idle; fi
+          ;;
+        UserPromptSubmit) state=busy ;;
+        PostToolUse | PostToolUseFailure)
+          [ "$(jq -r .subagent <<<"$fields")" = false ] || exit 0
+          state=busy
+          ;;
+        PreToolUse | Notification) state=waiting ;;
         *) exit 0 ;;
       esac
-      mkdir -p "$dir"
       previous=$(jq -cs '(last | objects) // {}' "$file" 2>/dev/null) || previous='{}'
       tmp=$(mktemp "$dir/.$session.XXXXXX")
       jq -n \
@@ -99,13 +117,22 @@ let
         --argjson previous "$previous" \
         --argjson kittyPid "$KITTY_PID" \
         --arg state "$state" \
-        '{
-          kittyPid: $kittyPid,
-          cwd: $fields.cwd,
-          state: $state,
-          since: (if $previous.state == $state then $previous.since else (now | floor) end),
-          prompt: (if $fields.event == "UserPromptSubmit" then $fields.prompt else $previous.prompt end)
-        }' >"$tmp"
+        'if $fields.event == "StatusLine" then
+          $previous + {
+            name: $fields.name,
+            contextPercent: $fields.contextPercent,
+            contextTokens: $fields.contextTokens
+          }
+        else
+          $previous + {
+            kittyPid: $kittyPid,
+            cwd: $fields.cwd,
+            state: $state,
+            started: ($previous.started // (now | floor)),
+            since: (if $previous.state == $state then $previous.since else (now | floor) end),
+            prompt: (if $fields.event == "UserPromptSubmit" then $fields.prompt else $previous.prompt end)
+          }
+        end' >"$tmp"
       mv "$tmp" "$file"
     '';
   };
@@ -160,7 +187,9 @@ in
         {
           SessionStart = agentStatus null;
           UserPromptSubmit = agentStatus null;
+          PreToolUse = agentStatus "AskUserQuestion";
           PostToolUse = agentStatus null;
+          PostToolUseFailure = agentStatus null;
           Notification = agentStatus "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input";
           Stop = agentStatus null;
           StopFailure = agentStatus null;
