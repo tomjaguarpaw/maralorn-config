@@ -69,6 +69,7 @@ let
     name = "claude-agent-status";
     runtimeInputs = builtins.attrValues { inherit (pkgs) coreutils jq; };
     text = ''
+      trap '[ -z "''${tmp:-}" ] || rm -f "$tmp"; exit 0' EXIT
       [ -n "''${KITTY_PID-}" ] || exit 0
       fields=$(jq -c '{
         event: .hook_event_name,
@@ -85,13 +86,13 @@ let
           rm -f "$file"
           exit 0
           ;;
-        SessionStart | Stop) state=idle ;;
+        SessionStart | Stop | StopFailure) state=idle ;;
         UserPromptSubmit | PostToolUse) state=busy ;;
         Notification) state=waiting ;;
         *) exit 0 ;;
       esac
       mkdir -p "$dir"
-      previous=$(cat "$file" 2>/dev/null || echo '{}')
+      previous=$(jq -cs '(last | objects) // {}' "$file" 2>/dev/null) || previous='{}'
       tmp=$(mktemp "$dir/.$session.XXXXXX")
       jq -n \
         --argjson fields "$fields" \
@@ -159,8 +160,9 @@ in
           SessionStart = agentStatus null;
           UserPromptSubmit = agentStatus null;
           PostToolUse = agentStatus null;
-          Notification = agentStatus "permission_prompt|elicitation_dialog";
+          Notification = agentStatus "permission_prompt|elicitation_dialog|elicitation_url_dialog|agent_needs_input";
           Stop = agentStatus null;
+          StopFailure = agentStatus null;
           SessionEnd = agentStatus null;
         };
       env = {
