@@ -238,17 +238,21 @@ let
       [ "''${#files[@]}" -gt 0 ] || exit 0
       windows=$(niri msg --json windows)
       window=$(
-        jq -n -r --argjson windows "$windows" '
-          ($windows | map(select(.pid != null) | {key: (.pid | tostring), value: .id}) | from_entries) as $byPid
-          | [inputs | . + {window: $byPid[.kittyPid | tostring]} | select(.window != null)]
-          | group_by(.window)
-          | map(max_by(.since))
-          | sort_by({waiting: 0, busy: 1, idle: 2}[.state], .since)
-          | .[]
-          | "\(.window)\t\({waiting: "●", busy: "◐", idle: "○"}[.state]) \(.cwd | split("/") | last)  \(.prompt // "")"
-        ' "''${files[@]}" |
-          fuzzel --dmenu --with-nth=2 --accept-nth=1 --prompt 'agent '
+        for file in "''${files[@]}"; do
+          jq -c 'objects' "$file" 2>/dev/null || true
+        done |
+          jq -n -r --argjson windows "$windows" '
+            ($windows | map(select(.pid != null) | {key: (.pid | tostring), value: .id}) | from_entries) as $byPid
+            | [inputs | . + {window: $byPid[.kittyPid | tostring]} | select(.window != null)]
+            | group_by(.window)
+            | map(max_by(.since))
+            | sort_by({waiting: 0, busy: 1, idle: 2}[.state], .since)
+            | .[]
+            | "\(.window)\t\({waiting: "●", busy: "◐", idle: "○"}[.state]) \(.cwd | split("/") | last)  \(.prompt // "")"
+          ' |
+          fuzzel --dmenu --only-match --no-run-if-empty --with-nth=2 --accept-nth=1 --prompt 'agent '
       ) || exit 0
+      [ -n "$window" ] || exit 0
       niri msg action focus-window --id "$window"
     '';
   };
