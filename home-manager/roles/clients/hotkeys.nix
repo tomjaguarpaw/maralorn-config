@@ -246,9 +246,9 @@ let
             | [inputs | . + {window: $byPid[.kittyPid | tostring]} | select(.window != null)]
             | group_by(.window)
             | map(max_by(.since))
-            | sort_by({waiting: 0, busy: 1, idle: 2}[.state], .since)
+            | sort_by({waiting: 0, busy: 1, background: 2, idle: 3}[.state], .since)
             | .[]
-            | "\(.window)\t\({waiting: "●", busy: "◐", idle: "○"}[.state]) \(.cwd | split("/") | last)  \(.prompt // "")"
+            | "\(.window)\t\({waiting: "●", busy: "◐", background: "◔", idle: "○"}[.state]) \(.cwd | split("/") | last)  \(.name // .prompt // "")"
           ' |
           fuzzel --dmenu --only-match --no-run-if-empty --with-nth=2 --accept-nth=1 --prompt 'agent '
       ) || exit 0

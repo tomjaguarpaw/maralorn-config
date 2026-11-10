@@ -17,6 +17,7 @@ import System.FilePath (takeExtension, (</>))
 data AgentState
   = Waiting
   | Busy
+  | Background
   | Idle
   deriving stock (Show, Generic, Eq, Ord)
   deriving ToJSON via Generically AgentState
@@ -25,6 +26,7 @@ instance FromJSON AgentState where
   parseJSON = Aeson.withText "AgentState" \case
     "waiting" → pure Waiting
     "busy" → pure Busy
+    "background" → pure Background
     "idle" → pure Idle
     other → fail ("unknown agent state " <> toString other)
 
