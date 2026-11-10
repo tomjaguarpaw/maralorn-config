@@ -180,6 +180,8 @@ let
 
       n = cmd "Monitor" (run-or-raise-term "htop" "htop");
 
+      g = cmd "Agents" (lib.getExe agent-picker);
+
       "1" = submenu "W17" {
         s = cmd "Strichliste" (link "https://strichliste.cccda.de/#!/user/56");
         h = cmd "Hub" (link "https://hub.cccda.de");
@@ -226,6 +228,30 @@ let
       | ${lib.getExe' pkgs.coreutils "tr"} -d '\n' \
       | ${lib.getExe pkgs.wtype} -
   '';
+
+  agent-picker = pkgs.writeShellApplication {
+    name = "agent-picker";
+    runtimeInputs = builtins.attrValues { inherit (pkgs) fuzzel jq niri; };
+    text = ''
+      shopt -s nullglob
+      files=("$HOME"/.claude/agent-status/*.json)
+      [ "''${#files[@]}" -gt 0 ] || exit 0
+      windows=$(niri msg --json windows)
+      window=$(
+        jq -n -r --argjson windows "$windows" '
+          ($windows | map(select(.pid != null) | {key: (.pid | tostring), value: .id}) | from_entries) as $byPid
+          | [inputs | . + {window: $byPid[.kittyPid | tostring]} | select(.window != null)]
+          | group_by(.window)
+          | map(max_by(.since))
+          | sort_by({waiting: 0, busy: 1, idle: 2}[.state], .since)
+          | .[]
+          | "\(.window)\t\({waiting: "●", busy: "◐", idle: "○"}[.state]) \(.cwd | split("/") | last)  \(.prompt // "")"
+        ' "''${files[@]}" |
+          fuzzel --dmenu --with-nth=2 --accept-nth=1 --prompt 'agent '
+      ) || exit 0
+      niri msg action focus-window --id "$window"
+    '';
+  };
 
 in
 {
