@@ -429,9 +429,9 @@
               (for agent in agents
                 (box :class "slate-row" :orientation "vertical" :space-evenly false
                   (box :space-evenly false :spacing 10
-                    (label :class "strong" :hexpand true :xalign 0 :limit-width 40 :text {agent.name})
+                    (label :class "strong" :wrap true :hexpand true :xalign 0 :limit-width 40 :text {agent.name})
                     (label :xalign 1 :text "${agent.state} ${agent.inState}"))
-                  (label :class "muted" :xalign 0 :limit-width 60
+                  (label :class "muted" :wrap true :xalign 0
                     :text "${agent.dir}${agent.context != "" ? " · ${agent.context}" : ""} · up ${agent.age}")
                 )
               )

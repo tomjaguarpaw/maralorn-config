@@ -101,8 +101,8 @@ agentOverview env statuses windowPids = do
 toSessions ∷ FilePath → Int → Set Int32 → [AgentStatus] → [AgentSession]
 toSessions home currentTime pids statuses =
   [ MkAgentSession
-      { name = fromMaybe "" (status.name <|> status.prompt)
-      , dir = maybe status.cwd ("~" <>) (Text.stripPrefix (toText home) status.cwd)
+      { name = fromMaybe "" (find (not . Text.null) (Text.strip <$> catMaybes [status.name, status.prompt]))
+      , dir = homeRelative status.cwd
       , state = status.state
       , age = duration (fromMaybe status.since status.started)
       , inState = duration status.since
@@ -113,8 +113,15 @@ toSessions home currentTime pids statuses =
   ]
  where
   duration from = formatDuration (max 0 (currentTime - from))
+  homeRelative cwd
+    | cwd == toText home = "~"
+    | Just rest ← Text.stripPrefix (toText home <> "/") cwd = "~/" <> rest
+    | otherwise = cwd
   contextText tokens percent =
-    show (round percent ∷ Int) <> "%" <> maybe "" (\t → " (" <> show (t `div` 1000) <> "k)") tokens
+    show (round percent ∷ Int) <> "%" <> maybe "" (\t → " (" <> tokensText t <> ")") tokens
+  tokensText t
+    | t < 1000 = show t
+    | otherwise = show (t `div` 1000) <> "k"
 
 formatDuration ∷ Int → Text
 formatDuration seconds

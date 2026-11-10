@@ -77,6 +77,7 @@ let
         session: .session_id,
         cwd,
         subagent: (.agent_id != null),
+        interrupt: (.is_interrupt == true),
         background: ([.background_tasks[]? | select(.type == "subagent")] != []),
         prompt: (.prompt // null | if . == null then null else gsub("\\s+"; " ") | .[0:200] end),
         name: .session_name,
@@ -106,14 +107,13 @@ let
         UserPromptSubmit) state=busy ;;
         PostToolUse | PostToolUseFailure)
           [ "$(jq -r .subagent <<<"$fields")" = false ] || exit 0
-          state=busy
+          if [ "$(jq -r .interrupt <<<"$fields")" = true ]; then state=idle; else state=busy; fi
           ;;
         PreToolUse | Notification) state=waiting ;;
         *) exit 0 ;;
       esac
       previous=$(jq -cs '(last | objects) // {}' "$file" 2>/dev/null) || previous='{}'
-      tmp=$(mktemp "$dir/.$session.XXXXXX")
-      jq -n \
+      new=$(jq -n -c \
         --argjson fields "$fields" \
         --argjson previous "$previous" \
         --argjson kittyPid "$KITTY_PID" \
@@ -133,7 +133,10 @@ let
             since: (if $previous.state == $state then $previous.since else (now | floor) end),
             prompt: (if $fields.event == "UserPromptSubmit" then $fields.prompt else $previous.prompt end)
           }
-        end' >"$tmp"
+        end')
+      [ "$new" != "$previous" ] || exit 0
+      tmp=$(mktemp "$dir/.$session.XXXXXX")
+      printf '%s\n' "$new" >"$tmp"
       mv "$tmp" "$file"
     '';
   };

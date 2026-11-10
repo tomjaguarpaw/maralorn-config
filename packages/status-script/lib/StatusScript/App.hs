@@ -113,7 +113,8 @@ publishSockets = runWithEnv \env → do
   prepareSocketsDir
   publishJson' env "uptime" =<< uptime
   agents_dyn ← Agents.agentStatuses env
-  (niri_dyn, window_pids_dyn) ← niriWorkspaces env (Agents.agentStateMap <$> agents_dyn)
+  agent_states_dyn ← holdUniqDyn (Agents.agentStateMap <$> agents_dyn)
+  (niri_dyn, window_pids_dyn) ← niriWorkspaces env agent_states_dyn
   warnings_dyn ← (<> (snd <$> niri_dyn)) <$> warnings env
   publishJson' env "warnings" (warningSections <$> warnings_dyn)
   publishJson' env "warninggroups" (warningGroups <$> warnings_dyn)
