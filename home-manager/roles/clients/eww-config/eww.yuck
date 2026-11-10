@@ -9,6 +9,7 @@
 (deflisten idle_state        :initial "{\"at\":1000000000000000,\"idle\":false}" "status-listen idle_state")
 (deflisten habitica          :initial "[]" "status-listen habitica")
 (deflisten dayplan           :initial "{\"now\":[],\"next\":[],\"problems\":[]}" "status-listen dayplan")
+(deflisten agents            :initial "[]" "status-listen agents")
 
 (defpoll host :interval "1440m" :initial "unknown" "cat /etc/hostname")
 (defvar disks '{"hephaistos":["/","/efi"],"zeus":["/","/efi"],"unknown":[]}')
@@ -66,7 +67,7 @@
 
 (defwidget icon-bar []
   (box :space-evenly false
-    (label :text "${warnings}${warninggroups}}${players}${networks}${habitica}${dayplan}" :visible false)
+    (label :text "${warnings}${warninggroups}}${players}${networks}${habitica}${dayplan}${agents}" :visible false)
     (box :space-evenly false (for group in warninggroups
         (box :class "seg" :space-evenly false
           (icon {group.name})
@@ -418,6 +419,21 @@
                 (box :class "slate-row"
                   (meter :name disk :percent {EWW_DISK[disk].used_perc}
                     :foot "${round(EWW_DISK[disk].used/1024/1024/1024,1)} / ${round(EWW_DISK[disk].total/1024/1024/1024,1)} GB"))
+              )
+            )
+          )
+        )
+        (when :if {agents != []}
+          (panel :title "Agents"
+            (box :class "slate" :orientation "vertical" :space-evenly false
+              (for agent in agents
+                (box :class "slate-row" :orientation "vertical" :space-evenly false
+                  (box :space-evenly false :spacing 10
+                    (label :class "strong" :hexpand true :xalign 0 :limit-width 40 :text {agent.name})
+                    (label :xalign 1 :text "${agent.state} ${agent.inState}"))
+                  (label :class "muted" :xalign 0 :limit-width 60
+                    :text "${agent.dir}${agent.context != "" ? " · ${agent.context}" : ""} · up ${agent.age}")
+                )
               )
             )
           )
