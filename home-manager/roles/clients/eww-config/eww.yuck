@@ -27,7 +27,7 @@
                 (for column in {workspace.columns}
                   (box :orientation "vertical"
                     (for window in column
-                      (box :class "window window-${window}")
+                      (box :class "window window-${window.state}")
                     )
                   )
                 )
@@ -36,7 +36,7 @@
               (when :if {workspace.floatingWindows != []}
                 (box :class "floating-windows" :orientation "horizontal"
                   (for window in {workspace.floatingWindows}
-                    (box :class "window floating-window window-${window}")
+                    (box :class "window floating-window window-${window.state}")
                   )
                 )
               )

@@ -14,6 +14,7 @@ import StatusScript.CommandUtil
 import StatusScript.Env (Env (..))
 import StatusScript.Mode
 import StatusScript.Mode qualified as Mode
+import StatusScript.Modules.Agents qualified as Agents
 import StatusScript.Modules.Audio qualified as Audio
 import StatusScript.Modules.Calendar qualified as Calendar
 import StatusScript.Modules.DayPlan qualified as DayPlan
@@ -111,7 +112,8 @@ publishSockets ∷ IO ()
 publishSockets = runWithEnv \env → do
   prepareSocketsDir
   publishJson' env "uptime" =<< uptime
-  niri_dyn ← niriWorkspaces env
+  agents_dyn ← Agents.agentStates env
+  niri_dyn ← niriWorkspaces env agents_dyn
   warnings_dyn ← (<> (snd <$> niri_dyn)) <$> warnings env
   publishJson' env "warnings" (warningSections <$> warnings_dyn)
   publishJson' env "warninggroups" (warningGroups <$> warnings_dyn)

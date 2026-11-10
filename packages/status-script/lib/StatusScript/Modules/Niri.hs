@@ -12,6 +12,7 @@ import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude hiding (mapMaybe)
 import StatusScript.CommandUtil (retryIndefinite)
 import StatusScript.Env (Env (..))
+import StatusScript.Modules.Agents (AgentState)
 import StatusScript.Warnings (BarDisplay (..), Warning (..))
 
 -- Stream Niri IPC events
@@ -29,8 +30,8 @@ data Monitor = MkMonitor
   deriving ToJSON via Generically Monitor
 
 data SimpleWorkspace = MkSimpleWorkspace
-  { columns ∷ Seq (Seq WindowState)
-  , floatingWindows ∷ Seq WindowState
+  { columns ∷ Seq (Seq MinimapWindow)
+  , floatingWindows ∷ Seq MinimapWindow
   }
   deriving stock (Show, Generic)
   deriving ToJSON via Generically SimpleWorkspace
@@ -42,14 +43,23 @@ data WindowState
   deriving stock (Show, Generic, Eq, Ord)
   deriving ToJSON via Generically WindowState
 
+data MinimapWindow = MkMinimapWindow
+  { state ∷ WindowState
+  , agent ∷ Maybe AgentState
+  }
+  deriving stock (Show, Generic)
+  deriving ToJSON via Generically MinimapWindow
+
 -- Returns a dynamic containing a map of monitors to their workspaces
 niriWorkspaces
   ∷ MonadHeadlessApp t m
   ⇒ Env
+  → Dynamic t (Map Int32 AgentState)
   → m (Dynamic t (Seq Monitor, [Warning]))
-niriWorkspaces env = do
+niriWorkspaces env agents = do
   events ← niriEventStream env
-  fmap (extractInfo &&& extractLayoutWarning) <$> foldDyn updateNiriState initialNiriState events
+  niriState ← foldDyn updateNiriState initialNiriState events
+  pure $ zipDynWith (\agentMap st → (extractInfo agentMap st, extractLayoutWarning st)) agents niriState
 
 extractLayoutWarning ∷ NiriState → [Warning]
 extractLayoutWarning niriState =
@@ -64,8 +74,8 @@ extractLayoutWarning niriState =
   , layout ← niriState.keyboardLayouts.names ^.. ix (fromEnum niriState.keyboardLayouts.currentIdx)
   ]
 
-extractInfo ∷ NiriState → Seq Monitor
-extractInfo niriState =
+extractInfo ∷ Map Int32 AgentState → NiriState → Seq Monitor
+extractInfo agents niriState =
   niriState.workspaces
     & Map.elems
     & mapMaybe toOutputWorkspaces
@@ -86,9 +96,9 @@ extractInfo niriState =
         & fmap swap
         & Map.fromList
         & nestMap
-        & fmap (mapElemsSeq . fmap toWindowState)
+        & fmap (mapElemsSeq . fmap (toMinimapWindow agents))
         & mapElemsSeq
-    floatingWindows = Seq.fromList $ toWindowState <$> floatingWindowsList
+    floatingWindows = Seq.fromList $ toMinimapWindow agents <$> floatingWindowsList
     (floatingWindowsList, tiledWindows) =
       niriState.windows
         & Map.filter (\win → win.workspaceId == Just ws.id)
@@ -103,11 +113,17 @@ mapElemsSeq = Seq.fromList . Map.elems
 nestMap ∷ (Ord k1, Ord k2) ⇒ Map.Map (k1, k2) v → Map.Map k1 (Map.Map k2 v)
 nestMap = Map.fromListWith Map.union . fmap (\((k1, k2), v) → (k1, Map.singleton k2 v)) . Map.toList
 
-toWindowState ∷ Window → WindowState
-toWindowState win
-  | win.isFocused = Focused
-  | win.isUrgent = Urgent
-  | otherwise = Normal
+toMinimapWindow ∷ Map Int32 AgentState → Window → MinimapWindow
+toMinimapWindow agents win =
+  MkMinimapWindow
+    { state = windowState
+    , agent = win.pid >>= (`Map.lookup` agents)
+    }
+ where
+  windowState
+    | win.isFocused = Focused
+    | win.isUrgent = Urgent
+    | otherwise = Normal
 
 outputIcon ∷ Text → Char
 outputIcon = \case

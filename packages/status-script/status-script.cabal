@@ -91,6 +91,7 @@ library
     StatusScript.FileWatch
     StatusScript.MailKind
     StatusScript.Mode
+    StatusScript.Modules.Agents
     StatusScript.Modules.Alerts
     StatusScript.Modules.Audio
     StatusScript.Modules.Calendar
