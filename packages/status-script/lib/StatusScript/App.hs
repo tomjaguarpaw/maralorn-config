@@ -112,8 +112,8 @@ publishSockets ∷ IO ()
 publishSockets = runWithEnv \env → do
   prepareSocketsDir
   publishJson' env "uptime" =<< uptime
-  agents_dyn ← Agents.agentStates env
-  niri_dyn ← niriWorkspaces env agents_dyn
+  agents_dyn ← Agents.agentStatuses env
+  (niri_dyn, window_pids_dyn) ← niriWorkspaces env (Agents.agentStateMap <$> agents_dyn)
   warnings_dyn ← (<> (snd <$> niri_dyn)) <$> warnings env
   publishJson' env "warnings" (warningSections <$> warnings_dyn)
   publishJson' env "warninggroups" (warningGroups <$> warnings_dyn)
@@ -126,3 +126,4 @@ publishSockets = runWithEnv \env → do
   publishJson env "networks" =<< Network.networkState env
   publishJson env "audio" =<< Audio.audioInfos =<< Audio.audioUpdateEvent env
   publishJson' env "workspaces" (fst <$> niri_dyn)
+  publishJson' env "agents" =<< Agents.agentOverview env agents_dyn window_pids_dyn

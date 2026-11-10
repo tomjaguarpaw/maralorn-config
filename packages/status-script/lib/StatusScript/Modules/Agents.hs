@@ -1,16 +1,19 @@
-module StatusScript.Modules.Agents (AgentState (..), agentStates) where
+module StatusScript.Modules.Agents (AgentState (..), AgentStatus, AgentSession, agentStatuses, agentStateMap, agentOverview) where
 
 import Control.Exception qualified as Exception
 import Data.Aeson (FromJSON (..), ToJSON)
 import Data.Aeson qualified as Aeson
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
+import Data.Text qualified as Text
+import Data.Time.Clock.POSIX (getPOSIXTime)
 import GHC.Generics (Generically (..))
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
 import StatusScript.Env (Env (..))
 import StatusScript.FileWatch (watchDir)
-import StatusScript.ReflexUtil (performEventThreaded)
+import StatusScript.ReflexUtil (performEventThreaded, taggedAndUpdated, tickEvent)
 import System.Directory (createDirectoryIfMissing, listDirectory)
 import System.FilePath (takeExtension, (</>))
 
@@ -32,27 +35,93 @@ instance FromJSON AgentState where
 
 data AgentStatus = MkAgentStatus
   { kittyPid ∷ Int32
+  , cwd ∷ Text
   , state ∷ AgentState
   , since ∷ Int
+  , started ∷ Maybe Int
+  , prompt ∷ Maybe Text
+  , name ∷ Maybe Text
+  , contextPercent ∷ Maybe Double
+  , contextTokens ∷ Maybe Int
   }
-  deriving stock Generic
+  deriving stock (Generic, Eq)
   deriving FromJSON via Generically AgentStatus
 
--- | Agent state per kitty pid, from the files the Claude Code hook keeps in ~/.claude/agent-status.
-agentStates ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t (Map Int32 AgentState))
-agentStates env = do
+-- | One Claude Code session as listed in the overlay.
+data AgentSession = MkAgentSession
+  { name ∷ Text
+  , dir ∷ Text
+  , state ∷ AgentState
+  , age ∷ Text
+  , inState ∷ Text
+  , context ∷ Text
+  }
+  deriving stock (Generic, Eq)
+  deriving ToJSON via Generically AgentSession
+
+-- | Every session the Claude Code hook keeps a file for in ~/.claude/agent-status.
+agentStatuses ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t [AgentStatus])
+agentStatuses env = do
   let dir = env.homeDir </> ".claude" </> "agent-status"
   liftIO $ createDirectoryIfMissing True dir
   pb ← getPostBuild
   changed ← watchDir env dir False (const True)
   trigger ← throttle 0.2 (leftmost [pb, void changed])
-  holdUniqDyn =<< holdDyn mempty =<< performEventThreaded env trigger \() → readAgentStates dir
+  holdUniqDyn =<< holdDyn [] =<< performEventThreaded env trigger \() → readAgentStatuses dir
 
-readAgentStates ∷ FilePath → IO (Map Int32 AgentState)
-readAgentStates dir = do
+readAgentStatuses ∷ FilePath → IO [AgentStatus]
+readAgentStatuses dir = do
   files ← filter ((== ".json") . takeExtension) <$> listDirectory dir
   contents ← forM files \file → Exception.try @Exception.IOException (readFileBS (dir </> file))
-  let statuses = [status | Right bytes ← contents, Just status ← [Aeson.decodeStrict @AgentStatus bytes]]
-  pure $ (.state) <$> Map.fromListWith newer [(status.kittyPid, status) | status ← statuses]
+  pure [status | Right bytes ← contents, Just status ← [Aeson.decodeStrict @AgentStatus bytes]]
+
+-- | Agent state per kitty pid; the newest session wins when one terminal has several.
+agentStateMap ∷ [AgentStatus] → Map Int32 AgentState
+agentStateMap statuses = (.state) <$> Map.fromListWith newer [(status.kittyPid, status) | status ← statuses]
  where
   newer a b = if a.since >= b.since then a else b
+
+-- | Sessions whose terminal is a current niri window, most urgent state first.
+agentOverview
+  ∷ MonadHeadlessApp t m
+  ⇒ Env
+  → Dynamic t [AgentStatus]
+  → Dynamic t (Set Int32)
+  → m (Dynamic t [AgentSession])
+agentOverview env statuses windowPids = do
+  pb ← getPostBuild
+  tick ← tickEvent 60
+  rows ←
+    performEvent $
+      taggedAndUpdated (zipDyn statuses windowPids) (leftmost [pb, tick]) <&> \(sts, pids) → do
+        time ← liftIO getPOSIXTime
+        pure $ toSessions env.homeDir (floor time) pids sts
+  holdUniqDyn =<< holdDyn [] rows
+
+toSessions ∷ FilePath → Int → Set Int32 → [AgentStatus] → [AgentSession]
+toSessions home currentTime pids statuses =
+  [ MkAgentSession
+      { name = fromMaybe "" (status.name <|> status.prompt)
+      , dir = maybe status.cwd ("~" <>) (Text.stripPrefix (toText home) status.cwd)
+      , state = status.state
+      , age = duration (fromMaybe status.since status.started)
+      , inState = duration status.since
+      , context = maybe "" (contextText status.contextTokens) status.contextPercent
+      }
+  | status ← sortOn (\s → (s.state, s.since)) statuses
+  , Set.member status.kittyPid pids
+  ]
+ where
+  duration from = formatDuration (max 0 (currentTime - from))
+  contextText tokens percent =
+    show (round percent ∷ Int) <> "%" <> maybe "" (\t → " (" <> show (t `div` 1000) <> "k)") tokens
+
+formatDuration ∷ Int → Text
+formatDuration seconds
+  | days > 0 = show days <> "d" <> show hours <> "h"
+  | hours > 0 = show hours <> "h" <> show minutes <> "m"
+  | otherwise = show minutes <> "m"
+ where
+  days = seconds `div` 86400
+  hours = seconds `mod` 86400 `div` 3600
+  minutes = seconds `mod` 3600 `div` 60

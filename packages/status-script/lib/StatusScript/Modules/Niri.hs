@@ -3,6 +3,7 @@ module StatusScript.Modules.Niri (niriWorkspaces) where
 import Data.Aeson (ToJSON)
 import Data.Map.Strict qualified as Map
 import Data.Sequence qualified as Seq
+import Data.Set qualified as Set
 import GHC.Generics (Generically (..))
 import Niri (NiriState, Window (..), Workspace (..), initialNiriState, updateNiriState)
 import Niri qualified
@@ -55,11 +56,15 @@ niriWorkspaces
   ∷ MonadHeadlessApp t m
   ⇒ Env
   → Dynamic t (Map Int32 AgentState)
-  → m (Dynamic t (Seq Monitor, [Warning]))
+  → m (Dynamic t (Seq Monitor, [Warning]), Dynamic t (Set Int32))
 niriWorkspaces env agents = do
   events ← niriEventStream env
   niriState ← foldDyn updateNiriState initialNiriState events
-  pure $ zipDynWith (\agentMap st → (extractInfo agentMap st, extractLayoutWarning st)) agents niriState
+  pids ← holdUniqDyn (windowPids <$> niriState)
+  pure (zipDynWith (\agentMap st → (extractInfo agentMap st, extractLayoutWarning st)) agents niriState, pids)
+
+windowPids ∷ NiriState → Set Int32
+windowPids niriState = Set.fromList (mapMaybe (.pid) (Map.elems niriState.windows))
 
 extractLayoutWarning ∷ NiriState → [Warning]
 extractLayoutWarning niriState =
