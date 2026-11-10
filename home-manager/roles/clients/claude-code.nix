@@ -7,6 +7,7 @@
 let
   statusLineScript = pkgs.writeShellScript "claude-statusline" ''
     input=$(${lib.getExe pkgs.jq} -rc '.')
+    printf '%s' "$input" | ${lib.getExe agentStatusHook}
     cwd=$(printf '%s' "$input" | ${lib.getExe pkgs.jq} -r '.cwd')
     model=$(printf '%s' "$input" | ${lib.getExe pkgs.jq} -r '.model.display_name')
     # Build "ctx:N% (Tk)" from the input-only token usage, or empty if unavailable.
