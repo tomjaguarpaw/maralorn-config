@@ -143,7 +143,11 @@
               };
               ripsecrets.enable = true;
               check-merge-conflicts.enable = true;
-              check-added-large-files.enable = true;
+              check-added-large-files = {
+                enable = true;
+                args = [ "--enforce-all" ];
+                excludes = [ "^packages/nixpkgs-bot/vendor/github-schema\\.graphql$" ];
+              };
               end-of-file-fixer.enable = true;
               trim-trailing-whitespace.enable = true;
               stylua = {
