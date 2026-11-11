@@ -1,4 +1,4 @@
-module Bluefin.Dialog.Html (runHtmlDialog) where
+module Bluefin.Dialog.Html (runHtmlDialog, runHtmlWindow) where
 
 import Bluefin.Compound (Handle)
 import Bluefin.Dialog
@@ -81,6 +81,7 @@ import Network.Wai (Application, pathInfo, queryString, requestMethod, responseL
 import Network.Wai.Handler.Warp qualified as Warp
 import Reflex hiding (mapMaybe)
 import Relude hiding (Handle)
+import System.Process.Typed (proc, runProcess)
 import Typst (bodyContent, typstHTML, typstPlain)
 
 -- | Serve the dialog as HTML pages on 127.0.0.1 at the given port. Every browser
@@ -93,12 +94,41 @@ runHtmlDialog
   -- ^ Port.
   → (∀ t. Reflex.Reflex t ⇒ App es t)
   → Eff es ()
-runHtmlDialog io = \port app → effIO io do
+runHtmlDialog io = \port →
+  serveDialog io \web running →
+    let settings = Warp.setHost "127.0.0.1" (Warp.setPort port Warp.defaultSettings)
+     in race_ (Warp.runSettings settings web) running
+
+-- | Serve the dialog on a free local port and show it in a @dialog-window@ with the
+-- given Wayland app id. Closing the window ends the dialog; the window closes when
+-- the dialog ends.
+runHtmlWindow
+  ∷ ∀ es
+   . IOE es
+  → Text
+  -- ^ Wayland app id.
+  → (∀ t. Reflex.Reflex t ⇒ App es t)
+  → Eff es ()
+runHtmlWindow io = \appId →
+  serveDialog io \web running →
+    Warp.withApplicationSettings Warp.defaultSettings (pure web) \port →
+      race_
+        (void (runProcess (proc "dialog-window" [toString appId, "http://127.0.0.1:" <> show port <> "/"])))
+        running
+
+-- | Run the dialog while @host@ serves its pages. @host@ gets the web application and
+-- the running dialog and returns when either should end.
+serveDialog
+  ∷ ∀ es
+   . IOE es
+  → (Application → IO () → IO ())
+  → (∀ t. Reflex.Reflex t ⇒ App es t)
+  → Eff es ()
+serveDialog io = \host app → effIO io do
   boot ← (\t → show (round (t * 1_000_000) ∷ Integer)) <$> getPOSIXTime
   screen ← newTVarIO (MkScreen 0 Nothing Nothing 0 Nothing)
   pending ← newTVarIO Nothing
-  let settings = Warp.setHost "127.0.0.1" (Warp.setPort port Warp.defaultSettings)
-  race_ (Warp.runSettings settings (application boot screen)) $
+  host (application boot screen) $
     race_ (renderLoop screen pending) $
       -- TODO: Get rid of this unsafeUnEff
       Internal.unsafeUnEff $ runReflexHeadless \r →

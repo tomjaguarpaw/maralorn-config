@@ -11,7 +11,7 @@
 --   selects, @fzf@, @haskeline@ and @$EDITOR@.
 -- * "Bluefin.Dialog.ReflexDom" — renders the same dialog in the browser.
 -- * "Bluefin.Dialog.Html" — serves the dialog as plain HTML pages that any browser
---   answers with forms.
+--   answers with forms, or shows in its own window via @dialog-window@.
 --
 -- == A complete example
 --
