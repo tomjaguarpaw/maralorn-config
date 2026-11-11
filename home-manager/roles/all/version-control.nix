@@ -53,7 +53,10 @@
       jj-pre-push push -r "$rev" --remote "$remote"
 
       if [[ "$has_forgejo_remote" == "true" ]]; then
-        fj pr create --autofill --head "$branch" "$desc"
+        created=$(fj pr create --autofill --head "$branch" "$desc" | tee /dev/stderr)
+        if [[ "$(git remote get-url --push "$remote")" == *code.maralorn.de[:/]maralorn/config ]]; then
+          fj pr edit "$(sed -nE 's/^created pull request #[^0-9]*([0-9]+).*/\1/p' <<< "$created")" labels --add merge-queue
+        fi
       elif gh repo view 2> /dev/null > /dev/null; then
         reviewer=""
         draft=""
