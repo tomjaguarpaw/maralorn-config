@@ -187,6 +187,29 @@ menuitem:disabled {
   border-radius: 999px;
 }
 
+.minimap-row {
+  margin-bottom: $panel-gap;
+}
+
+.minimap .icon {
+  color: $ink-link;
+  margin-bottom: 4px;
+}
+
+.minimap .workspace {
+  margin: 0 0 4px;
+  padding: 2px 0 0 2px;
+}
+
+.minimap .window {
+  margin: 0 2px 2px 0;
+  padding: 4px 6px;
+}
+
+.minimap .window image {
+  margin-right: 6px;
+}
+
 .topbar .seg.disabled,
 .disabled,
 .disabled .slate-row {
