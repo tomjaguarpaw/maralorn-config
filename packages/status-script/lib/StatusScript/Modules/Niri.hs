@@ -14,7 +14,7 @@ import Relude hiding (mapMaybe)
 import StatusScript.AppIcon (appIcons)
 import StatusScript.CommandUtil (retryIndefinite)
 import StatusScript.Env (Env (..))
-import StatusScript.Modules.Agents (AgentState)
+import StatusScript.Modules.Agents (AgentSession (..), AgentState)
 import StatusScript.Warnings (BarDisplay (..), Warning (..))
 
 -- Stream Niri IPC events
@@ -48,6 +48,7 @@ data WindowState
 data MinimapWindow = MkMinimapWindow
   { state ∷ WindowState
   , agent ∷ Maybe AgentState
+  , agents ∷ [AgentSession]
   , title ∷ Maybe Text
   , appId ∷ Maybe Text
   , icon ∷ Maybe FilePath
@@ -59,7 +60,7 @@ data MinimapWindow = MkMinimapWindow
 niriWorkspaces
   ∷ MonadHeadlessApp t m
   ⇒ Env
-  → Dynamic t (Map Int32 AgentState)
+  → Dynamic t (Map Int32 [AgentSession])
   → m (Dynamic t (Seq Monitor, [Warning]), Dynamic t (Set Int32))
 niriWorkspaces env agents = do
   events ← niriEventStream env
@@ -90,7 +91,7 @@ extractLayoutWarning niriState =
   , layout ← niriState.keyboardLayouts.names ^.. ix (fromEnum niriState.keyboardLayouts.currentIdx)
   ]
 
-extractInfo ∷ Map Int32 AgentState → Map Text FilePath → NiriState → Seq Monitor
+extractInfo ∷ Map Int32 [AgentSession] → Map Text FilePath → NiriState → Seq Monitor
 extractInfo agents icons niriState =
   niriState.workspaces
     & Map.elems
@@ -129,16 +130,18 @@ mapElemsSeq = Seq.fromList . Map.elems
 nestMap ∷ (Ord k1, Ord k2) ⇒ Map.Map (k1, k2) v → Map.Map k1 (Map.Map k2 v)
 nestMap = Map.fromListWith Map.union . fmap (\((k1, k2), v) → (k1, Map.singleton k2 v)) . Map.toList
 
-toMinimapWindow ∷ Map Int32 AgentState → Map Text FilePath → Window → MinimapWindow
+toMinimapWindow ∷ Map Int32 [AgentSession] → Map Text FilePath → Window → MinimapWindow
 toMinimapWindow agents icons win =
   MkMinimapWindow
     { state = windowState
-    , agent = win.pid >>= (`Map.lookup` agents)
+    , agent = (.state) <$> viaNonEmpty head sessions
+    , agents = sessions
     , title = win.title
     , appId = win.appId
     , icon = win.appId >>= (`Map.lookup` icons)
     }
  where
+  sessions = fromMaybe [] (win.pid >>= (`Map.lookup` agents))
   windowState
     | win.isFocused = Focused
     | win.isUrgent = Urgent
