@@ -89,6 +89,9 @@ data Item = MkItem
   { key ∷ Text
   -- ^ Identifies the item across fetches, unique over all queues. Items handled in this
   --   session are not offered again even if their source still lists them.
+  , version ∷ Text
+  -- ^ Differs once the item's content changed, so a skipped item is offered again. Constant for
+  --   items whose key already changes with their content.
   , open ∷ IO (Text, Seq (Text, Action))
   -- ^ Typst source shown for the item and its labelled choices in display order.
   --   Only run for the item on screen.

@@ -143,6 +143,7 @@ mailItem ∷ Options → Maybe Config → Links → Folder → Maybe Ref → Non
 mailItem opts cfg linkMode folder ref files =
   MkItem
     { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName (last files)))
+    , version = ""
     , open = do
         now ← getZonedTime
         mails ← forM files \file → do
