@@ -477,7 +477,9 @@ layout ready body =
       style_ (css <> pageStyle)
     body_ [class_ "flex flex-col gap-[6px] p-[6px] lg:p-4"] do
       body
-      when ready $ script_ liveScript
+      when ready do
+        script_ fuzzyScript
+        script_ liveScript
 
 -- | Plain CSS appended after the Tailwind output so that it wins over preflight.
 pageStyle ∷ Text
@@ -554,6 +556,10 @@ pageStyle =
       \#dialog-band::before { display: none; }
       form.pending .submitting { animation: none; background: rgba(170, 190, 255, .72); box-shadow: inset 0 0 0 3px \#fff, inset 0 0 16px \#fff, 0 0 12px \#fff, 0 0 40px rgba(140, 165, 255, 1), 0 0 90px rgba(32, 64, 255, .8); } }
   |]
+
+-- | fzf-for-js, put into every ready page before 'liveScript'.
+fuzzyScript ∷ Text
+fuzzyScript = $$(bindCode (liftIO $ decodeUtf8 <$> readFileBS "vendor/fzf.umd.js") liftTyped)
 
 -- | Follows the screen version over server-sent events and swaps the dialog
 -- area when it changes, keeping what the user typed and where they scrolled in the same question.
