@@ -507,6 +507,7 @@ pageStyle =
     \#dialog-message a:active { background-color: \#9fb4ff; color: \#070d18; }
     \#dialog-message a:focus-visible { outline: 2px solid \#9fb4ff; outline-offset: 1px; }
     \#dialog-options > [hidden] { display: none; }
+    \#dialog-options mark { background: none; color: inherit; text-decoration: underline 2px; text-underline-offset: 3px; }
     .key-badge { display: none; }
     @media (hover: hover) and (pointer: fine) {
       .key-badge { display: inline-block; margin-right: auto; font: 11px "Oxanium", sans-serif; border: 1px solid var(--e); color: \#e0e7ff; padding: 1px 5px; border-radius: 3px; } }
@@ -543,7 +544,7 @@ pageStyle =
     .segment { font-family: "Oxanium", sans-serif; background: var(--f); color: \#fff;
       box-shadow: inset 0 0 0 var(--ew) var(--e), inset 0 0 16px var(--g), 0 0 4px var(--e), 0 0 18px var(--g), 0 0 44px rgba(32, 64, 255, .45);
       text-shadow: 0 0 2px rgba(7, 13, 40, .6), 0 0 8px \#9fb4ff, 0 0 16px \#2040ff; }
-    .segment:is(:hover, :focus-visible, :active) { outline: none;
+    .segment:is(:hover, :focus-visible, :active, .current) { outline: none;
       background: linear-gradient(180deg, rgba(215, 225, 255, .72), rgba(140, 165, 255, .55) 50%, rgba(140, 165, 255, .66));
       box-shadow: inset 0 0 0 2.5px \#fff, inset 0 0 22px rgba(200, 215, 255, .8), 0 0 8px \#fff, 0 0 30px rgba(111, 140, 255, .95), 0 0 70px rgba(32, 64, 255, .7);
       text-shadow: 0 0 2px rgba(7, 13, 40, .95), 0 0 6px rgba(7, 13, 40, .7), 0 0 12px \#2040ff; }
@@ -564,7 +565,8 @@ fuzzyScript = $$(bindCode (liftIO $ decodeUtf8 <$> readFileBS "vendor/fzf.umd.js
 -- | Follows the screen version over server-sent events and swaps the dialog
 -- area when it changes, keeping what the user typed and where they scrolled in the same question.
 -- Marks a submitted form as pending and flashes the message when a new question arrives.
--- Filters the search options as the user types; Enter picks the first one shown.
+-- Ranks and highlights the search options with fzf as the user types; the arrow keys move the
+-- current option and Enter picks it.
 liveScript ∷ Text
 liveScript =
   [__i|
@@ -578,18 +580,74 @@ liveScript =
       } catch { return; }
       dialog.querySelector("[id=dialog-message]")?.classList.add("arrived");
     };
+    let finder = null, finderBox = null, ranked = [], current = 0, marked = [];
+    const setLabel = (button, positions) => {
+      for (const node of [...button.childNodes]) if (!node.classList?.contains("key-badge")) node.remove();
+      const chars = Array.from(button.value);
+      let text = "", highlighted = false;
+      const flush = () => {
+        if (!text) return;
+        button.append(highlighted ? Object.assign(document.createElement("mark"), { textContent: text }) : document.createTextNode(text));
+        text = "";
+      };
+      chars.forEach((char, index) => {
+        const on = positions.has(index);
+        if (on !== highlighted) { flush(); highlighted = on; }
+        text += char;
+      });
+      flush();
+    };
+    const setCurrent = (index) => {
+      ranked[current]?.classList.remove("current");
+      current = Math.max(0, Math.min(index, ranked.length - 1));
+      const button = ranked[current];
+      if (!button) return;
+      button.classList.add("current");
+      button.scrollIntoView({ block: "nearest" });
+    };
     const filterOptions = () => {
       const filter = document.getElementById("dialog-filter");
-      if (!filter) return;
-      const q = filter.value.toLowerCase();
-      for (const option of document.querySelectorAll("\#dialog-options > button")) option.hidden = !option.value.toLowerCase().includes(q);
+      const options = document.getElementById("dialog-options");
+      if (!filter || !options) return;
+      const buttons = [...options.querySelectorAll(":scope > button")];
+      if (finderBox !== options) {
+        finder = new fzf.Fzf(buttons, { selector: (button) => button.value });
+        finderBox = options;
+        marked = [];
+      }
+      for (const button of marked) setLabel(button, new Set());
+      marked = [];
+      ranked.forEach((button) => button.classList.remove("current"));
+      const q = filter.value;
+      if (q === "") {
+        for (const button of buttons) { button.hidden = false; button.style.order = ""; }
+        ranked = buttons;
+      } else {
+        const entries = finder.find(q);
+        for (const button of buttons) { button.hidden = true; button.style.order = ""; }
+        entries.forEach((entry, rank) => {
+          const button = entry.item;
+          button.hidden = false;
+          button.style.order = rank;
+          setLabel(button, entry.positions);
+          marked.push(button);
+        });
+        ranked = entries.map((entry) => entry.item);
+      }
+      current = 0;
+      setCurrent(0);
     };
     document.addEventListener("input", (event) => { if (event.target.id === "dialog-filter") filterOptions(); });
     document.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" || event.isComposing || event.target.id !== "dialog-filter") return;
-      event.preventDefault();
-      const top = document.querySelector("\#dialog-options > button:not([hidden])");
-      if (top) top.form.requestSubmit(top);
+      if (event.isComposing || event.target.id !== "dialog-filter") return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setCurrent(current + (event.key === "ArrowDown" ? 1 : -1));
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        const button = ranked[current];
+        if (button) button.form.requestSubmit(button);
+      }
     });
     document.addEventListener("keydown", (event) => {
       if (event.isComposing || event.defaultPrevented || document.querySelector("\#dialog-form.pending")) return;
@@ -661,6 +719,7 @@ liveScript =
       form.querySelector(".submitting")?.classList.remove("submitting");
     });
     arrived(box());
+    filterOptions();
     listen();
   |]
 
