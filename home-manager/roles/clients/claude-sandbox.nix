@@ -426,6 +426,9 @@ let
       #
       # ZDOTDIR normally comes from ~/.zshenv, a home-manager symlink that the tmpfs over $HOME
       # hides, and without it zsh reads no user config at all — no starship prompt, no aliases.
+      #
+      # pipewire-0 is the microphone for /voice, which records via ALSA's pipewire plugin. Unlike
+      # the clipboard it is bound as a socket, so a sandbox outliving a pipewire restart goes deaf.
       exec bwrap \
         --ro-bind /nix/store /nix/store \
         --ro-bind /nix/var/nix/daemon-socket /nix/var/nix/daemon-socket \
@@ -441,6 +444,7 @@ let
         --tmpfs /tmp \
         --tmpfs "$runtime" \
         --ro-bind-try "$runtime/${clipboardDir}" "$runtime/${clipboardDir}" \
+        --ro-bind-try "$runtime/pipewire-0" "$runtime/pipewire-0" \
         --tmpfs "$HOME" \
         --tmpfs "$HOME/.persist" \
         --ro-bind "$HOME/.config/git" "$HOME/.config/git" \
