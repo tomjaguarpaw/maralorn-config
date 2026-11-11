@@ -65,7 +65,7 @@
 )
 
 (defwidget minimap-window [window kind]
-  (box :class "window ${kind} window-${window.state} agent-${window.agent ?: 'none'}" :orientation "vertical" :space-evenly false
+  (box :class "window ${kind} window-${window.state} agent-${window.agent ?: 'none'}" :orientation "vertical" :space-evenly false :vexpand true
     (box :space-evenly false
       (when :if {(window.icon ?: "") != ""}
         (image :path {window.icon} :image-width 24 :image-height 24))
@@ -311,7 +311,7 @@
               (icon {monitor.icon})
               (box :orientation "vertical" :space-evenly false :spacing 4
                 (for workspace in {monitor.workspaces}
-                  (box :class "workspace" :halign "start" :space-evenly false
+                  (box :class "workspace" :halign "start" :space-evenly false :vexpand false
                     (box :space-evenly false
                       (for column in {workspace.columns}
                         (box :orientation "vertical" :space-evenly false
