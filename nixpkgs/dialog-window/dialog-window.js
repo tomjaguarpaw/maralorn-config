@@ -1,5 +1,4 @@
 import GLib from "gi://GLib";
-import Gio from "gi://Gio";
 import Gtk from "gi://Gtk?version=4.0";
 import WebKit from "gi://WebKit?version=6.0";
 import { programArgs } from "system";
@@ -23,11 +22,16 @@ view.connect("notify::title", () => {
 });
 view.connect("decide-policy", (_view, decision, type) => {
   if (type !== WebKit.PolicyDecisionType.NEW_WINDOW_ACTION) return false;
-  Gio.AppInfo.launch_default_for_uri(
-    decision.navigation_action.get_request().get_uri(),
-    null,
-  );
+  const uri = decision.navigation_action.get_request().get_uri();
   decision.ignore();
+  const launcher = new Gtk.UriLauncher({ uri });
+  launcher.launch(window, null, (_launcher, result) => {
+    try {
+      launcher.launch_finish(result);
+    } catch (error) {
+      logError(error, `cannot open ${uri}`);
+    }
+  });
   return true;
 });
 view.connect("close", () => window.close());

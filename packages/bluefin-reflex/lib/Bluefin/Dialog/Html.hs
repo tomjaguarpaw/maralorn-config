@@ -80,7 +80,7 @@ import Network.Wai (Application, pathInfo, queryString, requestMethod, responseL
 import Network.Wai.Handler.Warp qualified as Warp
 import Reflex hiding (mapMaybe)
 import Relude hiding (Handle)
-import System.Process.Typed (proc, runProcess)
+import System.Process.Typed (proc, runProcess_)
 import Typst (bodyContent, typstHTML, typstPlain)
 
 -- | Serve the dialog as HTML pages on 127.0.0.1 at the given port. Every browser
@@ -112,7 +112,7 @@ runHtmlWindow io = \appId →
   serveDialog io \web running →
     Warp.withApplicationSettings Warp.defaultSettings (pure web) \port →
       race_
-        (void (runProcess (proc "dialog-window" [toString appId, "http://127.0.0.1:" <> show port <> "/"])))
+        (runProcess_ (proc "dialog-window" [toString appId, "http://127.0.0.1:" <> show port <> "/"]))
         running
 
 -- | Run the dialog while @host@ serves its pages. @host@ gets the web application and
