@@ -146,6 +146,11 @@
               check-added-large-files.enable = true;
               end-of-file-fixer.enable = true;
               trim-trailing-whitespace.enable = true;
+              stylua = {
+                enable = true;
+                excludes = [ "^home-manager/roles/clients/autosave\\.lua$" ];
+              };
+              typstyle.enable = true;
             };
           };
         };
