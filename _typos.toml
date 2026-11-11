@@ -1,0 +1,38 @@
+[files]
+extend-exclude = [
+  ".secretsignore",
+  "packages/nixpkgs-bot/vendor/",
+]
+
+[default.extend-words]
+alle = "alle"
+ein = "ein"
+immobilien = "immobilien"
+ist = "ist"
+lokal = "lokal"
+oder = "oder"
+offen = "offen"
+probleme = "probleme"
+referenz = "referenz"
+suche = "suche"
+termine = "termine"
+titel = "titel"
+unter = "unter"
+vor = "vor"
+burbon = "burbon"
+crypted = "crypted"
+dbe = "dbe"
+eith = "eith"
+ffor = "ffor"
+froms = "froms"
+hass = "hass"
+hda = "hda"
+helo = "helo"
+justs = "justs"
+noice = "noice"
+pn = "pn"
+shotcut = "shotcut"
+snapshoted = "snapshoted"
+thm = "thm"
+ths = "ths"
+wdth = "wdth"

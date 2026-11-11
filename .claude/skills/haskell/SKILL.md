@@ -24,7 +24,7 @@ those rather than scattering per-module pragmas.
 
 Run `cabal build` inside the affected `packages/<name>/` directory. The toolchain (GHC, cabal,
 ghcid, HLS, hlint, fourmolu/ormolu) is available globally in my shell, not via a per-package dev
-shell — so plain `cabal build`/`cabal repl`/`ghcid` work from the package dir. Do *not* reach for
+shell — so plain `cabal build`/`cabal repl`/`ghcid` work from the package dir. Do _not_ reach for
 the slow `nixosConfigurations…toplevel` build just to check that Haskell code compiles.
 
 Formatting and linting are authoritative — don't fight them. Haskell is formatted with

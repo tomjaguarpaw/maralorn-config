@@ -42,7 +42,7 @@ let
       echo "Launching fetch …"
       ${lib.getExe pkgs.jq} '.state = "finished"' $linkfile > $linkfile.finished
       # --user to use the user daemon
-      # --no-block will wait for the unit to be created but not for it to signal succesful start
+      # --no-block will wait for the unit to be created but not for it to signal successful start
       # -G remove the unit immediately after exit, even if it fails
       ${lib.getBin pkgs.systemd}/bin/systemd-run --user --no-block -G \
         ${lib.getExe pkgs.kitty} -d "$video_dir" \

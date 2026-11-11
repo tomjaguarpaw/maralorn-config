@@ -15,7 +15,7 @@
         "/etc/NetworkManager/system-connections"
         "/var/lib/nixos" # Nixos has state to track userids
         "/var/lib/bluetooth" # Bluetooth pairing data
-        "/var/lib/acme" # Persist CA ceritificates
+        "/var/lib/acme" # Persist CA certificates
         "/root/.ssh" # ssh
       ];
     };

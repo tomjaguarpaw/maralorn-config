@@ -78,7 +78,7 @@ waitForTask token statusUrl = do
   result <- go 1
   say [i|Task result: #{result}|]
  where
-  handeResponse timeout =
+  handleResponse timeout =
     either
       (\e -> pure [i|task failed with error: #{e}|])
       ( \resp -> do
@@ -88,7 +88,7 @@ waitForTask token statusUrl = do
   go timeout = do
     say [i|task #{statusUrl} is going on waiting #{timeout} seconds|]
     threadDelay (timeout * 1000000)
-    handeResponse timeout =<< (simpleHTTP . giveToken token . getRequest) statusUrl
+    handleResponse timeout =<< (simpleHTTP . giveToken token . getRequest) statusUrl
 
 queryLastKeptEvent :: PSQL.Connection -> Text -> IO (Maybe (Text, UTCTime))
 queryLastKeptEvent conn roomId =

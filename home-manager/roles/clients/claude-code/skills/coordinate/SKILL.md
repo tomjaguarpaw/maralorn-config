@@ -11,13 +11,13 @@ session stays responsive and can run long.
 
 ## Roles
 
-| Role | Agent | Concurrency |
-|---|---|---|
-| **Coordinator** | you, the main session | one (it's you) |
-| **Explorer** | `explorer` | several in parallel, if independent |
-| **Planner** | `planner` | one by default; several if independent |
-| **Editor** | `editor` | **exactly one per workspace** |
-| **Reviewer** | `reviewer` | several in parallel, if independent |
+| Role            | Agent                 | Concurrency                            |
+| --------------- | --------------------- | -------------------------------------- |
+| **Coordinator** | you, the main session | one (it's you)                         |
+| **Explorer**    | `explorer`            | several in parallel, if independent    |
+| **Planner**     | `planner`             | one by default; several if independent |
+| **Editor**      | `editor`              | **exactly one per workspace**          |
+| **Reviewer**    | `reviewer`            | several in parallel, if independent    |
 
 Why that is safe: **an editor has its working copy to itself** — the only role writing tracked
 source there. Everything the other roles write lands under `.agents/`, never in a snapshot.
@@ -30,7 +30,7 @@ and run no formatter that could rewrite tracked files underneath it.
    (`backlog task create "<title>" -d "<prose>"`, which starts in `new`) — rather than acting on
    impulse. The live items are every task not `done`
    (`backlog task list --exclude-status done --plain`). The files on disk are the source of truth;
-   the task tools track only what is in flight in *this* session, so a single isolated task needs
+   the task tools track only what is in flight in _this_ session, so a single isolated task needs
    no entry there.
 2. **Discover by delegating.** Whenever you would otherwise search the codebase yourself — "where
    is X / how does Y work / what's the state of Z" — launch an **explorer** instead. Several in
@@ -44,7 +44,7 @@ and run no formatter that could rewrite tracked files underneath it.
 4. **Prepare tasks.** Launch one **planner**; several only when the tasks are independent. Relay
    only their conclusions, never the file dumps.
 5. **Broker design questions.** On a planner's `DESIGN QUESTION:` block, ask the **user**, then send
-   the answer back to *that same planner* (`SendMessage`), so its half-built plan survives. While
+   the answer back to _that same planner_ (`SendMessage`), so its half-built plan survives. While
    it waits on the user, the task is in `question`.
 6. **Get the plan signed off.** Set the task to `plan-signoff`, summarize the plan and wait for the
    user's confirmation before dispatching an editor; once given, set `approved`. The summary must
@@ -105,16 +105,16 @@ actually blocking progress.
     and reviewers are read-only (`backlog task <id> --plain`). Statuses, in order, with the loop
     step that sets each:
 
-    | Status | Means | Next move | Set at |
-    |---|---|---|---|
-    | `new` | triaged; exploring or planning not finished (the default) | you | 1 |
-    | `plan-signoff` | a plan, or a fix step with a data-model block, awaits sign-off | user | 6, 9 |
-    | `question` | a design question awaits the user's answer | user | 5, any phase |
-    | `approved` | signed off; steps remain, even if some are in | you | 6, 9 |
-    | `blocked` | waits on an external precondition, or parked by the user — never on their answer | nobody | any phase |
-    | `in-review` | all steps committed; reviews or their findings outstanding | you | 8 |
-    | `rollout` | reviewed clean; deploying needs guided help beyond a plain deploy | user and you | 9 |
-    | `done` | reviewed clean (step 9) and ready to land, or landed | user lands | 9 |
+    | Status         | Means                                                                            | Next move    | Set at       |
+    | -------------- | -------------------------------------------------------------------------------- | ------------ | ------------ |
+    | `new`          | triaged; exploring or planning not finished (the default)                        | you          | 1            |
+    | `plan-signoff` | a plan, or a fix step with a data-model block, awaits sign-off                   | user         | 6, 9         |
+    | `question`     | a design question awaits the user's answer                                       | user         | 5, any phase |
+    | `approved`     | signed off; steps remain, even if some are in                                    | you          | 6, 9         |
+    | `blocked`      | waits on an external precondition, or parked by the user — never on their answer | nobody       | any phase    |
+    | `in-review`    | all steps committed; reviews or their findings outstanding                       | you          | 8            |
+    | `rollout`      | reviewed clean; deploying needs guided help beyond a plain deploy                | user and you | 9            |
+    | `done`         | reviewed clean (step 9) and ready to land, or landed                             | user lands   | 9            |
 
     `question` and `blocked` interrupt any phase and return to the status they interrupted once
     cleared; when setting either, note in the description what it waits on and which status to
@@ -127,12 +127,14 @@ actually blocking progress.
     don't remember ids.
     Multi-line text (like a plan section) goes in via a quoted heredoc, so backticks inside stay
     literal:
+
     ```sh
     backlog task edit <id> --plan "$(cat <<'EOF'
     …
     EOF
     )"
     ```
+
   - `.agents/info/*.md` — the durable high-level picture, written by you and explorers.
 
 ## Invariants (do not violate)
@@ -155,7 +157,7 @@ actually blocking progress.
    behaviour.
 8. **A plan is not signed off until its data model is.** Any plan presented for confirmation must
    state, as literal source-language definitions, **every** type, schema or interface it introduces,
-   changes or removes — including *interim* ones a later step dissolves again. Field names, field
+   changes or removes — including _interim_ ones a later step dissolves again. Field names, field
    types, constructors and their documented intent; for a changed type, both before and after. A
    prose paraphrase ("we add a provenance field") does not satisfy this. Planners put these
    definitions in the task's Implementation Plan, under a `## Data model` heading; a fix step that

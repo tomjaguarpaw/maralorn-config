@@ -1,6 +1,6 @@
 {-# OPTIONS_GHC -Wno-orphans #-}
 
--- | The impmlementation in this module was first self-derived but is very similar to the one in
+-- | The implementation in this module was first self-derived but is very similar to the one in
 -- https://arxiv.org/html/2506.12212v1
 module Control.Arrow.Operational where
 

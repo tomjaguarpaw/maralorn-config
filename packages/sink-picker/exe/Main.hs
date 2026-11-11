@@ -138,7 +138,7 @@ runIgnore ∷ Text → [Text] → IO ()
 runIgnore c args = Shh.ignoreFailure (quiet (cmd c args))
 
 -- | Capture stdout, decoding the JSON document or returning @[]@ on failure
--- (a non-zero exit or unparseable output).
+-- (a non-zero exit or unparsable output).
 captureJSON ∷ FromJSON a ⇒ Text → [Text] → IO [a]
 captureJSON c args = do
   out ← try @SomeException (cmd c args |> Shh.captureTrim ∷ IO LByteString)

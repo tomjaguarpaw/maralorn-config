@@ -123,6 +123,38 @@
               ];
               shellcheck.enable = true;
               cabal-gild.enable = true;
+              typos.enable = true;
+              prettier = {
+                enable = true;
+                files = "\\.(scss|ya?ml|md|json|graphql|js)$";
+                excludes = [
+                  "^packages/nixpkgs-bot/vendor/"
+                  "^keyboard-layout\\.json$"
+                  "^stylus\\.json$"
+                ];
+              };
+              actionlint = {
+                enable = true;
+                files = "^\\.forgejo/workflows/";
+                args = [
+                  "-config-file"
+                  ".forgejo/actionlint.yaml"
+                ];
+              };
+              ripsecrets.enable = true;
+              check-merge-conflicts.enable = true;
+              check-added-large-files = {
+                enable = true;
+                args = [ "--enforce-all" ];
+                excludes = [ "^packages/nixpkgs-bot/vendor/github-schema\\.graphql$" ];
+              };
+              end-of-file-fixer.enable = true;
+              trim-trailing-whitespace.enable = true;
+              stylua = {
+                enable = true;
+                excludes = [ "^home-manager/roles/clients/autosave\\.lua$" ];
+              };
+              typstyle.enable = true;
             };
           };
         };

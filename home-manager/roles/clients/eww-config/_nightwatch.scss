@@ -3,26 +3,26 @@
 // GTK 3 CSS: no custom properties, no grid, no text-transform, no #rrggbbaa. Uppercase labels in yuck.
 
 // ---------- Color ----------
-$hull:         #070d18;              // only where there is no wallpaper
-$panel:        rgba(14, 24, 40, 0.82); // translucent frame over the wallpaper
-$panel-solid:  #0e1828;              // use if no compositor
-$hull-high:    #1c2a48;
-$hull-line:    #2b3f66;
-$chrome-text:  #e6eefb;
+$hull: #070d18; // only where there is no wallpaper
+$panel: rgba(14, 24, 40, 0.82); // translucent frame over the wallpaper
+$panel-solid: #0e1828; // use if no compositor
+$hull-high: #1c2a48;
+$hull-line: #2b3f66;
+$chrome-text: #e6eefb;
 $chrome-muted: #98abcc;
 
-$signal-deep:  #2040ff;  // fills only: elbows, bands, meter fills
-$signal:       #6f8cff;  // caps, slate top rule, strokes on dark
-$on-signal:    #f4f8ff;  // text on $signal-deep
+$signal-deep: #2040ff; // fills only: elbows, bands, meter fills
+$signal: #6f8cff; // caps, slate top rule, strokes on dark
+$on-signal: #f4f8ff; // text on $signal-deep
 
-$slate:        #e8edf3;  // every content surface; always opaque
-$slate-sunk:   #d6dee8;  // meter tracks
-$slate-line:   #9fb0c4;  // hairlines between rows
-$slate-well:   #f8fafc;
-$ink:          #0b1422;
-$ink-muted:    #465569;
-$ink-link:     #1830c0;  // icons and links on slate
-$focus:        #9fb4ff;
+$slate: #e8edf3; // every content surface; always opaque
+$slate-sunk: #d6dee8; // meter tracks
+$slate-line: #9fb0c4; // hairlines between rows
+$slate-well: #f8fafc;
+$ink: #0b1422;
+$ink-muted: #465569;
+$ink-link: #1830c0; // icons and links on slate
+$focus: #9fb4ff;
 
 // ---------- Type ----------
 $font-sans: "B612", "DejaVu Sans", sans-serif;
@@ -33,18 +33,26 @@ $size-label: 11px;
 $size-band: 12px;
 
 // ---------- Geometry ----------
-$module: 26px;    // band height, cap width, top-bar height
-$arm: 36px;       // elbow arm width
-$gap: 6px;        // elbow ↔ content, band ↔ cap
-$slate-gap: 8px;  // between slates inside a panel
+$module: 26px; // band height, cap width, top-bar height
+$arm: 36px; // elbow arm width
+$gap: 6px; // elbow ↔ content, band ↔ cap
+$slate-gap: 8px; // between slates inside a panel
 $panel-gap: 16px; // between panels
 $r-elbow: 16px;
 $r-elbow-end: 14px;
 $meter-h: 10px;
 
 // ---------- Base ----------
-* { all: unset; font-family: $font-sans; font-size: $size-body; }
-window, .background { background-color: transparent; }  // wallpaper shows through
+* {
+  all: unset;
+  font-family: $font-sans;
+  font-size: $size-body;
+}
+window,
+.background {
+  // wallpaper shows through
+  background-color: transparent;
+}
 
 // ---------- Panel (Frame) ----------
 // yuck: (box :class "panel" :orientation "h" :space-evenly false
@@ -72,7 +80,7 @@ window, .background { background-color: transparent; }  // wallpaper shows throu
   color: $on-signal;
   font-size: $size-band;
   font-weight: bold;
-  letter-spacing: 1.5px;   // verify: GTK 3 support varies by version
+  letter-spacing: 1.5px; // verify: GTK 3 support varies by version
 }
 .cap {
   min-width: $module;
@@ -81,9 +89,16 @@ window, .background { background-color: transparent; }  // wallpaper shows throu
   background-color: $signal;
   border-radius: 0 999px 999px 0;
 }
-.panel-body { margin-top: $slate-gap; margin-right: $slate-gap; }
-.panel-body > * { margin-bottom: $slate-gap; }
-.panel-body > *:last-child { margin-bottom: 0; }
+.panel-body {
+  margin-top: $slate-gap;
+  margin-right: $slate-gap;
+}
+.panel-body > * {
+  margin-bottom: $slate-gap;
+}
+.panel-body > *:last-child {
+  margin-bottom: 0;
+}
 
 // ---------- Slate ----------
 .slate {
@@ -92,14 +107,38 @@ window, .background { background-color: transparent; }  // wallpaper shows throu
   border-top: 2px solid $signal;
   border-radius: 0;
 }
-.slate-row { padding: 6px 12px; color: $ink; }
-.slate-row + .slate-row { border-top: 1px solid $slate-line; }  // or add class "divided" if + is unsupported
-.slate-row .icon { color: $ink-link; margin-right: 10px; }
-.slate-row .value { font-family: $font-mono; color: $ink; }
-.muted { color: $ink-muted; font-size: $size-small; }
-.strong { font-weight: bold; }
-.label { font-size: $size-label; font-weight: bold; letter-spacing: 1.5px; color: $ink; }
-.mono { font-family: $font-mono; }
+.slate-row {
+  padding: 6px 12px;
+  color: $ink;
+}
+// or add class "divided" if + is unsupported
+.slate-row + .slate-row {
+  border-top: 1px solid $slate-line;
+}
+.slate-row .icon {
+  color: $ink-link;
+  margin-right: 10px;
+}
+.slate-row .value {
+  font-family: $font-mono;
+  color: $ink;
+}
+.muted {
+  color: $ink-muted;
+  font-size: $size-small;
+}
+.strong {
+  font-weight: bold;
+}
+.label {
+  font-size: $size-label;
+  font-weight: bold;
+  letter-spacing: 1.5px;
+  color: $ink;
+}
+.mono {
+  font-family: $font-mono;
+}
 
 // ---------- Band meter ----------
 // Square start, pill end; fill never smaller than one cap (10px).
@@ -119,33 +158,88 @@ progressbar.meter progress,
   border-radius: 0 999px 999px 0;
 }
 // Option 2 — (scale :class "meter" :active false :value 30.3 :min 0 :max 100)
-.meter slider { min-width: 0; min-height: 0; background: none; border: none; }
-.meter-foot { font-family: $font-mono; font-size: $size-label; color: $ink-muted; }
+.meter slider {
+  min-width: 0;
+  min-height: 0;
+  background: none;
+  border: none;
+}
+.meter-foot {
+  font-family: $font-mono;
+  font-size: $size-label;
+  color: $ink-muted;
+}
 
 // ---------- Chip ----------
 .chip {
   padding: 0 8px;
-  font-size: 10px; font-weight: bold; letter-spacing: 1.4px;
+  font-size: 10px;
+  font-weight: bold;
+  letter-spacing: 1.4px;
   color: $ink-muted;
   border: 1px solid $slate-line;
   border-radius: 0 999px 999px 0;
 }
-.chip.on { background-color: $signal-deep; border-color: $signal-deep; color: $on-signal; }
+.chip.on {
+  background-color: $signal-deep;
+  border-color: $signal-deep;
+  color: $on-signal;
+}
 
 // ---------- Top bar ----------
 // yuck: (box :class "topbar" :space-evenly false
 //         (box :class "cap-l") (label :class "seg" ...) (label :class "seg mono" ...) ...
 //         (box :class "fill" :hexpand true) (box :class "cap-r"))
-.topbar > * { margin-right: 3px; }
-.topbar > *:last-child { margin-right: 0; }
-.topbar .cap-l { min-width: $module; min-height: $module; background-color: $signal-deep; border-radius: 999px 0 0 999px; }
-.topbar .cap-r { min-width: $module; min-height: $module; background-color: $signal;      border-radius: 0 999px 999px 0; }
-.topbar .seg   { min-height: $module; padding: 0 12px; background-color: $slate; color: $ink; }
-.topbar .seg.mono { font-family: $font-mono; }
-.topbar .fill  { min-height: $module; background-color: $signal-deep; }
+.topbar > * {
+  margin-right: 3px;
+}
+.topbar > *:last-child {
+  margin-right: 0;
+}
+.topbar .cap-l {
+  min-width: $module;
+  min-height: $module;
+  background-color: $signal-deep;
+  border-radius: 999px 0 0 999px;
+}
+.topbar .cap-r {
+  min-width: $module;
+  min-height: $module;
+  background-color: $signal;
+  border-radius: 0 999px 999px 0;
+}
+.topbar .seg {
+  min-height: $module;
+  padding: 0 12px;
+  background-color: $slate;
+  color: $ink;
+}
+.topbar .seg.mono {
+  font-family: $font-mono;
+}
+.topbar .fill {
+  min-height: $module;
+  background-color: $signal-deep;
+}
 
 // ---------- Buttons (rare in eww) ----------
-.btn { min-height: $module; padding: 0 16px; border-radius: 999px; border: 1px solid $hull-line; color: $chrome-text; font-weight: bold; font-size: $size-band; }
-.btn:hover { background-color: $hull-high; }
-.btn.primary { background-color: $signal-deep; border-color: $signal-deep; color: $on-signal; }
-.btn:focus { outline: 2px solid $focus; }
+.btn {
+  min-height: $module;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid $hull-line;
+  color: $chrome-text;
+  font-weight: bold;
+  font-size: $size-band;
+}
+.btn:hover {
+  background-color: $hull-high;
+}
+.btn.primary {
+  background-color: $signal-deep;
+  border-color: $signal-deep;
+  color: $on-signal;
+}
+.btn:focus {
+  outline: 2px solid $focus;
+}

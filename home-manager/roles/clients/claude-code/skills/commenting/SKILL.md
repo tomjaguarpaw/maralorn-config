@@ -28,8 +28,8 @@ Configuration languages meet the test even more rarely than code.
 
 ## Never reiterate the implementation
 
-No comment, doc or Haddock restates what the code says. A comment gives a *why*, or names a
-mechanism a reader could not infer; it never narrates a *what*. Nothing decorative either: no
+No comment, doc or Haddock restates what the code says. A comment gives a _why_, or names a
+mechanism a reader could not infer; it never narrates a _what_. Nothing decorative either: no
 section banners, no divider rules, no file or module headers.
 
 ## Where documentation belongs

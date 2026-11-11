@@ -347,7 +347,7 @@ findSubscribedPRsInCommitList branch possible_new_merge_commits =
               SQL.where_ (merge ^. MergeCommit ==. SQL.val (commitId change))
               pure merge
       unless (null found_by_merge_commit) (Except.throwError found_by_merge_commit)
-      -- Branches which beginn with "nix" are channel branches and we don‘t scan those for new merge_commits.
+      -- Branches which begin with "nix" are channel branches and we don‘t scan those for new merge_commits.
       when (Text.isPrefixOf "nix" branch) $ Except.throwError []
       unless (change `elem` possible_new_merge_commits) $ Except.throwError []
       lift do
@@ -733,7 +733,7 @@ helpMessage = do
       [ m
           "Hey! I am the friendly nixpkgs-bot and I am here to help you notice when pull requests are being merged, so you don‘t need to hammer refresh on github."
       , mempty
-      , m "I am continously watching the "
+      , m "I am continuously watching the "
           <> repo_link
           <> m
             ". If you want to be notified whenever a PR reaches one of the relevant branches in the nixpkgs release cycle, you can tell me via the following commands:"

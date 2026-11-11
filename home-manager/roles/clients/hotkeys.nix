@@ -140,7 +140,7 @@ let
         f = cmd "Files" "nautilus";
         g = submenu "Games" {
           h = cmd "Heroic Launcher" "heroic";
-          s = cmd "Steam Lanucher" "steam";
+          s = cmd "Steam Launcher" "steam";
           w = cmd "The Witcher 3" "xdg-open heroic://launch/gog/1495134320";
           b = cmd "Baldurs Gate 3" "steam steam://rungameid/1086940";
           g = cmd "Guild Wars 2" "xdg-open heroic://launch/sideload/9gC1jhFqE9cV2xNz43ciaE";
