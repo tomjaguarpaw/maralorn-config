@@ -18,7 +18,7 @@ habiticaTodoItems ∷ Config → IO (Seq Item)
 habiticaTodoItems cfg = either (pure . errorItem) id <$> attempt (fetchItems cfg)
 
 errorItem ∷ Text → Item
-errorItem err = MkItem{key = "habitica:error", open = pure (plainTypst ("Habitica: " <> err), mempty)}
+errorItem err = MkItem{key = "habitica:error", version = "", open = pure (plainTypst ("Habitica: " <> err), mempty)}
 
 fetchItems ∷ Config → IO (Seq Item)
 fetchItems cfg = do
@@ -36,6 +36,7 @@ todoItem ∷ Wreq.Options → Config → Todo → Item
 todoItem options cfg todo =
   MkItem
     { key = "habitica:" <> todo.id
+    , version = todo.text
     , open =
         pure
           ( typstText todo.text

@@ -61,6 +61,7 @@ unsortedItem ∷ Options → Maybe Config → (Value, Task) → Item
 unsortedItem opts cfg (value, task) =
   MkItem
     { key = "vikunja:" <> show task.id
+    , version = show task.updated
     , open = (,actions) <$> taskText task
     }
  where
@@ -134,6 +135,7 @@ taskItem ∷ Options → Maybe Config → (Value, Task) → Item
 taskItem opts cfg (value, task) =
   MkItem
     { key = "vikunja:" <> show task.id
+    , version = show task.updated
     , open = (,actions) <$> taskText task
     }
  where

@@ -140,6 +140,7 @@ data Task = Task
   , title ∷ Text
   , description ∷ Text
   , created ∷ Time
+  , updated ∷ Time
   , start_date ∷ Time
   , repeat_after ∷ Int
   , repeat_mode ∷ Int
