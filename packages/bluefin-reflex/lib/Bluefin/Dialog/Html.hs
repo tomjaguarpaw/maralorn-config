@@ -464,7 +464,7 @@ dialog boot v = \mp q → case mp of
             div_
               [ id_ "dialog-message"
               , class_
-                  "flex-1 min-h-0 overflow-y-auto group-has-[textarea]:flex-initial group-has-[textarea]:max-h-[40%]"
+                  "flex-1 [@media(pointer:fine)]:flex-initial min-h-0 overflow-y-auto group-has-[textarea]:flex-initial group-has-[textarea]:max-h-[40%]"
               ]
               p.msg
             form_
@@ -571,6 +571,11 @@ pageStyle =
     @media (min-width: 1024px) {
       .tone6-deep { --f: var(--deep-bg); --e: var(--deep-e); --g: var(--deep-g); }
       .tone6-light { --f: var(--light-bg); --e: var(--light-e); --g: var(--light-g); } }
+    \#dialog-options.stacked { grid-template-columns: 1fr; }
+    \#dialog-options.stacked > .segment { border-radius: 0 32px 32px 0; }
+    \#dialog-options.stacked > .segment:nth-child(odd) { --f: var(--deep-bg); --e: var(--deep-e); --g: var(--deep-g); }
+    \#dialog-options.stacked > .segment:nth-child(even) { --f: var(--light-bg); --e: var(--light-e); --g: var(--light-g); }
+    \#dialog-form:has(.stacked) { max-height: none; }
     .segment { font-family: "Oxanium", sans-serif; background: var(--f); color: \#fff;
       box-shadow: inset 0 0 0 var(--ew) var(--e), inset 0 0 16px var(--g), 0 0 4px var(--e), 0 0 18px var(--g), 0 0 44px rgba(32, 64, 255, .45);
       text-shadow: 0 0 2px rgba(7, 13, 40, .6), 0 0 8px \#9fb4ff, 0 0 16px \#2040ff; }
@@ -599,6 +604,7 @@ fuzzyScript =
 -- Ranks and highlights the search options with fzf as the user types; the arrow keys move the
 -- current option and Enter picks it.
 -- Answers a select option by its key badge and the editor by Ctrl+Enter.
+-- Lays the options out one per row whenever all of them fit beside the message without scrolling.
 liveScript ∷ Text
 liveScript =
   [__i|
@@ -670,6 +676,23 @@ liveScript =
       }
       setCurrent(Math.max(0, ranked.findIndex((button) => button.value === kept)));
     };
+    const stackOptions = () => {
+      const options = document.getElementById("dialog-options");
+      const body = document.getElementById("dialog-body");
+      const message = document.getElementById("dialog-message");
+      const form = document.getElementById("dialog-form");
+      if (!options || !body || !message || !form) return;
+      const hidden = [...options.children].filter((button) => button.hidden);
+      for (const button of hidden) button.hidden = false;
+      options.classList.add("stacked");
+      const style = getComputedStyle(body);
+      const available = body.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const needed = message.scrollHeight + message.offsetHeight - message.clientHeight + parseFloat(style.rowGap) + form.scrollHeight;
+      options.classList.toggle("stacked", needed <= available + 1);
+      for (const button of hidden) button.hidden = true;
+    };
+    addEventListener("resize", stackOptions);
+    document.fonts?.ready.then(stackOptions);
     document.addEventListener("input", (event) => { if (event.target.id === "dialog-filter") filterOptions(); });
     document.addEventListener("keydown", (event) => {
       if (event.isComposing || event.target.id !== "dialog-filter") return;
@@ -717,6 +740,7 @@ liveScript =
         }
       old.replaceWith(next);
       arrived(next);
+      stackOptions();
       filterOptions(kept);
       if (same && scrolled) { const options = document.getElementById("dialog-options"); if (options) options.scrollTop = scrolled; }
       if (!same) next.querySelector("[autofocus]")?.focus();
@@ -753,6 +777,7 @@ liveScript =
       form.querySelector(".submitting")?.classList.remove("submitting");
     });
     arrived(box());
+    stackOptions();
     filterOptions();
     listen();
   |]
