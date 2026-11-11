@@ -5,7 +5,7 @@
 --
 -- Items that were handled or skipped are remembered by key for the session,
 -- because sources such as vikunja-watch lag behind and would otherwise list
--- them again. Skipped items stay hidden until “Übersprungene zeigen” on the end screen.
+-- them again. Skipped items stay hidden until “Übersprungene zeigen” on the end screen or until they change.
 module Inbox
   ( Queue (..)
   , Item (..)
@@ -43,6 +43,7 @@ import Control.Concurrent.Async (mapConcurrently)
 import Control.Exception (Handler (..), IOException, catches)
 import Data.Char (isSpace)
 import Data.List (lookup)
+import Data.Map.Strict qualified as Map
 import Data.Sequence (Seq (..))
 import Data.Sequence qualified as Seq
 import Data.Set qualified as Set
@@ -151,7 +152,7 @@ inboxApp io queues menu = proc () → untilLeft (menuStep io queues menu) ⤙ Mk
 -- | One visit of the menu; the remembered keys afterwards.
 menuStep ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → IO Menu → Dialog e t Handled (Either () Handled)
 menuStep io queues menu = proc handled → do
-  (loaded, counts) ← effectIO io (\h → (,) <$> attempt menu <*> queueCounts queues (h.done <> h.skipped)) ⤙ handled
+  (loaded, counts) ← effectIO io (\h → (,) <$> attempt menu <*> queueCounts queues h) ⤙ handled
   let (summary, entries) = case loaded of
         Left err → (plainTypst err, mempty)
         Right m → (m.summary, m.entries)
@@ -172,9 +173,15 @@ menuStep io queues menu = proc handled → do
 data Handled = MkHandled
   { done ∷ Set Text
   -- ^ Items an action finished.
-  , skipped ∷ Set Text
-  -- ^ Items passed over with “Überspringen”; offered again after “Übersprungene zeigen”.
+  , skipped ∷ Map Text Text
+  -- ^ Items passed over with “Überspringen”, by key, with their version at the time. Offered
+  --   again after “Übersprungene zeigen” or once their version differs. The end screen of a run
+  --   without a focus forgets the ones no queue lists in that version any more.
   }
+
+-- | Whether the item is not to be offered: an action finished it, or it was skipped and has not changed since.
+isHandled ∷ Handled → Item → Bool
+isHandled h item = Set.member item.key h.done || Map.lookup item.key h.skipped == Just item.version
 
 -- | What the user picked for the item on screen.
 data Choice = Do Action | Skip | BackToMenu
@@ -196,7 +203,7 @@ offerNext io queues = proc (focus, handled) → do
     Left err → do
       _ ← runAction io ⤙ Display err
       select ⤙ MkPrompt "Laden fehlgeschlagen." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
-    Right (Nothing, Just focus') → do
+    Right (Nothing, Just focus', _) → do
       let name = focus'.queue
       _ ← runAction io ⤙ Display [i|#{name} erledigt.|]
       finished ← effectIO io attempt ⤙ focus'.finish
@@ -205,22 +212,22 @@ offerNext io queues = proc (focus, handled) → do
           _ ← runAction io ⤙ Display err
           returnA ⤙ Left handled
         Right () → returnA ⤙ Left handled
-    Right (Nothing, Nothing)
-      | null handled.skipped →
-          select ⤙ MkPrompt "Alles erledigt." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
+    Right (Nothing, Nothing, pruned)
+      | null pruned.skipped →
+          select ⤙ MkPrompt "Alles erledigt." (fromList [("Neu laden", Right pruned), ("Hauptmenü", Left pruned)])
       | otherwise → do
-          let count = Set.size handled.skipped
+          let count = Map.size pruned.skipped
           select
             ⤙
               MkPrompt
                 [i|Alles erledigt – #{count} übersprungen.|]
                 ( fromList
-                    [ ("Übersprungene zeigen", Right handled{skipped = mempty})
-                    , ("Neu laden", Right handled)
-                    , ("Hauptmenü", Left handled)
+                    [ ("Übersprungene zeigen", Right pruned{skipped = mempty})
+                    , ("Neu laden", Right pruned)
+                    , ("Hauptmenü", Left pruned)
                     ]
                 )
-    Right (Just (key, msg, actions), _) → do
+    Right (Just (item, msg, actions), _, _) → do
       choice ←
         select
           ⤙
@@ -229,20 +236,21 @@ offerNext io queues = proc (focus, handled) → do
               (fmap (fmap Do) actions <> fromList [("Überspringen", Skip), ("Hauptmenü", BackToMenu)])
       case choice of
         BackToMenu → returnA ⤙ Left handled
-        Skip → returnA ⤙ Right handled{skipped = Set.insert key handled.skipped}
+        Skip → returnA ⤙ Right handled{skipped = Map.insert item.key item.version handled.skipped}
         Do action → do
           finished ← runAction io ⤙ action
-          returnA ⤙ Right (if finished then handled{done = Set.insert key handled.done} else handled)
+          returnA ⤙ Right (if finished then handled{done = Set.insert item.key handled.done} else handled)
  where
   offered focus qs = maybe qs (\f → filter ((== f.queue) . (.name)) qs) focus
-  pending focus h qs = do
-    next ← nextItem (offered focus qs) (h.done <> h.skipped)
-    finish ← case (next, focus) of
-      (Nothing, Just f) → do
-        remaining ← traverse (.fetch) (offered focus qs)
-        pure (guard (all (all ((`Set.member` h.done) . (.key))) remaining) $> f)
-      _ → pure Nothing
-    pure (next, finish)
+  pending focus h qs =
+    nextItem (offered focus qs) h <&> \case
+      Right next → (Just next, Nothing, h)
+      Left listed → case focus of
+        Just f | all ((`Set.member` h.done) . (.key)) listed → (Nothing, Just f, h)
+        Just _ → (Nothing, Nothing, h)
+        Nothing →
+          let current = Map.fromList [(item.key, item.version) | item ← toList listed]
+           in (Nothing, Nothing, h{skipped = Map.filterWithKey (\key version → Map.lookup key current == Just version) h.skipped})
 
 -- | Follow the action through its questions; 'False' when the item is still open.
 runAction ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t Action Bool
@@ -267,41 +275,45 @@ runAction io = untilLeft step
       next ← effectIO io (fmap (either Display id) . attempt) ⤙ load
       returnA ⤙ Right next
 
--- | The key, the full prompt (queue header and item text) and the choices of the next item. The
+-- | The next item not handled yet with its full prompt (queue header and item text) and its
+--   choices, or, when there is none, every item the queues list. The
 --   header counts the pending items of every queue sharing the item's queue name and, if any, how
 --   many of them are unread.
-nextItem ∷ [Queue] → Set Text → IO (Maybe (Text, Text, Seq (Text, Action)))
-nextItem queues handled = case queues of
-  [] → pure Nothing
-  queue : rest → do
-    pending ← Seq.filter ((`Set.notMember` handled) . (.key)) <$> queue.fetch
-    case pending of
-      item :<| _ → do
-        (body, actions) ← either (\err → (plainTypst err, mempty)) id <$> attempt item.open
-        others ←
-          traverse
-            (\q → (q.unread,) . length . Seq.filter ((`Set.notMember` handled) . (.key)) <$> q.fetch)
-            (filter ((== queue.name) . (.name)) rest)
-        let name = queue.name
-            counts = (queue.unread, length pending) : others
-            total = sum (snd <$> counts)
-            unread = sum [n | (True, n) ← counts]
-            unreadNote = if unread == 0 then "" else [i| (#{unread} ungelesen)|] ∷ Text
-        pure $ Just (item.key, [i|#{typstText name} — #{total} offen#{unreadNote}\n\n#{body}|], actions)
-      Empty → nextItem rest handled
+nextItem ∷ [Queue] → Handled → IO (Either (Seq Item) (Item, Text, Seq (Text, Action)))
+nextItem queues handled = go mempty queues
+ where
+  go listed = \case
+    [] → pure (Left listed)
+    queue : rest → do
+      items ← queue.fetch
+      let pending = Seq.filter (not . isHandled handled) items
+      case pending of
+        item :<| _ → do
+          (body, actions) ← either (\err → (plainTypst err, mempty)) id <$> attempt item.open
+          others ←
+            traverse
+              (\q → (q.unread,) . length . Seq.filter (not . isHandled handled) <$> q.fetch)
+              (filter ((== queue.name) . (.name)) rest)
+          let name = queue.name
+              counts = (queue.unread, length pending) : others
+              total = sum (snd <$> counts)
+              unread = sum [n | (True, n) ← counts]
+              unreadNote = if unread == 0 then "" else [i| (#{unread} ungelesen)|] ∷ Text
+          pure $ Right (item, [i|#{typstText name} — #{total} offen#{unreadNote}\n\n#{body}|], actions)
+        Empty → go (listed <> items) rest
 
 -- | Pending items per queue name in queue order, “Name n”, joined by “ · ”, or “Alles erledigt”
 --   when there are none: items handled this session are not counted, queues sharing a name are
 --   summed and names without items left out. The queues are fetched concurrently; a name with a
 --   queue that could not be fetched shows “Name: Fehler”.
-queueCounts ∷ IO [Queue] → Set Text → IO Text
+queueCounts ∷ IO [Queue] → Handled → IO Text
 queueCounts queues handled =
   attempt queues >>= \case
     Left _ → pure "Warteschlangen: Fehler"
     Right qs → do
       counts ←
         mapConcurrently
-          (\queue → (queue.name,) . fmap (length . Seq.filter ((`Set.notMember` handled) . (.key))) <$> attempt queue.fetch)
+          (\queue → (queue.name,) . fmap (length . Seq.filter (not . isHandled handled)) <$> attempt queue.fetch)
           qs
       let shown name = case sum <$> traverse snd (filter ((== name) . fst) counts) of
             Left _ → Just [i|#{typstText name}: Fehler|]
