@@ -50,6 +50,7 @@ executable inbox
     Inbox.Reviews
     Inbox.Vikunja
     Inbox.WorkMode
+    Inbox.Worker
 
   build-depends:
     aeson,
@@ -69,6 +70,7 @@ executable inbox
     relude,
     sqlite-simple,
     status-script,
+    stm,
     string-interpolate,
     text,
     time,
