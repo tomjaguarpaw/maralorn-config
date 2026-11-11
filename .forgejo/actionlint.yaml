@@ -1,0 +1,7 @@
+self-hosted-runner:
+  labels:
+    - nix
+paths:
+  .forgejo/workflows/*.yaml:
+    ignore:
+      - 'unexpected key "enable-email-notifications" for "workflow" section'

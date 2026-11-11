@@ -19,7 +19,7 @@ for your change; use `-a` only when asked for a full-tree check.
 
 This is the authoritative check for any change — run it before claiming a change is done. The hooks
 (configured in `flake-module.nix`) are: hlint, nixfmt, cabal2nix, nil, deadnix, statix, fourmolu,
-shellcheck, cabal-gild, check-merge-conflicts, check-added-large-files, end-of-file-fixer,
+shellcheck, cabal-gild, actionlint, check-merge-conflicts, check-added-large-files, end-of-file-fixer,
 trim-trailing-whitespace. They are installed as a git `pre-push` hook only, and `jj` runs no git
 hooks. The user's `jj pr` / `jj push` aliases run them over the pushed range via `jj-pre-push`, but
 that moves the working copy, so do not call it yourself.

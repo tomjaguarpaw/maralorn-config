@@ -123,6 +123,14 @@
               ];
               shellcheck.enable = true;
               cabal-gild.enable = true;
+              actionlint = {
+                enable = true;
+                files = "^\\.forgejo/workflows/";
+                args = [
+                  "-config-file"
+                  ".forgejo/actionlint.yaml"
+                ];
+              };
               check-merge-conflicts.enable = true;
               check-added-large-files.enable = true;
               end-of-file-fixer.enable = true;
