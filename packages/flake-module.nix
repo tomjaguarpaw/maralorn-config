@@ -64,6 +64,7 @@ let
     rssfeeds = cleanCabalPackage ./rssfeeds { };
     nixpkgs-bot = cleanCabalPackage ./nixpkgs-bot { };
     bluefin-reflex = cleanCabalPackage ./bluefin-reflex {
+      extraPatterns = [ ".js" ];
       overrides = _: {
         # tailwindcss is invoked at compile time by a TemplateHaskell splice
         # (Bluefin.Dialog.ReflexDom.TH.createCss).

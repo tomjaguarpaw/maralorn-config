@@ -1,6 +1,6 @@
 module Main (main) where
 
-import Bluefin.Dialog.Html (runHtmlDialog)
+import Bluefin.Dialog.Html (runHtmlDialog, runHtmlWindow)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
 import Data.Time (getZonedTime)
@@ -25,11 +25,15 @@ main =
       opts ← defaultOptions
       cfg ← readConfig
       withWorker \worker → runEff \io → runTermDialog io (inboxApp io worker (queues Listed opts cfg) (menu opts cfg (queues Listed opts cfg)))
+    ["--window"] → do
+      opts ← defaultOptions
+      cfg ← readConfig
+      withWorker \worker → runEff \io → runHtmlWindow io "inbox" (inboxApp io worker (queues Clickable opts cfg) (menu opts cfg (queues Clickable opts cfg)))
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
       cfg ← readConfig
       withWorker \worker → runEff \io → runHtmlDialog io port (inboxApp io worker (queues Clickable opts cfg) (menu opts cfg (queues Clickable opts cfg)))
-    _ → die "usage: inbox [PORT]"
+    _ → die "usage: inbox [PORT | --window]"
 
 menu ∷ Options → Maybe Config → IO [Queue] → IO Menu
 menu opts cfg queueList = case cfg of

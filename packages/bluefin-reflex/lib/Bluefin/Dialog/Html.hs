@@ -1,8 +1,9 @@
-module Bluefin.Dialog.Html (runHtmlDialog) where
+module Bluefin.Dialog.Html (runHtmlDialog, runHtmlWindow) where
 
 import Bluefin.Compound (Handle)
 import Bluefin.Dialog
 import Bluefin.Dialog.Definition (Input (..))
+import Bluefin.Dialog.Keys (assignKeys)
 import Bluefin.Dialog.ReflexDom.TH (createCss)
 import Bluefin.Eff
 import Bluefin.IO
@@ -13,14 +14,14 @@ import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
 import Control.Concurrent.Async (race_)
 import Control.Concurrent.STM (registerDelay, retry, stateTVar)
+import Data.Char (isUpper, toUpper)
 import Data.List (lookup)
 import Data.String.Interpolate (__i)
 import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import Data.Time.LocalTime (getZonedTime)
-import Language.Haskell.TH (bindCode)
-import Language.Haskell.TH.Syntax (liftTyped)
+import Language.Haskell.TH.Syntax (addDependentFile, bindCode, liftTyped)
 import Lucid
   ( Html
   , action_
@@ -79,6 +80,7 @@ import Network.Wai (Application, pathInfo, queryString, requestMethod, responseL
 import Network.Wai.Handler.Warp qualified as Warp
 import Reflex hiding (mapMaybe)
 import Relude hiding (Handle)
+import System.Process.Typed (proc, runProcess_)
 import Typst (bodyContent, typstHTML, typstPlain)
 
 -- | Serve the dialog as HTML pages on 127.0.0.1 at the given port. Every browser
@@ -91,12 +93,41 @@ runHtmlDialog
   -- ^ Port.
   → (∀ t. Reflex.Reflex t ⇒ App es t)
   → Eff es ()
-runHtmlDialog io = \port app → effIO io do
+runHtmlDialog io = \port →
+  serveDialog io \web running →
+    let settings = Warp.setHost "127.0.0.1" (Warp.setPort port Warp.defaultSettings)
+     in race_ (Warp.runSettings settings web) running
+
+-- | Serve the dialog on a free local port and show it in a @dialog-window@ with the
+-- given Wayland app id. Closing the window ends the dialog; the window closes when
+-- the dialog ends.
+runHtmlWindow
+  ∷ ∀ es
+   . IOE es
+  → Text
+  -- ^ Wayland app id.
+  → (∀ t. Reflex.Reflex t ⇒ App es t)
+  → Eff es ()
+runHtmlWindow io = \appId →
+  serveDialog io \web running →
+    Warp.withApplicationSettings Warp.defaultSettings (pure web) \port →
+      race_
+        (runProcess_ (proc "dialog-window" [toString appId, "http://127.0.0.1:" <> show port <> "/"]))
+        running
+
+-- | Run the dialog while @host@ serves its pages. @host@ gets the web application and
+-- the running dialog and returns when either should end.
+serveDialog
+  ∷ ∀ es
+   . IOE es
+  → (Application → IO () → IO ())
+  → (∀ t. Reflex.Reflex t ⇒ App es t)
+  → Eff es ()
+serveDialog io = \host app → effIO io do
   boot ← (\t → show (round (t * 1_000_000) ∷ Integer)) <$> getPOSIXTime
   screen ← newTVarIO (MkScreen 0 Nothing Nothing 0 Nothing)
   pending ← newTVarIO Nothing
-  let settings = Warp.setHost "127.0.0.1" (Warp.setPort port Warp.defaultSettings)
-  race_ (Warp.runSettings settings (application boot screen)) $
+  host (application boot screen) $
     race_ (renderLoop screen pending) $
       -- TODO: Get rid of this unsafeUnEff
       Internal.unsafeUnEff $ runReflexHeadless \r →
@@ -222,7 +253,8 @@ renderPage n input fire p = do
         { question = n
         , msg
         , rendered
-        , controls = \_ → optionButtons (const True) (fst <$> toList p.opts)
+        , controls = \_ →
+            optionButtons (const True) ((\(k, (label, _)) → (k <$ guard (not (isUpper k)), label)) <$> assignKeys (toList p.opts))
         , answer = choose p.opts fire
         }
     InputSearch →
@@ -234,7 +266,7 @@ renderPage n input fire p = do
             div_ [class_ "flex shrink-0 gap-[3px]"] do
               input_ [id_ "dialog-filter", name_ "q", value_ q, autofocus_, class_ (inputClasses <> " flex-1 min-w-0")]
               button_ [type_ "submit", formmethod_ "get", class_ (choiceClasses <> " shrink-0 " <> segmentClasses 1 0)] "Suchen"
-            optionButtons (matches q) (fst <$> toList p.opts)
+            optionButtons (matches q) ((Nothing,) . fst <$> toList p.opts)
         , answer = choose p.opts fire
         }
     InputText →
@@ -270,30 +302,36 @@ renderPage n input fire p = do
             textarea_
               [ id_ "dialog-answer"
               , name_ "answer"
+              , autofocus_
               , class_
                   "flex-1 min-h-0 p-3 text-base resize-none bg-[#f8fafc] text-[#0b1422] border-t-2 border-[#6f8cff] focus:outline focus:outline-2 focus:outline-[#9fb4ff]"
               ]
               (toHtml p.opts)
             div_ [class_ "flex shrink-0"] $
-              button_ [type_ "submit", class_ (choiceClasses <> " flex-1 " <> segmentClasses 1 0)] "OK"
+              button_ [type_ "submit", class_ (choiceClasses <> " flex-1 " <> segmentClasses 1 0)] do
+                span_ [class_ "key-badge"] "Strg+⏎"
+                "OK"
         , answer = \fields →
             maybe Unfit (Accepted . fire . Text.replace "\r\n" "\n") (lookup "answer" fields)
         }
  where
   matches q label = Text.toLower q `Text.isInfixOf` Text.toLower label
-  optionButtons ∷ (Text → Bool) → [Text] → Html ()
+  optionButtons ∷ (Text → Bool) → [(Maybe Char, Text)] → Html ()
   optionButtons shown labels =
     div_
       [ id_ "dialog-options"
       , class_
           "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 auto-rows-[minmax(4rem,auto)] gap-x-[3px] gap-y-[6px] min-h-0 overflow-y-auto"
       ]
-      $ forM_ (zip [0 ..] labels) \(i, label) →
+      $ forM_ (zip [0 ..] labels) \(i, (key, label)) →
         button_
           ( [type_ "submit", name_ "choice", value_ label, class_ (choiceClasses <> " " <> segmentClasses (length labels) i)]
+              <> [data_ "key" (one k) | Just k ← [key]]
               <> [hidden_ "" | not (shown label)]
           )
-          (toHtml label)
+          do
+            forM_ key \k → span_ [class_ "key-badge"] (toHtml (one @Text (toUpper k)))
+            toHtml label
 
 -- | Map the submitted option label back to its value, matching the first option
 -- with that label.
@@ -469,7 +507,9 @@ layout ready body =
       style_ (css <> pageStyle)
     body_ [class_ "flex flex-col gap-[6px] p-[6px] lg:p-4"] do
       body
-      when ready $ script_ liveScript
+      when ready do
+        script_ fuzzyScript
+        script_ liveScript
 
 -- | Plain CSS appended after the Tailwind output so that it wins over preflight.
 pageStyle ∷ Text
@@ -497,6 +537,10 @@ pageStyle =
     \#dialog-message a:active { background-color: \#9fb4ff; color: \#070d18; }
     \#dialog-message a:focus-visible { outline: 2px solid \#9fb4ff; outline-offset: 1px; }
     \#dialog-options > [hidden] { display: none; }
+    \#dialog-options mark { background: none; color: inherit; text-decoration: underline 2px; text-underline-offset: 3px; }
+    .key-badge { display: none; }
+    @media (hover: hover) and (pointer: fine) {
+      .key-badge { display: inline-block; margin-right: auto; font: 11px "Oxanium", sans-serif; text-transform: none; letter-spacing: normal; border: 1px solid var(--e); color: \#e0e7ff; padding: 1px 5px; border-radius: 3px; } }
     pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
     body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(0deg, rgba(150, 175, 255, .035) 0 1px, transparent 1px 3px); }
     \#dialog-elbow, \#dialog-band, \#dialog-cap { filter: drop-shadow(0 0 14px rgba(40, 80, 255, .85)); }
@@ -530,7 +574,7 @@ pageStyle =
     .segment { font-family: "Oxanium", sans-serif; background: var(--f); color: \#fff;
       box-shadow: inset 0 0 0 var(--ew) var(--e), inset 0 0 16px var(--g), 0 0 4px var(--e), 0 0 18px var(--g), 0 0 44px rgba(32, 64, 255, .45);
       text-shadow: 0 0 2px rgba(7, 13, 40, .6), 0 0 8px \#9fb4ff, 0 0 16px \#2040ff; }
-    .segment:is(:hover, :focus-visible, :active) { outline: none;
+    .segment:is(:hover, :focus-visible, :active, .current) { outline: none;
       background: linear-gradient(180deg, rgba(215, 225, 255, .72), rgba(140, 165, 255, .55) 50%, rgba(140, 165, 255, .66));
       box-shadow: inset 0 0 0 2.5px \#fff, inset 0 0 22px rgba(200, 215, 255, .8), 0 0 8px \#fff, 0 0 30px rgba(111, 140, 255, .95), 0 0 70px rgba(32, 64, 255, .7);
       text-shadow: 0 0 2px rgba(7, 13, 40, .95), 0 0 6px rgba(7, 13, 40, .7), 0 0 12px \#2040ff; }
@@ -544,10 +588,17 @@ pageStyle =
       form.pending .submitting { animation: none; background: rgba(170, 190, 255, .72); box-shadow: inset 0 0 0 3px \#fff, inset 0 0 16px \#fff, 0 0 12px \#fff, 0 0 40px rgba(140, 165, 255, 1), 0 0 90px rgba(32, 64, 255, .8); } }
   |]
 
+-- | fzf-for-js, put into every ready page before 'liveScript'.
+fuzzyScript ∷ Text
+fuzzyScript =
+  $$(bindCode (addDependentFile "vendor/fzf.umd.js" *> liftIO (decodeUtf8 <$> readFileBS "vendor/fzf.umd.js")) liftTyped)
+
 -- | Follows the screen version over server-sent events and swaps the dialog
 -- area when it changes, keeping what the user typed and where they scrolled in the same question.
 -- Marks a submitted form as pending and flashes the message when a new question arrives.
--- Filters the search options as the user types; Enter picks the first one shown.
+-- Ranks and highlights the search options with fzf as the user types; the arrow keys move the
+-- current option and Enter picks it.
+-- Answers a select option by its key badge and the editor by Ctrl+Enter.
 liveScript ∷ Text
 liveScript =
   [__i|
@@ -561,18 +612,90 @@ liveScript =
       } catch { return; }
       dialog.querySelector("[id=dialog-message]")?.classList.add("arrived");
     };
-    const filterOptions = () => {
+    let finder = null, finderBox = null, ranked = [], current = 0, marked = new Map();
+    const setLabel = (button, positions) => {
+      for (const node of [...button.childNodes]) if (!node.classList?.contains("key-badge")) node.remove();
+      const chars = button.value.normalize().split("");
+      let text = "", highlighted = false;
+      const flush = () => {
+        if (!text) return;
+        button.append(highlighted ? Object.assign(document.createElement("mark"), { textContent: text }) : document.createTextNode(text));
+        text = "";
+      };
+      chars.forEach((char, index) => {
+        const on = positions.has(index);
+        if (on !== highlighted) { flush(); highlighted = on; }
+        text += char;
+      });
+      flush();
+    };
+    const setCurrent = (index) => {
+      ranked[current]?.classList.remove("current");
+      current = Math.max(0, Math.min(index, ranked.length - 1));
+      const button = ranked[current];
+      if (!button) return;
+      button.classList.add("current");
+      button.scrollIntoView({ block: "nearest" });
+    };
+    const filterOptions = (kept) => {
       const filter = document.getElementById("dialog-filter");
-      if (!filter) return;
-      const q = filter.value.toLowerCase();
-      for (const option of document.querySelectorAll("\#dialog-options > button")) option.hidden = !option.value.toLowerCase().includes(q);
+      const options = document.getElementById("dialog-options");
+      if (!filter || !options) return;
+      const buttons = [...options.querySelectorAll(":scope > button")];
+      if (finderBox !== options) {
+        finder = new fzf.Fzf(buttons, { selector: (button) => button.value, casing: "case-insensitive" });
+        finderBox = options;
+        marked = new Map();
+      }
+      ranked[current]?.classList.remove("current");
+      const q = filter.value;
+      if (q === "") {
+        for (const button of marked.keys()) setLabel(button, new Set());
+        marked = new Map();
+        for (const button of buttons) { button.hidden = false; button.style.order = ""; }
+        ranked = buttons;
+      } else {
+        const entries = finder.find(q);
+        for (const button of buttons) { button.hidden = true; button.style.order = ""; }
+        const next = new Map(entries.map((entry) => [entry.item, [...entry.positions].join()]));
+        for (const button of marked.keys()) if (!next.has(button)) setLabel(button, new Set());
+        entries.forEach((entry, rank) => {
+          const button = entry.item;
+          button.hidden = false;
+          button.style.order = rank;
+          if (next.get(button) !== marked.get(button)) setLabel(button, entry.positions);
+        });
+        marked = next;
+        ranked = entries.map((entry) => entry.item);
+      }
+      setCurrent(Math.max(0, ranked.findIndex((button) => button.value === kept)));
     };
     document.addEventListener("input", (event) => { if (event.target.id === "dialog-filter") filterOptions(); });
     document.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" || event.isComposing || event.target.id !== "dialog-filter") return;
+      if (event.isComposing || event.target.id !== "dialog-filter") return;
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        setCurrent(current + (event.key === "ArrowDown" ? 1 : -1));
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        const button = ranked[current];
+        if (button) button.form.requestSubmit(button);
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.defaultPrevented || document.querySelector("\#dialog-form.pending")) return;
+      const target = event.target;
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && target.tagName === "TEXTAREA") {
+        event.preventDefault();
+        target.form.requestSubmit(target.form.querySelector("button[type=submit]"));
+        return;
+      }
+      if (event.key.length !== 1 || event.ctrlKey || event.altKey || event.metaKey || target.matches("input, textarea")) return;
+      const key = event.key.toLowerCase();
+      const button = [...document.querySelectorAll("\#dialog-options > button[data-key]")].find((b) => b.dataset.key.toLowerCase() === key);
+      if (!button) return;
       event.preventDefault();
-      const top = document.querySelector("\#dialog-options > button:not([hidden])");
-      if (top) top.form.requestSubmit(top);
+      button.form.requestSubmit(button);
     });
     const refresh = async (version) => {
       if (version === box().dataset.version) return;
@@ -584,6 +707,7 @@ liveScript =
       const old = box(), next = holder.firstElementChild;
       if (mine !== latest || next?.id !== "dialog" || old.querySelector("form.pending")) return;
       const same = next.dataset.question !== "" && next.dataset.question === old.dataset.question;
+      const kept = same ? ranked[current]?.value : undefined;
       const active = document.activeElement;
       const scrolled = document.getElementById("dialog-options")?.scrollTop;
       if (same)
@@ -593,7 +717,7 @@ liveScript =
         }
       old.replaceWith(next);
       arrived(next);
-      filterOptions();
+      filterOptions(kept);
       if (same && scrolled) { const options = document.getElementById("dialog-options"); if (options) options.scrollTop = scrolled; }
       if (!same) next.querySelector("[autofocus]")?.focus();
       else if (active?.id) {
@@ -629,6 +753,7 @@ liveScript =
       form.querySelector(".submitting")?.classList.remove("submitting");
     });
     arrived(box());
+    filterOptions();
     listen();
   |]
 

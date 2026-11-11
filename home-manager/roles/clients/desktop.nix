@@ -72,6 +72,8 @@
       '';
 
       inherit (pkgs)
+        dialog-window
+
         # web
         mumble
         upower

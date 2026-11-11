@@ -123,12 +123,16 @@
               ];
               shellcheck.enable = true;
               cabal-gild.enable = true;
-              typos.enable = true;
+              typos = {
+                enable = true;
+                excludes = [ "^packages/bluefin-reflex/vendor/" ];
+              };
               prettier = {
                 enable = true;
                 files = "\\.(scss|ya?ml|md|json|graphql|js)$";
                 excludes = [
                   "^packages/nixpkgs-bot/vendor/"
+                  "^packages/bluefin-reflex/vendor/"
                   "^keyboard-layout\\.json$"
                   "^stylus\\.json$"
                 ];
