@@ -65,6 +65,7 @@ import Data.Time
   )
 import Data.Time.Format.ISO8601 (iso8601ParseM)
 import GitHub qualified
+import Inbox.Worker (Worker, run)
 import Network.HTTP.Client (HttpException (..), HttpExceptionContent (..), host, responseStatus)
 import Network.HTTP.Types (statusCode, statusMessage)
 import Network.Wreq (JSONError)
@@ -146,12 +147,12 @@ data Focus = MkFocus
 -- | Show the menu for as long as the page is open; it is loaded again each time it is shown.
 --   Working through the queues asks for their list again before every item.
 --   Showing it fetches every queue to count the items left.
-inboxApp ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → IO Menu → App e t
-inboxApp io queues menu = proc () → untilLeft (menuStep io queues menu) ⤙ MkHandled mempty mempty
+inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → IO Menu → App e t
+inboxApp io worker queues menu = proc () → untilLeft (menuStep io worker queues menu) ⤙ MkHandled mempty mempty
 
 -- | One visit of the menu; the remembered keys afterwards.
-menuStep ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → IO Menu → Dialog e t Handled (Either () Handled)
-menuStep io queues menu = proc handled → do
+menuStep ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → IO Menu → Dialog e t Handled (Either () Handled)
+menuStep io worker queues menu = proc handled → do
   (loaded, counts) ← effectIO io (\h → (,) <$> attempt menu <*> queueCounts queues h) ⤙ handled
   let (summary, entries) = case loaded of
         Left err → (plainTypst err, mempty)
@@ -160,13 +161,13 @@ menuStep io queues menu = proc handled → do
   case choice of
     Nothing → returnA ⤙ Right handled
     Just WorkThrough → do
-      handled' ← untilLeft (processNext io queues) >>> arr snd ⤙ (Nothing, handled)
+      handled' ← untilLeft (processNext io worker queues) >>> arr snd ⤙ (Nothing, handled)
       returnA ⤙ Right handled'
     Just (WorkOn focus) → do
-      handled' ← untilLeft (processNext io queues) >>> arr snd ⤙ (Just focus, handled)
+      handled' ← untilLeft (processNext io worker queues) >>> arr snd ⤙ (Just focus, handled)
       returnA ⤙ Right handled'
     Just (Perform action) → do
-      _ ← runAction io ⤙ action
+      _ ← runAction io worker ⤙ action
       returnA ⤙ Right handled
 
 -- | Item keys remembered for the session, so lagging sources do not offer them again.
@@ -191,25 +192,25 @@ data Choice = Do Action | Skip | BackToMenu
 --   queues it names are offered; once none has an item left apart from handled ones, its action runs.
 processNext
   ∷ Reflex.Reflex t
-  ⇒ IOE e → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either (Maybe Focus, Handled) (Maybe Focus, Handled))
-processNext io queues = proc (focus, handled) → do
-  result ← offerNext io queues ⤙ (focus, handled)
+  ⇒ IOE e → Worker → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either (Maybe Focus, Handled) (Maybe Focus, Handled))
+processNext io worker queues = proc (focus, handled) → do
+  result ← offerNext io worker queues ⤙ (focus, handled)
   returnA ⤙ bimap (focus,) (focus,) result
 
-offerNext ∷ Reflex.Reflex t ⇒ IOE e → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either Handled Handled)
-offerNext io queues = proc (focus, handled) → do
-  next ← effectIO io (\(f, h) → attempt (queues >>= pending f h)) ⤙ (focus, handled)
+offerNext ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either Handled Handled)
+offerNext io worker queues = proc (focus, handled) → do
+  next ← effectIO io (\(f, h) → run worker (attempt (queues >>= pending f h))) ⤙ (focus, handled)
   case next of
     Left err → do
-      _ ← runAction io ⤙ Display err
+      _ ← runAction io worker ⤙ Display err
       select ⤙ MkPrompt "Laden fehlgeschlagen." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
     Right (Nothing, Just focus', _) → do
       let name = focus'.queue
-      _ ← runAction io ⤙ Display [i|#{name} erledigt.|]
+      _ ← runAction io worker ⤙ Display [i|#{name} erledigt.|]
       finished ← effectIO io attempt ⤙ focus'.finish
       case finished of
         Left err → do
-          _ ← runAction io ⤙ Display err
+          _ ← runAction io worker ⤙ Display err
           returnA ⤙ Left handled
         Right () → returnA ⤙ Left handled
     Right (Nothing, Nothing, pruned)
@@ -238,7 +239,7 @@ offerNext io queues = proc (focus, handled) → do
         BackToMenu → returnA ⤙ Left handled
         Skip → returnA ⤙ Right handled{skipped = Map.insert item.key item.version handled.skipped}
         Do action → do
-          finished ← runAction io ⤙ action
+          finished ← runAction io worker ⤙ action
           returnA ⤙ Right (if finished then handled{done = Set.insert item.key handled.done} else handled)
  where
   offered focus qs = maybe qs (\f → filter ((== f.queue) . (.name)) qs) focus
@@ -253,11 +254,11 @@ offerNext io queues = proc (focus, handled) → do
            in (Nothing, Nothing, h{skipped = Map.filterWithKey (\key version → Map.lookup key current == Just version) h.skipped})
 
 -- | Follow the action through its questions; 'False' when the item is still open.
-runAction ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t Action Bool
-runAction io = untilLeft step
+runAction ∷ Reflex.Reflex t ⇒ IOE e → Worker → Dialog e t Action Bool
+runAction io worker = untilLeft step
  where
   step = proc action → case action of
-    Act act → effectIO io (fmap (either (Right . Display) (const (Left True))) . attempt) ⤙ act
+    Act act → effectIO io (fmap (either (Right . Display) (const (Left True))) . run worker . attempt) ⤙ act
     Update act → effectIO io (fmap (either (Right . Display) (const (Left False))) . attempt) ⤙ act
     Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left False))
     Search question load → do

@@ -11,6 +11,7 @@ import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue
 import Inbox.Reviews (reviewQueue)
 import Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
+import Inbox.Worker (withWorker)
 import Network.Wreq (Options)
 import Relude
 import StatusScript.DayPlan.Files (Config, readConfig)
@@ -23,11 +24,11 @@ main =
     [] → do
       opts ← defaultOptions
       cfg ← readConfig
-      runEff \io → runTermDialog io (inboxApp io (queues Listed opts cfg) (menu opts cfg (queues Listed opts cfg)))
+      withWorker \worker → runEff \io → runTermDialog io (inboxApp io worker (queues Listed opts cfg) (menu opts cfg (queues Listed opts cfg)))
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
       cfg ← readConfig
-      runEff \io → runHtmlDialog io port (inboxApp io (queues Clickable opts cfg) (menu opts cfg (queues Clickable opts cfg)))
+      withWorker \worker → runEff \io → runHtmlDialog io port (inboxApp io worker (queues Clickable opts cfg) (menu opts cfg (queues Clickable opts cfg)))
     _ → die "usage: inbox [PORT]"
 
 menu ∷ Options → Maybe Config → IO [Queue] → IO Menu

@@ -1,7 +1,7 @@
 { mkDerivation, aeson, async, base, bluefin, bluefin-reflex
 , bytestring, containers, directory, filepath, github, http-client
 , http-types, lib, optics, reflex, relude, sqlite-simple
-, status-script, string-interpolate, text, time, typed-process
+, status-script, stm, string-interpolate, text, time, typed-process
 , vikunja-tools, wreq
 }:
 mkDerivation {
@@ -13,7 +13,7 @@ mkDerivation {
   executableHaskellDepends = [
     aeson async base bluefin bluefin-reflex bytestring containers
     directory filepath github http-client http-types optics reflex
-    relude sqlite-simple status-script string-interpolate text time
+    relude sqlite-simple status-script stm string-interpolate text time
     typed-process vikunja-tools wreq
   ];
   license = "unknown";
