@@ -3,6 +3,7 @@ module Bluefin.Dialog.Term (runTermDialog) where
 import Bluefin.Compound (Handle)
 import Bluefin.Dialog
 import Bluefin.Dialog.Definition (Input (..))
+import Bluefin.Dialog.Keys (assignKeys)
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Internal qualified as Internal
@@ -14,7 +15,7 @@ import Control.Concurrent.Async (race, race_, waitSTM, withAsync)
 import Control.Concurrent.STM (TChan, check, newTChanIO, orElse, readTChan, tryReadTChan, writeTChan)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
-import Data.Char (isAlphaNum, toLower, toUpper)
+import Data.Char (toLower, toUpper)
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as Text
 import Reflex
@@ -249,23 +250,6 @@ selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
                   x <$ (setCursorPosition (max 0 (size.rows - 1)) 0 >> putTextLn "")
             _ → loop st page
   layout >>= \l → loop l 0
-
--- | Assign each option a single-key hint, preferring an (alphanumeric) character
--- taken from its own label so hints are mnemonic (e.g. @[y] Yes@, @[n] No@).
--- Collisions and label-less options fall back to the generic 'keyHints' pool.
-assignKeys ∷ [(Text, a)] → [(Char, (Text, a))]
-assignKeys = go []
- where
-  go _ [] = []
-  go used (opt@(label, _) : rest) =
-    let candidates = preferred label <> keyHints
-        key = fromMaybe '?' (find (`notElem` used) candidates)
-     in (key, opt) : go (key : used) rest
-  preferred = filter isAlphaNum . toString . Text.toLower
-
--- | Fallback key hints handed out when a label yields no free character.
-keyHints ∷ [Char]
-keyHints = ['1' .. '9'] <> ['a' .. 'z'] <> ['A' .. 'Z']
 
 -- | Large closed set: pipe the labels through @fzf@ and map the choice back to
 -- its value. A cancel or unrecognised selection just re-launches @fzf@, since the

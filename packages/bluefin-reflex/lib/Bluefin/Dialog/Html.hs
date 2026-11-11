@@ -3,6 +3,7 @@ module Bluefin.Dialog.Html (runHtmlDialog) where
 import Bluefin.Compound (Handle)
 import Bluefin.Dialog
 import Bluefin.Dialog.Definition (Input (..))
+import Bluefin.Dialog.Keys (assignKeys)
 import Bluefin.Dialog.ReflexDom.TH (createCss)
 import Bluefin.Eff
 import Bluefin.IO
@@ -13,6 +14,7 @@ import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
 import Control.Concurrent.Async (race_)
 import Control.Concurrent.STM (registerDelay, retry, stateTVar)
+import Data.Char (toUpper)
 import Data.List (lookup)
 import Data.String.Interpolate (__i)
 import Data.Text qualified as Text
@@ -222,7 +224,7 @@ renderPage n input fire p = do
         { question = n
         , msg
         , rendered
-        , controls = \_ → optionButtons (const True) (fst <$> toList p.opts)
+        , controls = \_ → optionButtons (const True) ((\(k, (label, _)) → (Just k, label)) <$> assignKeys (toList p.opts))
         , answer = choose p.opts fire
         }
     InputSearch →
@@ -234,7 +236,7 @@ renderPage n input fire p = do
             div_ [class_ "flex shrink-0 gap-[3px]"] do
               input_ [id_ "dialog-filter", name_ "q", value_ q, autofocus_, class_ (inputClasses <> " flex-1 min-w-0")]
               button_ [type_ "submit", formmethod_ "get", class_ (choiceClasses <> " shrink-0 " <> segmentClasses 1 0)] "Suchen"
-            optionButtons (matches q) (fst <$> toList p.opts)
+            optionButtons (matches q) ((Nothing,) . fst <$> toList p.opts)
         , answer = choose p.opts fire
         }
     InputText →
@@ -270,30 +272,36 @@ renderPage n input fire p = do
             textarea_
               [ id_ "dialog-answer"
               , name_ "answer"
+              , autofocus_
               , class_
                   "flex-1 min-h-0 p-3 text-base resize-none bg-[#f8fafc] text-[#0b1422] border-t-2 border-[#6f8cff] focus:outline focus:outline-2 focus:outline-[#9fb4ff]"
               ]
               (toHtml p.opts)
             div_ [class_ "flex shrink-0"] $
-              button_ [type_ "submit", class_ (choiceClasses <> " flex-1 " <> segmentClasses 1 0)] "OK"
+              button_ [type_ "submit", class_ (choiceClasses <> " flex-1 " <> segmentClasses 1 0)] do
+                span_ [class_ "key-badge"] "Strg+⏎"
+                "OK"
         , answer = \fields →
             maybe Unfit (Accepted . fire . Text.replace "\r\n" "\n") (lookup "answer" fields)
         }
  where
   matches q label = Text.toLower q `Text.isInfixOf` Text.toLower label
-  optionButtons ∷ (Text → Bool) → [Text] → Html ()
+  optionButtons ∷ (Text → Bool) → [(Maybe Char, Text)] → Html ()
   optionButtons shown labels =
     div_
       [ id_ "dialog-options"
       , class_
           "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 auto-rows-[minmax(4rem,auto)] gap-x-[3px] gap-y-[6px] min-h-0 overflow-y-auto"
       ]
-      $ forM_ (zip [0 ..] labels) \(i, label) →
+      $ forM_ (zip [0 ..] labels) \(i, (key, label)) →
         button_
           ( [type_ "submit", name_ "choice", value_ label, class_ (choiceClasses <> " " <> segmentClasses (length labels) i)]
+              <> [data_ "key" (one k) | Just k ← [key]]
               <> [hidden_ "" | not (shown label)]
           )
-          (toHtml label)
+          do
+            forM_ key \k → span_ [class_ "key-badge"] (toHtml (one @Text (toUpper k)))
+            toHtml label
 
 -- | Map the submitted option label back to its value, matching the first option
 -- with that label.
@@ -497,6 +505,9 @@ pageStyle =
     \#dialog-message a:active { background-color: \#9fb4ff; color: \#070d18; }
     \#dialog-message a:focus-visible { outline: 2px solid \#9fb4ff; outline-offset: 1px; }
     \#dialog-options > [hidden] { display: none; }
+    .key-badge { display: none; }
+    @media (hover: hover) and (pointer: fine) {
+      .key-badge { display: inline-block; margin-right: auto; font: 11px "Oxanium", sans-serif; border: 1px solid var(--e); color: \#e0e7ff; padding: 1px 5px; border-radius: 3px; } }
     pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
     body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(0deg, rgba(150, 175, 255, .035) 0 1px, transparent 1px 3px); }
     \#dialog-elbow, \#dialog-band, \#dialog-cap { filter: drop-shadow(0 0 14px rgba(40, 80, 255, .85)); }
@@ -573,6 +584,21 @@ liveScript =
       event.preventDefault();
       const top = document.querySelector("\#dialog-options > button:not([hidden])");
       if (top) top.form.requestSubmit(top);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.isComposing || event.defaultPrevented || document.querySelector("\#dialog-form.pending")) return;
+      const target = event.target;
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey) && target.tagName === "TEXTAREA") {
+        event.preventDefault();
+        target.form.requestSubmit(target.form.querySelector("button[type=submit]"));
+        return;
+      }
+      if (event.key.length !== 1 || event.ctrlKey || event.altKey || event.metaKey || target.matches("input, textarea")) return;
+      const key = event.key.toLowerCase();
+      const button = [...document.querySelectorAll("\#dialog-options > button[data-key]")].find((b) => b.dataset.key.toLowerCase() === key);
+      if (!button) return;
+      event.preventDefault();
+      button.form.requestSubmit(button);
     });
     const refresh = async (version) => {
       if (version === box().dataset.version) return;
