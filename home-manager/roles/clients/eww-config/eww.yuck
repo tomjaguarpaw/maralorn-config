@@ -312,13 +312,13 @@
               (box :orientation "vertical" :space-evenly false :spacing 4
                 (for workspace in {monitor.workspaces}
                   (box :class "workspace" :halign "start" :space-evenly false
-                    (box
+                    (box :space-evenly false
                       (for column in {workspace.columns}
-                        (box :orientation "vertical"
+                        (box :orientation "vertical" :space-evenly false
                           (for window in column
                             (minimap-window :window window :kind "")))))
                     (when :if {workspace.floatingWindows != []}
-                      (box :class "floating-windows"
+                      (box :class "floating-windows" :space-evenly false
                         (for window in {workspace.floatingWindows}
                           (minimap-window :window window :kind "floating-window"))))))))))))
     ; A homogeneous row plus halign "center" on every column is how GTK3 says "at most a third of
