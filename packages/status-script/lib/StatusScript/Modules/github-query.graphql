@@ -1,4 +1,4 @@
-query($search: String!) {
+query ($search: String!) {
   search(query: $search, type: ISSUE, first: 100) {
     nodes {
       ... on Issue {

@@ -1,4 +1,8 @@
-query MergingPullRequest($commit: GitObjectID!, $m_owner: String!, $m_name: String!) {
+query MergingPullRequest(
+  $commit: GitObjectID!
+  $m_owner: String!
+  $m_name: String!
+) {
   repository(owner: $m_owner, name: $m_name) {
     object(oid: $commit) {
       ... on Commit {

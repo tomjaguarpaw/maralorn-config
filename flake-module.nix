@@ -126,7 +126,12 @@
               typos.enable = true;
               prettier = {
                 enable = true;
-                files = "\\.(scss|ya?ml|md)$";
+                files = "\\.(scss|ya?ml|md|json|graphql|js)$";
+                excludes = [
+                  "^packages/nixpkgs-bot/vendor/"
+                  "^keyboard-layout\\.json$"
+                  "^stylus\\.json$"
+                ];
               };
               actionlint = {
                 enable = true;

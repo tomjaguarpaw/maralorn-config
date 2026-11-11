@@ -1,4 +1,4 @@
 {
-   "editor.formatOnSave": true,
-   "haskell.formattingProvider": "fourmolu"
+  "editor.formatOnSave": true,
+  "haskell.formattingProvider": "fourmolu"
 }
