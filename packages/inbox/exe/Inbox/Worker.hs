@@ -25,6 +25,7 @@ start worker job = do
   atomically (writeTQueue worker.jobs (job >>= atomically . putTMVar result))
   pure (readTMVar result)
 
--- | Run the job in its turn and wait for its result.
+-- | Run the job in its turn and wait for its result. Never from a job on the same worker: it
+--   would wait for itself forever.
 run ∷ Worker → IO a → IO a
 run worker = start worker >=> atomically
