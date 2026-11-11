@@ -124,6 +124,10 @@
               shellcheck.enable = true;
               cabal-gild.enable = true;
               typos.enable = true;
+              prettier = {
+                enable = true;
+                files = "\\.scss$";
+              };
               actionlint = {
                 enable = true;
                 files = "^\\.forgejo/workflows/";

@@ -9,10 +9,23 @@ $holo-fill: rgba(32, 64, 255, 0.46);
 $holo-glow: rgba(32, 64, 255, 0.85);
 $holo-light-edge: #e0e7ff;
 $holo-light-glow: rgba(111, 140, 255, 0.8);
-$holo-text-shadow: 0 0 2px rgba(7, 13, 40, 0.6), 0 0 8px $focus, 0 0 16px $signal-deep;
+$holo-text-shadow:
+  0 0 2px rgba(7, 13, 40, 0.6),
+  0 0 8px $focus,
+  0 0 16px $signal-deep;
 $frost: rgba(220, 229, 255, 0.88);
-$holo-deep-bg: linear-gradient(180deg, rgba(140, 165, 255, 0.55) 0%, rgba(32, 64, 255, 0.3) 48%, rgba(32, 64, 255, 0.46) 100%);
-$holo-light-bg: linear-gradient(180deg, rgba(205, 218, 255, 0.62) 0%, rgba(111, 140, 255, 0.4) 48%, rgba(111, 140, 255, 0.56) 100%);
+$holo-deep-bg: linear-gradient(
+  180deg,
+  rgba(140, 165, 255, 0.55) 0%,
+  rgba(32, 64, 255, 0.3) 48%,
+  rgba(32, 64, 255, 0.46) 100%
+);
+$holo-light-bg: linear-gradient(
+  180deg,
+  rgba(205, 218, 255, 0.62) 0%,
+  rgba(111, 140, 255, 0.4) 48%,
+  rgba(111, 140, 255, 0.56) 100%
+);
 
 menu {
   background-color: $slate;
@@ -65,18 +78,27 @@ menuitem:disabled {
 .topbar .fill {
   background-color: transparent;
   background-image: $holo-deep-bg;
-  box-shadow: inset 0 0 0 2px $holo-edge, inset 0 0 8px $holo-glow, 0 0 8px $holo-glow;
+  box-shadow:
+    inset 0 0 0 2px $holo-edge,
+    inset 0 0 8px $holo-glow,
+    0 0 8px $holo-glow;
 }
 
 .topbar .cap-r {
   background-color: transparent;
   background-image: $holo-light-bg;
-  box-shadow: inset 0 0 0 2px $holo-light-edge, 0 0 8px $holo-light-glow;
+  box-shadow:
+    inset 0 0 0 2px $holo-light-edge,
+    0 0 8px $holo-light-glow;
 }
 
 .topbar .seg {
   background-color: $frost;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0));
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.6),
+    rgba(255, 255, 255, 0)
+  );
   box-shadow: inset 0 0 0 1px $holo-edge;
   font-feature-settings: "tnum";
 }
@@ -163,7 +185,9 @@ menuitem:disabled {
 }
 
 .agent-Background {
-  box-shadow: inset 0 0 0 2px $signal-deep, inset 0 0 0 1px $amber;
+  box-shadow:
+    inset 0 0 0 2px $signal-deep,
+    inset 0 0 0 1px $amber;
 }
 
 .agent-Idle {
@@ -207,7 +231,9 @@ menuitem:disabled {
 progressbar.meter progress,
 .meter progress {
   background-image: linear-gradient(180deg, #8ca5ff, $signal-deep);
-  box-shadow: inset 0 0 0 1px $holo-edge, 0 0 6px $holo-glow;
+  box-shadow:
+    inset 0 0 0 1px $holo-edge,
+    0 0 6px $holo-glow;
 }
 
 // The accent bar reads identically at 5% and at 95%, so low health — the one thing on this
@@ -230,11 +256,23 @@ progressbar.meter.critical progress {
   background-color: transparent;
   background-image:
     linear-gradient($holo-edge, $holo-edge),
-    linear-gradient(90deg, $holo-fill, rgba(32, 64, 255, 0.3) 70%, rgba(90, 120, 255, 0.5));
-  background-size: 100% 2px, 100% 100%;
-  background-position: 0 100%, 0 0;
+    linear-gradient(
+      90deg,
+      $holo-fill,
+      rgba(32, 64, 255, 0.3) 70%,
+      rgba(90, 120, 255, 0.5)
+    );
+  background-size:
+    100% 2px,
+    100% 100%;
+  background-position:
+    0 100%,
+    0 0;
   background-repeat: no-repeat;
-  box-shadow: inset 0 2px 0 $holo-edge, inset -2px 0 0 $holo-edge, 8px 0 26px -4px $holo-glow;
+  box-shadow:
+    inset 0 2px 0 $holo-edge,
+    inset -2px 0 0 $holo-edge,
+    8px 0 26px -4px $holo-glow;
 }
 
 .panel {
@@ -248,16 +286,31 @@ progressbar.meter.critical progress {
   background-image:
     linear-gradient($holo-edge, $holo-edge),
     linear-gradient(90deg, rgba(110, 140, 255, 0.52), $holo-fill);
-  background-size: 2px 100%, 100% 100%;
-  background-position: 100% ($module - 2px), 0 0;
+  background-size:
+    2px 100%,
+    100% 100%;
+  background-position:
+    100% ($module - 2px),
+    0 0;
   background-repeat: no-repeat;
-  box-shadow: inset 2px 0 0 $holo-edge, inset 0 2px 0 $holo-edge, inset 0 -2px 0 $holo-edge, 0 0 26px $holo-glow;
+  box-shadow:
+    inset 2px 0 0 $holo-edge,
+    inset 0 2px 0 $holo-edge,
+    inset 0 -2px 0 $holo-edge,
+    0 0 26px $holo-glow;
 }
 
 .cap {
   background-color: transparent;
-  background-image: linear-gradient(180deg, rgba(205, 218, 255, 0.62) 0%, rgba(111, 140, 255, 0.4) 48%, rgba(111, 140, 255, 0.56) 100%);
-  box-shadow: inset 0 0 0 2px $holo-light-edge, 0 0 26px $holo-light-glow;
+  background-image: linear-gradient(
+    180deg,
+    rgba(205, 218, 255, 0.62) 0%,
+    rgba(111, 140, 255, 0.4) 48%,
+    rgba(111, 140, 255, 0.56) 100%
+  );
+  box-shadow:
+    inset 0 0 0 2px $holo-light-edge,
+    0 0 26px $holo-light-glow;
 }
 
 .elbow-fillet {
@@ -316,21 +369,45 @@ calendar:selected {
   background-image:
     linear-gradient(rgba(40, 70, 255, 0.07) 1px, transparent 1px),
     linear-gradient(90deg, rgba(40, 70, 255, 0.07) 1px, transparent 1px),
-    radial-gradient(ellipse at 50% 45%, rgba(8, 22, 70, 0.85) 0%, rgba(2, 5, 20, 0.85) 55%, rgba(0, 0, 0, 0.85) 85%);
-  background-size: 32px 32px, 32px 32px, 100% 100%;
+    radial-gradient(
+      ellipse at 50% 45%,
+      rgba(8, 22, 70, 0.85) 0%,
+      rgba(2, 5, 20, 0.85) 55%,
+      rgba(0, 0, 0, 0.85) 85%
+    );
+  background-size:
+    32px 32px,
+    32px 32px,
+    100% 100%;
 }
 
 .slate,
 .systray-row {
   background-color: $frost;
   background-image:
-    linear-gradient(115deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 35%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0) 64px),
+    linear-gradient(
+      115deg,
+      rgba(255, 255, 255, 0.45),
+      rgba(255, 255, 255, 0) 35%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.6),
+      rgba(255, 255, 255, 0) 64px
+    ),
     linear-gradient(rgba(32, 64, 255, 0.07) 1px, transparent 1px),
     linear-gradient(90deg, rgba(32, 64, 255, 0.07) 1px, transparent 1px);
-  background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px;
+  background-size:
+    100% 100%,
+    100% 100%,
+    24px 24px,
+    24px 24px;
   border-top: 2px solid #fff;
-  box-shadow: 0 0 0 2px $holo-edge, 0 0 6px 2px #c0ceff, 0 0 30px 6px $holo-glow, inset 0 0 30px rgba(111, 140, 255, 0.18);
+  box-shadow:
+    0 0 0 2px $holo-edge,
+    0 0 6px 2px #c0ceff,
+    0 0 30px 6px $holo-glow,
+    inset 0 0 30px rgba(111, 140, 255, 0.18);
 }
 
 .systray-row {
