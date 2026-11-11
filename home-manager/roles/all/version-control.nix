@@ -355,6 +355,7 @@
         ".agents"
         "hls.json"
         "result"
+        ".claude/settings.local.json"
       ];
       settings = {
         alias = {

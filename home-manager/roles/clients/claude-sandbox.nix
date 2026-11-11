@@ -148,6 +148,27 @@ let
     '';
   };
 
+  withClipboardShim = pkgs.writeShellApplication {
+    name = "with-clipboard-shim";
+    text = ''
+      export PATH="${clipboardShim}/bin:$PATH"
+      exec "$@"
+    '';
+  };
+
+  # Runs inside bwrap, so the allow lands in the per-workspace direnv state. direnv exec first
+  # reverts the env a host shell had loaded, PATH included, so the shim goes on PATH after it.
+  sandboxInit = pkgs.writeShellApplication {
+    name = "claude-sandbox-init";
+    text = ''
+      if [ -e "$CLAUDE_SANDBOX/.envrc" ]; then
+        ${lib.getExe pkgs.direnv} allow "$CLAUDE_SANDBOX"
+        exec ${lib.getExe pkgs.direnv} exec "$CLAUDE_SANDBOX" ${lib.getExe withClipboardShim} "$@"
+      fi
+      exec ${lib.getExe withClipboardShim} "$@"
+    '';
+  };
+
   # An agent must not be reachable under its bare name outside the sandbox, so `claude`,
   # `claude-simple`, `claude-gh` and `vim-ai` re-exec themselves through it. `unsandboxed` starts
   # with a store path rather than a name in PATH, so the wrapper cannot call itself; CLAUDE_SANDBOX,
@@ -322,6 +343,8 @@ let
 
       Run COMMAND (default: an interactive zsh) in a sandbox whose only writable project
       directory is DIR, defaulting to the jj or git workspace root of the current directory.
+      If DIR has an .envrc, it is allowed inside the sandbox only and COMMAND runs in its direnv
+      environment.
       The rest of \$HOME — ssh keys, gnupg, Maildir, keyrings, the password manager, every
       other repo — is not mounted. Commits made inside are unsigned; sign them on the host.
       With --gh, the GitHub token from the password manager is passed in as GH_TOKEN;
@@ -403,6 +426,15 @@ let
         esac
       fi
 
+      # A secondary workspace shares the primary checkout's untracked local settings, so
+      # permissions granted in one session hold in all of them.
+      primary=''${agents_repo%/.jj/repo}
+      primary=''${primary%/.git}
+      local_settings=".claude/settings.local.json"
+      if [ "$primary" != "$root" ] && [ -f "$primary/$local_settings" ]; then
+        repo_bind+=(--bind "$primary/$local_settings" "$root/$local_settings")
+      fi
+
       token_env=(--unsetenv GH_TOKEN)
       if [ -n "$gh" ]; then
         GH_TOKEN=$(${lib.getExe config.programs.rbw.package} get github-claude-pat)
@@ -466,7 +498,6 @@ let
         --setenv CLAUDE_SANDBOX "$root" \
         --setenv CBM_ALLOWED_ROOT "$root" \
         --setenv JJ_CONFIG ${jjConfig} \
-        --setenv PATH "${clipboardShim}/bin:$PATH" \
         --setenv ZDOTDIR "$HOME/.config/zsh" \
         --unsetenv DBUS_SESSION_BUS_ADDRESS \
         --unsetenv DISPLAY \
@@ -480,7 +511,7 @@ let
         --unshare-uts \
         --die-with-parent \
         --chdir "$chdir" \
-        "$@"
+        ${lib.getExe sandboxInit} "$@"
     '';
   };
 in
