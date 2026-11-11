@@ -187,6 +187,26 @@ isHandled h item = Set.member item.key h.done || Map.lookup item.key h.skipped =
 -- | What the user picked for the item on screen.
 data Choice = Do Action | Skip | BackToMenu
 
+-- | An item ready to be shown.
+data Offer = MkOffer
+  { item ∷ Item
+  -- ^ The item, for its key and version.
+  , prompt ∷ Text
+  -- ^ Typst: the queue header and the item text.
+  , actions ∷ Seq (Text, Action)
+  -- ^ The item's choices in display order.
+  }
+
+-- | What a load of the queues found.
+data Next
+  = -- | The item to show.
+    Ready Offer
+  | -- | The focus's queues hold only items an action finished this session.
+    FocusDone Focus
+  | -- | No item is left to offer; the remembered keys, without a focus pruned to the skipped
+    --   items the queues still list in the same version.
+    NoneLeft Handled
+
 -- | Offer the next item, or a reload when there is none; the remembered keys afterwards.
 --   'Left' when the user went back to the menu or the focus was finished. With a focus only the
 --   queues it names are offered; once none has an item left apart from handled ones, its action runs.
@@ -204,7 +224,7 @@ offerNext io worker queues = proc (focus, handled) → do
     Left err → do
       _ ← runAction io worker ⤙ Display err
       select ⤙ MkPrompt "Laden fehlgeschlagen." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
-    Right (Nothing, Just focus', _) → do
+    Right (FocusDone focus') → do
       let name = focus'.queue
       _ ← runAction io worker ⤙ Display [i|#{name} erledigt.|]
       finished ← effectIO io attempt ⤙ focus'.finish
@@ -213,7 +233,7 @@ offerNext io worker queues = proc (focus, handled) → do
           _ ← runAction io worker ⤙ Display err
           returnA ⤙ Left handled
         Right () → returnA ⤙ Left handled
-    Right (Nothing, Nothing, pruned)
+    Right (NoneLeft pruned)
       | null pruned.skipped →
           select ⤙ MkPrompt "Alles erledigt." (fromList [("Neu laden", Right pruned), ("Hauptmenü", Left pruned)])
       | otherwise → do
@@ -228,30 +248,36 @@ offerNext io worker queues = proc (focus, handled) → do
                     , ("Hauptmenü", Left pruned)
                     ]
                 )
-    Right (Just (item, msg, actions), _, _) → do
+    Right (Ready offer) → do
+      let item = offer.item
       choice ←
         select
           ⤙
             MkPrompt
-              msg
-              (fmap (fmap Do) actions <> fromList [("Überspringen", Skip), ("Hauptmenü", BackToMenu)])
+              offer.prompt
+              (fmap (fmap Do) offer.actions <> fromList [("Überspringen", Skip), ("Hauptmenü", BackToMenu)])
       case choice of
         BackToMenu → returnA ⤙ Left handled
         Skip → returnA ⤙ Right handled{skipped = Map.insert item.key item.version handled.skipped}
         Do action → do
           finished ← runAction io worker ⤙ action
           returnA ⤙ Right (if finished then handled{done = Set.insert item.key handled.done} else handled)
- where
-  offered focus qs = maybe qs (\f → filter ((== f.queue) . (.name)) qs) focus
-  pending focus h qs =
-    nextItem (offered focus qs) h <&> \case
-      Right next → (Just next, Nothing, h)
-      Left listed → case focus of
-        Just f | all ((`Set.member` h.done) . (.key)) listed → (Nothing, Just f, h)
-        Just _ → (Nothing, Nothing, h)
-        Nothing →
-          let current = Map.fromList [(item.key, item.version) | item ← toList listed]
-           in (Nothing, Nothing, h{skipped = Map.filterWithKey (\key version → Map.lookup key current == Just version) h.skipped})
+
+-- | The queues an item is offered from: only those the focus names, if there is one.
+offered ∷ Maybe Focus → [Queue] → [Queue]
+offered focus qs = maybe qs (\f → filter ((== f.queue) . (.name)) qs) focus
+
+-- | Load the next item to offer, or find out why there is none.
+pending ∷ Maybe Focus → Handled → [Queue] → IO Next
+pending focus h qs =
+  nextItem (offered focus qs) h <&> \case
+    Right offer → Ready offer
+    Left listed → case focus of
+      Just f | all ((`Set.member` h.done) . (.key)) listed → FocusDone f
+      Just _ → NoneLeft h
+      Nothing →
+        let current = Map.fromList [(item.key, item.version) | item ← toList listed]
+         in NoneLeft h{skipped = Map.filterWithKey (\key version → Map.lookup key current == Just version) h.skipped}
 
 -- | Follow the action through its questions; 'False' when the item is still open.
 runAction ∷ Reflex.Reflex t ⇒ IOE e → Worker → Dialog e t Action Bool
@@ -276,19 +302,18 @@ runAction io worker = untilLeft step
       next ← effectIO io (fmap (either Display id) . attempt) ⤙ load
       returnA ⤙ Right next
 
--- | The next item not handled yet with its full prompt (queue header and item text) and its
---   choices, or, when there is none, every item the queues list. The
+-- | The next item not handled yet, ready to show, or, when there is none, every item the queues list. The
 --   header counts the pending items of every queue sharing the item's queue name and, if any, how
 --   many of them are unread.
-nextItem ∷ [Queue] → Handled → IO (Either (Seq Item) (Item, Text, Seq (Text, Action)))
+nextItem ∷ [Queue] → Handled → IO (Either (Seq Item) Offer)
 nextItem queues handled = go mempty queues
  where
   go listed = \case
     [] → pure (Left listed)
     queue : rest → do
       items ← queue.fetch
-      let pending = Seq.filter (not . isHandled handled) items
-      case pending of
+      let unhandled = Seq.filter (not . isHandled handled) items
+      case unhandled of
         item :<| _ → do
           (body, actions) ← either (\err → (plainTypst err, mempty)) id <$> attempt item.open
           others ←
@@ -296,11 +321,11 @@ nextItem queues handled = go mempty queues
               (\q → (q.unread,) . length . Seq.filter (not . isHandled handled) <$> q.fetch)
               (filter ((== queue.name) . (.name)) rest)
           let name = queue.name
-              counts = (queue.unread, length pending) : others
+              counts = (queue.unread, length unhandled) : others
               total = sum (snd <$> counts)
               unread = sum [n | (True, n) ← counts]
               unreadNote = if unread == 0 then "" else [i| (#{unread} ungelesen)|] ∷ Text
-          pure $ Right (item, [i|#{typstText name} — #{total} offen#{unreadNote}\n\n#{body}|], actions)
+          pure $ Right MkOffer{item, prompt = [i|#{typstText name} — #{total} offen#{unreadNote}\n\n#{body}|], actions}
         Empty → go (listed <> items) rest
 
 -- | Pending items per queue name in queue order, “Name n”, joined by “ · ”, or “Alles erledigt”
