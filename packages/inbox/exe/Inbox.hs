@@ -65,7 +65,7 @@ import Data.Time
   )
 import Data.Time.Format.ISO8601 (iso8601ParseM)
 import GitHub qualified
-import Inbox.Worker (Worker, run)
+import Inbox.Worker (Worker, run, start)
 import Network.HTTP.Client (HttpException (..), HttpExceptionContent (..), host, responseStatus)
 import Network.HTTP.Types (statusCode, statusMessage)
 import Network.Wreq (JSONError)
@@ -145,7 +145,7 @@ data Focus = MkFocus
   }
 
 -- | Show the menu for as long as the page is open; it is loaded again each time it is shown.
---   Working through the queues asks for their list again before every item.
+--   Working through the queues loads the next item while the current one is shown.
 --   Showing it fetches every queue to count the items left.
 inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → IO Menu → App e t
 inboxApp io worker queues menu = proc () → untilLeft (menuStep io worker queues menu) ⤙ MkHandled mempty mempty
@@ -161,10 +161,10 @@ menuStep io worker queues menu = proc handled → do
   case choice of
     Nothing → returnA ⤙ Right handled
     Just WorkThrough → do
-      handled' ← untilLeft (processNext io worker queues) >>> arr snd ⤙ (Nothing, handled)
+      handled' ← untilLeft (offerNext io worker queues) ⤙ MkProgress{focus = Nothing, handled, upcoming = Nothing}
       returnA ⤙ Right handled'
     Just (WorkOn focus) → do
-      handled' ← untilLeft (processNext io worker queues) >>> arr snd ⤙ (Just focus, handled)
+      handled' ← untilLeft (offerNext io worker queues) ⤙ MkProgress{focus = Just focus, handled, upcoming = Nothing}
       returnA ⤙ Right handled'
     Just (Perform action) → do
       _ ← runAction io worker ⤙ action
@@ -207,23 +207,44 @@ data Next
     --   items the queues still list in the same version.
     NoneLeft Handled
 
+-- | Where a run through the queues stands before its next item.
+data Progress = MkProgress
+  { focus ∷ Maybe Focus
+  -- ^ When set, only the queues it names are offered.
+  , handled ∷ Handled
+  -- ^ The keys remembered so far.
+  , upcoming ∷ Maybe (STM (Either Text (Maybe Offer)))
+  -- ^ The next item, loading on the worker since the previous item was shown with that item
+  --   counted as done. Only kept when that item was skipped or an action finished it.
+  }
+
+-- | Start loading, on the worker, the first item the remembered keys do not hide; 'Nothing' when
+--   there is none.
+prefetch ∷ Worker → IO [Queue] → (Maybe Focus, Handled) → IO (STM (Either Text (Maybe Offer)))
+prefetch worker queues (focus, h) =
+  start worker (attempt (queues >>= \qs → rightToMaybe <$> nextItem (offered focus qs) h))
+
+-- | The upcoming item if its load found one, otherwise a fresh load, which also decides whether
+--   the focus is finished and prunes the skipped items.
+loadNext ∷ Worker → IO [Queue] → Progress → IO (Either Text Next)
+loadNext worker queues progress = do
+  ready ← maybe (pure (Right Nothing)) atomically progress.upcoming
+  case ready of
+    Right (Just offer) → pure (Right (Ready offer))
+    _ → run worker (attempt (queues >>= pending progress.focus progress.handled))
+
 -- | Offer the next item, or a reload when there is none; the remembered keys afterwards.
 --   'Left' when the user went back to the menu or the focus was finished. With a focus only the
 --   queues it names are offered; once none has an item left apart from handled ones, its action runs.
-processNext
-  ∷ Reflex.Reflex t
-  ⇒ IOE e → Worker → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either (Maybe Focus, Handled) (Maybe Focus, Handled))
-processNext io worker queues = proc (focus, handled) → do
-  result ← offerNext io worker queues ⤙ (focus, handled)
-  returnA ⤙ bimap (focus,) (focus,) result
-
-offerNext ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Dialog e t (Maybe Focus, Handled) (Either Handled Handled)
-offerNext io worker queues = proc (focus, handled) → do
-  next ← effectIO io (\(f, h) → run worker (attempt (queues >>= pending f h))) ⤙ (focus, handled)
+offerNext ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Dialog e t Progress (Either Handled Progress)
+offerNext io worker queues = proc progress → do
+  let handled = progress.handled
+      continue h = Right MkProgress{focus = progress.focus, handled = h, upcoming = Nothing}
+  next ← effectIO io (loadNext worker queues) ⤙ progress
   case next of
     Left err → do
       _ ← runAction io worker ⤙ Display err
-      select ⤙ MkPrompt "Laden fehlgeschlagen." (fromList [("Neu laden", Right handled), ("Hauptmenü", Left handled)])
+      select ⤙ MkPrompt "Laden fehlgeschlagen." (fromList [("Neu laden", continue handled), ("Hauptmenü", Left handled)])
     Right (FocusDone focus') → do
       let name = focus'.queue
       _ ← runAction io worker ⤙ Display [i|#{name} erledigt.|]
@@ -235,7 +256,7 @@ offerNext io worker queues = proc (focus, handled) → do
         Right () → returnA ⤙ Left handled
     Right (NoneLeft pruned)
       | null pruned.skipped →
-          select ⤙ MkPrompt "Alles erledigt." (fromList [("Neu laden", Right pruned), ("Hauptmenü", Left pruned)])
+          select ⤙ MkPrompt "Alles erledigt." (fromList [("Neu laden", continue pruned), ("Hauptmenü", Left pruned)])
       | otherwise → do
           let count = Map.size pruned.skipped
           select
@@ -243,13 +264,14 @@ offerNext io worker queues = proc (focus, handled) → do
               MkPrompt
                 [i|Alles erledigt – #{count} übersprungen.|]
                 ( fromList
-                    [ ("Übersprungene zeigen", Right pruned{skipped = mempty})
-                    , ("Neu laden", Right pruned)
+                    [ ("Übersprungene zeigen", continue pruned{skipped = mempty})
+                    , ("Neu laden", continue pruned)
                     , ("Hauptmenü", Left pruned)
                     ]
                 )
     Right (Ready offer) → do
       let item = offer.item
+      upcoming ← effectIO io (prefetch worker queues) ⤙ (progress.focus, handled{done = Set.insert item.key handled.done})
       choice ←
         select
           ⤙
@@ -258,10 +280,24 @@ offerNext io worker queues = proc (focus, handled) → do
               (fmap (fmap Do) offer.actions <> fromList [("Überspringen", Skip), ("Hauptmenü", BackToMenu)])
       case choice of
         BackToMenu → returnA ⤙ Left handled
-        Skip → returnA ⤙ Right handled{skipped = Map.insert item.key item.version handled.skipped}
+        Skip →
+          returnA
+            ⤙
+              Right
+                MkProgress
+                  { focus = progress.focus
+                  , handled = handled{skipped = Map.insert item.key item.version handled.skipped}
+                  , upcoming = Just upcoming
+                  }
         Do action → do
           finished ← runAction io worker ⤙ action
-          returnA ⤙ Right (if finished then handled{done = Set.insert item.key handled.done} else handled)
+          returnA
+            ⤙
+              Right
+                if finished
+                  then
+                    MkProgress{focus = progress.focus, handled = handled{done = Set.insert item.key handled.done}, upcoming = Just upcoming}
+                  else MkProgress{focus = progress.focus, handled, upcoming = Nothing}
 
 -- | The queues an item is offered from: only those the focus names, if there is one.
 offered ∷ Maybe Focus → [Queue] → [Queue]
