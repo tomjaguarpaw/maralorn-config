@@ -53,6 +53,11 @@
       videos = "$HOME/media/video";
     };
   };
+  programs.chromium = {
+    enable = true;
+    # Claude in Chrome, reached by `claude --chrome` through Anthropic's relay
+    extensions = [ "fcoeoabgfenejglbffodgkkbkcdhcgfn" ];
+  };
   home = {
     sessionVariables.NIXOS_OZONE_WL = "1";
     packages = builtins.attrValues {
@@ -68,7 +73,6 @@
 
       inherit (pkgs)
         # web
-        chromium
         mumble
         upower
         speedtest-cli
