@@ -5,7 +5,7 @@ import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import Data.Time.LocalTime (getZonedTime)
-import Language.Haskell.TH.Syntax (bindCode, liftTyped)
+import Language.Haskell.TH.Syntax (addDependentFile, bindCode, liftTyped)
 import Relude
 import System.Exit (ExitCode (..))
 import System.Process.Typed (byteStringInput, proc, readProcess, setStdin)
@@ -13,7 +13,11 @@ import UnliftIO.Directory (listDirectory)
 import UnliftIO.Temporary (withSystemTempDirectory)
 
 typstHeader ∷ Text
-typstHeader = $$(bindCode (liftIO $ decodeUtf8 <$> readFileBS "lib/typst-header.typ") liftTyped)
+typstHeader =
+  $$( bindCode
+        (addDependentFile "lib/typst-header.typ" *> liftIO (decodeUtf8 <$> readFileBS "lib/typst-header.typ"))
+        liftTyped
+    )
 
 -- | Compile a typst document (the given @header@ prepended to @input@) to the
 -- format selected by @args@. A non-zero exit (e.g. a prompt referencing a

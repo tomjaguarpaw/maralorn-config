@@ -14,15 +14,14 @@ import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
 import Control.Concurrent.Async (race_)
 import Control.Concurrent.STM (registerDelay, retry, stateTVar)
-import Data.Char (toUpper)
+import Data.Char (isUpper, toUpper)
 import Data.List (lookup)
 import Data.String.Interpolate (__i)
 import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import Data.Time.LocalTime (getZonedTime)
-import Language.Haskell.TH (bindCode)
-import Language.Haskell.TH.Syntax (liftTyped)
+import Language.Haskell.TH.Syntax (addDependentFile, bindCode, liftTyped)
 import Lucid
   ( Html
   , action_
@@ -254,7 +253,8 @@ renderPage n input fire p = do
         { question = n
         , msg
         , rendered
-        , controls = \_ → optionButtons (const True) ((\(k, (label, _)) → (Just k, label)) <$> assignKeys (toList p.opts))
+        , controls = \_ →
+            optionButtons (const True) ((\(k, (label, _)) → (k <$ guard (not (isUpper k)), label)) <$> assignKeys (toList p.opts))
         , answer = choose p.opts fire
         }
     InputSearch →
@@ -540,7 +540,7 @@ pageStyle =
     \#dialog-options mark { background: none; color: inherit; text-decoration: underline 2px; text-underline-offset: 3px; }
     .key-badge { display: none; }
     @media (hover: hover) and (pointer: fine) {
-      .key-badge { display: inline-block; margin-right: auto; font: 11px "Oxanium", sans-serif; border: 1px solid var(--e); color: \#e0e7ff; padding: 1px 5px; border-radius: 3px; } }
+      .key-badge { display: inline-block; margin-right: auto; font: 11px "Oxanium", sans-serif; text-transform: none; letter-spacing: normal; border: 1px solid var(--e); color: \#e0e7ff; padding: 1px 5px; border-radius: 3px; } }
     pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
     body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(0deg, rgba(150, 175, 255, .035) 0 1px, transparent 1px 3px); }
     \#dialog-elbow, \#dialog-band, \#dialog-cap { filter: drop-shadow(0 0 14px rgba(40, 80, 255, .85)); }
@@ -590,13 +590,15 @@ pageStyle =
 
 -- | fzf-for-js, put into every ready page before 'liveScript'.
 fuzzyScript ∷ Text
-fuzzyScript = $$(bindCode (liftIO $ decodeUtf8 <$> readFileBS "vendor/fzf.umd.js") liftTyped)
+fuzzyScript =
+  $$(bindCode (addDependentFile "vendor/fzf.umd.js" *> liftIO (decodeUtf8 <$> readFileBS "vendor/fzf.umd.js")) liftTyped)
 
 -- | Follows the screen version over server-sent events and swaps the dialog
 -- area when it changes, keeping what the user typed and where they scrolled in the same question.
 -- Marks a submitted form as pending and flashes the message when a new question arrives.
 -- Ranks and highlights the search options with fzf as the user types; the arrow keys move the
 -- current option and Enter picks it.
+-- Answers a select option by its key badge and the editor by Ctrl+Enter.
 liveScript ∷ Text
 liveScript =
   [__i|
@@ -610,10 +612,10 @@ liveScript =
       } catch { return; }
       dialog.querySelector("[id=dialog-message]")?.classList.add("arrived");
     };
-    let finder = null, finderBox = null, ranked = [], current = 0, marked = [];
+    let finder = null, finderBox = null, ranked = [], current = 0, marked = new Map();
     const setLabel = (button, positions) => {
       for (const node of [...button.childNodes]) if (!node.classList?.contains("key-badge")) node.remove();
-      const chars = Array.from(button.value);
+      const chars = button.value.normalize().split("");
       let text = "", highlighted = false;
       const flush = () => {
         if (!text) return;
@@ -635,37 +637,38 @@ liveScript =
       button.classList.add("current");
       button.scrollIntoView({ block: "nearest" });
     };
-    const filterOptions = () => {
+    const filterOptions = (kept) => {
       const filter = document.getElementById("dialog-filter");
       const options = document.getElementById("dialog-options");
       if (!filter || !options) return;
       const buttons = [...options.querySelectorAll(":scope > button")];
       if (finderBox !== options) {
-        finder = new fzf.Fzf(buttons, { selector: (button) => button.value });
+        finder = new fzf.Fzf(buttons, { selector: (button) => button.value, casing: "case-insensitive" });
         finderBox = options;
-        marked = [];
+        marked = new Map();
       }
-      for (const button of marked) setLabel(button, new Set());
-      marked = [];
-      ranked.forEach((button) => button.classList.remove("current"));
+      ranked[current]?.classList.remove("current");
       const q = filter.value;
       if (q === "") {
+        for (const button of marked.keys()) setLabel(button, new Set());
+        marked = new Map();
         for (const button of buttons) { button.hidden = false; button.style.order = ""; }
         ranked = buttons;
       } else {
         const entries = finder.find(q);
         for (const button of buttons) { button.hidden = true; button.style.order = ""; }
+        const next = new Map(entries.map((entry) => [entry.item, [...entry.positions].join()]));
+        for (const button of marked.keys()) if (!next.has(button)) setLabel(button, new Set());
         entries.forEach((entry, rank) => {
           const button = entry.item;
           button.hidden = false;
           button.style.order = rank;
-          setLabel(button, entry.positions);
-          marked.push(button);
+          if (next.get(button) !== marked.get(button)) setLabel(button, entry.positions);
         });
+        marked = next;
         ranked = entries.map((entry) => entry.item);
       }
-      current = 0;
-      setCurrent(0);
+      setCurrent(Math.max(0, ranked.findIndex((button) => button.value === kept)));
     };
     document.addEventListener("input", (event) => { if (event.target.id === "dialog-filter") filterOptions(); });
     document.addEventListener("keydown", (event) => {
@@ -704,6 +707,7 @@ liveScript =
       const old = box(), next = holder.firstElementChild;
       if (mine !== latest || next?.id !== "dialog" || old.querySelector("form.pending")) return;
       const same = next.dataset.question !== "" && next.dataset.question === old.dataset.question;
+      const kept = same ? ranked[current]?.value : undefined;
       const active = document.activeElement;
       const scrolled = document.getElementById("dialog-options")?.scrollTop;
       if (same)
@@ -713,7 +717,7 @@ liveScript =
         }
       old.replaceWith(next);
       arrived(next);
-      filterOptions();
+      filterOptions(kept);
       if (same && scrolled) { const options = document.getElementById("dialog-options"); if (options) options.scrollTop = scrolled; }
       if (!same) next.querySelector("[autofocus]")?.focus();
       else if (active?.id) {
