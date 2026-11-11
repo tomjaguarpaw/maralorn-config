@@ -153,7 +153,10 @@ in
       awaySummaryEnabled = false;
       preferredNotifChannel = "notifications_disabled";
       subagentModel = "sonnet";
-      voice.enabled = true;
+      voice = {
+        enabled = true;
+        mode = "tap";
+      };
       skillOverrides = {
         dataviz = "off";
         "code-review" = "user-invocable-only";
