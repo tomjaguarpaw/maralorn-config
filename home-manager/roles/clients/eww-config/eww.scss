@@ -192,7 +192,7 @@ menuitem:disabled {
 }
 
 .minimap {
-  padding: 6px 12px;
+  padding: 12px 24px;
 }
 
 .minimap .icon {
@@ -202,14 +202,18 @@ menuitem:disabled {
 
 .minimap .workspace {
   margin: 0;
-  padding: 2px 0 0 2px;
+  padding: 4px 0 0 4px;
   min-width: 24px;
   min-height: 8px;
 }
 
 .minimap .window {
-  margin: 0 2px 2px 0;
-  padding: 4px 6px;
+  margin: 0 4px 4px 0;
+  padding: 8px 12px;
+}
+
+.minimap .window-Normal {
+  background-color: transparent;
 }
 
 .minimap .window image {
@@ -217,7 +221,7 @@ menuitem:disabled {
 }
 
 .minimap-agent {
-  margin-top: 4px;
+  margin-top: 8px;
 }
 
 .topbar .seg.disabled,
