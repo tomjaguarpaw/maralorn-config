@@ -126,7 +126,7 @@
               typos.enable = true;
               prettier = {
                 enable = true;
-                files = "\\.(scss|ya?ml)$";
+                files = "\\.(scss|ya?ml|md)$";
               };
               actionlint = {
                 enable = true;
