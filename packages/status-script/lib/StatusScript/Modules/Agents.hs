@@ -1,10 +1,9 @@
-module StatusScript.Modules.Agents (AgentState (..), AgentStatus, AgentSession (..), agentStatuses, agentSessions, agentOverview) where
+module StatusScript.Modules.Agents (AgentState (..), AgentStatus, AgentSession (..), agentStatuses, agentSessions) where
 
 import Control.Exception qualified as Exception
 import Data.Aeson (FromJSON (..), ToJSON)
 import Data.Aeson qualified as Aeson
 import Data.Map.Strict qualified as Map
-import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import GHC.Generics (Generically (..))
@@ -74,30 +73,6 @@ readAgentStatuses dir = do
   files ← filter ((== ".json") . takeExtension) <$> listDirectory dir
   contents ← forM files \file → Exception.try @Exception.IOException (readFileBS (dir </> file))
   pure [status | Right bytes ← contents, Just status ← [Aeson.decodeStrict @AgentStatus bytes]]
-
--- | Sessions whose terminal is a current niri window, most urgent state first.
-agentOverview
-  ∷ MonadHeadlessApp t m
-  ⇒ Env
-  → Dynamic t [AgentStatus]
-  → Dynamic t (Set Int32)
-  → m (Dynamic t [AgentSession])
-agentOverview env statuses windowPids = do
-  pb ← getPostBuild
-  tick ← tickEvent 60
-  rows ←
-    performEvent $
-      taggedAndUpdated (zipDyn statuses windowPids) (leftmost [pb, tick]) <&> \(sts, pids) → do
-        time ← liftIO getPOSIXTime
-        pure $ toSessions env.homeDir (floor time) pids sts
-  holdUniqDyn =<< holdDyn [] rows
-
-toSessions ∷ FilePath → Int → Set Int32 → [AgentStatus] → [AgentSession]
-toSessions home currentTime pids statuses =
-  [ toSession home currentTime status
-  | status ← sortOn (\s → (s.state, s.since)) statuses
-  , Set.member status.kittyPid pids
-  ]
 
 -- | Sessions per kitty pid, newest state change first, durations refreshed every minute.
 agentSessions ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t [AgentStatus] → m (Dynamic t (Map Int32 [AgentSession]))

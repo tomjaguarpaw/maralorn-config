@@ -61,19 +61,13 @@ niriWorkspaces
   ∷ MonadHeadlessApp t m
   ⇒ Env
   → Dynamic t (Map Int32 [AgentSession])
-  → m (Dynamic t (Seq Monitor, [Warning]), Dynamic t (Set Int32))
+  → m (Dynamic t (Seq Monitor, [Warning]))
 niriWorkspaces env agents = do
   events ← niriEventStream env
   niriState ← foldDyn updateNiriState initialNiriState events
-  pids ← holdUniqDyn (windowPids <$> niriState)
   icons ← appIcons env =<< holdUniqDyn (windowAppIds <$> niriState)
-  pure
-    ( (\agentMap iconMap st → (extractInfo agentMap iconMap st, extractLayoutWarning st)) <$> agents <*> icons <*> niriState
-    , pids
-    )
-
-windowPids ∷ NiriState → Set Int32
-windowPids niriState = Set.fromList (mapMaybe (.pid) (Map.elems niriState.windows))
+  pure $
+    (\agentMap iconMap st → (extractInfo agentMap iconMap st, extractLayoutWarning st)) <$> agents <*> icons <*> niriState
 
 windowAppIds ∷ NiriState → Set Text
 windowAppIds niriState = Set.fromList (mapMaybe (.appId) (Map.elems niriState.windows))
