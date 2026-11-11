@@ -140,16 +140,19 @@ data Page
 minPagePixels ∷ Int
 minPagePixels = 100
 
+-- | Height in pixels of one terminal row.
+cellHeight ∷ TermSize → Int
+cellHeight = \size → max 1 (size.pixelHeight `div` size.rows)
+
 -- | Split the message into pages of @msgRows@ terminal rows, rendered by typst, falling back to plain text when typst
--- fails or the area is too short for the frame.
+-- fails or the area is too short for the frame. A message that fits on one page gets a page only as high as it needs.
 messagePages ∷ TermSize → Int → Text → IO [Page]
 messagePages size msgRows msg
-  | msgRows * cellHeight < minPagePixels = textPages
+  | msgRows * cellHeight size < minPagePixels = textPages
   | otherwise =
-      typstPNGPages (min 1080 size.pixelWidth) (msgRows * cellHeight) msg
+      typstPNGPages (min 1080 size.pixelWidth) (msgRows * cellHeight size) (cellHeight size) msg
         >>= either (const textPages) (pure . fmap ImagePage)
  where
-  cellHeight = max 1 (size.pixelHeight `div` size.rows)
   textPages = do
     plain ← fromMaybe msg <$> typstPlain msg
     let wrapped = concatMap (\l → if Text.null l then [l] else Text.chunksOf size.cols l) (Text.lines plain)
@@ -194,14 +197,13 @@ selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
         seen ← readTVarIO resizes
         size ← getTermSize
         let width = min 1080 size.pixelWidth
-            cellHeight = max 1 (size.pixelHeight `div` size.rows)
-            minMsgRows = (minPagePixels + cellHeight - 1) `div` cellHeight
+            minMsgRows = (minPagePixels + cellHeight size - 1) `div` cellHeight size
             barRows = length (renderBar (layoutBar size.cols (entries <> [navEntry 999 999])))
         footer ←
           typstPNG (optionsSource width entries) <&> \case
             Right png
               | Just h ← pngHeight png
-              , let rows = (h + cellHeight - 1) `div` cellHeight
+              , let rows = (h + cellHeight size - 1) `div` cellHeight size
               , size.rows - rows >= minMsgRows →
                   FooterImage png rows
             _ → FooterBar
@@ -221,12 +223,16 @@ selectInput = \msg opts → withRawInput $ withResizeCounter \resizes → do
           Just (ImagePage png) → placeImage png
           Just (TextPage ls) → traverse_ putTextLn ls
           Nothing → pass
+        let below = case pages of
+              [ImagePage png] → (\h → (h + cellHeight size - 1) `div` cellHeight size) <$> pngHeight png
+              [TextPage ls] → Just (length ls)
+              _ → Nothing
         case footer of
-          FooterImage png rows → setCursorPosition (max 0 (size.rows - rows)) 0 >> placeImage png
+          FooterImage png rows → setCursorPosition (fromMaybe (max 0 (size.rows - rows)) below) 0 >> placeImage png
           FooterBar → do
             let n = length pages
                 bar = renderBar (layoutBar size.cols (entries <> [navEntry (page + 1) n | n > 1]))
-            forM_ (zip [max 0 (size.rows - length bar) ..] (take size.rows bar)) \(r, line) →
+            forM_ (zip [fromMaybe (max 0 (size.rows - length bar)) below ..] (take size.rows bar)) \(r, line) →
               setCursorPosition r 0 >> putText line
         hFlush stdout
       loop st@(seen, size, footer, pages) page = do

@@ -38,19 +38,35 @@ renderedStamp = getZonedTime <&> \now → ["--input", "rendered=" <> formatTime 
 typstPNG ∷ Text → IO (Either Text ByteString)
 typstPNG = \input → renderedStamp >>= \stamp → typst typstHeader (["--format", "png", "--ppi", "96"] <> stamp) "-" input
 
--- | Render typst source to PNG pages, in page order. Rendered at 96 ppi with the
--- header's margin and background, so each page is exactly @width@ x @height@
--- pixels. The pages show their number and the time of rendering in the band and leave the elbow open at
--- the bottom for what is drawn below them.
-typstPNGPages ∷ Int → Int → Text → IO (Either Text [ByteString])
-typstPNGPages = \width height input → withSystemTempDirectory "dialog-typst" \dir → do
+-- | Render typst source to PNG pages, in page order, @width@ pixels wide, at 96 ppi with the header's margin and
+-- background. A document that fits in @height@ pixels becomes one page just high enough for it, rounded up to a
+-- multiple of @rowHeight@ (so @height@ should be one too); a longer one is split into pages exactly @height@ pixels
+-- high. The pages show their number and the time of rendering in the band and leave the elbow open at the bottom for
+-- what is drawn below them.
+typstPNGPages ∷ Int → Int → Int → Text → IO (Either Text [ByteString])
+--              width  height rowHeight
+typstPNGPages = \width height rowHeight input → withSystemTempDirectory "dialog-typst" \dir → do
   stamp ← renderedStamp
-  let pageSize =
-        "\n#set page(width: "
-          <> show width
-          <> " * px, height: "
-          <> show height
-          <> " * px, background: dialog-frame(end: false, label: page-label))\n"
+  let pageWidth = show width <> " * px"
+      areaHeight = show height <> " * px"
+      pageSize =
+        unlines
+          [ ""
+          , "#show: doc => context {"
+          , "  let h = measure(width: " <> pageWidth <> " - (pad + arm + gap + inset) - (pad + inset), doc).height"
+          , "  let chrome = pad + band + fil + inset + pad + inset"
+          , "  let height = if h + chrome <= "
+              <> areaHeight
+              <> " { calc.ceil((h + chrome) / ("
+              <> show rowHeight
+              <> " * px)) * "
+              <> show rowHeight
+              <> " * px } else { "
+              <> areaHeight
+              <> " }"
+          , "  page(width: " <> pageWidth <> ", height: height, background: dialog-frame(end: false, label: page-label), doc)"
+          , "}"
+          ]
   typst (typstHeader <> pageSize) (["--format", "png", "--ppi", "96"] <> stamp) (dir <> "/page-{0p}.png") input >>= \case
     Left err → pure (Left err)
     Right _ → do
