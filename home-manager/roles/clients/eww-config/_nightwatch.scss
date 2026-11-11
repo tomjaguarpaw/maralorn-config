@@ -50,8 +50,9 @@ $meter-h: 10px;
 }
 window,
 .background {
+  // wallpaper shows through
   background-color: transparent;
-} // wallpaper shows through
+}
 
 // ---------- Panel (Frame) ----------
 // yuck: (box :class "panel" :orientation "h" :space-evenly false
@@ -110,9 +111,10 @@ window,
   padding: 6px 12px;
   color: $ink;
 }
+// or add class "divided" if + is unsupported
 .slate-row + .slate-row {
   border-top: 1px solid $slate-line;
-} // or add class "divided" if + is unsupported
+}
 .slate-row .icon {
   color: $ink-link;
   margin-right: 10px;
