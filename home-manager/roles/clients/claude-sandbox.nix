@@ -538,7 +538,7 @@ in
   programs.zsh.siteFunctions = {
     cw = ''
       local root id choice title ws f tmp cur tasks open name dir jjrefs ref
-      local -a live ids refs revs
+      local -a live ids refs revs launch
       # The base path for new task workspaces is always the default workspace's root, so running
       # cw from inside an existing task workspace does not nest names.
       root=$(jj workspace root --name default) || return
@@ -630,12 +630,18 @@ in
           mv -- "$tmp" "$f" ||
           { [[ -n $tmp ]] && rm -f -- "$tmp"; print -ru2 -- "cw: could not pre-trust $ws"; }
       fi
-      # Re-entering starts a fresh session too; the task state is on disk.
+      cd "$ws" || return
       # The dev shell is built here, on the host, because the sandbox often cannot build it; the
       # sandbox's direnv exec then hits the warm cache in $ws/.direnv.
-      cd "$ws" || return
       launch=(claude)
-      [[ ! -e .envrc ]] || launch=(${lib.getExe pkgs.direnv} exec "$ws" claude)
+      if [[ -e .envrc ]]; then
+        if ${lib.getExe pkgs.direnv} status --json | ${lib.getExe pkgs.jq} -e '.state.foundRC.allowed == 0' >/dev/null; then
+          launch=(${lib.getExe pkgs.direnv} exec "$ws" claude)
+        else
+          print -ru2 -- "cw: $ws/.envrc is not allowed on the host; starting claude without a host-built dev shell"
+        fi
+      fi
+      # Re-entering starts a fresh session too; the task state is on disk.
       $launch "Load ''${id:u} and tell me where we stand."
     '';
   };
