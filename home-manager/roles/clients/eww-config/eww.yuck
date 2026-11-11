@@ -301,9 +301,9 @@
           (for monitor in monitors
             (box :orientation "vertical" :space-evenly false
               (icon {monitor.icon})
-              (box :orientation "vertical" :space-evenly false
+              (box :orientation "vertical" :space-evenly false :spacing 4
                 (for workspace in {monitor.workspaces}
-                  (box :class "workspace" :space-evenly false
+                  (box :class "workspace" :halign "start" :space-evenly false
                     (box
                       (for column in {workspace.columns}
                         (box :orientation "vertical"
