@@ -10,6 +10,7 @@
 module Main (main) where
 
 import Bluefin.Dialog (App, Prompt (..), effectIO, select)
+import Bluefin.Dialog.Html (runHtmlWindow)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
 import Bluefin.IO (IOE)
@@ -327,5 +328,7 @@ main = do
     (["--select", wanted], _) → case snd <$> find ((== toText wanted) . fst) outs of
       Just o → activate o
       Nothing → putTextLn ("sink-picker: keine verfügbare Ausgabe namens " <> toText wanted)
+    -- @--window@ shows the menu in a @dialog-window@ instead of the terminal.
+    (["--window"], _) → runEff \io → runHtmlWindow io "sink-picker" (app io outs)
     (_, Empty) → putTextLn "sink-picker: keine Audio-Ausgaben verfügbar."
     _ → runEff \io → runTermDialog io (app io outs)
