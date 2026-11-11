@@ -613,6 +613,7 @@ in
         fi
         (( $#revs )) || revs=(default@-)
         jj workspace add --name "$id" --revision=''${^revs} "$ws" || return
+        [[ ! -e $ws/.envrc ]] || ${lib.getExe pkgs.direnv} allow "$ws"
         (( ! $#refs )) || ${lib.getExe backlog} task edit "$id" --remove-ref=''${^refs} >/dev/null
       fi
       # Pre-accept Claude Code's per-directory trust dialog, which every new workspace path would
@@ -630,7 +631,12 @@ in
           { [[ -n $tmp ]] && rm -f -- "$tmp"; print -ru2 -- "cw: could not pre-trust $ws"; }
       fi
       # Re-entering starts a fresh session too; the task state is on disk.
-      cd "$ws" && claude "Load ''${id:u} and tell me where we stand."
+      # The dev shell is built here, on the host, because the sandbox often cannot build it; the
+      # sandbox's direnv exec then hits the warm cache in $ws/.direnv.
+      cd "$ws" || return
+      launch=(claude)
+      [[ ! -e .envrc ]] || launch=(${lib.getExe pkgs.direnv} exec "$ws" claude)
+      $launch "Load ''${id:u} and tell me where we stand."
     '';
   };
 
