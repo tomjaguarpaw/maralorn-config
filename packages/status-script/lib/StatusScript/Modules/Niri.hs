@@ -47,6 +47,8 @@ data WindowState
 data MinimapWindow = MkMinimapWindow
   { state ∷ WindowState
   , agent ∷ Maybe AgentState
+  , title ∷ Maybe Text
+  , appId ∷ Maybe Text
   }
   deriving stock (Show, Generic)
   deriving ToJSON via Generically MinimapWindow
@@ -123,6 +125,8 @@ toMinimapWindow agents win =
   MkMinimapWindow
     { state = windowState
     , agent = win.pid >>= (`Map.lookup` agents)
+    , title = win.title
+    , appId = win.appId
     }
  where
   windowState
