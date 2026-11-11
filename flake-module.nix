@@ -123,6 +123,7 @@
               ];
               shellcheck.enable = true;
               cabal-gild.enable = true;
+              typos.enable = true;
               actionlint = {
                 enable = true;
                 files = "^\\.forgejo/workflows/";

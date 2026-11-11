@@ -69,15 +69,15 @@ fetchAlerts = do
     response ← Wreq.get "https://alerts.maralorn.de/api/v2/alerts"
     case Aeson.eitherDecode (response ^. lensVL Wreq.responseBody) of
       Left err → fail [i|Failed to parse alerts JSON: #{err}|]
-      Right alerts → pure (filter (not . isSupressed) alerts)
+      Right alerts → pure (filter (not . isSuppressed) alerts)
   case result of
     Nothing → do
       sayErr "Failed to fetch prometheus alerts: timeout"
       pure []
     Just alerts → pure (mapMaybe alertToWarning alerts)
 
-isSupressed ∷ Alert → Bool
-isSupressed alert = alert.status.state == Suppressed
+isSuppressed ∷ Alert → Bool
+isSuppressed alert = alert.status.state == Suppressed
 
 alertToWarning ∷ Alert → Maybe Warning
 alertToWarning alert =
