@@ -426,6 +426,15 @@ let
         esac
       fi
 
+      # A secondary workspace shares the primary checkout's untracked local settings, so
+      # permissions granted in one session hold in all of them.
+      primary=''${agents_repo%/.jj/repo}
+      primary=''${primary%/.git}
+      local_settings=".claude/settings.local.json"
+      if [ "$primary" != "$root" ] && [ -f "$primary/$local_settings" ]; then
+        repo_bind+=(--bind "$primary/$local_settings" "$root/$local_settings")
+      fi
+
       token_env=(--unsetenv GH_TOKEN)
       if [ -n "$gh" ]; then
         GH_TOKEN=$(${lib.getExe config.programs.rbw.package} get github-claude-pat)
