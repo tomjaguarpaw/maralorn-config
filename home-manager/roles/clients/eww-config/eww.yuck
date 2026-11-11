@@ -9,7 +9,6 @@
 (deflisten idle_state        :initial "{\"at\":1000000000000000,\"idle\":false}" "status-listen idle_state")
 (deflisten habitica          :initial "[]" "status-listen habitica")
 (deflisten dayplan           :initial "{\"now\":[],\"next\":[],\"problems\":[]}" "status-listen dayplan")
-(deflisten agents            :initial "[]" "status-listen agents")
 
 (defpoll host :interval "1440m" :initial "unknown" "cat /etc/hostname")
 (defvar disks '{"hephaistos":["/","/efi"],"zeus":["/","/efi"],"unknown":[]}')
@@ -65,9 +64,24 @@
   (box (for entry in {if ? [1] : []} (box (children))))
 )
 
+(defwidget minimap-window [window kind]
+  (box :class "window ${kind} window-${window.state} agent-${window.agent ?: 'none'}" :orientation "vertical" :space-evenly false
+    (box :space-evenly false
+      (when :if {(window.icon ?: "") != ""}
+        (image :path {window.icon} :image-width 24 :image-height 24))
+      (label :xalign 0 :limit-width 24 :text {window.title ?: (window.appId ?: "")}))
+    (box :orientation "vertical" :space-evenly false
+      (for agent in {window.agents}
+        (box :class "minimap-agent" :orientation "vertical" :space-evenly false
+          (box :space-evenly false :spacing 10
+            (label :class "strong" :wrap true :hexpand true :xalign 0 :limit-width 40 :text {agent.name})
+            (label :xalign 1 :text "${agent.state} ${agent.inState}"))
+          (label :class "muted" :wrap true :xalign 0
+            :text "${agent.dir}${agent.context != "" ? " · ${agent.context}" : ""} · up ${agent.age}"))))))
+
 (defwidget icon-bar []
   (box :space-evenly false
-    (label :text "${warnings}${warninggroups}}${players}${networks}${habitica}${dayplan}${agents}" :visible false)
+    (label :text "${warnings}${warninggroups}}${players}${networks}${habitica}${dayplan}" :visible false)
     (box :space-evenly false (for group in warninggroups
         (box :class "seg" :space-evenly false
           (icon {group.name})
@@ -289,6 +303,24 @@
     ; the row grows from 12px to 32px when the icons arrive and shifts the columns below.
     (box :class "systray-row" :halign "center" :space-evenly false
       (systray :orientation "horizontal" :space-evenly false :spacing 5 :icon-size 20 :height 20))
+    (box :class "minimap-row" :halign "center" :space-evenly false
+      (panel :title "Windows"
+        (box :class "slate minimap" :space-evenly false :spacing 24
+          (for monitor in monitors
+            (box :orientation "vertical" :space-evenly false
+              (icon {monitor.icon})
+              (box :orientation "vertical" :space-evenly false :spacing 4
+                (for workspace in {monitor.workspaces}
+                  (box :class "workspace" :halign "start" :space-evenly false
+                    (box
+                      (for column in {workspace.columns}
+                        (box :orientation "vertical"
+                          (for window in column
+                            (minimap-window :window window :kind "")))))
+                    (when :if {workspace.floatingWindows != []}
+                      (box :class "floating-windows"
+                        (for window in {workspace.floatingWindows}
+                          (minimap-window :window window :kind "floating-window"))))))))))))
     ; A homogeneous row plus halign "center" on every column is how GTK3 says "at most a third of
     ; the screen, but narrower while the column is sparse". Long text must therefore carry :wrap,
     ; and a section must not carry a halign, or it stops matching its neighbours' width.
@@ -419,21 +451,6 @@
                 (box :class "slate-row"
                   (meter :name disk :percent {EWW_DISK[disk].used_perc}
                     :foot "${round(EWW_DISK[disk].used/1024/1024/1024,1)} / ${round(EWW_DISK[disk].total/1024/1024/1024,1)} GB"))
-              )
-            )
-          )
-        )
-        (when :if {agents != []}
-          (panel :title "Agents"
-            (box :class "slate" :orientation "vertical" :space-evenly false
-              (for agent in agents
-                (box :class "slate-row" :orientation "vertical" :space-evenly false
-                  (box :space-evenly false :spacing 10
-                    (label :class "strong" :wrap true :hexpand true :xalign 0 :limit-width 40 :text {agent.name})
-                    (label :xalign 1 :text "${agent.state} ${agent.inState}"))
-                  (label :class "muted" :wrap true :xalign 0
-                    :text "${agent.dir}${agent.context != "" ? " · ${agent.context}" : ""} · up ${agent.age}")
-                )
               )
             )
           )

@@ -211,6 +211,43 @@ menuitem:disabled {
   border-radius: 999px;
 }
 
+.minimap-row {
+  margin-bottom: $panel-gap;
+}
+
+.minimap {
+  padding: 12px 24px;
+}
+
+.minimap .icon {
+  color: $ink-link;
+  margin-bottom: 4px;
+}
+
+.minimap .workspace {
+  margin: 0;
+  padding: 4px 0 0 4px;
+  min-width: 24px;
+  min-height: 8px;
+}
+
+.minimap .window {
+  margin: 0 4px 4px 0;
+  padding: 8px 12px;
+}
+
+.minimap .window-Normal {
+  background-color: transparent;
+}
+
+.minimap .window image {
+  margin-right: 6px;
+}
+
+.minimap-agent {
+  margin-top: 8px;
+}
+
 .topbar .seg.disabled,
 .disabled,
 .disabled .slate-row {
