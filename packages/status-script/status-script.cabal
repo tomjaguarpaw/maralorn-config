@@ -82,6 +82,7 @@ library
   exposed-modules:
     Niri
     StatusScript.App
+    StatusScript.AppIcon
     StatusScript.CommandUtil
     StatusScript.DayPlan
     StatusScript.DayPlan.Files
