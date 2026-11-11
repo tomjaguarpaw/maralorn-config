@@ -2,7 +2,7 @@ name: Nix build
 on:
   push:
     branches-ignore:
-      - 'main'
+      - "main"
 run-name: Test and build flake
 enable-email-notifications: true
 jobs:
@@ -32,13 +32,13 @@ jobs:
     needs:
       - nix-eval
     strategy:
-       matrix:
-         job:
-           - check-pre-commit
-           - nixos-athene
-           - nixos-hephaistos
-           - nixos-hera
-           - nixos-zeus
+      matrix:
+        job:
+          - check-pre-commit
+          - nixos-athene
+          - nixos-hephaistos
+          - nixos-hera
+          - nixos-zeus
     steps:
       - name: Set HOME
         run: echo "HOME=$(dirname "$(pwd)")" >> "$GITHUB_ENV"

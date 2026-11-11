@@ -5,20 +5,19 @@
 # This file contains a template configuration file, which is typically
 # placed as .hlint.yaml in the root of your project
 
-
 # Warnings currently triggered by your code
-- ignore: {name: Redundant lambda} # I like them
-- ignore: {name: Redundant id} # False positive for ".id"
-- ignore: {name: Avoid lambda} # I like them
-- ignore: {name: Eta reduce} # That’s no Haskell anymore.
-- ignore: {name: Redundant bracket} # Buggy warning
+- ignore: { name: Redundant lambda } # I like them
+- ignore: { name: Redundant id } # False positive for ".id"
+- ignore: { name: Avoid lambda } # I like them
+- ignore: { name: Eta reduce } # That’s no Haskell anymore.
+- ignore: { name: Redundant bracket } # Buggy warning
 
 # Specify additional command line arguments
 #
 - arguments:
-  - -XRecursiveDo
-  - -XQuasiQuotes
-  - -XBlockArguments
+    - -XRecursiveDo
+    - -XQuasiQuotes
+    - -XBlockArguments
 
 # Control which extensions/flags/modules/functions can be used
 #
@@ -37,15 +36,13 @@
 # - functions:
 #   - {name: unsafePerformIO, within: []} # unsafePerformIO can only appear in no modules
 
-
 # Add custom hints for this project
 #
 # Will suggest replacing "wibbleMany [myvar]" with "wibbleOne myvar"
 # - error: {lhs: "wibbleMany [x]", rhs: wibbleOne x}
 
 # Optimize fmap composition
-- warn: {lhs: "fmap f >>> fmap g", rhs: "fmap (f >>> g)"}
-
+- warn: { lhs: "fmap f >>> fmap g", rhs: "fmap (f >>> g)" }
 # The hints are named by the string they display in warning messages.
 # For example, if you see a warning starting like
 #
@@ -64,15 +61,12 @@
 # Generalise map to fmap, ++ to <>
 # - group: {name: generalise, enabled: true}
 
-
 # Ignore some builtin hints
 # - ignore: {name: Use let}
 # - ignore: {name: Use const, within: SpecialModule} # Only within certain modules
 
-
 # Define some custom infix operators
 # - fixity: infixr 3 ~^#^~
-
 
 # To generate a suitable file for HLint do:
 # $ hlint --default > .hlint.yaml
