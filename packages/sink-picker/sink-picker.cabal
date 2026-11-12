@@ -36,6 +36,7 @@ common common
 executable sink-picker
   import: common
   main-is: Main.hs
+  ghc-options: -threaded
   build-depends:
     aeson,
     base,
