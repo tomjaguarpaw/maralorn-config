@@ -5,7 +5,7 @@
 --
 -- Items that were handled or skipped are remembered by key for the session,
 -- because sources such as vikunja-watch lag behind and would otherwise list
--- them again. Skipped items stay hidden until “Übersprungene zeigen” on the end screen or until they change.
+-- them again. Skipped items stay hidden until “Übersprungene zurücksetzen” in the menu or until they change.
 module Inbox
   ( Queue (..)
   , Item (..)
@@ -129,7 +129,7 @@ data Menu = MkMenu
 
 -- | What choosing a menu entry does.
 data MenuEntry
-  = -- | Work through all queues until “Hauptmenü”.
+  = -- | Work through all queues until “Hauptmenü” or until no item is left.
     WorkThrough
   | -- | Follow the action, then show the menu again.
     Perform Action
@@ -155,19 +155,32 @@ menuStep ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → IO Menu →
 menuStep io worker queues menu = proc handled → do
   (loaded, fetched) ← effectIO io (const ((,) <$> attempt menu <*> fetchQueues queues)) ⤙ handled
   let counts = queueCounts handled fetched
+      skipped = skippedCount handled fetched
+      skippedNote = if skipped == 0 then "" else [i| (#{skipped} übersprungen)|] ∷ Text
       (summary, entries) = case loaded of
         Left err → (plainTypst err, mempty)
         Right m → (m.summary, m.entries)
-  choice ← select ⤙ MkPrompt (summary <> "\n\n" <> counts) (fmap (fmap Just) entries <> one ("Aktualisieren", Nothing))
+  choice ←
+    select
+      ⤙
+        MkPrompt
+          (summary <> "\n\n" <> counts <> skippedNote)
+          ( fmap (fmap Entry) entries
+              <> fromList [("Übersprungene zurücksetzen", ResetSkipped) | skipped > 0]
+              <> one ("Aktualisieren", Refresh)
+          )
   case choice of
-    Nothing → returnA ⤙ Right handled
-    Just WorkThrough → do
+    Refresh → returnA ⤙ Right handled
+    Entry WorkThrough → do
       handled' ← workThrough ⤙ (Nothing, handled)
       returnA ⤙ Right handled'
-    Just (WorkOn focus) → do
+    Entry (WorkOn focus) → do
       handled' ← workThrough ⤙ (Just focus, handled)
       returnA ⤙ Right handled'
-    Just (Perform action) → do
+    ResetSkipped → do
+      handled' ← workThrough ⤙ (Nothing, handled{skipped = mempty})
+      returnA ⤙ Right handled'
+    Entry (Perform action) → do
       outcome ← runAction io ⤙ action
       case outcome of
         StillOpen → returnA ⤙ Right handled
@@ -185,14 +198,24 @@ menuStep io worker queues menu = proc handled → do
     broken ← effectIO io (atomically . awaitFailures) ⤙ left.running
     reportFailures ⤙ (broken, left.handled)
 
+-- | What was picked in the menu.
+data MenuChoice
+  = -- | One of the menu's own entries.
+    Entry MenuEntry
+  | -- | Forget the skipped items and work through all queues.
+    ResetSkipped
+  | -- | Show the menu again, loaded afresh.
+    Refresh
+
 -- | Item keys remembered for the session, so lagging sources do not offer them again.
 data Handled = MkHandled
   { done ∷ Set Text
   -- ^ Items an action finished.
   , skipped ∷ Map Text Text
   -- ^ Items passed over with “Überspringen”, by key, with their version at the time. Offered
-  --   again after “Übersprungene zeigen” or once their version differs. The end screen of a run
-  --   without a focus forgets the ones no queue lists in that version any more.
+  --   again after “Übersprungene zurücksetzen” in the menu or once their version differs. A run
+  --   without a focus that finds no item left forgets the ones no queue lists in that version any
+  --   more.
   }
 
 -- | Whether the item is not to be offered: an action finished it, or it was skipped and has not changed since.
@@ -295,8 +318,8 @@ loadNext worker queues progress = do
     Right (Just offer) → pure (Right (Ready offer))
     _ → run worker (attempt (queues >>= pending progress.focus progress.handled))
 
--- | Offer the next item, or a reload when there is none; the progress afterwards.
---   'Left' when the user went back to the menu or the focus was finished. With a focus only the
+-- | Offer the next item; the progress afterwards.
+--   'Left' when the user went back to the menu, no item is left, or the focus was finished. With a focus only the
 --   queues it names are offered; once none has an item left apart from handled ones, its action runs.
 --   Effects of finished items run on the worker meanwhile; the ones that fail are shown before
 --   the next item, and their items are offered again.
@@ -324,21 +347,7 @@ offerNext io worker queues = proc progress → do
             _ ← runAction io ⤙ Display err
             returnA ⤙ leave handled
           Right () → returnA ⤙ leave handled
-      Right (NoneLeft pruned)
-        | null pruned.skipped →
-            select ⤙ MkPrompt "Alles erledigt." (fromList [("Neu laden", continue pruned), ("Hauptmenü", leave pruned)])
-        | otherwise → do
-            let count = Map.size pruned.skipped
-            select
-              ⤙
-                MkPrompt
-                  [i|Alles erledigt – #{count} übersprungen.|]
-                  ( fromList
-                      [ ("Übersprungene zeigen", continue pruned{skipped = mempty})
-                      , ("Neu laden", continue pruned)
-                      , ("Hauptmenü", leave pruned)
-                      ]
-                  )
+      Right (NoneLeft pruned) → returnA ⤙ leave pruned
       Right (Ready offer) → do
         let item = offer.item
         upcoming ← effectIO io (prefetch worker queues) ⤙ (progress.focus, handled{done = Set.insert item.key handled.done})
@@ -445,6 +454,12 @@ queueCounts handled = \case
      in case mapMaybe shown (ordNub (fst <$> counts)) of
           [] → "Alles erledigt"
           parts → Text.intercalate " · " parts
+
+-- | How many skipped items the queues still list in the version they were skipped in.
+skippedCount ∷ Handled → Either Text [(Queue, Either Text (Seq Item))] → Int
+skippedCount handled =
+  either (const 0) \fetched →
+    length [() | (_, Right items) ← fetched, item ← toList items, Map.lookup item.key handled.skipped == Just item.version]
 
 -- | Run the IO, giving the message of a failed HTTP request, external command, file access,
 --   GitHub request or JSON response instead of throwing it. The full exception also goes to stderr.
