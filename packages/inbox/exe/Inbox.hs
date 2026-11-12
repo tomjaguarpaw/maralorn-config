@@ -153,8 +153,9 @@ inboxApp io worker queues menu = proc () → untilLeft (menuStep io worker queue
 -- | One visit of the menu; the remembered keys afterwards.
 menuStep ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → IO Menu → Dialog e t Handled (Either () Handled)
 menuStep io worker queues menu = proc handled → do
-  (loaded, counts) ← effectIO io (\h → (,) <$> attempt menu <*> queueCounts queues h) ⤙ handled
-  let (summary, entries) = case loaded of
+  (loaded, fetched) ← effectIO io (const ((,) <$> attempt menu <*> fetchQueues queues)) ⤙ handled
+  let counts = queueCounts handled fetched
+      (summary, entries) = case loaded of
         Left err → (plainTypst err, mempty)
         Right m → (m.summary, m.entries)
   choice ← select ⤙ MkPrompt (summary <> "\n\n" <> counts) (fmap (fmap Just) entries <> one ("Aktualisieren", Nothing))
@@ -424,26 +425,26 @@ nextItem queues handled = go mempty queues
           pure $ Right MkOffer{item, prompt = [i|#{typstText name} — #{total} offen#{unreadNote}\n\n#{body}|], actions}
         Empty → go (listed <> items) rest
 
+-- | Every queue with its items, fetched concurrently; 'Left' when the queue list could not be built.
+fetchQueues ∷ IO [Queue] → IO (Either Text [(Queue, Either Text (Seq Item))])
+fetchQueues queues = attempt queues >>= traverse (mapConcurrently \queue → (queue,) <$> attempt queue.fetch)
+
 -- | Pending items per queue name in queue order, “Name n”, joined by “ · ”, or “Alles erledigt”
 --   when there are none: items handled this session are not counted, queues sharing a name are
---   summed and names without items left out. The queues are fetched concurrently; a name with a
---   queue that could not be fetched shows “Name: Fehler”.
-queueCounts ∷ IO [Queue] → Handled → IO Text
-queueCounts queues handled =
-  attempt queues >>= \case
-    Left _ → pure "Warteschlangen: Fehler"
-    Right qs → do
-      counts ←
-        mapConcurrently
-          (\queue → (queue.name,) . fmap (length . Seq.filter (not . isHandled handled)) <$> attempt queue.fetch)
-          qs
-      let shown name = case sum <$> traverse snd (filter ((== name) . fst) counts) of
-            Left _ → Just [i|#{typstText name}: Fehler|]
-            Right 0 → Nothing
-            Right n → Just [i|#{typstText name} #{n}|]
-      pure case mapMaybe shown (ordNub (fst <$> counts)) of
-        [] → "Alles erledigt"
-        parts → Text.intercalate " · " parts
+--   summed and names without items left out. A name with a queue that could not be fetched shows
+--   “Name: Fehler”.
+queueCounts ∷ Handled → Either Text [(Queue, Either Text (Seq Item))] → Text
+queueCounts handled = \case
+  Left _ → "Warteschlangen: Fehler"
+  Right fetched →
+    let counts = [(queue.name, length . Seq.filter (not . isHandled handled) <$> items) | (queue, items) ← fetched]
+        shown name = case sum <$> traverse snd (filter ((== name) . fst) counts) of
+          Left _ → Just [i|#{typstText name}: Fehler|]
+          Right 0 → Nothing
+          Right n → Just [i|#{typstText name} #{n}|]
+     in case mapMaybe shown (ordNub (fst <$> counts)) of
+          [] → "Alles erledigt"
+          parts → Text.intercalate " · " parts
 
 -- | Run the IO, giving the message of a failed HTTP request, external command, file access,
 --   GitHub request or JSON response instead of throwing it. The full exception also goes to stderr.
