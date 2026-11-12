@@ -93,9 +93,11 @@ data Format
 
 -- | How the user follows links in a mail.
 data Links
-  = -- | The browser frontend: links in the mail can be clicked.
+  = -- | A frontend away from the user's desktop, the web service: links in the mail can only be
+    --   clicked.
     Clickable
-  | -- | The terminal frontend: a “Links” action lists the mail's links and opens the chosen one.
+  | -- | A frontend on the user's desktop, the terminal or the window: links are numbered, a “Links”
+    --   action lists them and opens the chosen one, and links in the window can still be clicked.
     Listed
 
 -- | The threads of a queue's folders in one pass that are offered in the given work mode: each

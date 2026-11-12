@@ -142,6 +142,7 @@ taskItem opts cfg (value, task) =
   actions =
     fromList
       [ ("Vielleicht", Act (void (move maybeBucket)))
+      , ("Abwarten", Act (void (move awaitingBucket)))
       ,
         ( "Verschieben"
         , Choose "Verschieben bis …" $

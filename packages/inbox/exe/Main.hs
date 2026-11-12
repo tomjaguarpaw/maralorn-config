@@ -28,7 +28,7 @@ main =
     ["--window"] → do
       opts ← defaultOptions
       cfg ← readConfig
-      withWorker \worker → runEff \io → runHtmlWindow io "inbox" (inboxApp io worker (queues Clickable opts cfg) (menu opts cfg (queues Clickable opts cfg)))
+      withWorker \worker → runEff \io → runHtmlWindow io "inbox" (inboxApp io worker (queues Listed opts cfg) (menu opts cfg (queues Listed opts cfg)))
     [arg] | Just port ← readMaybe arg → do
       opts ← defaultOptions
       cfg ← readConfig
