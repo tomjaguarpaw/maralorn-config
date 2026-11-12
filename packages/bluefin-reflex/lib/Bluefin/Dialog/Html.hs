@@ -540,7 +540,7 @@ pageStyle =
     \#dialog-options mark { background: none; color: inherit; text-decoration: underline 2px; text-underline-offset: 3px; }
     .key-badge { display: none; }
     @media (hover: hover) and (pointer: fine) {
-      .key-badge { display: inline-block; margin-right: auto; font: 11px "Oxanium", sans-serif; text-transform: none; letter-spacing: normal; border: 1px solid var(--e); color: \#e0e7ff; padding: 1px 5px; border-radius: 3px; } }
+      .key-badge { display: inline-block; margin-right: auto; font: 700 15px/1 "Oxanium", sans-serif; text-transform: none; letter-spacing: normal; background: var(--light-e); color: \#0b1422; padding: 3px 6px; border-radius: 2px; text-shadow: none; box-shadow: 0 0 0 1px \#2040ff; } }
     pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
     body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(0deg, rgba(150, 175, 255, .035) 0 1px, transparent 1px 3px); }
     \#dialog-elbow, \#dialog-band, \#dialog-cap { filter: drop-shadow(0 0 14px rgba(40, 80, 255, .85)); }
