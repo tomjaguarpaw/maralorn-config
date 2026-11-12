@@ -11,6 +11,7 @@ module Vikunja
   , Project (..)
   , View (..)
   , maybeBucket
+  , awaitingBucket
   , scheduleBucketNames
   , ensureBucket
   , ensureChange
