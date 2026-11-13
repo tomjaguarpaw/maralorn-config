@@ -218,7 +218,6 @@ roomItem opts room pending =
   MkItem
     { key = "matrix:" <> (last pending).eventId
     , version = ""
-    , context = Nothing
     , open = do
         now ← getZonedTime
         let older = length pending - shownMessages

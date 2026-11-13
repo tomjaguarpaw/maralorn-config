@@ -1,8 +1,7 @@
 -- | Vikunja tasks: the inbox filter's items, and the unsortiert filter as a queue, whose tasks get
 --   placed below a parent task.
-module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted, newTodo) where
+module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted, vikunjaKey, newTodo) where
 
-import Control.Concurrent.Async (concurrently)
 import Data.Aeson (Value)
 import Data.ByteString.Lazy qualified as LBS
 import Data.Map.Strict qualified as Map
@@ -26,7 +25,6 @@ import Data.Time
 import Inbox (Action (..), Item (..), Queue (..), parseDay, typstText)
 import Network.Wreq (Options)
 import Relude
-import StatusScript.Matrix (MatrixConfig, vikunjaContext)
 import System.Exit (ExitCode (..))
 import System.Process.Typed (byteStringInput, readProcess, setStdin)
 import System.Process.Typed qualified as Process
@@ -39,12 +37,13 @@ newTodo opts =
     "" → Left "Der Titel darf nicht leer sein."
     title → Right (Act (createTask opts NewTask{title, description = ""}))
 
--- | The tasks of the inbox filter, each in the context its place in the task tree gives it.
-vikunjaInboxItems ∷ Options → MatrixConfig → IO (Seq Item)
-vikunjaInboxItems opts config = do
-  (inbox, board) ← concurrently (fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)) (fetchBoard opts)
-  let byId = Map.fromList [(task.id, task) | task ← toList board]
-  pure (inbox <&> \vt@(_, task) → (taskItem opts vt){context = vikunjaContext config byId task})
+-- | The tasks of the inbox filter.
+vikunjaInboxItems ∷ Options → IO (Seq Item)
+vikunjaInboxItems opts = fmap (taskItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)
+
+-- | The 'Item.key' of a Vikunja task's item.
+vikunjaKey ∷ Int → Text
+vikunjaKey n = "vikunja:" <> show n
 
 -- | The tasks of the unsortiert filter, to be placed below a parent task.
 vikunjaUnsorted ∷ Options → Queue
@@ -58,9 +57,8 @@ vikunjaUnsorted opts =
 unsortedItem ∷ Options → (Value, Task) → Item
 unsortedItem opts (value, task) =
   MkItem
-    { key = "vikunja:" <> show task.id
+    { key = vikunjaKey task.id
     , version = show task.updated
-    , context = Nothing
     , open = (,actions) <$> taskText task
     }
  where
@@ -131,9 +129,8 @@ parentChoices self tasks =
 taskItem ∷ Options → (Value, Task) → Item
 taskItem opts (value, task) =
   MkItem
-    { key = "vikunja:" <> show task.id
+    { key = vikunjaKey task.id
     , version = show task.updated
-    , context = Nothing
     , open = (,actions) <$> taskText task
     }
  where

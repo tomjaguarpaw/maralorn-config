@@ -143,7 +143,6 @@ mailItem opts linkMode folder ref files =
   MkItem
     { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName (last files)))
     , version = ""
-    , context = Nothing
     , open = do
         now ← getZonedTime
         mails ← forM files \file → do

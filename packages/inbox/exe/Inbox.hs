@@ -94,8 +94,6 @@ data Item = MkItem
   , version ∷ Text
   -- ^ Differs once the item's content changed, so a skipped item is offered again. Constant for
   --   items whose key already changes with their content.
-  , context ∷ Maybe Int
-  -- ^ The context whose Inbox row it counts in; 'Nothing': its queue's.
   , open ∷ IO (Text, Seq (Text, Action))
   -- ^ Typst source shown for the item and its labelled choices in display order.
   --   Only run for the item on screen.
@@ -123,8 +121,8 @@ data Action
 
 -- | The start screen, shown again whenever a run through the queues or a menu action ends.
 data Menu = MkMenu
-  { summary ∷ [(Text, Maybe Int)] → Text
-  -- ^ Typst, given the queue name and 'Item.context' of every pending item (handled ones not counted).
+  { summary ∷ [(Text, Text)] → Text
+  -- ^ Typst, given the queue name and 'Item.key' of every pending item (handled ones not counted).
   , entries ∷ Seq (Text, MenuEntry)
   -- ^ In display order; “Aktualisieren” is appended after these.
   }
@@ -163,7 +161,7 @@ menuStep io worker queues menu = proc handled → do
         Left err → (plainTypst err, mempty)
         Right m → (m.summary waiting, m.entries)
       waiting =
-        [ (queue.name, item.context)
+        [ (queue.name, item.key)
         | Right queues' ← [fetched]
         , (queue, Right items) ← queues'
         , item ← toList items

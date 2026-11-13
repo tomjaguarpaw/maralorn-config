@@ -67,7 +67,7 @@ matrixWarnings config options (mode, _) = do
   let
     matrix = case nowAndNext config visible items of
       [] → []
-      now : next → nowWarning now : if mode == Normal then nextWarning <$> next else []
+      shown : following → nowWarning shown : if mode == Normal then nextWarning <$> following else []
     problemWarnings =
       [ MkWarning
           { description = problems

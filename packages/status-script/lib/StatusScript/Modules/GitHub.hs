@@ -16,7 +16,6 @@ import Control.Exception.Safe (throwIO)
 import Data.Aeson (Value (..), eitherDecode, object, toJSON, withObject, (.:), (.:?), (.=))
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString.Char8 qualified as Bytestring
-import Data.List (lookup)
 import Data.List.Extra (notNull, nubSort)
 import Data.Map.Strict qualified as M
 import Data.String.Interpolate (i)
