@@ -63,29 +63,11 @@ data HabiticaState = MkHabiticaState
   -- ^ The user's own character, drawn on its own. At most one element, and non-empty exactly when
   --   'party' is empty: with a party the user is the first row of the roster instead. A party fetch that
   --   *fails* publishes nothing at all, so it can never move the panel into this state.
-  , dailies ∷ [DailyState]
-  -- ^ The dailies that are due today and not yet done, in the order the API returns them,
-  --   which is the user's own ordering. Self-only: @\/tasks\/user@ describes no one else, so no party
-  --   member can have one.
   , party ∷ [PartyState]
   -- ^ At most one element; empty when the user is in no party.
   }
   deriving stock (Eq, Show, Generic)
   deriving Aeson.ToJSON via (Generically HabiticaState)
-
--- | One due, unfinished daily as the panel draws it.
-data DailyState = MkDailyState
-  { text ∷ Text
-  -- ^ Title of the daily.
-  , checklist ∷ [Text]
-  -- ^ Titles of the checklist entries still unchecked, in the user's own order; ticked ones are
-  --   dropped, so the list shrinks over the day. Cron clears every entry of a daily that was completed
-  --   or missed, so on a daily in this list these are today's remaining work and not yesterday's
-  --   leftovers. Ticking every entry does not complete the daily, so an empty list here does not mean
-  --   the daily is done.
-  }
-  deriving stock (Eq, Show, Generic)
-  deriving Aeson.ToJSON via (Generically DailyState)
 
 -- | Mana, for a user the class system is switched on for.
 data ManaState = MkManaState
@@ -490,7 +472,7 @@ tickChecklistItem options dailyId itemId = do
 -- | The content entry for one quest key, resolved at most once per process. Nothing retries inside
 -- the bound: the retry is simply the next poll. A read that fails or runs out of budget yields
 -- 'Nothing' and is not cached, so the panel falls back to the raw keys for this poll and tries again
--- on the next one — hp, level, dailies and party publish either way.
+-- on the next one — hp, level and party publish either way.
 questContent ∷ Wreq.Options → QuestContentCache → Text → IO (Maybe QuestContent)
 questContent options cache key = do
   cached ← Map.lookup key <$> readIORef cache
@@ -525,8 +507,6 @@ fetchState contentCache = do
   options ← wreqOptions
   ownId ← habiticaUserId
   user ← fetch @User options "/user"
-  today ← Time.localDay . Time.zonedTimeToLocalTime <$> Time.getZonedTime
-  allDailies ← fetchDailies options today
   roster ← case user.party >>= (.partyId) of
     Nothing → pure Nothing
     Just _ → do
@@ -543,7 +523,6 @@ fetchState contentCache = do
   pure
     [ MkHabiticaState
         { solo = [own | null party]
-        , dailies = [mkDailyState daily | daily ← allDailies, daily.isDue, not daily.completed]
         , party
         }
     ]
@@ -565,13 +544,6 @@ mkCharacter name stats flags preferences =
 mkMemberCharacter ∷ Member → Character
 mkMemberCharacter member =
   mkCharacter member.profile.name member.stats member.flags member.preferences
-
-mkDailyState ∷ Daily → DailyState
-mkDailyState daily =
-  MkDailyState
-    { text = daily.text
-    , checklist = [item.text | item ← fromMaybe [] daily.checklist, not item.completed]
-    }
 
 -- | Takes the roster without the user's own row, in the order the 'PartyState' members field documents.
 mkPartyState
