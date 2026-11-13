@@ -130,15 +130,7 @@ actually blocking progress.
     parts), never by file path — task file names follow the title. To the user, shorten `TASK-181`
     to `T181` (`T181 plan`) and always pair it with the task's title or a short summary — they
     don't remember ids.
-    Multi-line text (like a plan section) goes in via a quoted heredoc, so backticks inside stay
-    literal:
-
-    ```sh
-    backlog task edit <id> --plan "$(cat <<'EOF'
-    …
-    EOF
-    )"
-    ```
+    Pass multi-line text through a quoted heredoc (`<<'EOF'`) so backticks stay literal.
 
   - `.agents/info/*.md` — the durable high-level picture, written by you and explorers.
 
