@@ -41,7 +41,7 @@
     btop = {
       enable = true;
       settings = {
-        color_theme = "TTY";
+        color_theme = "catppuccin_latte";
         theme_background = false;
         proc_sorting = "memory";
         proc_tree = true;
@@ -80,6 +80,12 @@
     };
   };
   xdg.userDirs.setSessionVariables = true;
+  xdg.configFile."btop/themes/catppuccin_latte.theme".source = "${
+    pkgs.catppuccin.override {
+      variant = "latte";
+      themeList = [ "btop" ];
+    }
+  }/btop/catppuccin_latte.theme";
   systemd.user = {
     startServices = true;
     inherit (config.home) sessionVariables;
