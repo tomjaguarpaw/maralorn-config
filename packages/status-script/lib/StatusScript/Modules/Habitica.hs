@@ -5,6 +5,7 @@ module StatusScript.Modules.Habitica
   , Tag (..)
   , Todo (..)
   , habiticaOptions
+  , habiticaUserId
   , fetchDailies
   , fetchTodos
   , fetchTags
@@ -429,11 +430,12 @@ data Preferences = MkPreferences
 
 -- | The account the token belongs to. Needed twice: for the auth header, and to tell the user's own
 -- row out of the party roster.
-userId ∷ IO Text
-userId = toText <$> Environment.getEnv "HABITICA_USER_ID"
+-- | The Habitica user id from @HABITICA_USER_ID@.
+habiticaUserId ∷ IO Text
+habiticaUserId = toText <$> Environment.getEnv "HABITICA_USER_ID"
 
 wreqOptions ∷ IO Wreq.Options
-wreqOptions = habiticaOptions =<< userId
+wreqOptions = habiticaOptions =<< habiticaUserId
 
 -- | Request options authenticating as the given Habitica user with the token from 'tokenPath'.
 habiticaOptions ∷ Text → IO Wreq.Options
@@ -521,7 +523,7 @@ habiticaState env = do
 fetchState ∷ QuestContentCache → IO [HabiticaState]
 fetchState contentCache = do
   options ← wreqOptions
-  ownId ← userId
+  ownId ← habiticaUserId
   user ← fetch @User options "/user"
   today ← Time.localDay . Time.zonedTimeToLocalTime <$> Time.getZonedTime
   allDailies ← fetchDailies options today

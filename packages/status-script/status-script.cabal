@@ -84,10 +84,6 @@ library
     StatusScript.App
     StatusScript.AppIcon
     StatusScript.CommandUtil
-    StatusScript.DayPlan
-    StatusScript.DayPlan.Files
-    StatusScript.DayPlan.Live
-    StatusScript.DayPlan.Syntax
     StatusScript.Env
     StatusScript.FileWatch
     StatusScript.MailKind
@@ -96,7 +92,6 @@ library
     StatusScript.Modules.Alerts
     StatusScript.Modules.Audio
     StatusScript.Modules.Calendar
-    StatusScript.Modules.DayPlan
     StatusScript.Modules.GitHub
     StatusScript.Modules.Habitica
     StatusScript.Modules.IdleState

@@ -2,18 +2,14 @@ module StatusScript.Modules.Vikunja (tasks, taskChar) where
 
 import Data.List qualified as List
 import Data.Sequence qualified as Seq
-import Data.Set qualified as Set
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
-import Data.Time (getZonedTime, zonedTimeToLocalTime)
 import Network.Wreq (Options, param)
 import Optics hiding (Empty)
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
 import StatusScript.CommandUtil
-import StatusScript.DayPlan.Files (readConfig, scheduled)
-import StatusScript.DayPlan.Syntax (Single (..))
 import StatusScript.Env
 import StatusScript.Mode
 import StatusScript.Modules.GitHub (GraphQLIssue (..), IssueStatus (..), mkGraphQLIssueWarning)
@@ -33,17 +29,6 @@ bucketOpts bucket = (set (lensVL (param "filter")) ["bucket_id=" <> show bucket]
 
 data Level = Active | Upcoming | Listing
 
--- | Drops the tasks that a day plan still schedules; without a day-plan config nothing is dropped.
-unscheduled ∷ IO (Seq (a, Task)) → IO (Seq (a, Task))
-unscheduled fetch = do
-  found ← fetch
-  readConfig >>= \case
-    Nothing → pure found
-    Just config → do
-      now ← zonedTimeToLocalTime <$> getZonedTime
-      planned ← scheduled config now
-      pure $ Seq.filter (\(_, t) → not (Set.member (VikunjaTask t.id) planned)) found
-
 getTasks ∷ Modes → [GraphQLIssue] → IO (Seq Warning)
 getTasks (mode, work_mode) issues = do
   opts ← defaultOptions
@@ -55,9 +40,9 @@ getTasks (mode, work_mode) issues = do
 
     sortmode =
       on_mode (\case Sort → True; _ → False) $
-        (taskWarnings "Inbox" inboxChar Listing <$> unscheduled (fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)))
+        (taskWarnings "Inbox" inboxChar Listing <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
           <> ( taskWarnings "Unsortiert" unsortedChar Listing
-                 <$> unscheduled (fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
+                 <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
              )
     nextup =
       on_mode (== Normal) $

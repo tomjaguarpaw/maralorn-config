@@ -10,8 +10,8 @@ module StatusScript.Modules.GitHub
   , GraphQLIssue (..)
   , IssueStatus (..)
   , FoundIssue (..)
+  , IssueRef (..)
   , searchIssues
-  , openIssueTitle
   , getToken
   )
 where
@@ -44,8 +44,6 @@ import Data.Time.Format (defaultTimeLocale)
 import GitHub
 import Language.Haskell.TH (runIO, stringE)
 import Language.Haskell.TH.Syntax (loc_filename, qLocation)
-import Network.HTTP.Client (HttpException (..), HttpExceptionContent (..), responseStatus)
-import Network.HTTP.Types.Status (notFound404)
 import Network.Wreq (defaults, header, postWith, responseBody)
 import Optics
 import Reflex
@@ -53,7 +51,6 @@ import Reflex.Host.Headless (MonadHeadlessApp)
 import Reflex.Network (networkView)
 import Relude
 import StatusScript.CommandUtil
-import StatusScript.DayPlan.Syntax (IssueRef (..))
 import StatusScript.Env
 import StatusScript.Mode
 import StatusScript.ReflexUtil
@@ -308,6 +305,9 @@ data GraphQLIssue = GraphQLIssue
   }
   deriving Show
 
+data IssueRef = MkIssueRef {owner ∷ Text, repo ∷ Text, number ∷ Int}
+  deriving stock (Eq, Ord, Show)
+
 -- | An open issue found by a search, with its Status field value in every project it is on.
 data FoundIssue = MkFoundIssue
   { ref ∷ IssueRef
@@ -380,15 +380,6 @@ parseProjectStatus = withObject "projectItem" \item → do
   fieldValue ← item .:? "fieldValueByName"
   name ← traverse (withObject "fieldValue" (.:? "name")) fieldValue
   pure $ (projectNumber,) <$> join name
-
--- | The title of the issue, or Nothing once it is closed or does not exist.
-openIssueTitle ∷ Auth → IssueRef → IO (Maybe Text)
-openIssueTitle auth MkIssueRef{owner, repo, number} = do
-  github auth (issueR (mkName Proxy owner) (mkName Proxy repo) (IssueNumber number)) >>= \case
-    Left (HTTPError (HttpExceptionRequest _ (StatusCodeException response _)))
-      | responseStatus response == notFound404 → pure Nothing
-    Left err → throwIO err
-    Right issue → pure $ if issue.issueState == StateOpen then Just issue.issueTitle else Nothing
 
 -- Parse text status into IssueStatus
 parseIssueStatus ∷ Text → Maybe IssueStatus

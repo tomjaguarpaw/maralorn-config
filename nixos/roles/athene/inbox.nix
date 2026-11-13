@@ -52,6 +52,7 @@ in
     inbox = {
       wantedBy = [ "multi-user.target" ];
       description = "inbox";
+      environment.HABITICA_USER_ID = (pkgs.privateValue "habitica").userId;
       serviceConfig = {
         User = "maralorn";
         ExecStart = "${lib.getExe pkgs.inbox} ${toString port}";

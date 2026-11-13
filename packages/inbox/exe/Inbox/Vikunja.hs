@@ -1,6 +1,6 @@
 -- | Vikunja tasks: the inbox filter's items, and the unsortiert filter as a queue, whose tasks get
 --   placed below a parent task.
-module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted) where
+module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted, newTodo) where
 
 import Data.Aeson (Value)
 import Data.ByteString.Lazy qualified as LBS
@@ -23,42 +23,35 @@ import Data.Time
   , zonedTimeToLocalTime
   )
 import Inbox (Action (..), Item (..), Queue (..), parseDay, typstText)
-import Inbox.DayPlan (planAction)
 import Network.Wreq (Options)
 import Relude
-import StatusScript.DayPlan (Single (..))
-import StatusScript.DayPlan.Files (Config, scheduled)
 import System.Exit (ExitCode (..))
 import System.Process.Typed (byteStringInput, readProcess, setStdin)
 import System.Process.Typed qualified as Process
 import Vikunja
 
+-- | Ask for a title and create a task with it in the Vikunja inbox.
+newTodo ∷ Options → Action
+newTodo opts =
+  Ask "Neues Todo" "" \case
+    "" → Left "Der Titel darf nicht leer sein."
+    title → Right (Act (createTask opts NewTask{title, description = ""}))
+
 -- | The tasks of the inbox filter.
-vikunjaInboxItems ∷ Options → Maybe Config → IO (Seq Item)
-vikunjaInboxItems opts cfg = fmap (taskItem opts cfg) <$> unscheduled cfg (fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
+vikunjaInboxItems ∷ Options → IO (Seq Item)
+vikunjaInboxItems opts = fmap (taskItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)
 
 -- | The tasks of the unsortiert filter, to be placed below a parent task.
-vikunjaUnsorted ∷ Options → Maybe Config → Queue
-vikunjaUnsorted opts cfg =
+vikunjaUnsorted ∷ Options → Queue
+vikunjaUnsorted opts =
   MkQueue
     { name = "Sortieren"
     , unread = False
-    , fetch = fmap (unsortedItem opts cfg) <$> unscheduled cfg (fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
+    , fetch = fmap (unsortedItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
     }
 
--- | Drops the tasks that a day plan still schedules; without a day-plan config nothing is dropped.
-unscheduled ∷ Maybe Config → IO (Seq (a, Task)) → IO (Seq (a, Task))
-unscheduled cfg fetch = do
-  found ← fetch
-  case cfg of
-    Nothing → pure found
-    Just config → do
-      now ← zonedTimeToLocalTime <$> getZonedTime
-      planned ← scheduled config now
-      pure $ Seq.filter (\(_, t) → not (Set.member (VikunjaTask t.id) planned)) found
-
-unsortedItem ∷ Options → Maybe Config → (Value, Task) → Item
-unsortedItem opts cfg (value, task) =
+unsortedItem ∷ Options → (Value, Task) → Item
+unsortedItem opts (value, task) =
   MkItem
     { key = "vikunja:" <> show task.id
     , version = show task.updated
@@ -72,13 +65,11 @@ unsortedItem opts cfg (value, task) =
         , Load (parentTree opts task <$> fetchOpenTasks opts)
         )
       ]
-      <> planActions
       <> fromList
         [ renameAction opts (value, task)
         , doneAction opts (value, task)
         , deleteAction opts (value, task)
         ]
-  planActions = fromList [("In Tagesplan", planAction config Act (VikunjaTask task.id) task.title) | Just config ← [cfg]]
 
 -- | Find the new parent of the task by walking down the task tree. The top lists the tasks without
 --   an open parent that have open subtasks or are categories, and “Suchen” for any task; every
@@ -131,8 +122,8 @@ parentChoices self tasks =
     | Set.member t.id seen = []
     | otherwise = t : maybe [] (go (Set.insert t.id seen)) ((`Map.lookup` byId) =<< viaNonEmpty head (openParents t))
 
-taskItem ∷ Options → Maybe Config → (Value, Task) → Item
-taskItem opts cfg (value, task) =
+taskItem ∷ Options → (Value, Task) → Item
+taskItem opts (value, task) =
   MkItem
     { key = "vikunja:" <> show task.id
     , version = show task.updated
@@ -156,13 +147,11 @@ taskItem opts cfg (value, task) =
       , ("Einplanen", Choose "In welche Spalte?" (fmap (\b → Act (void (move b))) <$> scheduleBucketNames))
       , ("Unteraufgaben anlegen", subtasks mempty)
       ]
-      <> planActions
       <> fromList
         [ renameAction opts (value, task)
         , doneAction opts (value, task)
         , deleteAction opts (value, task)
         ]
-  planActions = fromList [("In Tagesplan", planAction config Act (VikunjaTask task.id) task.title) | Just config ← [cfg]]
   move = ensureBucket opts task defaultProject defaultKanban
   subtasks ∷ Seq Text → Action
   subtasks titles =
