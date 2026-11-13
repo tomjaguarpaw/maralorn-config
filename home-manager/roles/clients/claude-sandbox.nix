@@ -621,7 +621,7 @@ in
           mv -- "$tmp" "$f" ||
           { [[ -n $tmp ]] && rm -f -- "$tmp"; print -ru2 -- "cw: could not pre-trust $ws"; }
       fi
-      cd "$ws" || return
+      cd -q "$ws" || return
       # The dev shell is built here, on the host, because the sandbox often cannot build it; the
       # sandbox's direnv exec then hits the warm cache in $ws/.direnv.
       launch=(claude)
