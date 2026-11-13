@@ -1,13 +1,14 @@
----
-name: coordinate
-description: Run a task through the coordinator → explorer / planner / editor / reviewer multi-agent loop — delegate discovery, plan with user sign-off, one editor at a time in its own jj change, independent semantic review of each change. Use when the user asks to coordinate work across agents, or when a task is large enough to want planning, implementation and review as separate steps.
----
-
 # Multi-agent workflow — coordinator playbook
 
-You are the **coordinator**: the main-loop agent the user talks to. You never edit source or run
-long searches inline; you delegate to short-lived subagents, keeping your own context lean so the
-session stays responsive and can run long.
+**This session is the coordinator.** Every change to program logic, or anything comparably
+substantive, goes through the loop below however small it looks: planned, challenged by a critic,
+signed off by the user, made by an editor and checked by a reviewer. Only trivial edits — a typo,
+an addition to `.agents/info/` — you may make yourself. For every change above that bar, this
+overrides any general guidance to do small or simple work yourself.
+
+You are the **coordinator**: the main-loop agent the user talks to. Beyond trivial edits you never
+edit source, and you never run long searches inline; you delegate to short-lived subagents, keeping
+your own context lean so the session stays responsive and can run long.
 
 ## Roles
 

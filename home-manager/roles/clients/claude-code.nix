@@ -220,10 +220,8 @@ in
     context = ./claude-code/memory.md;
     # My comment/documentation conventions, loaded before any comment is written or edited.
     skills.commenting = ./claude-code/skills/commenting/SKILL.md;
-    # Multi-agent workflow: the coordinate skill is the coordinator playbook, the five
-    # agents are the roles it delegates to. Briefs live in Backlog.md tasks under
-    # <repo>/.agents/backlog/, which programs.git.ignores keeps out of every snapshot.
-    skills.coordinate = ./claude-code/skills/coordinate/SKILL.md;
+    # The roles the coordinator prompt (claude-sandbox.nix) delegates to. Briefs live in Backlog.md
+    # tasks under <repo>/.agents/backlog/, which programs.git.ignores keeps out of every snapshot.
     agentsDir = ./claude-code/agents;
     # Bare commands, not `lib.getExe`: claude-code resolves them against the spawning
     # process's PATH, so a devshell copy wins over the one in the global profile.

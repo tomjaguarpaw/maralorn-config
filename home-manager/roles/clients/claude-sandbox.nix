@@ -199,7 +199,7 @@ let
   claudeCode = lib.getExe config.programs.claude-code.finalPackage;
   # Every claude session starts as the coordinator; claude-simple is the plain one. Claude's
   # subcommands accept the flag and ignore it.
-  coordinator = "${claudeCode} --append-system-prompt-file ${config.programs.claude-code.skills.coordinate}";
+  coordinator = "${claudeCode} --append-system-prompt-file ${./claude-code/coordinator.md}";
 
   vim-ai = pkgs.writeShellApplication {
     name = "vim-ai-inner";
