@@ -15,7 +15,7 @@ import StatusScript.Mode
 import StatusScript.Modules.GitHub (GraphQLIssue (..), IssueStatus (..), mkGraphQLIssueWarning)
 import StatusScript.ReflexUtil
 import StatusScript.Warnings
-import Vikunja
+import Vikunja hiding (doingBucket, todayBucket)
 
 todayBucket, doingBucket, checklistBucket, checklistProject, checklistView ∷ Int
 todayBucket = 49
