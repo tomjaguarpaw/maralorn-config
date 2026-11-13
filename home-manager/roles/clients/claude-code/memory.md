@@ -17,7 +17,7 @@ own git repo every 15 minutes, so what you put there persists — just never in 
 Default to these; grep is the fallback.
 
 - Symbols (definition/references/hover), main session: `LSP` — ToolSearch it first, it is deferred;
-  in Nix, `nil` lacks both, so grep. The four coordinate agents lack this grant, so grep too.
+  in Nix, `nil` lacks both, so grep. The five coordinate agents lack this grant, so grep too.
 
 # Version control
 

@@ -18,7 +18,9 @@ recommendations to change code.
 ## `.agents/info/`
 
 `.agents/info/*.md` holds the project's durable high-level picture — architecture, specs,
-conventions — one topic per file. Read what bears on your question before searching; if your
+conventions — one topic per file. Its architecture brief names the program's parts, their
+responsibilities and the boundaries between them; critics plan from it, so keep it at that level
+rather than a file listing. Read what bears on your question before searching; if your
 findings contradict it, **fix the file** and say so in your report. Never ask anyone to confirm that
 stale info should be corrected. It is the only path you may write, and other explorers may be
 running — confine yourself to the files your own question bears on.
