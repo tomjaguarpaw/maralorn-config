@@ -177,6 +177,9 @@ let
       };
 
       n = cmd "Monitor" (run-or-raise-term "htop" "htop");
+      N = cmd "Memory" (
+        run-or-raise-term "btop-memory" "${lib.getExe pkgs.btop} --config ${btop-memory-config}"
+      );
 
       g = cmd "Agents" (lib.getExe agent-picker);
 
@@ -206,6 +209,14 @@ let
       l = cmd "Launch" "fuzzel --prompt='cmd ' --list-executables-in-path";
     };
   };
+
+  btop-memory-config = pkgs.writeText "btop-memory.conf" ''
+    shown_boxes = "mem proc"
+    proc_sorting = "memory"
+    proc_tree = true
+    proc_aggregate = true
+    save_config_on_exit = false
+  '';
 
   my-hotkeys = pkgs.writeShellScriptBin "my-hotkeys" "${lib.getExe pkgs.wlr-which-key} ${pkgs.writeText "hotkeys.yaml" (builtins.toJSON hotkeys)}";
 
