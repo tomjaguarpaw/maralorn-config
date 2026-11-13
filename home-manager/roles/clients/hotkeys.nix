@@ -176,7 +176,7 @@ let
         d = cmd "Discord" (with-mic-check "Discord");
       };
 
-      n = cmd "Monitor" (run-or-raise-term "htop" "htop");
+      n = cmd "Monitor" (run-or-raise-term "btop" "btop");
 
       g = cmd "Agents" (lib.getExe agent-picker);
 

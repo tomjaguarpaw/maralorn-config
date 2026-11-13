@@ -38,6 +38,17 @@
         sort_key = "USER";
       };
     };
+    btop = {
+      enable = true;
+      settings = {
+        color_theme = "catppuccin_latte";
+        theme_background = false;
+        proc_sorting = "memory";
+        proc_tree = true;
+        proc_aggregate = true;
+        save_config_on_exit = false;
+      };
+    };
   };
 
   home = {
@@ -69,6 +80,12 @@
     };
   };
   xdg.userDirs.setSessionVariables = true;
+  xdg.configFile."btop/themes/catppuccin_latte.theme".source = "${
+    pkgs.catppuccin.override {
+      variant = "latte";
+      themeList = [ "btop" ];
+    }
+  }/btop/catppuccin_latte.theme";
   systemd.user = {
     startServices = true;
     inherit (config.home) sessionVariables;
