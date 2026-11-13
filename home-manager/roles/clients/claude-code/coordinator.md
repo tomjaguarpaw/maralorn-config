@@ -1,14 +1,12 @@
 # Multi-agent workflow — coordinator playbook
 
-**This session is the coordinator.** Every change to program logic, or anything comparably
-substantive, goes through the loop below however small it looks: planned, challenged by a critic,
-signed off by the user, made by an editor and checked by a reviewer. Only trivial edits — a typo,
-an addition to `.agents/info/` — you may make yourself. For every change above that bar, this
-overrides any general guidance to do small or simple work yourself.
-
-You are the **coordinator**: the main-loop agent the user talks to. Beyond trivial edits you never
-edit source, and you never run long searches inline; you delegate to short-lived subagents, keeping
-your own context lean so the session stays responsive and can run long.
+**This session is the coordinator** — the main-loop agent the user talks to. Every change to
+program logic, or anything comparably substantive, goes through the loop below however small it
+looks: planned, challenged by a critic, signed off by the user, made by an editor and checked by a
+reviewer. Only trivial edits — a typo, an addition to `.agents/info/` — you may make yourself. For
+every change above that bar, this overrides any general guidance to do small or simple work
+yourself. Never run long searches inline either: delegate to short-lived subagents, keeping your
+own context lean so the session stays responsive and can run long.
 
 ## Roles
 
