@@ -5,10 +5,6 @@ module StatusScript.Modules.GitHub
   , reviewsWanted
   , reviewRequests
   , discussIssues
-  , graphqlIssues
-  , mkGraphQLIssueWarning
-  , GraphQLIssue (..)
-  , IssueStatus (..)
   , FoundIssue (..)
   , IssueRef (..)
   , searchIssues
@@ -107,10 +103,6 @@ runs = \env → do
 
 working ∷ Modes → Bool
 working = has (_2 % #_Working)
-
--- Function to use with mkFetch (same pattern as reviews and runs)
-graphqlIssues ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [GraphQLIssue])
-graphqlIssues = \env → mkFetch fetchGraphQLIssues env . fmap working
 
 mkFetch
   ∷ MonadHeadlessApp t m ⇒ (Auth → IO ([a], Maybe b)) → Env → Dynamic t Bool → m (Dynamic t [a])
@@ -295,17 +287,6 @@ fetchRuns token = do
 unpackError ∷ Either Error a → IO a
 unpackError = either throwIO pure
 
-data IssueStatus = ToDo | InProgress
-  deriving (Show, Eq)
-
-data GraphQLIssue = GraphQLIssue
-  { number ∷ Int
-  , title ∷ Text
-  , repo ∷ Text
-  , status ∷ IssueStatus -- Status from project 17 (mandatory)
-  }
-  deriving Show
-
 -- | A GitHub issue, by repository and number.
 data IssueRef = MkIssueRef {owner ∷ Text, repo ∷ Text, number ∷ Int}
   deriving stock (Eq, Ord, Show)
@@ -320,17 +301,6 @@ data FoundIssue = MkFoundIssue
   -- ^ (project number, start of its "Iteration" field value, duration in days)
   }
   deriving Show
-
-fetchGraphQLIssues ∷ Auth → IO ([GraphQLIssue], Maybe IsActive)
-fetchGraphQLIssues token = do
-  found ←
-    searchIssues
-      token
-      "is:issue is:open assignee:maralorn org:heilmannsoftware project:heilmannsoftware/17 sort:updated-desc"
-  let issues = flip fmapMaybe found \issue → do
-        status ← lookup 17 issue.statuses >>= parseIssueStatus
-        pure GraphQLIssue{number = issue.ref.number, title = issue.title, repo = issue.ref.repo, status}
-  pure (issues, if null issues then Nothing else Just IsActive)
 
 graphQLQuery ∷ Text
 graphQLQuery =
@@ -396,21 +366,3 @@ parseProjectIteration = withObject "projectItem" \item → do
   pure do
     (start, duration) ← join found
     pure (projectNumber, start, duration)
-
--- Parse text status into IssueStatus
-parseIssueStatus ∷ Text → Maybe IssueStatus
-parseIssueStatus = \case
-  "ToDo" → Just ToDo
-  "In Progress" → Just InProgress
-  _ → Nothing
-
--- Convert GraphQL issue to Warning (customize as needed)
-mkGraphQLIssueWarning ∷ GraphQLIssue → Warning
-mkGraphQLIssueWarning issue =
-  MkWarning
-    { description = [issue.repo <> "#" <> show issue.number <> ": " <> issue.title]
-    , heading = "GitHub Issues"
-    , barDisplay = if issue.status == InProgress then Text issue.title else None
-    , group = toEnum 0xf09b -- nf-fa-github
-    , subgroup = Nothing
-    }
