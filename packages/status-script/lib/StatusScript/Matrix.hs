@@ -310,7 +310,7 @@ githubItems config today auth =
 
 issueHorizon ∷ Day → Int → FoundIssue → Maybe Horizon
 issueHorizon today project issue
-  | status `elem` [Just "In Review", Just "Done"] = Nothing
+  | status == Just "Review" = Nothing
   | status == Just "In Progress" = Just Doing
   | any current issue.iterations = Just ThisWeek
   | status == Just "ToDo" = Just Backlog

@@ -40,31 +40,33 @@ bucketOpts bucket = (set (lensVL (param "filter")) ["bucket_id=" <> show bucket]
 
 data Level = Active | Upcoming | Listing
 
-getTasks ∷ MatrixConfig → Modes → IO (Seq Warning)
-getTasks config (mode, _) = do
-  opts ← defaultOptions
-  habitica ← habiticaOptions =<< habiticaUserId
-  github ← getToken
+getTasks ∷ Options → Modes → IO (Seq Warning)
+getTasks opts (mode, _) = fold <$> sequence [sortmode, checklist]
+ where
+  sortmode =
+    on_mode (\case Sort → True; _ → False) $
+      (taskWarnings "Inbox" inboxChar Listing <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
+        <> ( taskWarnings "Unsortiert" unsortedChar Listing
+               <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
+           )
+  checklist =
+    on_mode (/= DND) $
+      taskWarnings "Checklisten" checklistChar Active
+        <$> fetchAll
+          ( MkQuery
+              ((over (lensVL (param "filter")) (fmap ("start_date<=now-2h && " <>))) $ bucketOpts checklistBucket opts)
+              [i|#{url}/projects/#{checklistProject}/views/#{checklistView}/tasks|]
+              False
+          )
+  on_mode f x = if f mode then x else pure mempty
+
+matrixWarnings ∷ MatrixConfig → MatrixOptions → Modes → IO [Warning]
+matrixWarnings config options (mode, _) = do
   visible ← fetchVisible config
-  (items, problems) ← fetchMatrix config MkMatrixOptions{vikunja = opts, habitica, github}
+  (items, problems) ← fetchMatrix config options
   let
-    sortmode =
-      on_mode (\case Sort → True; _ → False) $
-        (taskWarnings "Inbox" inboxChar Listing <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
-          <> ( taskWarnings "Unsortiert" unsortedChar Listing
-                 <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
-             )
-    checklist =
-      on_mode (/= DND) $
-        taskWarnings "Checklisten" checklistChar Active
-          <$> fetchAll
-            ( MkQuery
-                ((over (lensVL (param "filter")) (fmap ("start_date<=now-2h && " <>))) $ bucketOpts checklistBucket opts)
-                [i|#{url}/projects/#{checklistProject}/views/#{checklistView}/tasks|]
-                False
-            )
     matrix = case nowAndNext config visible items of
-      [] → [nothingThere]
+      [] → []
       now : next → nowWarning now : if mode == Normal then nextWarning <$> next else []
     problemWarnings =
       [ MkWarning
@@ -76,9 +78,7 @@ getTasks config (mode, _) = do
           }
       | not (null problems)
       ]
-  fold <$> sequence [sortmode, checklist, pure (Seq.fromList (matrix <> problemWarnings))]
- where
-  on_mode f x = if f mode then x else pure mempty
+  pure (matrix <> problemWarnings)
 
 nowWarning ∷ MatrixItem → Warning
 nowWarning item =
@@ -139,9 +139,24 @@ nothingThere =
     , subgroup = Nothing
     }
 
+-- | At most one warning keeps a text in the bar, the first; "Kein Task aktiv" only if none has one.
+topbar ∷ [Warning] → [Warning]
+topbar warnings
+  | any (has (#barDisplay % #_Text)) warnings = flip evalState False $ forM warnings \warning → do
+      found ← get
+      put (found || has (#barDisplay % #_Text) warning)
+      pure if found then warning & #barDisplay .~ None else warning
+  | otherwise = nothingThere : warnings
+
 tasks ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
 tasks env mode = do
   config ← liftIO readMatrixConfig
+  vikunja ← liftIO defaultOptions
+  habitica ← liftIO (habiticaOptions =<< habiticaUserId)
+  github ← liftIO getToken
   tick ← taggedAndUpdated mode <$> tickEvent 60
-  ev ← performEventThreaded env tick (retryIndefinite 60 . getTasks config)
-  holdDyn mempty (toList <$> ev)
+  listed ← performEventThreaded env tick (retryIndefinite 60 . getTasks vikunja)
+  matrix ← performEventThreaded env tick (matrixWarnings config MkMatrixOptions{vikunja, habitica, github})
+  listedDyn ← holdDyn mempty (toList <$> listed)
+  matrixDyn ← holdDyn mempty matrix
+  pure (zipDynWith (\l m → topbar (m <> l)) listedDyn matrixDyn)
