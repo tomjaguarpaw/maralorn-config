@@ -36,12 +36,15 @@ import Data.Text qualified as Text
 import Data.Time
   ( Day
   , LocalTime (..)
+  , TimeOfDay
   , TimeZone
   , UTCTime
   , ZonedTime (..)
   , addDays
   , dayOfWeek
+  , defaultTimeLocale
   , getZonedTime
+  , parseTimeM
   , utcToLocalTime
   , zonedTimeToUTC
   )
@@ -180,12 +183,13 @@ nowAndNext config visible =
 fetchMatrix ∷ MatrixConfig → MatrixOptions → IO ([MatrixItem], [Text])
 fetchMatrix config options = do
   now ← getZonedTime
-  let today = localDay (zonedTimeToLocalTime now)
+  let localNow = zonedTimeToLocalTime now
+      today = localDay localNow
       zone = zonedTimeZone now
   results ←
     sequence
       [ orProblem "Vikunja" (vikunjaItems config zone today options.vikunja)
-      , orProblem "Habitica" (habiticaItems config zone today options.habitica)
+      , orProblem "Habitica" (habiticaItems config zone localNow options.habitica)
       , orProblem "GitHub" (githubItems config today options.github)
       ]
   pure (concatMap fst results, concatMap snd results)
@@ -230,8 +234,8 @@ vikunjaItems config zone today opts = do
 habiticaIcon ∷ Char
 habiticaIcon = toEnum 0xf04e5 -- nf-md-sword
 
-habiticaItems ∷ MatrixConfig → TimeZone → Day → Wreq.Options → IO [MatrixItem]
-habiticaItems config zone today opts = do
+habiticaItems ∷ MatrixConfig → TimeZone → LocalTime → Wreq.Options → IO [MatrixItem]
+habiticaItems config zone now opts = do
   todos ← fetchTodos opts
   tags ← fetchTags opts
   dailies ← fetchDailies opts today
@@ -252,13 +256,24 @@ habiticaItems config zone today opts = do
          | daily ← dailies
          , daily.isDue
          , not daily.completed
+         , all (<= localTimeOfDay now) (dailyTime daily.text)
          , Just context ← [dailyContext daily]
          , item ← dailyItems context daily
          ]
+ where
+  today = localDay now
 
 habiticaItem ∷ Horizon → Int → Text → Finish → MatrixItem
 habiticaItem horizon context title finish =
   MkMatrixItem{horizon, context, source = FromHabitica, title, icon = habiticaIcon, subtasks = [], finish = Just finish}
+
+-- | The time of day a daily's title names as @(H:MM)@, e.g. @Aufstehen (8:30)@; the first one wins.
+dailyTime ∷ Text → Maybe TimeOfDay
+dailyTime =
+  listToMaybe
+    . mapMaybe (parseTimeM False defaultTimeLocale "%-H:%M" . toString . fst . Text.breakOn ")")
+    . drop 1
+    . Text.splitOn "("
 
 dailyItems ∷ Int → Daily → [MatrixItem]
 dailyItems context daily = case fromMaybe [] daily.checklist of
