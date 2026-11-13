@@ -1,5 +1,6 @@
 {
   pkgs,
+  lib,
   config,
   ...
 }:
@@ -32,13 +33,11 @@ in
         default_config = { };
         homeassistant = pkgs.privateValue "homeassistant-home";
         frontend.themes.ourdefault.modes.dark.primary-color = "#858EFF";
-        input_boolean = {
-          kontext_work.name = "Kontext Arbeit";
-          kontext_household.name = "Kontext Haushalt";
-          kontext_engagement.name = "Kontext Ehrenamt";
-          kontext_default.name = "Kontext Standard";
-          kontext_opensource.name = "Kontext Open Source";
-        };
+        input_boolean = lib.listToAttrs (
+          map (context: lib.nameValuePair "kontext_${context.key}" { name = "Kontext ${context.name}"; })
+            (builtins.fromJSON config.home-manager.users.maralorn.xdg.configFile."task-matrix.json".text)
+            .contexts
+        );
         input_select = {
           working = {
             name = "Arbeitsmodus";
