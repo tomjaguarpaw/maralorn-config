@@ -170,11 +170,11 @@ let
   };
 
   # An agent must not be reachable under its bare name outside the sandbox, so `claude`,
-  # `claude-simple`, `claude-gh` and `vim-ai` re-exec themselves through it. `unsandboxed` starts
+  # `claude-simple` and `vim-ai` re-exec themselves through it. `unsandboxed` starts
   # with a store path rather than a name in PATH, so the wrapper cannot call itself; CLAUDE_SANDBOX,
   # set inside, ends the recursion.
   sandboxWrapper =
-    name: sandboxArgs: unsandboxed:
+    name: unsandboxed:
     pkgs.writeShellApplication {
       inherit name;
       runtimeInputs = builtins.attrValues {
@@ -192,7 +192,7 @@ let
           echo "${name}: not inside a jj or git workspace, so there is nothing to sandbox to." >&2
           exit 1
         fi
-        exec ${lib.getExe claude-sandbox} ${lib.escapeShellArgs sandboxArgs} -C "$root" -- ${unsandboxed} "$@"
+        exec ${lib.getExe claude-sandbox} -C "$root" -- ${unsandboxed} "$@"
       '';
     };
 
@@ -339,7 +339,7 @@ let
     text = ''
       usage() {
         cat >&2 <<EOF
-      usage: claude-sandbox [--gh] [-C DIR] [COMMAND [ARGS...]]
+      usage: claude-sandbox [-C DIR] [COMMAND [ARGS...]]
 
       Run COMMAND (default: an interactive zsh) in a sandbox whose only writable project
       directory is DIR, defaulting to the jj or git workspace root of the current directory.
@@ -347,13 +347,11 @@ let
       environment.
       The rest of \$HOME — ssh keys, gnupg, Maildir, keyrings, the password manager, every
       other repo — is not mounted. Commits made inside are unsigned; sign them on the host.
-      With --gh, the GitHub token from the password manager is passed in as GH_TOKEN;
-      otherwise no GitHub token reaches the sandbox.
+      The GitHub token from the password manager is passed in as GH_TOKEN.
       EOF
       }
 
       root=""
-      gh=""
       while [ $# -gt 0 ]; do
         case "$1" in
           -C)
@@ -364,7 +362,6 @@ let
             root="$2"
             shift 2
             ;;
-          --gh) gh=1; shift ;;
           -h | --help) usage; exit 0 ;;
           --) shift; break ;;
           *) break ;;
@@ -435,12 +432,8 @@ let
         repo_bind+=(--bind "$primary/$local_settings" "$root/$local_settings")
       fi
 
-      token_env=(--unsetenv GH_TOKEN)
-      if [ -n "$gh" ]; then
-        GH_TOKEN=$(${lib.getExe config.programs.rbw.package} get github-claude-pat)
-        export GH_TOKEN
-        token_env=()
-      fi
+      GH_TOKEN=$(${lib.getExe config.programs.rbw.package} get github-claude-pat)
+      export GH_TOKEN
 
       # claude and vim-ai are routinely started from a subdirectory, and only the workspace root
       # can be the sandbox root, so the two are tracked separately.
@@ -494,7 +487,6 @@ let
         --bind "$root" "$root" \
         --bind "$agents" "$root/.agents" \
         "''${repo_bind[@]}" \
-        "''${token_env[@]}" \
         --setenv CLAUDE_SANDBOX "$root" \
         --setenv CBM_ALLOWED_ROOT "$root" \
         --setenv JJ_CONFIG ${jjConfig} \
@@ -525,12 +517,11 @@ in
   home.packages = [
     claude-sandbox
     backlog
-    (sandboxWrapper "vim-ai" [ ] (lib.getExe vim-ai))
+    (sandboxWrapper "vim-ai" (lib.getExe vim-ai))
     # programs.claude-code puts its own bin/claude in the same profile; hiPrio settles that
     # collision in favour of the wrapper.
-    (lib.hiPrio (sandboxWrapper "claude" [ ] coordinator))
-    (sandboxWrapper "claude-gh" [ "--gh" ] coordinator)
-    (sandboxWrapper "claude-simple" [ ] claudeCode)
+    (lib.hiPrio (sandboxWrapper "claude" coordinator))
+    (sandboxWrapper "claude-simple" claudeCode)
   ];
 
   # One coding session per Backlog task, always picked from an fzf menu: workspace name =
