@@ -22,6 +22,7 @@ module StatusScript.Matrix
   )
 where
 
+import Control.Concurrent.Async (forConcurrently)
 import Control.Exception.Safe (throwIO, throwString, tryAny)
 import Control.Monad.Extra (concatMapM)
 import Data.Aeson (Value, eitherDecode', withObject, (.:), (.=))
@@ -62,6 +63,7 @@ import StatusScript.Modules.Habitica
   , fetchTodos
   )
 import System.Directory qualified as Directory
+import System.Timeout (timeout)
 import Vikunja qualified
 
 -- | Contents of @task-matrix.json@.
@@ -322,13 +324,14 @@ issueHorizon today project issue
 entityId ∷ ContextConfig → Text
 entityId context = "input_boolean.kontext_" <> context.key
 
--- | The keys of the visible contexts. A switch that is missing, unreachable or unparsable counts as on.
+-- | The keys of the visible contexts. A switch that is missing, unreachable, unparsable or takes
+--   longer than two seconds counts as on.
 fetchVisible ∷ MatrixConfig → IO (Set Text)
 fetchVisible config = do
   opts ← tryAny wreqOptions
-  states ← forM config.contexts \context → do
-    switch ← tryAny (either throwIO (`switchState` context) opts)
-    pure (context.key, either (const True) (/= "off") switch)
+  states ← forConcurrently config.contexts \context → do
+    switch ← timeout 2_000_000 (tryAny (either throwIO (`switchState` context) opts))
+    pure (context.key, maybe True (either (const True) (/= "off")) switch)
   pure (Set.fromList [key | (key, True) ← states])
 
 switchState ∷ Wreq.Options → ContextConfig → IO Text
