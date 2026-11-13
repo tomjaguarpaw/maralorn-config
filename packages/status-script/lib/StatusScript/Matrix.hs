@@ -310,11 +310,13 @@ githubItems config today auth =
 
 issueHorizon ∷ Day → Int → FoundIssue → Maybe Horizon
 issueHorizon today project issue
-  | lookup project issue.statuses == Just "In Progress" = Just Doing
+  | status `elem` [Just "In Review", Just "Done"] = Nothing
+  | status == Just "In Progress" = Just Doing
   | any current issue.iterations = Just ThisWeek
-  | lookup project issue.statuses == Just "ToDo" = Just Backlog
+  | status == Just "ToDo" = Just Backlog
   | otherwise = Nothing
  where
+  status = lookup project issue.statuses
   current (number, start, duration) = number == project && start <= today && today < addDays duration start
 
 entityId ∷ ContextConfig → Text
