@@ -1,9 +1,8 @@
-module StatusScript.Modules.Vikunja (tasks, taskChar, parseChecklist, truncateSubTask) where
+module StatusScript.Modules.Vikunja (tasks) where
 
 import Data.List qualified as List
 import Data.Sequence qualified as Seq
 import Data.String.Interpolate (i)
-import Data.Text qualified as Text
 import Network.Wreq (Options, param)
 import Optics hiding (Empty)
 import Reflex
@@ -11,20 +10,21 @@ import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
 import StatusScript.CommandUtil
 import StatusScript.Env
+import StatusScript.Matrix (parseChecklist, taskChar, truncateSubTask)
 import StatusScript.Mode
 import StatusScript.Modules.GitHub (GraphQLIssue (..), IssueStatus (..), mkGraphQLIssueWarning)
 import StatusScript.ReflexUtil
 import StatusScript.Warnings
-import Vikunja hiding (doingBucket, todayBucket)
+import Vikunja
 
-todayBucket, doingBucket, checklistBucket, checklistProject, checklistView ∷ Int
-todayBucket = 49
-doingBucket = 50
+checklistBucket ∷ Bucket
 checklistBucket = 57
+
+checklistProject, checklistView ∷ Int
 checklistProject = 40
 checklistView = 132
 
-bucketOpts ∷ Int → Options → Options
+bucketOpts ∷ Bucket → Options → Options
 bucketOpts bucket = (set (lensVL (param "filter")) ["bucket_id=" <> show bucket])
 
 data Level = Active | Upcoming | Listing
@@ -86,9 +86,8 @@ getTasks (mode, work_mode) issues = do
     a ← x
     if null a then y else pure a
 
-checklistChar, taskChar, unsortedChar, inboxChar, missingChar, activeChar ∷ Char
+checklistChar, unsortedChar, inboxChar, missingChar, activeChar ∷ Char
 checklistChar = toEnum 0xf10d5 -- nf-md-clipboard_list_outline
-taskChar = toEnum 0xe640 -- nf-seti-checkbox_unchecked
 inboxChar = toEnum 0xf1272 -- nf-md-inbox_full
 unsortedChar = toEnum 0xebba -- nf-cod-type_hierarchy_sub
 missingChar = toEnum 0xf12ed -- nf-md-checkbox_blank_off_outline
@@ -123,15 +122,6 @@ nothingThere =
     , group = missingChar
     , subgroup = Nothing
     }
-
-truncateSubTask ∷ Text → Text
-truncateSubTask t = [i|#{Text.take 30 t}#{if Text.length t > 30 then "…" else ""}|]
-
-parseChecklist ∷ Text → [Text]
-parseChecklist =
-  fmap (fst . Text.breakOn "</p>" . Text.drop 3 . snd . Text.breakOn "<p>")
-    . drop 1
-    . Text.splitOn "<li data-checked=\"false\""
 
 tasks ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → Dynamic t [GraphQLIssue] → m (Dynamic t [Warning])
 tasks env mode issues = do

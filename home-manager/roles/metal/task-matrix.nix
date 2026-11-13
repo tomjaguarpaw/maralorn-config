@@ -18,6 +18,9 @@ in
       {
         key = "work";
         name = "Arbeit";
+        vikunjaLabel = null; # TODO: id of this context's Vikunja label
+        vikunjaRoots = [ ]; # TODO: ids of the Vikunja tasks whose trees belong to this context
+        habiticaTags = [ ]; # TODO: names of the Habitica tags that put a daily into this context
         githubProjects = [
           {
             owner = "heilmannsoftware";
@@ -32,15 +35,17 @@ in
       {
         key = "household";
         name = "Haushalt";
+        vikunjaLabel = null; # TODO: id of this context's Vikunja label
+        vikunjaRoots = [ ]; # TODO: ids of the Vikunja tasks whose trees belong to this context
+        habiticaTags = [ ]; # TODO: names of the Habitica tags that put a daily into this context
         habiticaTodos = true;
-      }
-      {
-        key = "opensource";
-        name = "Open Source";
       }
       {
         key = "engagement";
         name = "Ehrenamt";
+        vikunjaLabel = null; # TODO: id of this context's Vikunja label
+        vikunjaRoots = [ ]; # TODO: ids of the Vikunja tasks whose trees belong to this context
+        habiticaTags = [ ]; # TODO: names of the Habitica tags that put a daily into this context
       }
       {
         key = "default";
@@ -51,6 +56,13 @@ in
           "Inbox"
           "Sortieren"
         ];
+      }
+      {
+        key = "opensource";
+        name = "Open Source";
+        vikunjaLabel = null; # TODO: id of this context's Vikunja label
+        vikunjaRoots = [ ]; # TODO: ids of the Vikunja tasks whose trees belong to this context
+        habiticaTags = [ ]; # TODO: names of the Habitica tags that put a daily into this context
       }
     ];
   };

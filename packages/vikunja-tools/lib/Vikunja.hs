@@ -403,6 +403,7 @@ data ContextLabel = MkContextLabel
   deriving stock (Generic, Show)
   deriving anyclass FromJSON
 
+-- | The part of @task-matrix.json@ that the watcher reads.
 newtype ContextLabels = MkContextLabels {contexts ∷ [ContextLabel]}
   deriving stock (Generic, Show)
   deriving anyclass FromJSON

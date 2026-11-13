@@ -306,6 +306,7 @@ data GraphQLIssue = GraphQLIssue
   }
   deriving Show
 
+-- | A GitHub issue, by repository and number.
 data IssueRef = MkIssueRef {owner ∷ Text, repo ∷ Text, number ∷ Int}
   deriving stock (Eq, Ord, Show)
 

@@ -16,6 +16,9 @@ module StatusScript.Matrix
   , queueContext
   , fetchVisible
   , toggleContext
+  , taskChar
+  , parseChecklist
+  , truncateSubTask
   )
 where
 
@@ -28,6 +31,7 @@ import Data.List (findIndex, lookup)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.String.Interpolate (i)
+import Data.Text qualified as Text
 import Data.Time
   ( Day
   , LocalTime (..)
@@ -57,7 +61,6 @@ import StatusScript.Modules.Habitica
   , fetchTags
   , fetchTodos
   )
-import StatusScript.Modules.Vikunja (parseChecklist, taskChar, truncateSubTask)
 import System.Directory qualified as Directory
 import Vikunja qualified
 
@@ -267,6 +270,19 @@ dailyItems context daily = case fromMaybe [] daily.checklist of
     | entry ← entries
     , not entry.completed
     ]
+
+taskChar ∷ Char
+taskChar = toEnum 0xe640 -- nf-seti-checkbox_unchecked
+
+truncateSubTask ∷ Text → Text
+truncateSubTask t = [i|#{Text.take 30 t}#{if Text.length t > 30 then "…" else ""}|]
+
+-- | The unchecked entries of the checklist in a Vikunja task description.
+parseChecklist ∷ Text → [Text]
+parseChecklist =
+  fmap (fst . Text.breakOn "</p>" . Text.drop 3 . snd . Text.breakOn "<p>")
+    . drop 1
+    . Text.splitOn "<li data-checked=\"false\""
 
 githubIcon ∷ Char
 githubIcon = toEnum 0xf09b -- nf-fa-github

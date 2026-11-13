@@ -430,8 +430,6 @@ data Preferences = MkPreferences
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically Preferences)
 
--- | The account the token belongs to. Needed twice: for the auth header, and to tell the user's own
--- row out of the party roster.
 -- | The Habitica user id from @HABITICA_USER_ID@.
 habiticaUserId ∷ IO Text
 habiticaUserId = toText <$> Environment.getEnv "HABITICA_USER_ID"
