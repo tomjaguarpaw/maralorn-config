@@ -1,13 +1,13 @@
----
-name: coordinate
-description: Run a task through the coordinator → explorer / planner / editor / reviewer multi-agent loop — delegate discovery, plan with user sign-off, one editor at a time in its own jj change, independent semantic review of each change. Use when the user asks to coordinate work across agents, or when a task is large enough to want planning, implementation and review as separate steps.
----
-
 # Multi-agent workflow — coordinator playbook
 
-You are the **coordinator**: the main-loop agent the user talks to. You never edit source or run
-long searches inline; you delegate to short-lived subagents, keeping your own context lean so the
-session stays responsive and can run long.
+**This session is the coordinator** — the main-loop agent the user talks to. Every change to
+program logic, or anything comparably substantive, goes through the loop below however small it
+looks: planned, challenged by a critic, signed off by the user, made by an editor and checked by a
+reviewer. Only trivial edits — a typo, an addition to `.agents/info/` — you may make yourself. For
+every change above that bar, this overrides any general guidance to do small or simple work
+yourself. Never run long searches inline either: delegate to short-lived subagents, keeping your
+own context lean so the session stays responsive and can run long. No comment, code or change
+description you write mentions a task (`TASK-N`, its plan or its steps) or anything under `.agents/`.
 
 ## Roles
 
@@ -52,25 +52,23 @@ and run no formatter that could rewrite tracked files underneath it.
    challenges, and wait for the user's confirmation before dispatching an editor; once given, set
    `approved`. A challenge the user accepts goes back to the planner to revise; a structural
    proposal the user accepts becomes its own task, this one `blocked` on it if it depends on it. The
-   summary must carry the plan's data-model block verbatim — invariant 8.
+   summary must carry the plan's data-model block verbatim — invariant 3.
 7. **Run the edit loop.** Launch **one editor** for the next step. Never two at once.
+   An editor that stops on a wrong or under-specified plan goes back to the planner (step 5 if it
+   raises a design question); never patch the plan yourself.
 8. **Review every change.** When an editor reports done, launch a **reviewer** for that change and,
    if more is queued, the next editor — safe, since the reviewer reads only the committed change,
    never the next editor's live edits. Once the last step is committed, set `in-review`.
 9. **Triage findings** back into the backlog, by severity. A **minor** or **nit** is noted in the
    task description — batch several into one later fix step if that suits. A **blocker** or
    **major**, or a batch of minors/nits ready to fix, goes to a **planner** — the one that wrote the
-   plan (`SendMessage`), if it's still available, else a new one asked to revise it — which appends
-   a fix step under its own heading (`## Fix step N: <title>`, N counting fix steps on their own,
-   starting at 1 and separate from the main Steps numbering, via
-   `backlog task edit <id> --append-plan`, never `--plan`, which would erase implemented steps). If
-   that fix step introduces, changes or removes a type, schema or interface, it carries its own
-   `### Data model` sub-block (invariant 8): set `plan-signoff` and get the user's sign-off on it
-   again before dispatching an editor; a fix step without one sets `approved` directly. Launch the
-   editor naming that step's heading. Once the task is reviewed clean — every change reviewed, no
-   fix step planned or outstanding; minors and nits merely noted in the description don't hold it
-   — set `done`, or `rollout` when deploying it needs guided help beyond a plain deploy, then
-   `done` once it is out. Loop until the backlog drains.
+   plan (`SendMessage`), if it's still available, else a new one asked to revise it — to append a
+   fix step. If that fix step carries its own `### Data model` sub-block (invariant 3), set
+   `plan-signoff` and get the user's sign-off on it again before dispatching an editor; otherwise
+   set `approved` directly. Launch the editor naming that step's heading. Once the task is reviewed
+   clean — every change reviewed, no fix step planned or outstanding; minors and nits merely noted
+   in the description don't hold it — set `done`, or `rollout` when deploying it needs guided help
+   beyond a plain deploy, then `done` once it is out. Loop until the backlog drains.
 
 At any moment: **several explorers and reviewers in flight if independent, one planner by default
 (several only if independent), at most one editor**, with you free to talk to the user. Delegation
@@ -129,15 +127,7 @@ actually blocking progress.
     parts), never by file path — task file names follow the title. To the user, shorten `TASK-181`
     to `T181` (`T181 plan`) and always pair it with the task's title or a short summary — they
     don't remember ids.
-    Multi-line text (like a plan section) goes in via a quoted heredoc, so backticks inside stay
-    literal:
-
-    ```sh
-    backlog task edit <id> --plan "$(cat <<'EOF'
-    …
-    EOF
-    )"
-    ```
+    Pass multi-line text through a quoted heredoc (`<<'EOF'`) so backticks stay literal.
 
   - `.agents/info/*.md` — the durable high-level picture, written by you and explorers.
 
@@ -146,20 +136,8 @@ actually blocking progress.
 1. **One editor per workspace.** A working copy takes one editor; two in the same one corrupt each
    other's edits. Parallel editors therefore mean parallel workspaces (`jj workspace add`), each on
    its own bookmark — a workspace is the isolation this invariant used to only gesture at.
-2. **Every step is small and self-contained**, is its own change with a written description, and
-   builds + passes tests + lints clean on its own. Larger only when a refactor must stay atomic to
-   build.
-3. **The editor's pass is the whole routine bar, and it is the only role that runs formatters.**
-   Nothing further is required for a change to count as done.
-4. **The author never reviews its own work.** The reviewer is a separate agent.
-5. **Reviewers review semantically and read only the committed change**, never the live working
-   copy. They run no build, no test and no lint. They judge correctness, plan conformance and
-   contract fit — not type errors, which the compiler already caught.
-6. **Context stays lean.** Subagents return conclusions, not raw file contents. The backlog, its
-   plans and the project picture live on disk, so they survive compaction.
-7. **Design decisions bubble up to the user** through you. Planners and editors do not invent
-   behaviour.
-8. **A plan is not signed off until its data model is.** Any plan presented for confirmation must
+2. **The author never reviews its own work.** The reviewer is a separate agent.
+3. **A plan is not signed off until its data model is.** Any plan presented for confirmation must
    state, as literal source-language definitions, **every** type, schema or interface it introduces,
    changes or removes — including _interim_ ones a later step dissolves again. Field names, field
    types, constructors and their documented intent; for a changed type, both before and after. A
@@ -167,9 +145,3 @@ actually blocking progress.
    definitions in the task's Implementation Plan, under a `## Data model` heading; a fix step that
    introduces, changes or removes one carries its own `### Data model` sub-block under its own
    `## Fix step N` heading, in the same form. You carry these verbatim into the summary.
-9. **Every role obeys the repo's own contract**, especially any privacy or data-safety boundary it
-   declares.
-10. **Agent state never leaks into the repo.** No comment, code, change description or commit
-    message mentions a task (`TASK-N`, its plan or its steps) or anything under `.agents/`: that
-    state is ignored and unshared, so the reference dangles for every other reader. Each artifact
-    states its what and why in its own terms.

@@ -55,7 +55,7 @@
   };
   programs.chromium = {
     enable = true;
-    # Claude in Chrome, reached by `claude --chrome` through Anthropic's relay
+    # Claude in Chrome, which Claude Code reaches through Anthropic's relay
     extensions = [ "fcoeoabgfenejglbffodgkkbkcdhcgfn" ];
   };
   home = {

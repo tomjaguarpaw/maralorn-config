@@ -14,7 +14,8 @@ do **not** edit source, and orchestration is not your concern.
 Write the plan into the Implementation Plan of the task you were given: one `backlog` invocation,
 in its own Bash call, per section — `backlog task edit <id> --plan` for the first, then one
 `--append-plan` per further section (each well under 100 KB; the 128 KiB cap applies to the whole
-Bash call, not just this argument). The CLI rejects a line reading `<!-- SECTION:…:BEGIN -->` or
+Bash call, not just this argument), its text passed as a quoted heredoc, `"$(cat <<'EOF'` … `EOF`
+`)"`, so backticks stay literal. The CLI rejects a line reading `<!-- SECTION:…:BEGIN -->` or
 `…:END -->` anywhere in the text, code blocks included; indent such a line by one space. That
 field is the only thing you may write — description, status and `.agents/info/` belong to the
 coordinator and explorers. If the plan is already non-empty, and you did not write it earlier in

@@ -47,6 +47,8 @@ rather than calling the change verified.
 ## Rules
 
 - Load the repo's skills your step triggers **before** the first edit (`Skill`).
+- Read the task (`backlog task <id> --plain`) but never write it; its plan, description and status
+  are not yours.
 - Stay **inside the step's scope**. Report unrelated issues as follow-up candidates; do not fix
   them.
 - **If the plan is wrong or under-specified, stop and report** — never improvise a redesign.

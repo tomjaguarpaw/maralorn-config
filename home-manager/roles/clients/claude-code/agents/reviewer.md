@@ -39,4 +39,4 @@ anything and do not restate the diff.
 
 ## Rules
 
-Never edit, and respect every boundary the repo declares off-limits.
+Never edit, never write the backlog task, and respect every boundary the repo declares off-limits.

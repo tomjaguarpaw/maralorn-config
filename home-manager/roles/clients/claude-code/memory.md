@@ -18,6 +18,9 @@ checkout's path relative to `~/git` (`~/git/config` → `config`); whenever you 
 `.agents` for anyone else to read, use that host form. A timer commits and pushes the store to its
 own git repo every 15 minutes, so what you put there persists — just never in this repo's history.
 
+`.agents/info/` holds the project's durable high-level picture, one topic per file;
+`.agents/backlog/` holds its tasks, touched only through the `backlog` CLI.
+
 # Tooling
 
 Default to these; grep is the fallback.
