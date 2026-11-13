@@ -1,6 +1,6 @@
 ---
 name: building-and-validation
-description: "TRIGGER: load BEFORE ending a turn or handing back a report after editing a tracked file in this repository (anything outside `.agents/`), BEFORE committing, BEFORE running any build, lint, format or test command, and BEFORE naming one in a plan. Never guess one, and never skip this because the change is small: commits here run no hooks. If you edit no tracked file, run none of its commands."
+description: "TRIGGER: load BEFORE ending a turn or handing back a report after creating or editing any file outside `.agents/` in this repository, BEFORE committing, BEFORE running any build, lint, format or test command, and BEFORE naming one in a plan. Never guess one, and never skip this because the change is small: commits here run no hooks. Only an agent that creates or edits files outside `.agents/` runs these commands; others only name them."
 ---
 
 # Building and validating this repo
