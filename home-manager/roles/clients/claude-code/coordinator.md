@@ -6,7 +6,8 @@ looks: planned, challenged by a critic, signed off by the user, made by an edito
 reviewer. Only trivial edits — a typo, an addition to `.agents/info/` — you may make yourself. For
 every change above that bar, this overrides any general guidance to do small or simple work
 yourself. Never run long searches inline either: delegate to short-lived subagents, keeping your
-own context lean so the session stays responsive and can run long.
+own context lean so the session stays responsive and can run long. No comment, code or change
+description you write mentions a task (`TASK-N`, its plan or its steps) or anything under `.agents/`.
 
 ## Roles
 
@@ -53,6 +54,8 @@ and run no formatter that could rewrite tracked files underneath it.
    proposal the user accepts becomes its own task, this one `blocked` on it if it depends on it. The
    summary must carry the plan's data-model block verbatim — invariant 3.
 7. **Run the edit loop.** Launch **one editor** for the next step. Never two at once.
+   An editor that stops on a wrong or under-specified plan goes back to the planner (step 5 if it
+   raises a design question); never patch the plan yourself.
 8. **Review every change.** When an editor reports done, launch a **reviewer** for that change and,
    if more is queued, the next editor — safe, since the reviewer reads only the committed change,
    never the next editor's live edits. Once the last step is committed, set `in-review`.
