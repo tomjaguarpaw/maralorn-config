@@ -26,7 +26,8 @@ import Data.Map.Strict qualified as M
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Data.Time
-  ( DayOfWeek (..)
+  ( Day
+  , DayOfWeek (..)
   , LocalTime (..)
   , NominalDiffTime
   , TimeOfDay (..)
@@ -308,12 +309,14 @@ data GraphQLIssue = GraphQLIssue
 data IssueRef = MkIssueRef {owner ∷ Text, repo ∷ Text, number ∷ Int}
   deriving stock (Eq, Ord, Show)
 
--- | An open issue found by a search, with its Status field value in every project it is on.
+-- | An open issue found by a search, with its Status and Iteration field values in every project it is on.
 data FoundIssue = MkFoundIssue
   { ref ∷ IssueRef
   , title ∷ Text
   , statuses ∷ [(Int, Text)]
   -- ^ (project number, Status field value)
+  , iterations ∷ [(Int, Day, Integer)]
+  -- ^ (project number, start of its "Iteration" field value, duration in days)
   }
   deriving Show
 
@@ -371,15 +374,27 @@ parseFoundIssue = withObject "issue" \obj → do
   projectItems ← obj .: "projectItems"
   items ← projectItems .: "nodes"
   statuses ← catMaybes <$> traverse parseProjectStatus items
-  pure MkFoundIssue{ref = MkIssueRef{owner, repo, number}, title, statuses}
+  iterations ← catMaybes <$> traverse parseProjectIteration items
+  pure MkFoundIssue{ref = MkIssueRef{owner, repo, number}, title, statuses, iterations}
 
 parseProjectStatus ∷ Value → Parser (Maybe (Int, Text))
 parseProjectStatus = withObject "projectItem" \item → do
   project ← item .: "project"
   projectNumber ← project .: "number"
-  fieldValue ← item .:? "fieldValueByName"
+  fieldValue ← item .:? "status"
   name ← traverse (withObject "fieldValue" (.:? "name")) fieldValue
   pure $ (projectNumber,) <$> join name
+
+parseProjectIteration ∷ Value → Parser (Maybe (Int, Day, Integer))
+parseProjectIteration = withObject "projectItem" \item → do
+  project ← item .: "project"
+  projectNumber ← project .: "number"
+  fieldValue ← item .:? "iteration"
+  found ← forM fieldValue $ withObject "fieldValue" \value →
+    liftA2 (,) <$> value .:? "startDate" <*> value .:? "duration"
+  pure do
+    (start, duration) ← join found
+    pure (projectNumber, start, duration)
 
 -- Parse text status into IssueStatus
 parseIssueStatus ∷ Text → Maybe IssueStatus

@@ -15,9 +15,15 @@ query ($search: String!) {
             project {
               number
             }
-            fieldValueByName(name: "Status") {
+            status: fieldValueByName(name: "Status") {
               ... on ProjectV2ItemFieldSingleSelectValue {
                 name
+              }
+            }
+            iteration: fieldValueByName(name: "Iteration") {
+              ... on ProjectV2ItemFieldIterationValue {
+                startDate
+                duration
               }
             }
           }
