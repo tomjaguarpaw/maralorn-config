@@ -87,6 +87,7 @@ library
     StatusScript.Env
     StatusScript.FileWatch
     StatusScript.MailKind
+    StatusScript.Matrix
     StatusScript.Mode
     StatusScript.Modules.Agents
     StatusScript.Modules.Alerts

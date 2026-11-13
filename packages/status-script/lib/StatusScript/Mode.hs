@@ -1,4 +1,4 @@
-module StatusScript.Mode (getModes, WorkMode (..), Mode (..), Modes, workModeIcon, modeIcon, modeWarnings) where
+module StatusScript.Mode (getModes, wreqOptions, WorkMode (..), Mode (..), Modes, workModeIcon, modeIcon, modeWarnings) where
 
 import Data.Aeson (ToJSON, Value (..), eitherDecode', withObject, (.:))
 import Data.Aeson.Types (Parser, parseEither)

@@ -1,4 +1,4 @@
-module StatusScript.Modules.Vikunja (tasks, taskChar) where
+module StatusScript.Modules.Vikunja (tasks, taskChar, parseChecklist, truncateSubTask) where
 
 import Data.List qualified as List
 import Data.Sequence qualified as Seq
