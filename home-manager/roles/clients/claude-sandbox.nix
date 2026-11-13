@@ -170,9 +170,9 @@ let
   };
 
   # An agent must not be reachable under its bare name outside the sandbox, so `claude`,
-  # `claude-simple` and `vim-ai` re-exec themselves through it. `unsandboxed` starts
-  # with a store path rather than a name in PATH, so the wrapper cannot call itself; CLAUDE_SANDBOX,
-  # set inside, ends the recursion.
+  # `claude-simple` and `vim-ai` re-exec themselves through it. `unsandboxed` starts with a store
+  # path rather than a name in PATH, so the wrapper cannot call itself; CLAUDE_SANDBOX, set inside,
+  # ends the recursion.
   sandboxWrapper =
     name: unsandboxed:
     pkgs.writeShellApplication {
@@ -347,7 +347,7 @@ let
       environment.
       The rest of \$HOME — ssh keys, gnupg, Maildir, keyrings, the password manager, every
       other repo — is not mounted. Commits made inside are unsigned; sign them on the host.
-      The GitHub token from the password manager is passed in as GH_TOKEN.
+      The GitHub token from the password manager, if it can be read, is passed in as GH_TOKEN.
       EOF
       }
 
@@ -432,8 +432,13 @@ let
         repo_bind+=(--bind "$primary/$local_settings" "$root/$local_settings")
       fi
 
-      GH_TOKEN=$(${lib.getExe config.programs.rbw.package} get github-claude-pat)
-      export GH_TOKEN
+      if GH_TOKEN=$(${lib.getExe config.programs.rbw.package} get github-claude-pat) &&
+        [ -n "$GH_TOKEN" ]; then
+        export GH_TOKEN
+      else
+        unset GH_TOKEN
+        echo "claude-sandbox: could not read github-claude-pat from rbw, starting without GH_TOKEN" >&2
+      fi
 
       # claude and vim-ai are routinely started from a subdirectory, and only the workspace root
       # can be the sandbox root, so the two are tracked separately.
