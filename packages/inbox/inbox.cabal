@@ -41,7 +41,6 @@ executable inbox
   other-modules:
     Inbox
     Inbox.GitHub
-    Inbox.Habitica
     Inbox.Mail
     Inbox.Matrix
     Inbox.Matrix.Decrypted

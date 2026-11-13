@@ -21,6 +21,7 @@ reviewItem linkMode issue =
   MkItem
     { key = "review:" <> show (untagId issue.issueId)
     , version = show issue.issueUpdatedAt
+    , context = Nothing
     , open =
         pure
           ( typstText (untagName issue.issueUser.simpleUserLogin <> ": " <> issue.issueTitle)
