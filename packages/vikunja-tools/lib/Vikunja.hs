@@ -423,7 +423,7 @@ fetchBoard opts =
   Seq.filter (not . (.done)) . fmap snd
     <$> fetchAll
       MkQuery
-        { opts = opts & lensVL (param "filter_by") .~ ["done"] & lensVL (param "filter_value") .~ ["false"]
+        { opts = opts & lensVL (param "filter") .~ ["done = false"]
         , path = [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|]
         , inBuckets = True
         }
