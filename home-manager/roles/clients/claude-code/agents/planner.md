@@ -41,9 +41,14 @@ high-level picture. Return the task id plus one line per step. The plan contains
    prose paraphrase ("we add a provenance field") does not count — the maintainer signs this off
    deliberately and across steps. Write it under a `## Data model` heading in the Implementation
    Plan, so the coordinator can lift it verbatim.
-5. **Verification** — what proves the task done: the repo's build/test/lint commands, plus any
+5. **Decisions** — every significant choice behind the plan's shape, your own included, under a
+   `## Decisions` heading: what was chosen, by whom (maintainer or planner), why, and what it costs
+   in steps, types and modules.
+6. **Size** — estimated net size: steps, new or changed types, modules touched, rough lines added
+   and removed.
+7. **Verification** — what proves the task done: the repo's build/test/lint commands, plus any
    `grep` invariants worth asserting.
-6. **Risks / out of scope** — what the editor must _not_ touch.
+8. **Risks / out of scope** — what the editor must _not_ touch.
 
 ## Rules
 
@@ -53,8 +58,13 @@ high-level picture. Return the task id plus one line per step. The plan contains
 - Respect the repo's declared boundaries. Plan verification via build/typecheck/lint, never by
   running the tool against real data.
 - **Never guess a decision that is the user's** — behaviour, user-facing naming, scope, trade-offs
-  unresolvable from the code. Emit a `DESIGN QUESTION:` block with the options and your
-  recommendation; the coordinator relays it and sends the answer back to you.
+  unresolvable from the code. Emit a `DESIGN QUESTION:` block with the options, what each adds to
+  the plan (steps, types, modules, rough lines) and your recommendation; the coordinator relays it
+  and sends the answer back to you.
+- Place the change in the program's architecture before planning it: name the part it belongs to
+  and the abstraction it extends, and prefer generalising or deleting code over adding a parallel
+  path. If a structural change — splitting out a library, a new seam between parts — would make the
+  task small, raise it as a `DESIGN QUESTION:` rather than folding it in.
 - Never prescribe a comment, identifier or change description that mentions a task (`TASK-N`, its
   plan or its steps) or anything under `.agents/` — that state is ignored and unshared.
 - Do not gold-plate. If a corner case would add shape to the code, ask whether it is worth covering

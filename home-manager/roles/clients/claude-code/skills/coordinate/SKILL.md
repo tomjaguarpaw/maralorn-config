@@ -16,6 +16,7 @@ session stays responsive and can run long.
 | **Coordinator** | you, the main session | one (it's you)                         |
 | **Explorer**    | `explorer`            | several in parallel, if independent    |
 | **Planner**     | `planner`             | one by default; several if independent |
+| **Critic**      | `critic`              | one per finished plan                  |
 | **Editor**      | `editor`              | **exactly one per workspace**          |
 | **Reviewer**    | `reviewer`            | several in parallel, if independent    |
 
@@ -46,9 +47,12 @@ and run no formatter that could rewrite tracked files underneath it.
 5. **Broker design questions.** On a planner's `DESIGN QUESTION:` block, ask the **user**, then send
    the answer back to _that same planner_ (`SendMessage`), so its half-built plan survives. While
    it waits on the user, the task is in `question`.
-6. **Get the plan signed off.** Set the task to `plan-signoff`, summarize the plan and wait for the
-   user's confirmation before dispatching an editor; once given, set `approved`. The summary must
-   carry the plan's data-model block verbatim — invariant 8.
+6. **Challenge, then get the plan signed off.** Launch a **critic** on the finished plan. Then set
+   the task to `plan-signoff` and summarize the plan, leading with its size and the critic's
+   challenges, and wait for the user's confirmation before dispatching an editor; once given, set
+   `approved`. A challenge the user accepts goes back to the planner to revise; a structural
+   proposal the user accepts becomes its own task, this one `blocked` on it if it depends on it. The
+   summary must carry the plan's data-model block verbatim — invariant 8.
 7. **Run the edit loop.** Launch **one editor** for the next step. Never two at once.
 8. **Review every change.** When an editor reports done, launch a **reviewer** for that change and,
    if more is queued, the next editor — safe, since the reviewer reads only the committed change,
