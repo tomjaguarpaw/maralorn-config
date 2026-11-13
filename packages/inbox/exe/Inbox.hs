@@ -31,8 +31,10 @@ import Bluefin.Dialog
   , Prompt (..)
   , editor
   , effectIO
+  , effectIOAsync
   , search
   , select
+  , selectDyn
   , typstString
   , untilLeft
   , validatedText
@@ -146,20 +148,19 @@ data Focus = MkFocus
 
 -- | Show the menu for as long as the page is open; it is loaded again each time it is shown.
 --   Working through the queues loads the next item while the current one is shown.
---   Showing it fetches every queue to count the items left and starts opening the first one.
-inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → IO Menu → App e t
-inboxApp io worker queues menu = proc () → untilLeft (menuStep io worker queues menu) ⤙ MkHandled mempty mempty
+--   Showing it fetches every queue to count the items left and starts opening the first one;
+--   the given menu is shown until the loaded one arrives, and in its place if loading fails.
+inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → IO Menu → App e t
+inboxApp io worker queues placeholder menu = proc () → untilLeft (menuStep io worker queues placeholder menu) ⤙ MkHandled mempty mempty
 
 -- | One visit of the menu; the remembered keys afterwards.
-menuStep ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → IO Menu → Dialog e t Handled (Either () Handled)
-menuStep io worker queues menu = proc handled → do
-  (loaded, fetched, upcoming) ← effectIO io loadMenu ⤙ handled
+menuStep ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → IO Menu → Dialog e t Handled (Either () Handled)
+menuStep io worker queues placeholder menu = proc handled → do
+  loaded ← effectIOAsync io (const (attempt menu)) ⤙ ()
+  (fetched, upcoming) ← effectIO io loadQueues ⤙ handled
   let counts = queueCounts handled fetched
       skipped = skippedCount handled fetched
       skippedNote = if skipped == 0 then "" else [i| (#{skipped} übersprungen)|] ∷ Text
-      (summary, entries) = case loaded of
-        Left err → (plainTypst err, mempty)
-        Right m → (m.summary waiting, m.entries)
       waiting =
         [ (queue.name, item.key)
         | Right queues' ← [fetched]
@@ -167,15 +168,18 @@ menuStep io worker queues menu = proc handled → do
         , item ← toList items
         , not (isHandled handled item)
         ]
-  choice ←
-    select
-      ⤙
-        MkPrompt
-          (summary <> "\n\n" <> counts <> skippedNote)
-          ( fmap (fmap Entry) entries
-              <> fromList [("Übersprungene zurücksetzen", ResetSkipped) | skipped > 0]
-              <> one ("Aktualisieren", Refresh)
-          )
+      prompt shown =
+        let (summary, entries) = case shown of
+              Nothing → (placeholder.summary waiting, placeholder.entries)
+              Just (Left err) → (plainTypst err, placeholder.entries)
+              Just (Right m) → (m.summary waiting, m.entries)
+         in MkPrompt
+              (summary <> "\n\n" <> counts <> skippedNote)
+              ( fmap (fmap Entry) entries
+                  <> fromList [("Übersprungene zurücksetzen", ResetSkipped) | skipped > 0]
+                  <> one ("Aktualisieren", Refresh)
+              )
+  choice ← selectDyn ⤙ prompt <$> loaded
   case choice of
     Refresh → returnA ⤙ Right handled
     Entry WorkThrough → do
@@ -199,11 +203,10 @@ menuStep io worker queues menu = proc handled → do
               returnA ⤙ Right handled
             Right () → returnA ⤙ Right handled
  where
-  loadMenu h = do
-    loaded ← attempt menu
+  loadQueues h = do
     fetched ← fetchQueues queues
     upcoming ← traverse (start worker . attempt . fmap Just) (firstPending h =<< rightToMaybe fetched)
-    pure (loaded, fetched, upcoming)
+    pure (fetched, upcoming)
 
   -- \| A run through the queues, then the failures of its effects; the remembered keys afterwards.
   workThrough = proc (focus, handled, upcoming) → do

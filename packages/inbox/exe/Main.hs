@@ -40,21 +40,46 @@ main =
   getArgs >>= \case
     [] → do
       (opts, config) ← setup
-      withWorker \worker → runEff \io → runTermDialog io (inboxApp io worker (queues Listed opts) (menu config opts (queues Listed opts)))
+      withWorker \worker → runEff \io →
+        runTermDialog
+          io
+          (inboxApp io worker (queues Listed opts) (loadingMenu config opts) (menu config opts (queues Listed opts)))
     ["--window"] → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runHtmlWindow io "inbox" (inboxApp io worker (queues Listed opts) (menu config opts (queues Listed opts)))
+        runHtmlWindow
+          io
+          "inbox"
+          (inboxApp io worker (queues Listed opts) (loadingMenu config opts) (menu config opts (queues Listed opts)))
     [arg] | Just port ← readMaybe arg → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
         runHtmlDialog
           io
           port
-          (inboxApp io worker (queues Clickable opts) (menu config opts (queues Clickable opts)))
+          (inboxApp io worker (queues Clickable opts) (loadingMenu config opts) (menu config opts (queues Clickable opts)))
     _ → die "usage: inbox [PORT | --window]"
  where
   setup = (,) <$> defaultOptions <*> readMatrixConfig
+
+-- | The menu entries that need nothing loaded, shown at once.
+actions ∷ MatrixConfig → Options → Seq (Text, MenuEntry)
+actions config opts =
+  fromList
+    [ ("Neues Todo", Perform (newTodo opts))
+    , ("Inbox abarbeiten", WorkThrough)
+    ,
+      ( "Kontexte"
+      , Perform (Load (fetchVisible config <&> \visible → Choose "Kontexte" (fromList (toggle visible <$> config.contexts))))
+      )
+    ]
+ where
+  toggle visible context =
+    (context.name <> if context.key `Set.member` visible then " ausblenden" else " einblenden", Act (toggleContext context))
+
+-- | Shown until 'menu' has loaded.
+loadingMenu ∷ MatrixConfig → Options → Menu
+loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", entries = actions config opts}
 
 -- | The start screen: what to do now and a table of how much waits in each visible context, then
 --   the actions, among them marking the current item done where it comes from.
@@ -84,20 +109,11 @@ menu config opts queueList = do
             HabiticaScore todoId → completeTodo habitica todoId
             HabiticaTick checklist → tick checklist
         pure ("Erledigt: " <> item.title, Perform (Act finish))
-      toggle context =
-        (context.name <> if context.key `Set.member` visible then " ausblenden" else " einblenden", Act (toggleContext context))
   pure
     MkMenu
       { summary = matrixSummary config shown items now problems taskContexts
       , entries =
-          fromList
-            ( maybeToList focus
-                <> maybeToList done
-                <> [ ("Neues Todo", Perform (newTodo opts))
-                   , ("Inbox abarbeiten", WorkThrough)
-                   , ("Kontexte", Perform (Choose "Kontexte" (fromList (toggle <$> config.contexts))))
-                   ]
-            )
+          fromList (maybeToList focus <> maybeToList done) <> actions config opts
       }
 
 matrixSummary
