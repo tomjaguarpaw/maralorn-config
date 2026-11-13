@@ -95,6 +95,7 @@ Prefer this to sampling once and building a static prompt.
 
 - `effectEff`: a plain Bluefin `Eff` action. This covers almost everything.
 - `effectIO io`: a plain `IO` action, given an `IOE` handle.
+- `effectIOAsync io`: start a plain `IO` action in the background; its result arrives as a `Dynamic t (Maybe o)` for a `*Dyn` prompt (section 4).
 - `effect`: the general form, with access to the reflex handle. Use it only when you have to build
   reflex machinery. Its function must work for any backend (the `∀ h` in its type). An app
   typically needs it in one place: the step that builds its reactive network. (`sampleDyn` also

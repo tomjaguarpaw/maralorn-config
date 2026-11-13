@@ -68,6 +68,7 @@ module Bluefin.Dialog
   , effect
   , effectEff
   , effectIO
+  , effectIOAsync
   , sampleDyn
 
     -- * Loops
@@ -91,9 +92,10 @@ import Bluefin.Reflex (ReflexAction (MkReflexAction), liftEff, reflex, withRefle
 import Control.Arrow (returnA)
 import Control.Arrow.Loop
 import Control.Arrow.Operational (op)
+import Control.Concurrent (forkIO)
 import Data.Profunctor (lmap)
 import Data.Text qualified as Text
-import Reflex (Dynamic, Reflex, constDyn, current, sample)
+import Reflex (Dynamic, Reflex, constDyn, current, holdDyn, newTriggerEvent, sample)
 import Relude hiding (Handle)
 import Typst (typstEscape, typstLines, typstString)
 
@@ -169,6 +171,17 @@ effectEff f = effect (liftEff . f)
 -- | Splice a plain 'IO' action into the dialog, given an 'IOE' handle.
 effectIO ∷ IOE e → (i → IO o) → Dialog e t i o
 effectIO io f = effectEff (effIO io . f)
+
+-- | Start a plain 'IO' action in the background when the arrow runs, given an 'IOE' handle:
+-- 'Nothing' until it has finished, then its result. Feed it to a @*Dyn@ prompt to fill the
+-- question in once the data arrives. An exception the action throws ends it unreported, so catch
+-- what it may fail with.
+effectIOAsync ∷ IOE e → (i → IO o) → Dialog e t i (Dynamic t (Maybe o))
+effectIOAsync io f = effect \i' → MkReflexAction $ effReader \r → withReflex r do
+  (finished, deliver) ← reflex r newTriggerEvent
+  result ← reflex r (holdDyn Nothing (Just <$> finished))
+  _ ← effIO io (forkIO (f i' >>= deliver))
+  pure result
 
 -- | Sample a reflex 'Dynamic' to its current value when the arrow runs.
 sampleDyn ∷ Dialog e t (Dynamic t a) a
