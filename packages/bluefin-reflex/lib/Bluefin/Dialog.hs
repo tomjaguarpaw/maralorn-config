@@ -174,8 +174,8 @@ effectIO io f = effectEff (effIO io . f)
 
 -- | Start a plain 'IO' action in the background when the arrow runs, given an 'IOE' handle:
 -- 'Nothing' until it has finished, then its result. Feed it to a @*Dyn@ prompt to fill the
--- question in once the data arrives. An exception the action throws ends it unreported, so catch
--- what it may fail with.
+-- question in once the data arrives. If the action throws, the exception goes to stderr and the
+-- result stays 'Nothing', so catch what it may fail with.
 effectIOAsync ∷ IOE e → (i → IO o) → Dialog e t i (Dynamic t (Maybe o))
 effectIOAsync io f = effect \i' → MkReflexAction $ effReader \r → withReflex r do
   (finished, deliver) ← reflex r newTriggerEvent
