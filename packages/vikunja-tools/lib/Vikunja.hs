@@ -593,20 +593,13 @@ defaultOptions = do
 
 updateLoop ∷ IO ()
 updateLoop = do
-  opts ←
-    defaultOptions
-      <&> (lensVL (param "filter_by") .~ ["done"])
-        . (lensVL (param "filter_value") .~ ["false"])
+  opts ← defaultOptions <&> lensVL (param "filter") .~ ["done = false"]
   forever do
     update opts
     updateContextLabels opts
     threadDelay 20_000_000
-    forM_ [1 ∷ Int .. 15] $ \_ → do
-      update $
-        opts
-          & lensVL (param "filter_by") .~ ["updated"]
-          & lensVL (param "filter_value") .~ ["now-125m"]
-          & lensVL (param "filter_comparator") .~ ["greater"]
+    replicateM_ 15 do
+      update opts
       threadDelay 20_000_000
 
 taskAndJS ∷ LByteString → [(Value, Task)]
