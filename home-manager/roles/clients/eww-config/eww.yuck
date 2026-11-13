@@ -253,24 +253,6 @@
               (habitica-character :character member))
           )
         )
-        (when :if {state.dailies != []}
-          (box :class "slate" :orientation "vertical" :space-evenly false
-            (for daily in {state.dailies}
-              (box :class "slate-row" :orientation "vertical" :space-evenly false
-                (box :spacing 10 :space-evenly false :hexpand true
-                  (box :valign "start" (icon ""))
-                  (label :wrap true :hexpand true :halign "start" :text {daily.text})
-                )
-                (for entry in {daily.checklist}
-                  (box :class "checklist-entry" :spacing 10 :space-evenly false :hexpand true
-                    (label :valign "start" :text "·")
-                    (label :wrap true :hexpand true :halign "start" :text entry)
-                  )
-                )
-              )
-            )
-          )
-        )
       )
     )
   ))
