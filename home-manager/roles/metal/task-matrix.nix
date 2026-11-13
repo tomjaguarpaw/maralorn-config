@@ -58,7 +58,7 @@ in
       {
         key = "opensource";
         name = "Open Source";
-        vikunjaLabel = "37";
+        vikunjaLabel = 37;
         vikunjaRoots = [ 223 ];
       }
     ];
