@@ -38,6 +38,17 @@
         sort_key = "USER";
       };
     };
+    btop = {
+      enable = true;
+      settings = {
+        color_theme = "TTY";
+        theme_background = false;
+        proc_sorting = "memory";
+        proc_tree = true;
+        proc_aggregate = true;
+        save_config_on_exit = false;
+      };
+    };
   };
 
   home = {
