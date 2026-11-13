@@ -29,13 +29,34 @@ module Vikunja
   , setParent
   , descendants
   , isCategory
+  , Label (..)
+  , inboxBucket
+  , backlogBucket
+  , doingBucket
+  , todayBucket
+  , weekBucket
+  , fetchBoard
+  , readContextLabels
+  , ContextLabel (..)
+  , ancestors
+  , treeContext
   )
 where
 
 import Control.Concurrent (threadDelay)
 import Control.Monad.Trans.State.Strict (modifyM)
-import Data.Aeson (FromJSON (..), Result (..), ToJSON (..), Value (..), encode, fromJSON, withText)
+import Data.Aeson
+  ( FromJSON (..)
+  , Result (..)
+  , ToJSON (..)
+  , Value (..)
+  , eitherDecodeFileStrict'
+  , encode
+  , fromJSON
+  , withText
+  )
 import Data.Aeson.Optics
+import Data.List qualified as List
 import Data.Map.Optics (toMapOf)
 import Data.Map.Strict qualified as Map
 import Data.Sequence qualified as Seq
@@ -47,6 +68,7 @@ import Network.Wreq hiding (get)
 import Network.Wreq qualified as Wreq hiding (get)
 import Optics
 import Relude
+import System.Directory (XdgDirectory (XdgConfig), doesFileExist, getXdgDirectory)
 import System.Environment (getEnvironment)
 import System.Process.Typed (proc, readProcessStdout_, setEnv)
 import System.Which (staticWhich)
@@ -60,24 +82,34 @@ parentLabel = Label 12
 categoryLabel = Label 15
 unsortedLabel = Label 30
 
-maybeBucket, awaitingBucket, inboxBucket, waitingBucket, projectBucket, backlogBucket ∷ Bucket
+maybeBucket
+  , awaitingBucket
+  , inboxBucket
+  , waitingBucket
+  , projectBucket
+  , backlogBucket
+  , doingBucket
+  , todayBucket
+  , weekBucket
+    ∷ Bucket
 maybeBucket = 52
 awaitingBucket = 53
 inboxBucket = 55
 waitingBucket = 56
 projectBucket = 58
 backlogBucket = 42
+doingBucket = 50
+todayBucket = 49
+weekBucket = 48
 
 -- | The kanban buckets a task can be scheduled into, labelled with their names in Vikunja.
 scheduleBucketNames ∷ Seq (Text, Bucket)
 scheduleBucketNames =
   fromList
-    [ ("Doing", 50)
-    , ("Heute", 49)
-    , ("Diese Woche", 48)
-    , ("Backlog", 42)
-    , ("Open Source", 103)
-    , ("Arbeit", 104)
+    [ ("Doing", doingBucket)
+    , ("Heute", todayBucket)
+    , ("Diese Woche", weekBucket)
+    , ("Backlog", backlogBucket)
     ]
 
 scheduleBuckets ∷ Set Bucket
@@ -143,6 +175,8 @@ data Task = Task
   , created ∷ Time
   , updated ∷ Time
   , start_date ∷ Time
+  , due_date ∷ Time
+  -- ^ 'Nothing' inside when the task has no due date.
   , repeat_after ∷ Int
   , repeat_mode ∷ Int
   , project_id ∷ Project
@@ -343,6 +377,57 @@ descendants root tasks = go mempty (Map.findWithDefault [] root.id childrenOf)
       | Set.member x seen → go seen rest
       | otherwise → go (Set.insert x seen) (Map.findWithDefault [] x childrenOf <> rest)
 
+-- | The ids of a task's ancestors and its own, following 'parenttask' through the given tasks.
+ancestors ∷ Map Int Task → Task → Set Int
+ancestors tasks = go mempty . pure . (.id)
+ where
+  go seen = \case
+    [] → seen
+    x : rest
+      | Set.member x seen → go seen rest
+      | otherwise →
+          go (Set.insert x seen) (foldMap (\t → ids t.related_tasks.parenttask) (Map.lookup x tasks) <> rest)
+  ids = fmap (.id) . toList . fromMaybe mempty
+
+-- | The index of the first root list that contains the task or one of its ancestors.
+treeContext ∷ [[Int]] → Map Int Task → Task → Maybe Int
+treeContext rootLists tasks task = List.findIndex (any (`Set.member` family)) rootLists
+ where
+  family = ancestors tasks task
+
+-- | What the watcher needs of a context in @task-matrix.json@.
+data ContextLabel = MkContextLabel
+  { vikunjaLabel ∷ Maybe Int
+  , vikunjaRoots ∷ [Int]
+  }
+  deriving stock (Generic, Show)
+  deriving anyclass FromJSON
+
+-- | The part of @task-matrix.json@ that the watcher reads.
+newtype ContextLabels = MkContextLabels {contexts ∷ [ContextLabel]}
+  deriving stock (Generic, Show)
+  deriving anyclass FromJSON
+
+-- | The contexts in config order, from @task-matrix.json@; none if it is absent.
+readContextLabels ∷ IO [ContextLabel]
+readContextLabels = do
+  path ← getXdgDirectory XdgConfig "task-matrix.json"
+  exists ← doesFileExist path
+  if exists
+    then eitherDecodeFileStrict' path >>= either (fail . ((path <> ": ") <>)) (\(x ∷ ContextLabels) → pure x.contexts)
+    else pure []
+
+-- | The open tasks of the default kanban view, with their buckets.
+fetchBoard ∷ Options → IO (Seq Task)
+fetchBoard opts =
+  Seq.filter (not . (.done)) . fmap snd
+    <$> fetchAll
+      MkQuery
+        { opts = opts & lensVL (param "filter") .~ ["done = false"]
+        , path = [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|]
+        , inBuckets = True
+        }
+
 -- | Make the first task a subtask of the second, in addition to any parents it already has.
 setParent ∷ Options → Task → Task → IO ()
 setParent opts child parent = addParent opts child.id parent.id
@@ -473,6 +558,19 @@ updateDefaultProject opts = do
           (ensureColor (chooseColor t) >>> ensureRecentRepetition now t)
           value
 
+-- | Sets each context's label on the tasks of its tree and removes it elsewhere.
+updateContextLabels ∷ Options → IO ()
+updateContextLabels opts = do
+  contexts ← readContextLabels
+  unless (null contexts) do
+    board ← fetchBoard opts
+    let taskMap = Map.fromList [(t.id, t) | t ← toList board]
+        context = treeContext ((.vikunjaRoots) <$> contexts) taskMap
+    forM_ board \task →
+      forM_ (zip [0 ..] contexts) \(j, c) →
+        forM_ c.vikunjaLabel \label →
+          ensureLabel opts task (Label label) (Just j == context task)
+
 update ∷ Options → IO ()
 update opts = do
   updateCheckLists opts
@@ -495,19 +593,13 @@ defaultOptions = do
 
 updateLoop ∷ IO ()
 updateLoop = do
-  opts ←
-    defaultOptions
-      <&> (lensVL (param "filter_by") .~ ["done"])
-        . (lensVL (param "filter_value") .~ ["false"])
+  opts ← defaultOptions <&> lensVL (param "filter") .~ ["done = false"]
   forever do
     update opts
+    updateContextLabels opts
     threadDelay 20_000_000
-    forM_ [1 ∷ Int .. 15] $ \_ → do
-      update $
-        opts
-          & lensVL (param "filter_by") .~ ["updated"]
-          & lensVL (param "filter_value") .~ ["now-125m"]
-          & lensVL (param "filter_comparator") .~ ["greater"]
+    replicateM_ 15 do
+      update opts
       threadDelay 20_000_000
 
 taskAndJS ∷ LByteString → [(Value, Task)]

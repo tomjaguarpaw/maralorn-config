@@ -3,47 +3,157 @@ module Main (main) where
 import Bluefin.Dialog.Html (runHtmlDialog, runHtmlWindow)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
+import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
+import Data.Text qualified as Text
 import Data.Time (getZonedTime)
-import Inbox (Menu (..), MenuEntry (..), Queue (..), inboxApp)
-import Inbox.DayPlan (dayMenu, newTodo)
-import Inbox.Habitica (habiticaTodoItems)
+import Inbox (Action (..), Focus (..), Menu (..), MenuEntry (..), Queue (..), attempt, inboxApp, typstText)
 import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue)
 import Inbox.Reviews (reviewQueue)
-import Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted)
+import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsorted)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Inbox.Worker (withWorker)
 import Network.Wreq (Options)
 import Relude
-import StatusScript.DayPlan.Files (Config, readConfig)
-import StatusScript.Modules.GitHub (reviewsWanted, workingHours)
+import StatusScript.Matrix
+  ( ChecklistRef (..)
+  , ContextConfig (..)
+  , Finish (..)
+  , Horizon (..)
+  , MatrixConfig (..)
+  , MatrixItem (..)
+  , MatrixOptions (..)
+  , fetchMatrix
+  , fetchVisible
+  , nowAndNext
+  , queueContext
+  , readMatrixConfig
+  , toggleContext
+  )
+import StatusScript.Modules.GitHub (getToken, reviewsWanted, workingHours)
+import StatusScript.Modules.Habitica (completeTodo, habiticaOptions, habiticaUserId, tickChecklistItem)
 import Vikunja (defaultOptions)
+import Vikunja qualified
 
 main ∷ IO ()
 main =
   getArgs >>= \case
     [] → do
-      opts ← defaultOptions
-      cfg ← readConfig
-      withWorker \worker → runEff \io → runTermDialog io (inboxApp io worker (queues Listed opts cfg) (menu opts cfg (queues Listed opts cfg)))
+      (opts, config) ← setup
+      withWorker \worker → runEff \io →
+        runTermDialog
+          io
+          (inboxApp io worker (queues Listed opts) (loadingMenu config opts) (menu config opts (queues Listed opts)))
     ["--window"] → do
-      opts ← defaultOptions
-      cfg ← readConfig
-      withWorker \worker → runEff \io → runHtmlWindow io "inbox" (inboxApp io worker (queues Listed opts cfg) (menu opts cfg (queues Listed opts cfg)))
+      (opts, config) ← setup
+      withWorker \worker → runEff \io →
+        runHtmlWindow
+          io
+          "inbox"
+          (inboxApp io worker (queues Listed opts) (loadingMenu config opts) (menu config opts (queues Listed opts)))
     [arg] | Just port ← readMaybe arg → do
-      opts ← defaultOptions
-      cfg ← readConfig
-      withWorker \worker → runEff \io → runHtmlDialog io port (inboxApp io worker (queues Clickable opts cfg) (menu opts cfg (queues Clickable opts cfg)))
+      (opts, config) ← setup
+      withWorker \worker → runEff \io →
+        runHtmlDialog
+          io
+          port
+          (inboxApp io worker (queues Clickable opts) (loadingMenu config opts) (menu config opts (queues Clickable opts)))
     _ → die "usage: inbox [PORT | --window]"
+ where
+  setup = (,) <$> defaultOptions <*> readMatrixConfig
 
-menu ∷ Options → Maybe Config → IO [Queue] → IO Menu
-menu opts cfg queueList = case cfg of
-  Just config → dayMenu opts config queueList
-  Nothing →
-    pure
-      MkMenu
-        { summary = "Inbox"
-        , entries = fromList [("Neues Todo", Perform (newTodo opts)), ("Inbox abarbeiten", WorkThrough)]
-        }
+-- | The menu entries that need nothing loaded, shown at once.
+actions ∷ MatrixConfig → Options → Seq (Text, MenuEntry)
+actions config opts =
+  fromList
+    [ ("Neues Todo", Perform (newTodo opts))
+    , ("Inbox abarbeiten", WorkThrough)
+    ,
+      ( "Kontexte"
+      , Perform (Load (fetchVisible config <&> \visible → Choose "Kontexte" (fromList (toggle visible <$> config.contexts))))
+      )
+    ]
+ where
+  toggle visible context =
+    (context.name <> if context.key `Set.member` visible then " ausblenden" else " einblenden", Act (toggleContext context))
+
+-- | Shown until 'menu' has loaded.
+loadingMenu ∷ MatrixConfig → Options → Menu
+loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", entries = actions config opts}
+
+-- | The start screen: what to do now and a table of how much waits in each visible context, then
+--   the actions, among them marking the current item done where it comes from.
+menu ∷ MatrixConfig → Options → IO [Queue] → IO Menu
+menu config opts queueList = do
+  visible ← fetchVisible config
+  habitica ← habiticaOptions =<< habiticaUserId
+  github ← getToken
+  (items, problems) ← fetchMatrix config MkMatrixOptions{vikunja = opts, habitica, github}
+  names ← either (const []) (fmap (.name)) <$> attempt queueList
+  let current = nowAndNext config visible items
+      now = listToMaybe current
+      shown = [(index, context) | (index, context) ← zip [0 ..] config.contexts, context.key `Set.member` visible]
+      taskContexts = Map.fromList [(vikunjaKey n, item.context) | item ← items, Just (VikunjaDone n) ← [item.finish]]
+      tick checklist = tickChecklistItem habitica checklist.task checklist.item
+      focus = do
+        item ← now
+        HabiticaTick checklist ← item.finish
+        guard (checklist.text `elem` names)
+        pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue = checklist.text, finish = tick checklist})
+      done = do
+        item ← now
+        finish ←
+          item.finish <&> \case
+            VikunjaDone n →
+              Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value
+            HabiticaScore todoId → completeTodo habitica todoId
+            HabiticaTick checklist → tick checklist
+        pure ("Erledigt: " <> item.title, Perform (Act finish))
+  pure
+    MkMenu
+      { summary = matrixSummary config shown items now problems taskContexts
+      , entries =
+          fromList (maybeToList focus <> maybeToList done) <> actions config opts
+      }
+
+matrixSummary
+  ∷ MatrixConfig
+  → [(Int, ContextConfig)]
+  → [MatrixItem]
+  → Maybe MatrixItem
+  → [Text]
+  → Map Text Int
+  -- ^ Tree context by 'Item.key', of the Vikunja tasks in the matrix.
+  → [(Text, Text)]
+  → Text
+matrixSummary config shown items now problems taskContexts pending =
+  Text.intercalate "\n\n" . catMaybes $
+    [ Just ("*Jetzt:* " <> maybe "Nichts zu tun" (typstText . (.title)) now)
+    , Just table
+    , if null problems
+        then Nothing
+        else Just (Text.intercalate "\n" ("*Probleme:*" : ["- " <> typstText problem | problem ← problems]))
+    ]
+ where
+  table =
+    "#table(columns: "
+      <> show (length shown + 1)
+      <> ", "
+      <> Text.intercalate
+        ", "
+        (cell "" : [cell ("*" <> typstText context.name <> "*") | (_, context) ← shown] <> concatMap row rows)
+      <> ")"
+  cell content = "[" <> content <> "]"
+  row (label, count) = cell label : [cell (show (count index)) | (index, _) ← shown]
+  matrixCount horizon index = length [() | item ← items, item.horizon == horizon, item.context == index]
+  inboxCount index = length [() | (queue, key) ← pending, (Map.lookup key taskContexts <|> queueContext config queue) == Just index]
+  rows =
+    [ ("Doing", matrixCount Doing)
+    , ("Heute", matrixCount Today)
+    , ("Diese Woche", matrixCount ThisWeek)
+    , ("Backlog", matrixCount Backlog)
+    , ("Inbox", inboxCount)
+    ]
 
 mailQueues ∷ [MailQueue]
 mailQueues =
@@ -66,17 +176,17 @@ mailQueues =
 -- | All queues in processing order for the current work mode: the unread pass of every mail queue,
 --   then the read pass, then the Vikunja inbox, then the unsortiert Vikunja tasks,
 --   then the GitHub review requests when status-script would show them.
-queues ∷ Links → Options → Maybe Config → IO [Queue]
-queues linkMode opts cfg = do
+queues ∷ Links → Options → IO [Queue]
+queues linkMode opts = do
   mode ← fetchWorkMode
   now ← getZonedTime
   pure $
-    [mailQueue opts cfg linkMode mode selection queue | selection ← [Unread, Read], queue ← mailQueues]
+    [mailQueue opts linkMode mode selection queue | selection ← [Unread, Read], queue ← mailQueues]
       <> [ MkQueue
              { name = "Inbox"
              , unread = False
-             , fetch = (<>) <$> vikunjaInboxItems opts cfg <*> maybe (pure mempty) habiticaTodoItems cfg
+             , fetch = vikunjaInboxItems opts
              }
-         , vikunjaUnsorted opts cfg
+         , vikunjaUnsorted opts
          ]
       <> [reviewQueue linkMode | reviewsWanted mode (workingHours now)]

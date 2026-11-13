@@ -1,109 +1,109 @@
-module StatusScript.Modules.Vikunja (tasks, taskChar) where
+module StatusScript.Modules.Vikunja (tasks) where
 
-import Data.List qualified as List
 import Data.Sequence qualified as Seq
-import Data.Set qualified as Set
 import Data.String.Interpolate (i)
-import Data.Text qualified as Text
-import Data.Time (getZonedTime, zonedTimeToLocalTime)
 import Network.Wreq (Options, param)
 import Optics hiding (Empty)
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
 import StatusScript.CommandUtil
-import StatusScript.DayPlan.Files (readConfig, scheduled)
-import StatusScript.DayPlan.Syntax (Single (..))
 import StatusScript.Env
+import StatusScript.Matrix
+  ( MatrixConfig
+  , MatrixItem (..)
+  , MatrixOptions (..)
+  , fetchMatrix
+  , fetchVisible
+  , nowAndNext
+  , parseChecklist
+  , readMatrixConfig
+  , taskChar
+  , truncateSubTask
+  )
 import StatusScript.Mode
-import StatusScript.Modules.GitHub (GraphQLIssue (..), IssueStatus (..), mkGraphQLIssueWarning)
+import StatusScript.Modules.GitHub (getToken)
+import StatusScript.Modules.Habitica (habiticaOptions, habiticaUserId)
 import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import Vikunja
 
-todayBucket, doingBucket, checklistBucket, checklistProject, checklistView ∷ Int
-todayBucket = 49
-doingBucket = 50
+checklistBucket ∷ Bucket
 checklistBucket = 57
+
+checklistProject, checklistView ∷ Int
 checklistProject = 40
 checklistView = 132
 
-bucketOpts ∷ Int → Options → Options
+bucketOpts ∷ Bucket → Options → Options
 bucketOpts bucket = (set (lensVL (param "filter")) ["bucket_id=" <> show bucket])
 
 data Level = Active | Upcoming | Listing
 
--- | Drops the tasks that a day plan still schedules; without a day-plan config nothing is dropped.
-unscheduled ∷ IO (Seq (a, Task)) → IO (Seq (a, Task))
-unscheduled fetch = do
-  found ← fetch
-  readConfig >>= \case
-    Nothing → pure found
-    Just config → do
-      now ← zonedTimeToLocalTime <$> getZonedTime
-      planned ← scheduled config now
-      pure $ Seq.filter (\(_, t) → not (Set.member (VikunjaTask t.id) planned)) found
-
-getTasks ∷ Modes → [GraphQLIssue] → IO (Seq Warning)
-getTasks (mode, work_mode) issues = do
-  opts ← defaultOptions
-  let
-    -- Partition GitHub issues by status
-    (todoIssues, inProgressIssues) = List.partition (\issue → issue.status == ToDo) issues
-    todoWarnings = Seq.fromList $ fmap mkGraphQLIssueWarning todoIssues
-    inProgressWarnings = Seq.fromList $ fmap mkGraphQLIssueWarning inProgressIssues
-
-    sortmode =
-      on_mode (\case Sort → True; _ → False) $
-        (taskWarnings "Inbox" inboxChar Listing <$> unscheduled (fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False)))
-          <> ( taskWarnings "Unsortiert" unsortedChar Listing
-                 <$> unscheduled (fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
-             )
-    nextup =
-      on_mode (== Normal) $
-        (nothingThere <|) . (if work_mode == Working then (todoWarnings <>) else id) . taskWarnings "Heute" taskChar Upcoming
-          <$> fetchAll
-            (MkQuery (bucketOpts todayBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
-    checklist =
-      on_mode (/= DND) $
-        taskWarnings "Checklisten" checklistChar Active
-          <$> fetchAll
-            ( MkQuery
-                ((over (lensVL (param "filter")) (fmap ("start_date<=now-2h && " <>))) $ bucketOpts checklistBucket opts)
-                [i|#{url}/projects/#{checklistProject}/views/#{checklistView}/tasks|]
-                False
-            )
-    running =
-      taskWarnings "In Bearbeitung" activeChar Active
-        <$> fetchAll
-          (MkQuery (bucketOpts doingBucket opts) [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|] False)
-  retryIndefinite 60 $
-    fold
-      [ sortmode
-      , fallback
-          ( ( if work_mode == Working
-                then (only_first_bar inProgressWarnings <>) . only_first_bar
-                else only_first_bar . (<> inProgressWarnings)
-            )
-              <$> (running <> checklist)
-          )
-          nextup
-      ]
+getTasks ∷ Options → Modes → IO (Seq Warning)
+getTasks opts (mode, _) = fold <$> sequence [sortmode, checklist]
  where
+  sortmode =
+    on_mode (\case Sort → True; _ → False) $
+      (taskWarnings "Inbox" inboxChar Listing <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
+        <> ( taskWarnings "Unsortiert" unsortedChar Listing
+               <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
+           )
+  checklist =
+    on_mode (/= DND) $
+      taskWarnings "Checklisten" checklistChar Active
+        <$> fetchAll
+          ( MkQuery
+              ((over (lensVL (param "filter")) (fmap ("start_date<=now-2h && " <>))) $ bucketOpts checklistBucket opts)
+              [i|#{url}/projects/#{checklistProject}/views/#{checklistView}/tasks|]
+              False
+          )
   on_mode f x = if f mode then x else pure mempty
-  only_first_bar ∷ Traversable f ⇒ f Warning → f Warning
-  only_first_bar =
-    flip evalState False . traverse \x → do
-      found ← get
-      put $ found || has #_Text x.barDisplay
-      pure $ x & if found then #barDisplay .~ None else id
-  fallback x y = do
-    a ← x
-    if null a then y else pure a
 
-checklistChar, taskChar, unsortedChar, inboxChar, missingChar, activeChar ∷ Char
+matrixWarnings ∷ MatrixConfig → MatrixOptions → Modes → IO [Warning]
+matrixWarnings config options (mode, _) = do
+  visible ← fetchVisible config
+  (items, problems) ← fetchMatrix config options
+  let
+    matrix = case nowAndNext config visible items of
+      [] → []
+      shown : following → nowWarning shown : if mode == Normal then nextWarning <$> following else []
+    problemWarnings =
+      [ MkWarning
+          { description = problems
+          , heading = "Probleme"
+          , barDisplay = None
+          , group = missingChar
+          , subgroup = Nothing
+          }
+      | not (null problems)
+      ]
+  pure (matrix <> problemWarnings)
+
+nowWarning ∷ MatrixItem → Warning
+nowWarning item =
+  MkWarning
+    { description = item.title : ffor item.subtasks (\s → [i|#{taskChar}  #{s}|])
+    , heading = "Jetzt"
+    , barDisplay = Text case item.subtasks of
+        [] → item.title
+        s : _ → s
+    , group = activeChar
+    , subgroup = Nothing
+    }
+
+nextWarning ∷ MatrixItem → Warning
+nextWarning item =
+  MkWarning
+    { description = [item.title]
+    , heading = "Danach"
+    , barDisplay = None
+    , group = item.icon
+    , subgroup = Nothing
+    }
+
+checklistChar, unsortedChar, inboxChar, missingChar, activeChar ∷ Char
 checklistChar = toEnum 0xf10d5 -- nf-md-clipboard_list_outline
-taskChar = toEnum 0xe640 -- nf-seti-checkbox_unchecked
 inboxChar = toEnum 0xf1272 -- nf-md-inbox_full
 unsortedChar = toEnum 0xebba -- nf-cod-type_hierarchy_sub
 missingChar = toEnum 0xf12ed -- nf-md-checkbox_blank_off_outline
@@ -133,24 +133,30 @@ nothingThere ∷ Warning
 nothingThere =
   MkWarning
     { description = []
-    , heading = "In Bearbeitung"
+    , heading = "Jetzt"
     , barDisplay = Text "Kein Task aktiv"
     , group = missingChar
     , subgroup = Nothing
     }
 
-truncateSubTask ∷ Text → Text
-truncateSubTask t = [i|#{Text.take 30 t}#{if Text.length t > 30 then "…" else ""}|]
+-- | At most one warning keeps a text in the bar, the first; "Kein Task aktiv" only if none has one.
+topbar ∷ [Warning] → [Warning]
+topbar warnings
+  | any (has (#barDisplay % #_Text)) warnings = flip evalState False $ forM warnings \warning → do
+      found ← get
+      put (found || has (#barDisplay % #_Text) warning)
+      pure if found then warning & #barDisplay .~ None else warning
+  | otherwise = nothingThere : warnings
 
-parseChecklist ∷ Text → [Text]
-parseChecklist =
-  fmap (fst . Text.breakOn "</p>" . Text.drop 3 . snd . Text.breakOn "<p>")
-    . drop 1
-    . Text.splitOn "<li data-checked=\"false\""
-
-tasks ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → Dynamic t [GraphQLIssue] → m (Dynamic t [Warning])
-tasks env mode issues = do
+tasks ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
+tasks env mode = do
+  config ← liftIO readMatrixConfig
+  vikunja ← liftIO defaultOptions
+  habitica ← liftIO (habiticaOptions =<< habiticaUserId)
+  github ← liftIO getToken
   tick ← taggedAndUpdated mode <$> tickEvent 60
-  let combinedDyn = (,) <$> mode <*> issues
-  ev ← performEventThreaded env (tagPromptlyDyn combinedDyn tick) (uncurry getTasks)
-  holdDyn mempty (toList <$> ev)
+  listed ← performEventThreaded env tick (retryIndefinite 60 . getTasks vikunja)
+  matrix ← performEventThreaded env tick (matrixWarnings config MkMatrixOptions{vikunja, habitica, github})
+  listedDyn ← holdDyn mempty (toList <$> listed)
+  matrixDyn ← holdDyn mempty matrix
+  pure (zipDynWith (\l m → topbar (m <> l)) listedDyn matrixDyn)

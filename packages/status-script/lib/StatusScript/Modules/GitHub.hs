@@ -5,13 +5,9 @@ module StatusScript.Modules.GitHub
   , reviewsWanted
   , reviewRequests
   , discussIssues
-  , graphqlIssues
-  , mkGraphQLIssueWarning
-  , GraphQLIssue (..)
-  , IssueStatus (..)
   , FoundIssue (..)
+  , IssueRef (..)
   , searchIssues
-  , openIssueTitle
   , getToken
   )
 where
@@ -20,13 +16,13 @@ import Control.Exception.Safe (throwIO)
 import Data.Aeson (Value (..), eitherDecode, object, toJSON, withObject, (.:), (.:?), (.=))
 import Data.Aeson.Types (Parser, parseEither)
 import Data.ByteString.Char8 qualified as Bytestring
-import Data.List (lookup)
 import Data.List.Extra (notNull, nubSort)
 import Data.Map.Strict qualified as M
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Data.Time
-  ( DayOfWeek (..)
+  ( Day
+  , DayOfWeek (..)
   , LocalTime (..)
   , NominalDiffTime
   , TimeOfDay (..)
@@ -44,8 +40,6 @@ import Data.Time.Format (defaultTimeLocale)
 import GitHub
 import Language.Haskell.TH (runIO, stringE)
 import Language.Haskell.TH.Syntax (loc_filename, qLocation)
-import Network.HTTP.Client (HttpException (..), HttpExceptionContent (..), responseStatus)
-import Network.HTTP.Types.Status (notFound404)
 import Network.Wreq (defaults, header, postWith, responseBody)
 import Optics
 import Reflex
@@ -53,7 +47,6 @@ import Reflex.Host.Headless (MonadHeadlessApp)
 import Reflex.Network (networkView)
 import Relude
 import StatusScript.CommandUtil
-import StatusScript.DayPlan.Syntax (IssueRef (..))
 import StatusScript.Env
 import StatusScript.Mode
 import StatusScript.ReflexUtil
@@ -109,10 +102,6 @@ runs = \env → do
 
 working ∷ Modes → Bool
 working = has (_2 % #_Working)
-
--- Function to use with mkFetch (same pattern as reviews and runs)
-graphqlIssues ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [GraphQLIssue])
-graphqlIssues = \env → mkFetch fetchGraphQLIssues env . fmap working
 
 mkFetch
   ∷ MonadHeadlessApp t m ⇒ (Auth → IO ([a], Maybe b)) → Env → Dynamic t Bool → m (Dynamic t [a])
@@ -297,36 +286,20 @@ fetchRuns token = do
 unpackError ∷ Either Error a → IO a
 unpackError = either throwIO pure
 
-data IssueStatus = ToDo | InProgress
-  deriving (Show, Eq)
+-- | A GitHub issue, by repository and number.
+data IssueRef = MkIssueRef {owner ∷ Text, repo ∷ Text, number ∷ Int}
+  deriving stock (Eq, Ord, Show)
 
-data GraphQLIssue = GraphQLIssue
-  { number ∷ Int
-  , title ∷ Text
-  , repo ∷ Text
-  , status ∷ IssueStatus -- Status from project 17 (mandatory)
-  }
-  deriving Show
-
--- | An open issue found by a search, with its Status field value in every project it is on.
+-- | An open issue found by a search, with its Status and Iteration field values in every project it is on.
 data FoundIssue = MkFoundIssue
   { ref ∷ IssueRef
   , title ∷ Text
   , statuses ∷ [(Int, Text)]
   -- ^ (project number, Status field value)
+  , iterations ∷ [(Int, Day, Integer)]
+  -- ^ (project number, start of its "Iteration" field value, duration in days)
   }
   deriving Show
-
-fetchGraphQLIssues ∷ Auth → IO ([GraphQLIssue], Maybe IsActive)
-fetchGraphQLIssues token = do
-  found ←
-    searchIssues
-      token
-      "is:issue is:open assignee:maralorn org:heilmannsoftware project:heilmannsoftware/17 sort:updated-desc"
-  let issues = flip fmapMaybe found \issue → do
-        status ← lookup 17 issue.statuses >>= parseIssueStatus
-        pure GraphQLIssue{number = issue.ref.number, title = issue.title, repo = issue.ref.repo, status}
-  pure (issues, if null issues then Nothing else Just IsActive)
 
 graphQLQuery ∷ Text
 graphQLQuery =
@@ -371,39 +344,24 @@ parseFoundIssue = withObject "issue" \obj → do
   projectItems ← obj .: "projectItems"
   items ← projectItems .: "nodes"
   statuses ← catMaybes <$> traverse parseProjectStatus items
-  pure MkFoundIssue{ref = MkIssueRef{owner, repo, number}, title, statuses}
+  iterations ← catMaybes <$> traverse parseProjectIteration items
+  pure MkFoundIssue{ref = MkIssueRef{owner, repo, number}, title, statuses, iterations}
 
 parseProjectStatus ∷ Value → Parser (Maybe (Int, Text))
 parseProjectStatus = withObject "projectItem" \item → do
   project ← item .: "project"
   projectNumber ← project .: "number"
-  fieldValue ← item .:? "fieldValueByName"
+  fieldValue ← item .:? "status"
   name ← traverse (withObject "fieldValue" (.:? "name")) fieldValue
   pure $ (projectNumber,) <$> join name
 
--- | The title of the issue, or Nothing once it is closed or does not exist.
-openIssueTitle ∷ Auth → IssueRef → IO (Maybe Text)
-openIssueTitle auth MkIssueRef{owner, repo, number} = do
-  github auth (issueR (mkName Proxy owner) (mkName Proxy repo) (IssueNumber number)) >>= \case
-    Left (HTTPError (HttpExceptionRequest _ (StatusCodeException response _)))
-      | responseStatus response == notFound404 → pure Nothing
-    Left err → throwIO err
-    Right issue → pure $ if issue.issueState == StateOpen then Just issue.issueTitle else Nothing
-
--- Parse text status into IssueStatus
-parseIssueStatus ∷ Text → Maybe IssueStatus
-parseIssueStatus = \case
-  "ToDo" → Just ToDo
-  "In Progress" → Just InProgress
-  _ → Nothing
-
--- Convert GraphQL issue to Warning (customize as needed)
-mkGraphQLIssueWarning ∷ GraphQLIssue → Warning
-mkGraphQLIssueWarning issue =
-  MkWarning
-    { description = [issue.repo <> "#" <> show issue.number <> ": " <> issue.title]
-    , heading = "GitHub Issues"
-    , barDisplay = if issue.status == InProgress then Text issue.title else None
-    , group = toEnum 0xf09b -- nf-fa-github
-    , subgroup = Nothing
-    }
+parseProjectIteration ∷ Value → Parser (Maybe (Int, Day, Integer))
+parseProjectIteration = withObject "projectItem" \item → do
+  project ← item .: "project"
+  projectNumber ← project .: "number"
+  fieldValue ← item .:? "iteration"
+  found ← forM fieldValue $ withObject "fieldValue" \value →
+    liftA2 (,) <$> value .:? "startDate" <*> value .:? "duration"
+  pure do
+    (start, duration) ← join found
+    pure (projectNumber, start, duration)

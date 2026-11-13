@@ -12,8 +12,8 @@ import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
 import StatusScript.Env
+import StatusScript.Matrix (taskChar)
 import StatusScript.Modules.Mail
-import StatusScript.Modules.Vikunja
 import StatusScript.ReflexUtil
 import StatusScript.Warnings
 

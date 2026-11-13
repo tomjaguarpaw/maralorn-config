@@ -17,7 +17,6 @@ import StatusScript.Mode qualified as Mode
 import StatusScript.Modules.Agents qualified as Agents
 import StatusScript.Modules.Audio qualified as Audio
 import StatusScript.Modules.Calendar qualified as Calendar
-import StatusScript.Modules.DayPlan qualified as DayPlan
 import StatusScript.Modules.GitHub qualified as GitHub
 import StatusScript.Modules.Habitica qualified as Habitica
 import StatusScript.Modules.IdleState qualified as IdleState
@@ -78,12 +77,11 @@ warnings env = do
   gh_runs_dyn ← GitHub.runs env modes
   gh_reviews_dyn ← GitHub.reviews env modes
   gh_discuss_dyn ← GitHub.discussIssues env modes
-  gh_issues_dyn ← GitHub.graphqlIssues env modes
   prometheus_alerts_dyn ← PrometheusAlerts.prometheusAlerts env mode
   rbw_dyn ← RBW.rbwStatus env
   throttled_mails_dyn ← delayWarnings mode (gh_discuss_dyn <> mails_dyn)
   throttled_reviews_dyn ← delayWarnings mode gh_reviews_dyn
-  task_dyn ← tasks env modes gh_issues_dyn
+  task_dyn ← tasks env modes
   pure . fmap concat . sequence $
     [ modeWarnings <$> modes
     , rbw_dyn
@@ -120,7 +118,6 @@ publishSockets = runWithEnv \env → do
   publishJson' env "warninggroups" (warningGroups <$> warnings_dyn)
   publishJson env "players" =<< Player.playerModule env
   publishJson env "calendar" =<< Calendar.calendar env
-  publishJson env "dayplan" =<< DayPlan.dayPlan env
   publishJson' env "habitica" =<< Habitica.habiticaState env
   publishJson' env "idle_state" =<< IdleState.idleState env
   publishJson env "timers" =<< Timer.timers env
