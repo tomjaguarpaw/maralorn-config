@@ -278,6 +278,8 @@ data Todo = MkTodo
   -- ^ Decoded from @_id@.
   , text ∷ Text
   -- ^ Title of the todo.
+  , date ∷ Maybe Time.UTCTime
+  -- ^ The due date; absent or null when it has none.
   }
   deriving stock (Eq, Show, Generic)
 
