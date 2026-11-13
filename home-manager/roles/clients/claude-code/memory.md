@@ -7,6 +7,12 @@ the user and gone when the sandbox exits, so a file meant for them belongs in th
 daemon is reachable, so `nix build` and `nix develop` work; there is no ssh agent, so commits are
 unsigned and the user signs them on the host.
 
+**NEVER WRITE TO GITHUB.** `GH_TOKEN` is set so that `gh` can _read_ — issues, PRs, code, CI logs.
+Never use it to post, comment, react, review, open, close, label, push, or change anything on
+GitHub in any other way, unless the user has explicitly told you to make that exact write in this
+session. A general "go ahead", a task description, or a plan step is not that instruction. When in
+doubt, draft the text and hand it to the user.
+
 In the sandbox `<repo>/.agents` is a bind mount of `~/git/agent-state/<key>/`, where `<key>` is the primary
 checkout's path relative to `~/git` (`~/git/config` → `config`); whenever you write a path into
 `.agents` for anyone else to read, use that host form. A timer commits and pushes the store to its
