@@ -81,12 +81,13 @@ data ContextConfig = MkContextConfig
   , name ∷ Text
   -- ^ Shown to the user.
   , fallback ∷ Bool
-  -- ^ Takes the items no other context claims; the first such entry wins.
+  -- ^ Takes the items no other context claims, except Habitica dailies; the first such entry wins.
   , vikunjaLabel ∷ Maybe Int
   -- ^ Only for Vikunja's own filters; never read to find a context.
   , vikunjaRoots ∷ [Int]
   -- ^ Task ids whose tree (themselves and everything below) belongs here.
   , habiticaTags ∷ [Text]
+  -- ^ Habitica tag names; a daily shows up only in a context that lists one of its tags.
   , habiticaTodos ∷ Bool
   , githubProjects ∷ [GitHubProject]
   , inboxQueues ∷ [Text]
@@ -240,8 +241,7 @@ habiticaItems config zone now opts = do
   tags ← fetchTags opts
   dailies ← fetchDailies opts today
   let todoContext = findIndex (.habiticaTodos) config.contexts <|> fallbackIndex config
-      dailyContext daily =
-        findIndex (any (`elem` tagNames daily) . (.habiticaTags)) config.contexts <|> fallbackIndex config
+      dailyContext daily = findIndex (any (`elem` tagNames daily) . (.habiticaTags)) config.contexts
       tagNames daily = [tag.name | tag ← tags, tag.id `elem` fromMaybe [] daily.tags]
   pure $
     [ habiticaItem
