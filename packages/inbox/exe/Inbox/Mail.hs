@@ -11,7 +11,18 @@ import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time (ZonedTime, getZonedTime, utcToLocalZonedTime)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
-import Inbox (Action (..), Item (..), Queue (..), plainTypst, shortDate, typstLiteral, typstText, urlAt, withNote)
+import Inbox
+  ( Action (..)
+  , Item (..)
+  , Queue (..)
+  , headerTypst
+  , plainTypst
+  , shortDate
+  , typstLiteral
+  , typstText
+  , urlAt
+  , withNote
+  )
 import Inbox.GitHub (Ref, fetchStatus, githubRef, refUrl, statusRows)
 import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
@@ -383,19 +394,6 @@ threadTypst rows newest shown cut = do
     | length shown > 1
     , let field name = fromMaybe "" (lookup name mail.headers)
     ]
-
--- | The subject in bold above a table of the other header fields followed by the given rows
---   (label, typst code), then a rule.
-headerTypst ∷ [(Text, Text)] → [(Text, Text)] → Text
-headerTypst headers rows =
-  foldMap (\subject → "#strong(" <> typstLiteral subject <> ")\n") (lookup "Subject" headers)
-    <> "#table(columns: 2, stroke: none, inset: (x: 0.5em, y: 0.2em)"
-    <> foldMap
-      (\(name, value) → ", strong(" <> typstLiteral name <> "), " <> value)
-      ([(label name, typstLiteral value) | (name, value) ← headers, name /= "Subject"] <> rows)
-    <> ")\n#horizontalrule"
- where
-  label name = fromMaybe name (lookup name [("From", "Von"), ("To", "An"), ("Date", "Datum")])
 
 -- | Typst for one part: plain text literally, Markdown converted by pandoc (literally when
 --   that fails).

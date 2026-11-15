@@ -14,6 +14,7 @@ module Inbox
   , MenuEntry (..)
   , Focus (..)
   , attempt
+  , headerTypst
   , inboxApp
   , parseDay
   , plainTypst
@@ -594,6 +595,19 @@ urlAt t = do
   unmatched c url = case lookup c [(')', '('), (']', '[')] of
     Just open → Text.count (Text.singleton c) url > Text.count (Text.singleton open) url
     Nothing → False
+
+-- | The subject in bold above a table of the other header fields followed by the given rows
+--   (label, typst code), then a rule.
+headerTypst ∷ [(Text, Text)] → [(Text, Text)] → Text
+headerTypst headers rows =
+  foldMap (\subject → "#strong(" <> typstLiteral subject <> ")\n") (lookup "Subject" headers)
+    <> "#table(columns: 2, stroke: none, inset: (x: 0.5em, y: 0.2em)"
+    <> foldMap
+      (\(name, value) → ", strong(" <> typstLiteral name <> "), " <> value)
+      ([(label name, typstLiteral value) | (name, value) ← headers, name /= "Subject"] <> rows)
+    <> ")\n#line(length: 100%)"
+ where
+  label name = fromMaybe name (lookup name [("From", "Von"), ("To", "An"), ("Date", "Datum")])
 
 -- | Make a non-empty note the task's title and put the item's title on top of the description.
 withNote ∷ Text → NewTask → NewTask
