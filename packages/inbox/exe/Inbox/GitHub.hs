@@ -11,6 +11,8 @@ module Inbox.GitHub
   , fetchStatus
   , fetchReviewRequest
   , statusRows
+  , reviewRows
+  , reviewTypst
   )
 where
 
@@ -21,8 +23,8 @@ import Data.List (lookup)
 import Data.Set qualified as Set
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
-import Data.Time (UTCTime)
-import Inbox (typstLiteral)
+import Data.Time (UTCTime, ZonedTime, utcToZonedTime, zonedTimeZone)
+import Inbox (plainTypst, shortDate, typstLiteral, typstText)
 import Network.HTTP.Client (HttpException)
 import Network.Wreq qualified as Wreq
 import Optics (lensVL, (.~), (^.))
@@ -297,6 +299,38 @@ statusRows ref status =
       <> [("Review", stateName r) | Just r ← [s.review]]
       <> [("Zugewiesen", Text.intercalate ", " s.assignees) | not (null s.assignees)]
       <> [("Labels", Text.intercalate ", " s.labels) | not (null s.labels)]
+
+-- | Header-table rows (label, typst code) for a review request: when I was asked and my latest review.
+reviewRows ∷ ZonedTime → ReviewRequest → [(Text, Text)]
+reviewRows now r =
+  [("Angefragt", typstLiteral (localTime now t)) | Just t ← [r.requestedAt]]
+    <> [("Mein Review", typstLiteral (maybe "noch keins" mine r.myReview))]
+ where
+  mine c =
+    Text.intercalate
+      ", "
+      (foldMap (one . stateName) c.verdict <> [localTime now c.at] <> ["seitdem neue Commits" | r.outdated])
+
+-- | Typst blocks below the header for a review request: the description, then the discussion
+--   with each review's comments on the code.
+reviewTypst ∷ ZonedTime → ReviewRequest → [Text]
+reviewTypst now r = [plainTypst r.description | not (isBlank r.description)] <> fmap block r.discussion
+ where
+  block c =
+    "#strong("
+      <> typstLiteral c.author
+      <> ") "
+      <> typstText (localTime now c.at <> foldMap (\v → " — " <> stateName v) c.verdict)
+      <> (if isBlank c.text then "" else "\n\n" <> plainTypst c.text)
+      <> foldMap (\(path, body) → "\n\n#emph(" <> typstLiteral path <> ")\n\n" <> plainTypst body) c.inline
+
+-- | A time in the zone of @now@, in the short form shown in the inbox.
+localTime ∷ ZonedTime → UTCTime → Text
+localTime now t = shortDate now (utcToZonedTime (zonedTimeZone now) t)
+
+-- | Whether a text has nothing but whitespace.
+isBlank ∷ Text → Bool
+isBlank = Text.null . Text.strip
 
 -- | The German name of a GitHub enum value, the value itself when there is none.
 stateName ∷ Text → Text
