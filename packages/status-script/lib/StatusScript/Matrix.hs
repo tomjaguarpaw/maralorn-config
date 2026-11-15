@@ -118,7 +118,13 @@ data Horizon = Inbox | Backlog | ThisWeek | Today | Doing
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | Where an item comes from; the constructor order is the order within a cell.
-data Source = FromHabitica | FromVikunja | FromGitHub
+data Source
+  = -- | A Habitica daily; 'nowAndNext' ranks it right after Doing.
+    FromHabiticaDaily
+  | -- | A Habitica todo.
+    FromHabitica
+  | FromVikunja
+  | FromGitHub
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | A Habitica daily's checklist entry, as needed to tick it.
@@ -172,11 +178,11 @@ queueContext ∷ MatrixConfig → Text → Maybe Int
 queueContext config queue =
   findIndex (elem queue . (.inboxQueues)) config.contexts <|> fallbackIndex config
 
--- | Doing, then Today, of the visible contexts: by horizon, then context order, then 'Source',
---   then the source's own order (stable sort).
+-- | Doing, then due Habitica dailies, then the rest of Today, of the visible contexts: each by
+--   horizon, then context order, then 'Source', then the source's own order (stable sort).
 nowAndNext ∷ MatrixConfig → Set Text → [MatrixItem] → [MatrixItem]
 nowAndNext config visible =
-  sortOn (\item → (Down item.horizon, item.context, item.source)) . filter \item →
+  sortOn (\item → (item.horizon /= Doing, item.source /= FromHabiticaDaily, Down item.horizon, item.context, item.source)) . filter \item →
     item.horizon >= Today && maybe False ((`Set.member` visible) . (.key)) (config.contexts !!? item.context)
 
 -- | Every item that a context claims, each source in its own order, and fetch problems as text;
@@ -245,6 +251,7 @@ habiticaItems config zone now opts = do
       tagNames daily = [tag.name | tag ← tags, tag.id `elem` fromMaybe [] daily.tags]
   pure $
     [ habiticaItem
+        FromHabitica
         (maybe Backlog (dueHorizon today . localDayIn zone) todo.date)
         context
         todo.text
@@ -263,9 +270,9 @@ habiticaItems config zone now opts = do
  where
   today = localDay now
 
-habiticaItem ∷ Horizon → Int → Text → Finish → MatrixItem
-habiticaItem horizon context title finish =
-  MkMatrixItem{horizon, context, source = FromHabitica, title, icon = habiticaIcon, subtasks = [], finish = Just finish}
+habiticaItem ∷ Source → Horizon → Int → Text → Finish → MatrixItem
+habiticaItem source horizon context title finish =
+  MkMatrixItem{horizon, context, source, title, icon = habiticaIcon, subtasks = [], finish = Just finish}
 
 -- | The time of day a daily's title names as @(H:MM)@, e.g. @Aufstehen (8:30)@; the first one wins.
 dailyTime ∷ Text → Maybe TimeOfDay
@@ -288,9 +295,10 @@ withoutTime title =
 
 dailyItems ∷ Int → Daily → [MatrixItem]
 dailyItems context daily = case fromMaybe [] daily.checklist of
-  [] → [habiticaItem Today context (withoutTime daily.text) (HabiticaScore daily.id)]
+  [] → [habiticaItem FromHabiticaDaily Today context (withoutTime daily.text) (HabiticaScore daily.id)]
   entries →
     [ habiticaItem
+        FromHabiticaDaily
         Today
         context
         (withoutTime daily.text <> ": " <> Text.stripEnd (Text.dropWhileEnd (== '*') entry.text))
