@@ -79,7 +79,7 @@ actions config opts =
 
 -- | Shown until 'menu' has loaded.
 loadingMenu ∷ MatrixConfig → Options → Menu
-loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", entries = actions config opts}
+loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", entries = actions config opts, listed = mempty}
 
 -- | The start screen: what to do now and the next few items, a table of how much waits in each
 --   visible context, then the actions, among them marking the current item done where it comes from.
@@ -112,11 +112,12 @@ menu config opts queueList = do
                 Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value
               HabiticaScore todoId → completeTodo habitica todoId
               HabiticaTick checklist → tick checklist
-          pure ("Erledigt: " <> item.title, Perform (Act finish))
+          pure ("Erledigt: " <> item.title, Finish item.title finish)
      in MkMenu
           { summary = matrixSummary config shown items current problems taskContexts
           , entries =
               fromList (maybeToList focus <> maybeToList done <> maybeToList skip) <> actions config opts
+          , listed = Set.fromList ((.title) <$> nowAndNext config visible items)
           }
 
 matrixSummary

@@ -34,6 +34,7 @@ import Bluefin.Dialog
   , editor
   , effectIO
   , effectIOLoader
+  , sampleDyn
   , search
   , select
   , selectDyn
@@ -130,6 +131,9 @@ data Menu = MkMenu
   -- ^ Typst, given the queue name and 'Item.key' of every pending item (handled ones not counted).
   , entries ∷ Seq (Text, MenuEntry)
   -- ^ In display order; “Aktualisieren” is appended after these.
+  , listed ∷ Set Text
+  -- ^ Titles of the items the menu could offer as „Jetzt“, so finished ones can be forgotten
+  --   once a load no longer lists them.
   }
 
 -- | What choosing a menu entry does.
@@ -142,6 +146,9 @@ data MenuEntry
     WorkOn Focus
   | -- | Remember the key as hidden for the session, then show the menu again.
     Hide Text
+  | -- | Run the effect; once it succeeded the item of this title is left out of the menu until
+    --   a load no longer lists it.
+    Finish Text (IO ())
 
 -- | A Habitica checklist entry bound to a queue by name.
 data Focus = MkFocus
@@ -164,14 +171,18 @@ inboxApp io worker queues placeholder menu = proc () → do
   queueLoader ← effectIOLoader io (loadQueues worker queues) ⤙ ()
   untilLeftState (menuStep io worker queues placeholder)
     ⤙
-      (MkSources{menu = menuLoader, queues = queueLoader}, MkHandled mempty mempty mempty)
+      (MkSources{menu = menuLoader, queues = queueLoader}, MkHandled mempty mempty mempty mempty)
 
 -- | One visit of the menu; the remembered keys afterwards.
 menuStep
   ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → Dialog e t (Sources t, Handled) (Either () Handled)
-menuStep io worker queues placeholder = proc (sources, handled) → do
-  effectIO io (\(s, h) → s.menu.reload () *> s.queues.reload h) ⤙ (sources, handled)
-  (choice, shown) ← selectDyn ⤙ menuPrompt placeholder handled <$> sources.menu.latest <*> sources.queues.latest
+menuStep io worker queues placeholder = proc (sources, remembered) → do
+  effectIO io (\(s, h) → s.menu.reload () *> s.queues.reload h) ⤙ (sources, remembered)
+  (choice, shown) ← selectDyn ⤙ menuPrompt placeholder remembered <$> sources.menu.latest <*> sources.queues.latest
+  current ← sampleDyn ⤙ sources.menu.latest
+  let handled = case current of
+        Just (Right render) → remembered{finished = Set.intersection remembered.finished (render remembered.hidden).listed}
+        _ → remembered
   case choice of
     Refresh → returnA ⤙ Right handled
     Entry (Hide key) → returnA ⤙ Right handled{hidden = Set.insert key handled.hidden}
@@ -185,6 +196,13 @@ menuStep io worker queues placeholder = proc (sources, handled) → do
     ResetSkipped → do
       handled' ← workThrough ⤙ (Nothing, handled{skipped = mempty, hidden = mempty}, Nothing)
       returnA ⤙ Right handled'
+    Entry (Finish title act) → do
+      result ← effectIO io (run worker . attempt) ⤙ act
+      case result of
+        Left err → do
+          _ ← editor ⤙ MkPrompt "" err
+          returnA ⤙ Right handled
+        Right () → returnA ⤙ Right handled{finished = Set.insert title handled.finished}
     Entry (Perform action) → do
       outcome ← runAction io ⤙ action
       case outcome of
@@ -264,7 +282,7 @@ menuPrompt placeholder handled loaded queues =
       (summary, entries) = case loaded of
         Nothing → (placeholder.summary waiting, placeholder.entries)
         Just (Left err) → (plainTypst err, placeholder.entries)
-        Just (Right render) → let m = render handled.hidden in (m.summary waiting, m.entries)
+        Just (Right render) → let m = render (handled.hidden <> handled.finished) in (m.summary waiting, m.entries)
    in MkPrompt
         (summary <> foldMap (\q → "\n\n" <> queueCounts handled q.fetched <> skippedNote) queues)
         ( fmap (fmap ((,queues) . Entry)) entries
@@ -284,6 +302,8 @@ data Handled = MkHandled
   , hidden ∷ Set Text
   -- ^ Keys hidden with 'Hide', given to the menu each time it is loaded. Cleared by
   --   “Übersprungene zurücksetzen”, never pruned.
+  , finished ∷ Set Text
+  -- ^ Titles finished with 'Finish', left out of the menu until a load no longer lists them.
   }
 
 -- | Whether the item is not to be offered: an action finished it, or it was skipped and has not changed since.
