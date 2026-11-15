@@ -437,9 +437,10 @@ fetch options path = do
     Left err → fail [i|Failed to parse #{path}: #{err}|]
     Right envelope → pure envelope.payload
 
--- | The dailies of the user, with 'Daily.isDue' computed for the given day.
-fetchDailies ∷ Wreq.Options → Time.Day → IO [Daily]
-fetchDailies options day = fetch options [i|/tasks/user?type=dailys&dueDate=#{Time.formatTime Time.defaultTimeLocale "%F" day}|]
+-- | The dailies of the user, with 'Daily.isDue' computed for the Habitica day, which starts at the
+-- user's custom day start, that the given instant falls in.
+fetchDailies ∷ Wreq.Options → Time.UTCTime → IO [Daily]
+fetchDailies options now = fetch options [i|/tasks/user?type=dailys&dueDate=#{Time.formatTime Time.defaultTimeLocale "%FT%TZ" now}|]
 
 -- | The user's open todos.
 fetchTodos ∷ Wreq.Options → IO [Todo]

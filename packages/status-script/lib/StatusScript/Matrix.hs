@@ -44,6 +44,7 @@ import Data.Time
   , dayOfWeek
   , defaultTimeLocale
   , getZonedTime
+  , localTimeToUTC
   , parseTimeM
   , utcToLocalTime
   , zonedTimeToUTC
@@ -247,7 +248,7 @@ habiticaItems ∷ MatrixConfig → TimeZone → LocalTime → Wreq.Options → I
 habiticaItems config zone now opts = do
   todos ← fetchTodos opts
   tags ← fetchTags opts
-  dailies ← fetchDailies opts today
+  dailies ← fetchDailies opts (localTimeToUTC zone now)
   let todoContext = findIndex (.habiticaTodos) config.contexts <|> fallbackIndex config
       dailyContext daily = findIndex (any (`elem` tagNames daily) . (.habiticaTags)) config.contexts
       tagNames daily = [tag.name | tag ← tags, tag.id `elem` fromMaybe [] daily.tags]
