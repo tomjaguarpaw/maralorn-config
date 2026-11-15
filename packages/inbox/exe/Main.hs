@@ -8,7 +8,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time (getZonedTime)
 import Inbox (Action (..), Focus (..), Menu (..), MenuEntry (..), Queue (..), attempt, inboxApp, typstText)
-import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue)
+import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue, mailRefs)
 import Inbox.Reviews (reviewQueue)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsorted)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
@@ -199,4 +199,4 @@ queues linkMode opts = do
              }
          , vikunjaUnsorted opts
          ]
-      <> [reviewQueue linkMode | reviewsWanted mode (workingHours now)]
+      <> [reviewQueue linkMode (mailRefs mode mailQueues) | reviewsWanted mode (workingHours now)]

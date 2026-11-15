@@ -1,7 +1,7 @@
 -- | Folders of the local Maildir as queues. Most actions only change the Maildir, and mbsync carries
 --   those changes to the server; “Aufgabe” creates a task in Vikunja and “Abbestellen” sends an
 --   unsubscribe request, both over HTTP.
-module Inbox.Mail (Folder (..), MailQueue (..), Links (..), Pass (..), mailQueue, openUrl) where
+module Inbox.Mail (Folder (..), MailQueue (..), Links (..), Pass (..), mailQueue, mailRefs, openUrl) where
 
 import Data.Char (isDigit, isSpace)
 import Data.List (lookup)
@@ -115,12 +115,23 @@ mailQueue opts linkMode mode selection queue =
   MkQueue
     { name = queue.name
     , unread = selection == Unread
-    , fetch = fold <$> traverse (folderItems opts linkMode mode selection) queue.folders
+    , fetch =
+        fromList . concat
+          <$> forM queue.folders \folder →
+            fmap (uncurry (mailItem opts linkMode folder)) <$> folderThreads mode selection folder
     }
 
--- | The offered threads of one folder in one pass, ordered by their oldest mail.
-folderItems ∷ Options → Links → WorkMode → Pass → Folder → IO (Seq Item)
-folderItems opts linkMode mode selection folder = do
+-- | The GitHub issues and pull requests the threads offered in the given work mode are about,
+--   in either pass.
+mailRefs ∷ WorkMode → [MailQueue] → IO [Ref]
+mailRefs mode queues =
+  concatMap (mapMaybe fst)
+    <$> sequence [folderThreads mode selection folder | selection ← [Unread, Read], queue ← queues, folder ← queue.folders]
+
+-- | The offered threads of one folder in one pass, ordered by their oldest mail, each with the
+--   GitHub issue or pull request it is about, if any.
+folderThreads ∷ WorkMode → Pass → Folder → IO [(Maybe Ref, NonEmpty FilePath)]
+folderThreads mode selection folder = do
   listed ← readProcessStdout_ (Process.proc "mlist" [maildir </> folder.path])
   sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
   threaded ← readProcessStdout_ (setStdin (byteStringInput sorted) (Process.proc "mthread" []))
@@ -144,9 +155,11 @@ folderItems opts linkMode mode selection folder = do
                   }
          in any (\overlayMode → shownIn (overlayMode, mode) (selection == Unread) kind) [Normal, Sort]
       offered thread = wanted thread && (folder.shownFrom <= mode || overlayShows thread)
-  pure . fromList $
-    (\thread → mailItem opts linkMode folder (refOf thread) thread)
-      <$> filter offered (threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
+  pure
+    [ (refOf thread, thread)
+    | thread ← threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded)
+    , offered thread
+    ]
 
 -- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any,
 --   and below the thread the review request when my review of that pull request is due.

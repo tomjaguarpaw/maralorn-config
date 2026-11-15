@@ -5,18 +5,23 @@ import Data.Text qualified as Text
 import Data.Time (getZonedTime, utcToZonedTime, zonedTimeZone)
 import GitHub (Issue (..), SimpleUser (..), getUrl, untagId, untagName)
 import Inbox (Action (..), Item (..), Queue (..), headerTypst, shortDate)
-import Inbox.GitHub (ReviewRequest (..), fetchReviewRequest, reviewRows, reviewTypst, statusRows, urlRef)
+import Inbox.GitHub (Ref, ReviewRequest (..), fetchReviewRequest, reviewRows, reviewTypst, statusRows, urlRef)
 import Inbox.Mail (Links (..), openUrl)
 import Relude
 import StatusScript.Modules.GitHub (getToken, reviewRequests)
 
--- | The pull requests waiting for a review from me, oldest first.
-reviewQueue ∷ Links → Queue
-reviewQueue linkMode =
+-- | The pull requests waiting for a review from me, oldest first, without those the given
+--   pending mails are about: their mail screen shows the review request.
+reviewQueue ∷ Links → IO [Ref] → Queue
+reviewQueue linkMode mailed =
   MkQueue
     { name = "Reviews"
     , unread = False
-    , fetch = fromList . fmap (reviewItem linkMode) . sortOn (.issueCreatedAt) <$> (reviewRequests =<< getToken)
+    , fetch = do
+        refs ← mailed
+        requests ← reviewRequests =<< getToken
+        pure . fromList . fmap (reviewItem linkMode) . sortOn (.issueCreatedAt) $
+          filter (\issue → maybe True (`notElem` refs) (urlRef . getUrl =<< issue.issueHtmlUrl)) requests
     }
 
 reviewItem ∷ Links → Issue → Item
