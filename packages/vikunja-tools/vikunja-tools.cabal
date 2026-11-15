@@ -74,3 +74,9 @@ executable vikunja-mail-import
   main-is: Main.hs
   build-depends: vikunja-tools
   hs-source-dirs: mail-exe
+
+executable vikunja-rollover
+  import: warnings
+  main-is: Main.hs
+  build-depends: vikunja-tools
+  hs-source-dirs: rollover-exe

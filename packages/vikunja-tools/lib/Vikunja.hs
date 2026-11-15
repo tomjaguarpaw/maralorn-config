@@ -38,6 +38,7 @@ module Vikunja
   , weekBucket
   , nextWeekBucket
   , fetchBoard
+  , rollover
   , readContextLabels
   , ContextLabel (..)
   , ancestors
@@ -435,6 +436,16 @@ fetchBoard opts =
         , path = [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|]
         , inBuckets = True
         }
+
+-- | Moves the open tasks of the first bucket to the inbox and those of the second into the first.
+rollover ∷ Options → Bucket → Bucket → IO ()
+rollover opts current next = do
+  board ← fetchBoard opts
+  let moveAll source target =
+        forM_ (Seq.filter ((== source) . (.bucket_id)) board) \task →
+          ensureBucket opts task defaultProject defaultKanban target
+  moveAll current inboxBucket
+  moveAll next current
 
 -- | Make the first task a subtask of the second, in addition to any parents it already has.
 setParent ∷ Options → Task → Task → IO ()
