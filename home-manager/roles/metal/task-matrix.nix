@@ -49,6 +49,7 @@ in
         key = "default";
         name = "Standard";
         fallback = true;
+        habiticaTags = [ "default" ];
         inboxQueues = [
           "E-Mails"
           "Inbox"

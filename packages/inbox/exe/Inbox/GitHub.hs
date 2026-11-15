@@ -1,14 +1,30 @@
 -- | The state of GitHub issues and pull requests that notification mails are about, read with
 --   the read-only token.
-module Inbox.GitHub (Ref, Status (..), githubRef, refUrl, fetchStatus, statusRows) where
+module Inbox.GitHub
+  ( Ref
+  , Status (..)
+  , ReviewRequest (..)
+  , Comment (..)
+  , githubRef
+  , urlRef
+  , refUrl
+  , fetchState
+  , fetchReviewRequest
+  , statusRows
+  , reviewRows
+  , reviewTypst
+  )
+where
 
 import Control.Exception (try)
-import Data.Aeson (Value, eitherDecode', object, withObject, (.:), (.:?), (.=))
+import Data.Aeson (Key, Object, Value, eitherDecode', object, withObject, (.:), (.:?), (.=))
 import Data.Aeson.Types (Parser, parseEither)
 import Data.List (lookup)
+import Data.Set qualified as Set
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
-import Inbox (typstLiteral)
+import Data.Time (UTCTime, ZonedTime, utcToZonedTime, zonedTimeZone)
+import Inbox (plainTypst, shortDate, typstLiteral, typstText)
 import Network.HTTP.Client (HttpException)
 import Network.Wreq qualified as Wreq
 import Optics (lensVL, (.~), (^.))
@@ -49,16 +65,59 @@ data Status = MkStatus
   }
   deriving stock (Eq, Show)
 
+-- | A pull request that asks me for a review, with what decides how to review it.
+data ReviewRequest = MkReviewRequest
+  { status ∷ Status
+  -- ^ The state every pull request in the inbox shows.
+  , requested ∷ Bool
+  -- ^ GitHub currently lists me among the pull request's requested reviewers; a request to a
+  --   team I am in does not count.
+  , description ∷ Text
+  -- ^ The pull request's description as plain text; empty when it has none.
+  , requestedAt ∷ Maybe UTCTime
+  -- ^ When I was last asked directly for a review; 'Nothing' when none of the last 20 review
+  --   requests named me, e.g. when a team was asked.
+  , myReview ∷ Maybe Comment
+  -- ^ My latest submitted review; 'Nothing' when I have not reviewed the pull request.
+  , outdated ∷ Bool
+  -- ^ The pull request's head is no longer the commit of 'myReview'; 'False' without one.
+  , discussion ∷ [Comment]
+  -- ^ The latest comments and reviews, oldest first.
+  }
+  deriving stock (Eq, Show)
+
+-- | A comment on a pull request, or a submitted review of it.
+data Comment = MkComment
+  { author ∷ Text
+  -- ^ The GitHub login; @ghost@ for a deleted account.
+  , at ∷ UTCTime
+  -- ^ When it was written or submitted.
+  , verdict ∷ Maybe Text
+  -- ^ A review's state, e.g. @APPROVED@; 'Nothing' for a comment.
+  , text ∷ Text
+  -- ^ The body as plain text; may be empty for a review.
+  , inline ∷ [(Text, Text)]
+  -- ^ A review's comments on the code that are not in a resolved thread, as (file path, text);
+  --   empty for a comment.
+  }
+  deriving stock (Eq, Show)
+
 -- | The issue or pull request a GitHub notification's Message-ID (angle brackets included) is about.
 githubRef ∷ Text → Maybe Ref
-githubRef messageId = do
-  path ← Text.stripSuffix "@github.com>" =<< Text.stripPrefix "<" (Text.strip messageId)
-  case Text.splitOn "/" path of
-    owner : repo : segment : number : _
-      | Just kind ← lookup segment [("pull", PullRequest), ("issues", Issue)]
-      , Just n ← readMaybe (toString number) →
-          Just MkRef{owner, repo, kind, number = n}
-    _ → Nothing
+githubRef messageId = pathRef =<< Text.stripSuffix "@github.com>" =<< Text.stripPrefix "<" (Text.strip messageId)
+
+-- | The pull request a github.com page URL names, e.g. @https://github.com/o/r/pull/1@.
+urlRef ∷ Text → Maybe Ref
+urlRef url = pathRef =<< Text.stripPrefix "https://github.com/" url
+
+-- | The issue or pull request a path like @owner/repo/pull/7@ names.
+pathRef ∷ Text → Maybe Ref
+pathRef path = case Text.splitOn "/" path of
+  owner : repo : segment : number : _
+    | Just kind ← lookup segment [("pull", PullRequest), ("issues", Issue)]
+    , Just n ← readMaybe (toString number) →
+        Just MkRef{owner, repo, kind, number = n}
+  _ → Nothing
 
 -- | The issue's or pull request's page on github.com.
 refUrl ∷ Ref → Text
@@ -70,7 +129,23 @@ refUrl ref = "https://github.com/" <> ref.owner <> "/" <> ref.repo <> "/" <> seg
 
 -- | The current state from the GitHub API; 'Nothing' when GitHub cannot be asked or does not know it.
 fetchStatus ∷ Ref → IO (Maybe Status)
-fetchStatus ref = do
+fetchStatus ref = askGitHub statusQuery ref (answer "issueOrPullRequest" statusOf)
+
+-- | The review request details from the GitHub API; 'Nothing' when GitHub cannot be asked or does not know it.
+fetchReviewRequest ∷ Ref → IO (Maybe ReviewRequest)
+fetchReviewRequest ref = askGitHub reviewQuery ref (answer "pullRequest" reviewRequestOf)
+
+-- | The state of an issue or pull request, and the review request when it is a pull request
+--   that asks me for a review; one query either way.
+fetchState ∷ Ref → IO (Maybe Status, Maybe ReviewRequest)
+fetchState ref = case ref.kind of
+  Issue → (,) <$> fetchStatus ref <*> pure Nothing
+  PullRequest → fetchReviewRequest ref <&> \request → ((.status) <$> request, find (.requested) request)
+
+-- | Send a GraphQL query about the issue or pull request and parse the answer; 'Nothing' when
+--   GitHub cannot be asked or the answer does not parse.
+askGitHub ∷ Text → Ref → (Value → Parser a) → IO (Maybe a)
+askGitHub query ref parse = do
   token ← Text.strip . decodeUtf8 <$> readFileBS "/run/agenix/github-read-workflow-token"
   let opts =
         Wreq.defaults
@@ -78,24 +153,60 @@ fetchStatus ref = do
           & lensVL (Wreq.header "User-Agent") .~ ["inbox"]
       request =
         object
-          [ "query" .= statusQuery
+          [ "query" .= query
           , "variables" .= object ["owner" .= ref.owner, "name" .= ref.repo, "number" .= ref.number]
           ]
   response ← try @HttpException (Wreq.postWith opts "https://api.github.com/graphql" request)
   pure case response of
     Left _ → Nothing
-    Right r → rightToMaybe (parseEither parseStatus =<< eitherDecode' (r ^. lensVL Wreq.responseBody))
+    Right r → rightToMaybe (parseEither parse =<< eitherDecode' (r ^. lensVL Wreq.responseBody))
+
+-- | The selections on an issue that make up its 'Status'.
+issueFields ∷ Text
+issueFields = "title state stateReason assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } }"
+
+-- | The selections on a pull request that make up its 'Status'.
+pullRequestFields ∷ Text
+pullRequestFields =
+  "title state isDraft reviewDecision assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }"
 
 statusQuery ∷ Text
 statusQuery =
-  "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issueOrPullRequest(number: $number) { ... on Issue { title state stateReason assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } } } ... on PullRequest { title state isDraft reviewDecision assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } } } } } }"
+  "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { issueOrPullRequest(number: $number) { ... on Issue { "
+    <> issueFields
+    <> " } ... on PullRequest { "
+    <> pullRequestFields
+    <> " } } } }"
 
--- | Read the answer to 'statusQuery'. Fails when GitHub returned no issue or pull request.
-parseStatus ∷ Value → Parser Status
-parseStatus = withObject "response" \response → do
-  answer ← response .: "data"
-  repository ← answer .: "repository"
-  item ← repository .: "issueOrPullRequest"
+-- | The selections on a review that make up a 'Comment'.
+reviewFields ∷ Text
+reviewFields = "author { login } state submittedAt bodyText comments(first: 10) { nodes { id path bodyText replyTo { id } } }"
+
+-- | The query for everything a 'ReviewRequest' holds.
+reviewQuery ∷ Text
+reviewQuery =
+  "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { "
+    <> pullRequestFields
+    <> " bodyText headRefOid reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { isViewer } } } } viewerLatestReview { "
+    <> reviewFields
+    <> " commit { oid } } reviewThreads(last: 100) { nodes { isResolved comments(first: 1) { nodes { id } } } } requests: timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 20) { nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { isViewer } } } } } discussion: timelineItems(itemTypes: [ISSUE_COMMENT, PULL_REQUEST_REVIEW], last: 20) { nodes { ... on IssueComment { author { login } createdAt bodyText } ... on PullRequestReview { "
+    <> reviewFields
+    <> " } } } } } }"
+
+-- | How many of the latest comments and reviews a 'ReviewRequest' keeps.
+shownComments ∷ Int
+shownComments = 3
+
+-- | Unwrap @data.repository.<key>@ of an answer. Fails when GitHub returned nothing there.
+answer ∷ Key → (Object → Parser a) → Value → Parser a
+answer key parse = withObject "response" \response → do
+  payload ← response .: "data"
+  repository ← payload .: "repository"
+  parse =<< repository .: key
+
+-- | Read the 'Status' fields of an issue or pull request.
+statusOf ∷ Object → Parser Status
+statusOf item = do
   title ← item .: "title"
   itemState ← item .: "state"
   reason ← item .:? "stateReason"
@@ -115,6 +226,65 @@ parseStatus = withObject "response" \response → do
           rollup ← commit .:? "statusCheckRollup"
           traverse (.: "state") rollup
   pure MkStatus{title, state = itemState, reason, draft, review, checks, assignees, labels}
+
+-- | Read a comment or review; 'Nothing' for a pending review. Inline comments in the threads
+--   whose first comment is in the set are dropped.
+commentOf ∷ Set Text → Object → Parser (Maybe Comment)
+commentOf resolved node = do
+  author ← maybe (pure "ghost") (.: "login") =<< node .:? "author"
+  verdict ← node .:? "state"
+  at ← node .:? (if isJust verdict then "submittedAt" else "createdAt")
+  text ← node .: "bodyText"
+  comments ← node .:? "comments"
+  inline ← case comments of
+    Nothing → pure []
+    Just connection → do
+      nodes ← connection .: "nodes"
+      fmap catMaybes . forM nodes $ \comment → do
+        commentId ← comment .: "id"
+        parent ← traverse (.: "id") =<< comment .:? "replyTo"
+        path ← comment .: "path"
+        body ← comment .: "bodyText"
+        pure ((path, body) <$ guard (Set.notMember (fromMaybe commentId parent) resolved))
+  pure (at <&> \written → MkComment{author, at = written, verdict, text, inline})
+
+-- | Whether a review request names me as the reviewer.
+viewerAsked ∷ Object → Parser Bool
+viewerAsked node = do
+  reviewer ← node .:? "requestedReviewer"
+  maybe (pure False) (fmap (fromMaybe False) . (.:? "isViewer")) reviewer
+
+-- | Read the 'ReviewRequest' fields of a pull request.
+reviewRequestOf ∷ Object → Parser ReviewRequest
+reviewRequestOf item = do
+  status ← statusOf item
+  description ← item .: "bodyText"
+  headRefOid ∷ Text ← item .: "headRefOid"
+  threads ← (.: "nodes") =<< item .: "reviewThreads"
+  resolved ←
+    Set.fromList . catMaybes <$> forM threads \thread → do
+      isResolved ← thread .: "isResolved"
+      firsts ← (.: "nodes") =<< thread .: "comments"
+      case firsts of
+        threadStart : _ | isResolved → Just <$> threadStart .: "id"
+        _ → pure Nothing
+  events ← (.: "nodes") =<< item .: "requests"
+  asked ← forM events \event → do
+    isViewer ← viewerAsked event
+    createdAt ← event .: "createdAt"
+    pure (createdAt <$ guard isViewer)
+  let requestedAt = viaNonEmpty last (catMaybes asked)
+  latest ← item .:? "viewerLatestReview"
+  myReview ← join <$> traverse (commentOf resolved) latest
+  open ∷ [Object] ← (.: "nodes") =<< item .: "reviewRequests"
+  requested ← or <$> traverse viewerAsked open
+  reviewedOid ← maybe (pure Nothing) (\review → traverse (.: "oid") =<< review .:? "commit") latest
+  let outdated = isJust myReview && reviewedOid /= Just headRefOid
+  nodes ← (.: "nodes") =<< item .: "discussion"
+  comments ← catMaybes <$> traverse (commentOf resolved) nodes
+  let substantial c = c.verdict /= Just "COMMENTED" || not (Text.null (Text.strip c.text)) || not (null c.inline)
+      discussion = reverse (take shownComments (reverse (filter substantial comments)))
+  pure MkReviewRequest{status, requested, description, requestedAt, myReview, outdated, discussion}
 
 -- | Header-table rows for the issue or pull request: its name linked to its page, then its state
 --   when known. Values are typst code.
@@ -137,29 +307,68 @@ statusRows ref status =
       ( "Status"
       , Text.intercalate
           ", "
-          ( [name s.state <> foldMap (\r → " (" <> name r <> ")") (guard (s.state == "CLOSED") *> s.reason)]
+          ( [stateName s.state <> foldMap (\r → " (" <> stateName r <> ")") (guard (s.state == "CLOSED") *> s.reason)]
               <> ["Entwurf" | s.draft]
           )
       )
     ]
-      <> [("CI", name c) | Just c ← [s.checks]]
-      <> [("Review", name r) | Just r ← [s.review]]
+      <> [("CI", stateName c) | Just c ← [s.checks]]
+      <> [("Review", stateName r) | Just r ← [s.review]]
       <> [("Zugewiesen", Text.intercalate ", " s.assignees) | not (null s.assignees)]
       <> [("Labels", Text.intercalate ", " s.labels) | not (null s.labels)]
-  name value = fromMaybe value (lookup value names)
-  names =
-    [ ("OPEN", "offen")
-    , ("CLOSED", "geschlossen")
-    , ("MERGED", "gemergt")
-    , ("COMPLETED", "erledigt")
-    , ("NOT_PLANNED", "nicht geplant")
-    , ("DUPLICATE", "Duplikat")
-    , ("SUCCESS", "erfolgreich")
-    , ("FAILURE", "fehlgeschlagen")
-    , ("ERROR", "fehlgeschlagen")
-    , ("PENDING", "läuft")
-    , ("EXPECTED", "läuft")
-    , ("APPROVED", "freigegeben")
-    , ("CHANGES_REQUESTED", "Änderungen gewünscht")
-    , ("REVIEW_REQUIRED", "ausstehend")
-    ]
+
+-- | Header-table rows (label, typst code) for a review request: when I was asked and my latest review.
+reviewRows ∷ ZonedTime → ReviewRequest → [(Text, Text)]
+reviewRows now r =
+  [("Angefragt", typstLiteral (localTime now t)) | Just t ← [r.requestedAt]]
+    <> [("Mein Review", typstLiteral (maybe "noch keins" mine r.myReview))]
+ where
+  mine c =
+    Text.intercalate
+      ", "
+      (foldMap (one . stateName) c.verdict <> [localTime now c.at] <> ["seitdem neue Commits" | r.outdated])
+
+-- | Typst blocks below the header for a review request: the description, then the discussion
+--   with each review's comments on the code.
+reviewTypst ∷ ZonedTime → ReviewRequest → [Text]
+reviewTypst now r = [plainTypst r.description | not (isBlank r.description)] <> fmap block r.discussion
+ where
+  block c =
+    "#strong("
+      <> typstLiteral c.author
+      <> ") "
+      <> typstText (localTime now c.at <> foldMap (\v → " — " <> stateName v) c.verdict)
+      <> (if isBlank c.text then "" else "\n\n" <> plainTypst c.text)
+      <> foldMap (\(path, body) → "\n\n#emph(" <> typstLiteral path <> ")\n\n" <> plainTypst body) c.inline
+
+-- | A time in the zone of @now@, in the short form shown in the inbox.
+localTime ∷ ZonedTime → UTCTime → Text
+localTime now t = shortDate now (utcToZonedTime (zonedTimeZone now) t)
+
+-- | Whether a text has nothing but whitespace.
+isBlank ∷ Text → Bool
+isBlank = Text.null . Text.strip
+
+-- | The German name of a GitHub enum value, the value itself when there is none.
+stateName ∷ Text → Text
+stateName value = fromMaybe value (lookup value stateNames)
+
+stateNames ∷ [(Text, Text)]
+stateNames =
+  [ ("OPEN", "offen")
+  , ("CLOSED", "geschlossen")
+  , ("MERGED", "gemergt")
+  , ("COMPLETED", "erledigt")
+  , ("NOT_PLANNED", "nicht geplant")
+  , ("DUPLICATE", "Duplikat")
+  , ("SUCCESS", "erfolgreich")
+  , ("FAILURE", "fehlgeschlagen")
+  , ("ERROR", "fehlgeschlagen")
+  , ("PENDING", "läuft")
+  , ("EXPECTED", "läuft")
+  , ("APPROVED", "freigegeben")
+  , ("CHANGES_REQUESTED", "Änderungen gewünscht")
+  , ("REVIEW_REQUIRED", "ausstehend")
+  , ("COMMENTED", "kommentiert")
+  , ("DISMISSED", "verworfen")
+  ]

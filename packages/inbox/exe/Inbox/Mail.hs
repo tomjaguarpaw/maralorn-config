@@ -1,7 +1,7 @@
 -- | Folders of the local Maildir as queues. Most actions only change the Maildir, and mbsync carries
 --   those changes to the server; “Aufgabe” creates a task in Vikunja and “Abbestellen” sends an
 --   unsubscribe request, both over HTTP.
-module Inbox.Mail (Folder (..), MailQueue (..), Links (..), Pass (..), mailQueue, openUrl) where
+module Inbox.Mail (Folder (..), MailQueue (..), Links (..), Pass (..), mailQueue, mailRefs, openUrl) where
 
 import Data.Char (isDigit, isSpace)
 import Data.List (lookup)
@@ -11,8 +11,19 @@ import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time (ZonedTime, getZonedTime, utcToLocalZonedTime)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
-import Inbox (Action (..), Item (..), Queue (..), plainTypst, shortDate, typstLiteral, typstText, urlAt, withNote)
-import Inbox.GitHub (Ref, fetchStatus, githubRef, refUrl, statusRows)
+import Inbox
+  ( Action (..)
+  , Item (..)
+  , Queue (..)
+  , headerTypst
+  , plainTypst
+  , shortDate
+  , typstLiteral
+  , typstText
+  , urlAt
+  , withNote
+  )
+import Inbox.GitHub (Ref, fetchState, githubRef, refUrl, reviewRows, reviewTypst, statusRows)
 import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
@@ -104,12 +115,23 @@ mailQueue opts linkMode mode selection queue =
   MkQueue
     { name = queue.name
     , unread = selection == Unread
-    , fetch = fold <$> traverse (folderItems opts linkMode mode selection) queue.folders
+    , fetch =
+        fromList . concat
+          <$> forM queue.folders \folder →
+            fmap (uncurry (mailItem opts linkMode folder)) <$> folderThreads mode selection folder
     }
 
--- | The offered threads of one folder in one pass, ordered by their oldest mail.
-folderItems ∷ Options → Links → WorkMode → Pass → Folder → IO (Seq Item)
-folderItems opts linkMode mode selection folder = do
+-- | The GitHub issues and pull requests the threads offered in the given work mode are about,
+--   in either pass.
+mailRefs ∷ WorkMode → [MailQueue] → IO [Ref]
+mailRefs mode queues =
+  concatMap (mapMaybe fst)
+    <$> sequence [folderThreads mode selection folder | selection ← [Unread, Read], queue ← queues, folder ← queue.folders]
+
+-- | The offered threads of one folder in one pass, ordered by their oldest mail, each with the
+--   GitHub issue or pull request it is about, if any.
+folderThreads ∷ WorkMode → Pass → Folder → IO [(Maybe Ref, NonEmpty FilePath)]
+folderThreads mode selection folder = do
   listed ← readProcessStdout_ (Process.proc "mlist" [maildir </> folder.path])
   sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
   threaded ← readProcessStdout_ (setStdin (byteStringInput sorted) (Process.proc "mthread" []))
@@ -133,11 +155,14 @@ folderItems opts linkMode mode selection folder = do
                   }
          in any (\overlayMode → shownIn (overlayMode, mode) (selection == Unread) kind) [Normal, Sort]
       offered thread = wanted thread && (folder.shownFrom <= mode || overlayShows thread)
-  pure . fromList $
-    (\thread → mailItem opts linkMode folder (refOf thread) thread)
-      <$> filter offered (threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
+  pure
+    [ (refOf thread, thread)
+    | thread ← threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded)
+    , offered thread
+    ]
 
--- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any.
+-- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any,
+--   and below the thread the review request while that pull request asks me for a review.
 mailItem ∷ Options → Links → Folder → Maybe Ref → NonEmpty FilePath → Item
 mailItem opts linkMode folder ref files =
   MkItem
@@ -152,9 +177,10 @@ mailItem opts linkMode folder ref files =
           maybe shown (\sent → withDate (shortDate now sent) shown) <$> sentAt file
         unsubscribeUrl ← asum <$> traverse unsubscribeUrlOf (reverse (toList files))
         let short = shortenThread mails
-        status ← join <$> traverse fetchStatus ref
-        let rows = maybe [] (`statusRows` status) ref
-        body ← threadTypst rows (last mails) (maybe (toList mails) fst short) (snd <$> short)
+        (status, request) ← maybe (pure (Nothing, Nothing)) fetchState ref
+        let rows = foldMap (reviewRows now) request <> maybe [] (`statusRows` status) ref
+        thread ← threadTypst rows (last mails) (maybe (toList mails) fst short) (snd <$> short)
+        let body = Text.intercalate "\n\n" (thread : foldMap (reviewTypst now) request)
         full ← Text.intercalate "\n\n" <$> traverse mailText (toList mails)
         let urls = links full
             named = anchors full
@@ -383,19 +409,6 @@ threadTypst rows newest shown cut = do
     | length shown > 1
     , let field name = fromMaybe "" (lookup name mail.headers)
     ]
-
--- | The subject in bold above a table of the other header fields followed by the given rows
---   (label, typst code), then a rule.
-headerTypst ∷ [(Text, Text)] → [(Text, Text)] → Text
-headerTypst headers rows =
-  foldMap (\subject → "#strong(" <> typstLiteral subject <> ")\n") (lookup "Subject" headers)
-    <> "#table(columns: 2, stroke: none, inset: (x: 0.5em, y: 0.2em)"
-    <> foldMap
-      (\(name, value) → ", strong(" <> typstLiteral name <> "), " <> value)
-      ([(label name, typstLiteral value) | (name, value) ← headers, name /= "Subject"] <> rows)
-    <> ")\n#horizontalrule"
- where
-  label name = fromMaybe name (lookup name [("From", "Von"), ("To", "An"), ("Date", "Datum")])
 
 -- | Typst for one part: plain text literally, Markdown converted by pandoc (literally when
 --   that fails).

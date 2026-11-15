@@ -258,13 +258,6 @@ menuitem:disabled {
   font-size: 12px;
 }
 
-// Indented past the daily icon it belongs under, and a shade lighter than its
-// title, so the daily reads as the row and its open checklist entries as detail.
-.checklist-entry {
-  color: $ink-muted;
-  padding-left: 18px;
-}
-
 progressbar.meter progress,
 .meter progress {
   background-image: linear-gradient(180deg, #8ca5ff, $signal-deep);

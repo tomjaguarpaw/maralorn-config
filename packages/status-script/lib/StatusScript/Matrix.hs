@@ -36,12 +36,16 @@ import Data.Text qualified as Text
 import Data.Time
   ( Day
   , LocalTime (..)
+  , TimeOfDay (..)
   , TimeZone
   , UTCTime
   , ZonedTime (..)
   , addDays
   , dayOfWeek
+  , defaultTimeLocale
   , getZonedTime
+  , localTimeToUTC
+  , parseTimeM
   , utcToLocalTime
   , zonedTimeToUTC
   )
@@ -59,6 +63,7 @@ import StatusScript.Modules.Habitica
   , Tag (..)
   , Todo (..)
   , fetchDailies
+  , fetchDayStart
   , fetchTags
   , fetchTodos
   )
@@ -78,12 +83,13 @@ data ContextConfig = MkContextConfig
   , name ∷ Text
   -- ^ Shown to the user.
   , fallback ∷ Bool
-  -- ^ Takes the items no other context claims; the first such entry wins.
+  -- ^ Takes the items no other context claims, except Habitica dailies; the first such entry wins.
   , vikunjaLabel ∷ Maybe Int
   -- ^ Only for Vikunja's own filters; never read to find a context.
   , vikunjaRoots ∷ [Int]
   -- ^ Task ids whose tree (themselves and everything below) belongs here.
   , habiticaTags ∷ [Text]
+  -- ^ Habitica tag names; a daily shows up only in a context that lists one of its tags.
   , habiticaTodos ∷ Bool
   , githubProjects ∷ [GitHubProject]
   , inboxQueues ∷ [Text]
@@ -110,11 +116,17 @@ readMatrixConfig = do
       pure (MkMatrixConfig [])
 
 -- | How soon an item is meant to be done; later constructors are more urgent.
-data Horizon = Inbox | Backlog | ThisWeek | Today | Doing
+data Horizon = Inbox | Backlog | NextWeek | ThisWeek | Tomorrow | Today | Doing
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | Where an item comes from; the constructor order is the order within a cell.
-data Source = FromHabitica | FromVikunja | FromGitHub
+data Source
+  = -- | A Habitica daily; 'nowAndNext' ranks it right after Doing.
+    FromHabiticaDaily
+  | -- | A Habitica todo.
+    FromHabitica
+  | FromVikunja
+  | FromGitHub
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | A Habitica daily's checklist entry, as needed to tick it.
@@ -168,11 +180,11 @@ queueContext ∷ MatrixConfig → Text → Maybe Int
 queueContext config queue =
   findIndex (elem queue . (.inboxQueues)) config.contexts <|> fallbackIndex config
 
--- | Doing, then Today, of the visible contexts: by horizon, then context order, then 'Source',
---   then the source's own order (stable sort).
+-- | Doing, then due Habitica dailies, then the rest of Today, of the visible contexts: each by
+--   horizon, then context order, then 'Source', then the source's own order (stable sort).
 nowAndNext ∷ MatrixConfig → Set Text → [MatrixItem] → [MatrixItem]
 nowAndNext config visible =
-  sortOn (\item → (Down item.horizon, item.context, item.source)) . filter \item →
+  sortOn (\item → (item.horizon /= Doing, item.source /= FromHabiticaDaily, Down item.horizon, item.context, item.source)) . filter \item →
     item.horizon >= Today && maybe False ((`Set.member` visible) . (.key)) (config.contexts !!? item.context)
 
 -- | Every item that a context claims, each source in its own order, and fetch problems as text;
@@ -180,12 +192,13 @@ nowAndNext config visible =
 fetchMatrix ∷ MatrixConfig → MatrixOptions → IO ([MatrixItem], [Text])
 fetchMatrix config options = do
   now ← getZonedTime
-  let today = localDay (zonedTimeToLocalTime now)
+  let localNow = zonedTimeToLocalTime now
+      today = localDay localNow
       zone = zonedTimeZone now
   results ←
     sequence
       [ orProblem "Vikunja" (vikunjaItems config zone today options.vikunja)
-      , orProblem "Habitica" (habiticaItems config zone today options.habitica)
+      , orProblem "Habitica" (habiticaItems config zone localNow options.habitica)
       , orProblem "GitHub" (githubItems config today options.github)
       ]
   pure (concatMap fst results, concatMap snd results)
@@ -222,7 +235,9 @@ vikunjaItems config zone today opts = do
   columns =
     [ (Vikunja.inboxBucket, Inbox)
     , (Vikunja.backlogBucket, Backlog)
+    , (Vikunja.nextWeekBucket, NextWeek)
     , (Vikunja.weekBucket, ThisWeek)
+    , (Vikunja.tomorrowBucket, Tomorrow)
     , (Vikunja.todayBucket, Today)
     , (Vikunja.doingBucket, Doing)
     ]
@@ -230,17 +245,18 @@ vikunjaItems config zone today opts = do
 habiticaIcon ∷ Char
 habiticaIcon = toEnum 0xf04e5 -- nf-md-sword
 
-habiticaItems ∷ MatrixConfig → TimeZone → Day → Wreq.Options → IO [MatrixItem]
-habiticaItems config zone today opts = do
+habiticaItems ∷ MatrixConfig → TimeZone → LocalTime → Wreq.Options → IO [MatrixItem]
+habiticaItems config zone now opts = do
   todos ← fetchTodos opts
   tags ← fetchTags opts
-  dailies ← fetchDailies opts today
+  dailies ← fetchDailies opts (localTimeToUTC zone now)
+  dayStart ← fetchDayStart opts
   let todoContext = findIndex (.habiticaTodos) config.contexts <|> fallbackIndex config
-      dailyContext daily =
-        findIndex (any (`elem` tagNames daily) . (.habiticaTags)) config.contexts <|> fallbackIndex config
+      dailyContext daily = findIndex (any (`elem` tagNames daily) . (.habiticaTags)) config.contexts
       tagNames daily = [tag.name | tag ← tags, tag.id `elem` fromMaybe [] daily.tags]
   pure $
     [ habiticaItem
+        FromHabitica
         (maybe Backlog (dueHorizon today . localDayIn zone) todo.date)
         context
         todo.text
@@ -252,22 +268,49 @@ habiticaItems config zone today opts = do
          | daily ← dailies
          , daily.isDue
          , not daily.completed
+         , all (\time → sinceDayStart dayStart time <= sinceDayStart dayStart (localTimeOfDay now)) (dailyTime daily.text)
          , Just context ← [dailyContext daily]
          , item ← dailyItems context daily
          ]
+ where
+  today = localDay now
 
-habiticaItem ∷ Horizon → Int → Text → Finish → MatrixItem
-habiticaItem horizon context title finish =
-  MkMatrixItem{horizon, context, source = FromHabitica, title, icon = habiticaIcon, subtasks = [], finish = Just finish}
+habiticaItem ∷ Source → Horizon → Int → Text → Finish → MatrixItem
+habiticaItem source horizon context title finish =
+  MkMatrixItem{horizon, context, source, title, icon = habiticaIcon, subtasks = [], finish = Just finish}
+
+-- | The time of day a daily's title names as @(H:MM)@, e.g. @Aufstehen (8:30)@; the first one wins.
+dailyTime ∷ Text → Maybe TimeOfDay
+dailyTime =
+  listToMaybe
+    . mapMaybe (parseTimeM False defaultTimeLocale "%-H:%M" . toString . fst . Text.breakOn ")")
+    . drop 1
+    . Text.splitOn "("
+
+-- | Minutes from the given day start hour to the time of day, wrapping past midnight.
+sinceDayStart ∷ Int → TimeOfDay → Int
+sinceDayStart dayStart time = (time.todHour * 60 + time.todMin - dayStart * 60) `mod` (24 * 60)
+
+-- | A daily's title without the time 'dailyTime' reads from it.
+withoutTime ∷ Text → Text
+withoutTime title =
+  fromMaybe title $
+    listToMaybe
+      [ Text.strip (Text.stripEnd before <> " " <> Text.stripStart (Text.drop 1 after))
+      | (before, rest) ← Text.breakOnAll "(" title
+      , let (inside, after) = Text.breakOn ")" (Text.drop 1 rest)
+      , isJust (parseTimeM @_ @TimeOfDay False defaultTimeLocale "%-H:%M" (toString inside))
+      ]
 
 dailyItems ∷ Int → Daily → [MatrixItem]
 dailyItems context daily = case fromMaybe [] daily.checklist of
-  [] → [habiticaItem Today context daily.text (HabiticaScore daily.id)]
+  [] → [habiticaItem FromHabiticaDaily Today context (withoutTime daily.text) (HabiticaScore daily.id)]
   entries →
     [ habiticaItem
+        FromHabiticaDaily
         Today
         context
-        (daily.text <> ": " <> entry.text)
+        (withoutTime daily.text <> ": " <> Text.stripEnd (Text.dropWhileEnd (== '*') entry.text))
         (HabiticaTick MkChecklistRef{task = daily.id, item = entry.id, text = entry.text})
     | entry ← entries
     , not entry.completed

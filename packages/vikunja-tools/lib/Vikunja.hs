@@ -34,8 +34,11 @@ module Vikunja
   , backlogBucket
   , doingBucket
   , todayBucket
+  , tomorrowBucket
   , weekBucket
+  , nextWeekBucket
   , fetchBoard
+  , rollover
   , readContextLabels
   , ContextLabel (..)
   , ancestors
@@ -90,7 +93,9 @@ maybeBucket
   , backlogBucket
   , doingBucket
   , todayBucket
+  , tomorrowBucket
   , weekBucket
+  , nextWeekBucket
     ∷ Bucket
 maybeBucket = 52
 awaitingBucket = 53
@@ -100,7 +105,9 @@ projectBucket = 58
 backlogBucket = 42
 doingBucket = 50
 todayBucket = 49
+tomorrowBucket = 122
 weekBucket = 48
+nextWeekBucket = 123
 
 -- | The kanban buckets a task can be scheduled into, labelled with their names in Vikunja.
 scheduleBucketNames ∷ Seq (Text, Bucket)
@@ -108,7 +115,9 @@ scheduleBucketNames =
   fromList
     [ ("Doing", doingBucket)
     , ("Heute", todayBucket)
+    , ("Morgen", tomorrowBucket)
     , ("Diese Woche", weekBucket)
+    , ("Nächste Woche", nextWeekBucket)
     , ("Backlog", backlogBucket)
     ]
 
@@ -427,6 +436,16 @@ fetchBoard opts =
         , path = [i|#{url}/projects/#{defaultProject}/views/#{defaultKanban}/tasks|]
         , inBuckets = True
         }
+
+-- | Moves the open tasks of the first bucket to the inbox and those of the second into the first.
+rollover ∷ Options → Bucket → Bucket → IO ()
+rollover opts current next = do
+  board ← fetchBoard opts
+  let moveAll source target =
+        forM_ (Seq.filter ((== source) . (.bucket_id)) board) \task →
+          ensureBucket opts task defaultProject defaultKanban target
+  moveAll current inboxBucket
+  moveAll next current
 
 -- | Make the first task a subtask of the second, in addition to any parents it already has.
 setParent ∷ Options → Task → Task → IO ()

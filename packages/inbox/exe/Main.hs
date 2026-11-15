@@ -8,7 +8,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time (getZonedTime)
 import Inbox (Action (..), Focus (..), Menu (..), MenuEntry (..), Queue (..), attempt, inboxApp, typstText)
-import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue)
+import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue, mailRefs)
 import Inbox.Reviews (reviewQueue)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsorted)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
@@ -79,62 +79,71 @@ actions config opts =
 
 -- | Shown until 'menu' has loaded.
 loadingMenu ∷ MatrixConfig → Options → Menu
-loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", entries = actions config opts}
+loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", entries = actions config opts, listed = mempty}
 
--- | The start screen: what to do now and a table of how much waits in each visible context, then
---   the actions, among them marking the current item done where it comes from.
-menu ∷ MatrixConfig → Options → IO [Queue] → IO Menu
+-- | The start screen: what to do now and the next few items, a table of how much waits in each
+--   visible context, then the actions, among them marking the current item done where it comes from.
+--   Skipping the current item hides it until the inbox is closed or “Übersprungene zurücksetzen” is
+--   chosen; the result gives the menu for the titles hidden with „Überspringen“.
+menu ∷ MatrixConfig → Options → IO [Queue] → IO (Set Text → Menu)
 menu config opts queueList = do
   visible ← fetchVisible config
   habitica ← habiticaOptions =<< habiticaUserId
   github ← getToken
   (items, problems) ← fetchMatrix config MkMatrixOptions{vikunja = opts, habitica, github}
   names ← either (const []) (fmap (.name)) <$> attempt queueList
-  let current = nowAndNext config visible items
-      now = listToMaybe current
-      shown = [(index, context) | (index, context) ← zip [0 ..] config.contexts, context.key `Set.member` visible]
-      taskContexts = Map.fromList [(vikunjaKey n, item.context) | item ← items, Just (VikunjaDone n) ← [item.finish]]
-      tick checklist = tickChecklistItem habitica checklist.task checklist.item
-      focus = do
-        item ← now
-        HabiticaTick checklist ← item.finish
-        guard (checklist.text `elem` names)
-        pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue = checklist.text, finish = tick checklist})
-      done = do
-        item ← now
-        finish ←
-          item.finish <&> \case
-            VikunjaDone n →
-              Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value
-            HabiticaScore todoId → completeTodo habitica todoId
-            HabiticaTick checklist → tick checklist
-        pure ("Erledigt: " <> item.title, Perform (Act finish))
-  pure
-    MkMenu
-      { summary = matrixSummary config shown items now problems taskContexts
-      , entries =
-          fromList (maybeToList focus <> maybeToList done) <> actions config opts
-      }
+  pure \hidden →
+    let current = filter ((`Set.notMember` hidden) . (.title)) (nowAndNext config visible items)
+        now = listToMaybe current
+        skip = now <&> \item → ("Überspringen", Hide item.title)
+        shown = [(index, context) | (index, context) ← zip [0 ..] config.contexts, context.key `Set.member` visible]
+        taskContexts = Map.fromList [(vikunjaKey n, item.context) | item ← items, Just (VikunjaDone n) ← [item.finish]]
+        tick checklist = tickChecklistItem habitica checklist.task checklist.item
+        focus = do
+          item ← now
+          HabiticaTick checklist ← item.finish
+          guard (checklist.text `elem` names)
+          pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue = checklist.text, finish = tick checklist})
+        done = do
+          item ← now
+          finish ←
+            item.finish <&> \case
+              VikunjaDone n →
+                Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value
+              HabiticaScore todoId → completeTodo habitica todoId
+              HabiticaTick checklist → tick checklist
+          pure ("Erledigt: " <> item.title, Finish item.title finish)
+     in MkMenu
+          { summary = matrixSummary config shown items current problems taskContexts
+          , entries =
+              fromList (maybeToList focus <> maybeToList done <> maybeToList skip) <> actions config opts
+          , listed = Set.fromList ((.title) <$> nowAndNext config visible items)
+          }
 
 matrixSummary
   ∷ MatrixConfig
   → [(Int, ContextConfig)]
   → [MatrixItem]
-  → Maybe MatrixItem
+  → [MatrixItem]
+  -- ^ What to do now, then what comes after it.
   → [Text]
   → Map Text Int
   -- ^ Tree context by 'Item.key', of the Vikunja tasks in the matrix.
   → [(Text, Text)]
   → Text
-matrixSummary config shown items now problems taskContexts pending =
+matrixSummary config shown items current problems taskContexts pending =
   Text.intercalate "\n\n" . catMaybes $
-    [ Just ("*Jetzt:* " <> maybe "Nichts zu tun" (typstText . (.title)) now)
+    [ Just ("*Jetzt:* " <> maybe "Nichts zu tun" (typstText . (.title)) (listToMaybe current))
+    , if null next
+        then Nothing
+        else Just (Text.intercalate "\n" ("*Danach:*" : ["- " <> typstText item.title | item ← next]))
     , Just table
     , if null problems
         then Nothing
         else Just (Text.intercalate "\n" ("*Probleme:*" : ["- " <> typstText problem | problem ← problems]))
     ]
  where
+  next = take 3 (drop 1 current)
   table =
     "#table(columns: "
       <> show (length shown + 1)
@@ -150,7 +159,9 @@ matrixSummary config shown items now problems taskContexts pending =
   rows =
     [ ("Doing", matrixCount Doing)
     , ("Heute", matrixCount Today)
+    , ("Morgen", matrixCount Tomorrow)
     , ("Diese Woche", matrixCount ThisWeek)
+    , ("Nächste Woche", matrixCount NextWeek)
     , ("Backlog", matrixCount Backlog)
     , ("Inbox", inboxCount)
     ]
@@ -189,4 +200,4 @@ queues linkMode opts = do
              }
          , vikunjaUnsorted opts
          ]
-      <> [reviewQueue linkMode | reviewsWanted mode (workingHours now)]
+      <> [reviewQueue linkMode (mailRefs mode mailQueues) | reviewsWanted mode (workingHours now)]
