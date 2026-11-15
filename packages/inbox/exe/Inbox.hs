@@ -164,14 +164,23 @@ data Focus = MkFocus
 --   A run through all queues starts with the first item the queues on screen hold that is not
 --   handled; it is usually opened already.
 --   The given menu is shown until the loaded one arrives, and in its place if loading fails.
---   The loaded menu is shown for the keys hidden with 'Hide'.
+--   The loaded menu leaves out the titles hidden with 'Hide' or finished with 'Finish'; a failed
+--   load keeps the menu that loaded before it and notes the failure.
 inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → IO (Set Text → Menu) → App e t
 inboxApp io worker queues placeholder menu = proc () → do
-  menuLoader ← effectIOLoader io (const (attempt menu)) ⤙ ()
-  queueLoader ← effectIOLoader io (loadQueues worker queues) ⤙ ()
+  menuLoader ←
+    effectIOLoader
+      io
+      keepMenu
+      (const (either (MkLoadedMenu Nothing . Just) (\m → MkLoadedMenu (Just m) Nothing) <$> attempt menu))
+      ⤙
+        ()
+  queueLoader ← effectIOLoader io const (loadQueues worker queues) ⤙ ()
   untilLeftState (menuStep io worker queues placeholder)
     ⤙
       (MkSources{menu = menuLoader, queues = queueLoader}, MkHandled mempty mempty mempty mempty)
+ where
+  keepMenu new old = MkLoadedMenu{menu = new.menu <|> old.menu, failure = new.failure}
 
 -- | One visit of the menu; the remembered keys afterwards.
 menuStep
@@ -180,9 +189,8 @@ menuStep io worker queues placeholder = proc (sources, remembered) → do
   effectIO io (\(s, h) → s.menu.reload () *> s.queues.reload h) ⤙ (sources, remembered)
   (choice, shown) ← selectDyn ⤙ menuPrompt placeholder remembered <$> sources.menu.latest <*> sources.queues.latest
   current ← sampleDyn ⤙ sources.menu.latest
-  let handled = case current of
-        Just (Right render) → remembered{finished = Set.intersection remembered.finished (render remembered.hidden).listed}
-        _ → remembered
+  let prune render = remembered{finished = Set.intersection remembered.finished (render remembered.hidden).listed}
+      handled = maybe remembered prune (current >>= (.menu))
   case choice of
     Refresh → returnA ⤙ Right handled
     Entry (Hide key) → returnA ⤙ Right handled{hidden = Set.insert key handled.hidden}
@@ -194,7 +202,7 @@ menuStep io worker queues placeholder = proc (sources, remembered) → do
       handled' ← workThrough ⤙ (Just focus, handled, Nothing)
       returnA ⤙ Right handled'
     ResetSkipped → do
-      handled' ← workThrough ⤙ (Nothing, handled{skipped = mempty, hidden = mempty}, Nothing)
+      handled' ← workThrough ⤙ (Nothing, handled{skipped = mempty, hidden = mempty, finished = mempty}, Nothing)
       returnA ⤙ Right handled'
     Entry (Finish title act) → do
       result ← effectIO io (run worker . attempt) ⤙ act
@@ -225,9 +233,9 @@ menuStep io worker queues placeholder = proc (sources, remembered) → do
 data MenuChoice
   = -- | One of the menu's own entries.
     Entry MenuEntry
-  | -- | Forget the skipped and the hidden items and work through all queues.
+  | -- | Forget the skipped, the hidden and the finished items and work through all queues.
     ResetSkipped
-  | -- | Show the menu again, loaded afresh.
+  | -- | Show the menu again; it loads afresh while the last loaded one is shown.
     Refresh
 
 -- | Every queue with its items, fetched together, and the first item opening on the worker.
@@ -239,11 +247,19 @@ data Queues = MkQueues
   --   'Nothing' when there was none or a queue before it or sharing its name could not be fetched.
   }
 
+-- | The menu as last loaded; a failed load keeps the menu that loaded before it.
+data LoadedMenu = MkLoadedMenu
+  { menu ∷ Maybe (Set Text → Menu)
+  -- ^ The newest menu that loaded, for the titles left out; 'Nothing' until one has.
+  , failure ∷ Maybe Text
+  -- ^ Why the newest load failed, as from 'attempt'; 'Nothing' when it succeeded.
+  }
+
 -- | What the start screen shows, loaded in the background on every visit and shown with its
 --   last loaded value until the new one arrives.
 data Sources t = MkSources
-  { menu ∷ Loader t () (Either Text (Set Text → Menu))
-  -- ^ The menu for the titles hidden with 'Hide'; 'Left' when it could not be loaded.
+  { menu ∷ Loader t () LoadedMenu
+  -- ^ The menu for the titles hidden with 'Hide' or finished with 'Finish'.
   , queues ∷ Loader t Handled Queues
   -- ^ The queues, for the counts and the first item of a run through all queues.
   }
@@ -255,19 +271,9 @@ loadQueues worker queues h = do
   upcoming ← traverse (start worker . attempt . fmap Just) (firstPending h =<< rightToMaybe fetched)
   pure MkQueues{fetched, upcoming}
 
--- | The first item of a run through all queues, from the queues on screen: the one already
---   opening if the remembered keys still do not hide it, otherwise the first one they do not
---   hide, opened on the worker; 'Nothing' when there is none.
-firstOffer ∷ Worker → Handled → Queues → IO (Maybe (STM (Either Text (Maybe Offer))))
-firstOffer worker h q = do
-  prepared ← traverse atomically q.upcoming
-  case prepared of
-    Just (Right (Just offer)) | not (isHandled h offer.item) → pure (Just (pure (Right (Just offer))))
-    _ → traverse (start worker . attempt . fmap Just) (firstPending h =<< rightToMaybe q.fetched)
-
 -- | The menu with what has loaded so far; every option carries the queues its counts were taken from.
 menuPrompt
-  ∷ Menu → Handled → Maybe (Either Text (Set Text → Menu)) → Maybe Queues → Prompt (Seq (Text, (MenuChoice, Maybe Queues)))
+  ∷ Menu → Handled → Maybe LoadedMenu → Maybe Queues → Prompt (Seq (Text, (MenuChoice, Maybe Queues)))
 menuPrompt placeholder handled loaded queues =
   let fetched = maybe (Right []) (.fetched) queues
       skipped = skippedCount handled fetched
@@ -281,16 +287,23 @@ menuPrompt placeholder handled loaded queues =
         ]
       (summary, entries) = case loaded of
         Nothing → (placeholder.summary waiting, placeholder.entries)
-        Just (Left err) → (plainTypst err, placeholder.entries)
-        Just (Right render) → let m = render (handled.hidden <> handled.finished) in (m.summary waiting, m.entries)
+        Just MkLoadedMenu{menu = Nothing, failure} → (foldMap plainTypst failure, placeholder.entries)
+        Just MkLoadedMenu{menu = Just render, failure} →
+          let m = render (handled.hidden <> handled.finished)
+           in ( m.summary waiting <> foldMap (\err → "\n\n" <> plainTypst (fromMaybe err (viaNonEmpty head (lines err)))) failure
+              , m.entries
+              )
    in MkPrompt
         (summary <> foldMap (\q → "\n\n" <> queueCounts handled q.fetched <> skippedNote) queues)
         ( fmap (fmap ((,queues) . Entry)) entries
-            <> fromList [("Übersprungene zurücksetzen", (ResetSkipped, queues)) | skipped > 0 || not (Set.null handled.hidden)]
+            <> fromList
+              [ ("Übersprungene zurücksetzen", (ResetSkipped, queues))
+              | skipped > 0 || not (Set.null handled.hidden) || not (Set.null handled.finished)
+              ]
             <> one ("Aktualisieren", (Refresh, queues))
         )
 
--- | Item keys remembered for the session, so lagging sources do not offer them again.
+-- | What the session remembers: item keys, so lagging sources do not offer them again, and titles the menu leaves out.
 data Handled = MkHandled
   { done ∷ Set Text
   -- ^ Items an action finished.
@@ -301,9 +314,10 @@ data Handled = MkHandled
   --   more.
   , hidden ∷ Set Text
   -- ^ Keys hidden with 'Hide', given to the menu each time it is loaded. Cleared by
-  --   “Übersprungene zurücksetzen”, never pruned.
+  --   “Übersprungene zurücksetzen” along with the finished titles, never pruned.
   , finished ∷ Set Text
-  -- ^ Titles finished with 'Finish', left out of the menu until a load no longer lists them.
+  -- ^ Titles finished with 'Finish', left out of the menu until a load no longer lists them or
+  --   “Übersprungene zurücksetzen” is chosen.
   }
 
 -- | Whether the item is not to be offered: an action finished it, or it was skipped and has not changed since.
@@ -397,6 +411,17 @@ reportFailures = proc (broken, handled) →
 prefetch ∷ Worker → IO [Queue] → (Maybe Focus, Handled) → IO (STM (Either Text (Maybe Offer)))
 prefetch worker queues (focus, h) =
   start worker (attempt (queues >>= \qs → rightToMaybe <$> nextItem (offered focus qs) h))
+
+-- | The first item of a run through all queues, from the queues on screen: the one already
+--   opening if the remembered keys still do not hide it, otherwise the first one they do not
+--   hide, opened on the worker; 'Nothing' when there is none.
+firstOffer ∷ Worker → Handled → Queues → IO (Maybe (STM (Either Text (Maybe Offer))))
+firstOffer worker h q = do
+  prepared ← traverse atomically q.upcoming
+  case prepared of
+    Just (Right (Just offer)) | not (isHandled h offer.item) → pure (Just (pure (Right (Just offer))))
+    Just (Left _) → pure Nothing
+    _ → traverse (start worker . attempt . fmap Just) (firstPending h =<< rightToMaybe q.fetched)
 
 -- | The upcoming item if its load found one, otherwise a fresh load, which also decides whether
 --   the focus is finished or, without a focus, prunes the skipped items.

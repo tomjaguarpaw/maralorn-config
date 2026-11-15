@@ -95,9 +95,10 @@ import Control.Arrow (returnA)
 import Control.Arrow.Loop
 import Control.Arrow.Operational (op)
 import Control.Concurrent (forkIO)
+import Control.Concurrent.MVar (modifyMVar_)
 import Data.Profunctor (lmap)
 import Data.Text qualified as Text
-import Reflex (Dynamic, Reflex, constDyn, current, holdDyn, newTriggerEvent, sample)
+import Reflex (Dynamic, Reflex, constDyn, current, foldDyn, holdDyn, newTriggerEvent, sample)
 import Relude hiding (Handle)
 import Typst (typstEscape, typstLines, typstString)
 
@@ -189,19 +190,21 @@ effectIOAsync io f = effect \i' → MkReflexAction $ effReader \r → withReflex
 -- showing the last result while the next load runs.
 data Loader t i o = MkLoader
   { latest ∷ Dynamic t (Maybe o)
-  -- ^ 'Nothing' until a load has finished, then the result of the most recently started load
-  --   that has finished; an older load finishing later is dropped.
+  -- ^ 'Nothing' until a load has finished, then the results of the finished loads combined in
+  --   the order they were started; an older load finishing after a newer one is dropped.
   , reload ∷ i → IO ()
   -- ^ Start a load in the background. If it throws, the exception goes to stderr and 'latest'
   --   keeps its value, so catch what it may fail with.
   }
 
--- | Build a 'Loader' once, at the start of the app, and call its 'reload' from effects.
-effectIOLoader ∷ IOE e → (i → IO o) → Dialog e t () (Loader t i o)
-effectIOLoader io f = effect \() → MkReflexAction $ effReader \r → withReflex r do
+-- | Build a 'Loader' once, at the start of the app, and call its 'reload' from effects. The
+-- function combines a newly loaded result with the one held, e.g. to keep the last good part
+-- when a load fails; pass 'const' to replace it.
+effectIOLoader ∷ IOE e → (o → o → o) → (i → IO o) → Dialog e t () (Loader t i o)
+effectIOLoader io combine f = effect \() → MkReflexAction $ effReader \r → withReflex r do
   (finished, deliver) ← reflex r newTriggerEvent
-  latest ← reflex r (holdDyn Nothing (Just <$> finished))
-  (started, delivered) ← effIO io ((,) <$> newIORef (0 ∷ Int) <*> newIORef 0)
+  latest ← reflex r (foldDyn (\new old → Just (maybe new (combine new) old)) Nothing finished)
+  (started, delivered) ← effIO io ((,) <$> newIORef (0 ∷ Int) <*> newMVar 0)
   pure
     MkLoader
       { latest
@@ -209,8 +212,7 @@ effectIOLoader io f = effect \() → MkReflexAction $ effReader \r → withRefle
           n ← atomicModifyIORef' started (\k → (k + 1, k + 1))
           void $ forkIO do
             o ← f i'
-            newest ← atomicModifyIORef' delivered (\d → if n > d then (n, True) else (d, False))
-            when newest (deliver o)
+            modifyMVar_ delivered \d → if n > d then deliver o $> n else pure d
       }
 
 -- | Sample a reflex 'Dynamic' to its current value when the arrow runs.

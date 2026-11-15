@@ -98,7 +98,8 @@ Prefer this to sampling once and building a static prompt.
 - `effectIOAsync io`: start a plain `IO` action in the background; its result arrives as a
   `Dynamic t (Maybe o)` for a `*Dyn` prompt (section 4).
 - `effectIOLoader io`: build once a `Loader` whose `reload` starts the action in the background and
-  whose `latest` Dynamic keeps the newest result, for prompts that show the last known data while it
+  whose `latest` Dynamic keeps the newest result, combining each result with the held one (`const`
+  replaces it), for prompts that show the last known data while it
   reloads.
 - `effect`: the general form, with access to the reflex handle. Use it only when you have to build
   reflex machinery. Its function must work for any backend (the `∀ h` in its type). An app

@@ -84,7 +84,7 @@ loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", en
 -- | The start screen: what to do now and the next few items, a table of how much waits in each
 --   visible context, then the actions, among them marking the current item done where it comes from.
 --   Skipping the current item hides it until the inbox is closed or “Übersprungene zurücksetzen” is
---   chosen; the result gives the menu for the titles hidden that way.
+--   chosen; the result gives the menu for the titles hidden with „Überspringen“.
 menu ∷ MatrixConfig → Options → IO [Queue] → IO (Set Text → Menu)
 menu config opts queueList = do
   visible ← fetchVisible config
