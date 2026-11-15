@@ -254,7 +254,10 @@ renderPage n input fire p = do
         , msg
         , rendered
         , controls = \_ →
-            optionButtons (const True) ((\(k, (label, _)) → (k <$ guard (not (isUpper k)), label)) <$> assignKeys (toList p.opts))
+            optionButtons
+              ""
+              (const True)
+              ((\(k, (label, _)) → (k <$ guard (not (isUpper k)), label)) <$> assignKeys (toList p.opts))
         , answer = choose p.opts fire
         }
     InputSearch →
@@ -266,7 +269,7 @@ renderPage n input fire p = do
             div_ [class_ "flex shrink-0 gap-[3px]"] do
               input_ [id_ "dialog-filter", name_ "q", value_ q, autofocus_, class_ (inputClasses <> " flex-1 min-w-0")]
               button_ [type_ "submit", formmethod_ "get", class_ (choiceClasses <> " shrink-0 " <> segmentClasses 1 0)] "Suchen"
-            optionButtons (matches q) ((Nothing,) . fst <$> toList p.opts)
+            optionButtons "search-rows" (matches q) ((Nothing,) . fst <$> toList p.opts)
         , answer = choose p.opts fire
         }
     InputText →
@@ -316,12 +319,15 @@ renderPage n input fire p = do
         }
  where
   matches q label = Text.toLower q `Text.isInfixOf` Text.toLower label
-  optionButtons ∷ (Text → Bool) → [(Maybe Char, Text)] → Html ()
-  optionButtons shown labels =
+  -- extra: further classes for the @#dialog-options@ container
+  optionButtons ∷ Text → (Text → Bool) → [(Maybe Char, Text)] → Html ()
+  optionButtons extra shown labels =
     div_
       [ id_ "dialog-options"
       , class_
-          "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 auto-rows-[minmax(4rem,auto)] gap-x-[3px] gap-y-[6px] min-h-0 overflow-y-auto"
+          ( "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 auto-rows-[minmax(4rem,auto)] gap-x-[3px] gap-y-[6px] min-h-0 overflow-y-auto "
+              <> extra
+          )
       ]
       $ forM_ (zip [0 ..] labels) \(i, (key, label)) →
         button_
@@ -573,8 +579,10 @@ pageStyle =
       .tone6-light { --f: var(--light-bg); --e: var(--light-e); --g: var(--light-g); } }
     \#dialog-options.stacked { grid-template-columns: 1fr; }
     \#dialog-options.stacked > .segment { border-radius: 0 32px 32px 0; }
-    \#dialog-options.stacked > .segment:nth-child(odd) { --f: var(--deep-bg); --e: var(--deep-e); --g: var(--deep-g); }
-    \#dialog-options.stacked > .segment:nth-child(even) { --f: var(--light-bg); --e: var(--light-e); --g: var(--light-g); }
+    \#dialog-options.stacked:not(.search-rows) > .segment:nth-child(odd) { --f: var(--deep-bg); --e: var(--deep-e); --g: var(--deep-g); }
+    \#dialog-options.stacked:not(.search-rows) > .segment:nth-child(even) { --f: var(--light-bg); --e: var(--light-e); --g: var(--light-g); }
+    \#dialog-options.search-rows { grid-template-columns: 1fr; grid-auto-rows: auto; }
+    \#dialog-options.search-rows > .segment { display: block; --f: var(--deep-bg); --e: var(--deep-e); --g: var(--deep-g); border-radius: 0 32px 32px 0; min-height: 0; padding: 10px 20px 10px 12px; text-align: left; font: 600 16px/1.35 "Saira", sans-serif; text-transform: none; letter-spacing: normal; overflow-wrap: break-word; hyphens: manual; }
     \#dialog-form:has(.stacked) { max-height: none; }
     .segment { font-family: "Oxanium", sans-serif; background: var(--f); color: \#fff;
       box-shadow: inset 0 0 0 var(--ew) var(--e), inset 0 0 16px var(--g), 0 0 4px var(--e), 0 0 18px var(--g), 0 0 44px rgba(32, 64, 255, .45);
