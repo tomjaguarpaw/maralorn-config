@@ -293,7 +293,7 @@ dailyItems context daily = case fromMaybe [] daily.checklist of
     [ habiticaItem
         Today
         context
-        (withoutTime daily.text <> ": " <> entry.text)
+        (withoutTime daily.text <> ": " <> Text.stripEnd (Text.dropWhileEnd (== '*') entry.text))
         (HabiticaTick MkChecklistRef{task = daily.id, item = entry.id, text = entry.text})
     | entry ← entries
     , not entry.completed
