@@ -162,7 +162,7 @@ folderThreads mode selection folder = do
     ]
 
 -- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any,
---   and below the thread the review request when my review of that pull request is due.
+--   and below the thread the review request while that pull request asks me for a review.
 mailItem ∷ Options → Links → Folder → Maybe Ref → NonEmpty FilePath → Item
 mailItem opts linkMode folder ref files =
   MkItem

@@ -70,8 +70,8 @@ data ReviewRequest = MkReviewRequest
   { status ∷ Status
   -- ^ The state every pull request in the inbox shows.
   , requested ∷ Bool
-  -- ^ My review is still due: I have not reviewed the pull request, or I was asked again
-  --   after 'myReview'. A request withdrawn without a review still counts.
+  -- ^ GitHub currently lists me among the pull request's requested reviewers; a request to a
+  --   team I am in does not count.
   , description ∷ Text
   -- ^ The pull request's description as plain text; empty when it has none.
   , requestedAt ∷ Maybe UTCTime
@@ -136,7 +136,7 @@ fetchReviewRequest ∷ Ref → IO (Maybe ReviewRequest)
 fetchReviewRequest ref = askGitHub reviewQuery ref (answer "pullRequest" reviewRequestOf)
 
 -- | The state of an issue or pull request, and the review request when it is a pull request
---   whose review by me is due; one query either way.
+--   that asks me for a review; one query either way.
 fetchState ∷ Ref → IO (Maybe Status, Maybe ReviewRequest)
 fetchState ref = case ref.kind of
   Issue → (,) <$> fetchStatus ref <*> pure Nothing
@@ -187,7 +187,7 @@ reviewQuery ∷ Text
 reviewQuery =
   "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { "
     <> pullRequestFields
-    <> " bodyText headRefOid viewerLatestReview { "
+    <> " bodyText headRefOid reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { isViewer } } } } viewerLatestReview { "
     <> reviewFields
     <> " commit { oid } } reviewThreads(last: 100) { nodes { isResolved comments(first: 1) { nodes { id } } } } requests: timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 20) { nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { isViewer } } } } } discussion: timelineItems(itemTypes: [ISSUE_COMMENT, PULL_REQUEST_REVIEW], last: 20) { nodes { ... on IssueComment { author { login } createdAt bodyText } ... on PullRequestReview { "
     <> reviewFields
@@ -248,6 +248,12 @@ commentOf resolved node = do
         pure ((path, body) <$ guard (Set.notMember (fromMaybe commentId parent) resolved))
   pure (at <&> \written → MkComment{author, at = written, verdict, text, inline})
 
+-- | Whether a review request names me as the reviewer.
+viewerAsked ∷ Object → Parser Bool
+viewerAsked node = do
+  reviewer ← node .:? "requestedReviewer"
+  maybe (pure False) (fmap (fromMaybe False) . (.:? "isViewer")) reviewer
+
 -- | Read the 'ReviewRequest' fields of a pull request.
 reviewRequestOf ∷ Object → Parser ReviewRequest
 reviewRequestOf item = do
@@ -264,14 +270,14 @@ reviewRequestOf item = do
         _ → pure Nothing
   events ← (.: "nodes") =<< item .: "requests"
   asked ← forM events \event → do
-    reviewer ← event .:? "requestedReviewer"
-    isViewer ← maybe (pure False) (fmap (fromMaybe False) . (.:? "isViewer")) reviewer
+    isViewer ← viewerAsked event
     createdAt ← event .: "createdAt"
     pure (createdAt <$ guard isViewer)
   let requestedAt = viaNonEmpty last (catMaybes asked)
   latest ← item .:? "viewerLatestReview"
   myReview ← join <$> traverse (commentOf resolved) latest
-  let requested = maybe True (\review → any (> review.at) requestedAt) myReview
+  open ∷ [Object] ← (.: "nodes") =<< item .: "reviewRequests"
+  requested ← or <$> traverse viewerAsked open
   reviewedOid ← maybe (pure Nothing) (\review → traverse (.: "oid") =<< review .:? "commit") latest
   let outdated = isJust myReview && reviewedOid /= Just headRefOid
   nodes ← (.: "nodes") =<< item .: "discussion"
