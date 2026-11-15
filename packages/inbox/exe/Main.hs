@@ -150,7 +150,9 @@ matrixSummary config shown items now problems taskContexts pending =
   rows =
     [ ("Doing", matrixCount Doing)
     , ("Heute", matrixCount Today)
+    , ("Morgen", matrixCount Tomorrow)
     , ("Diese Woche", matrixCount ThisWeek)
+    , ("Nächste Woche", matrixCount NextWeek)
     , ("Backlog", matrixCount Backlog)
     , ("Inbox", inboxCount)
     ]

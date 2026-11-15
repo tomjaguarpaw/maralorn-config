@@ -114,7 +114,7 @@ readMatrixConfig = do
       pure (MkMatrixConfig [])
 
 -- | How soon an item is meant to be done; later constructors are more urgent.
-data Horizon = Inbox | Backlog | ThisWeek | Today | Doing
+data Horizon = Inbox | Backlog | NextWeek | ThisWeek | Tomorrow | Today | Doing
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 -- | Where an item comes from; the constructor order is the order within a cell.
@@ -233,7 +233,9 @@ vikunjaItems config zone today opts = do
   columns =
     [ (Vikunja.inboxBucket, Inbox)
     , (Vikunja.backlogBucket, Backlog)
+    , (Vikunja.nextWeekBucket, NextWeek)
     , (Vikunja.weekBucket, ThisWeek)
+    , (Vikunja.tomorrowBucket, Tomorrow)
     , (Vikunja.todayBucket, Today)
     , (Vikunja.doingBucket, Doing)
     ]
