@@ -275,14 +275,25 @@ dailyTime =
     . drop 1
     . Text.splitOn "("
 
+-- | A daily's title without the time 'dailyTime' reads from it.
+withoutTime ∷ Text → Text
+withoutTime title =
+  fromMaybe title $
+    listToMaybe
+      [ Text.strip (Text.stripEnd before <> " " <> Text.stripStart (Text.drop 1 after))
+      | (before, rest) ← Text.breakOnAll "(" title
+      , let (inside, after) = Text.breakOn ")" (Text.drop 1 rest)
+      , isJust (parseTimeM @_ @TimeOfDay False defaultTimeLocale "%-H:%M" (toString inside))
+      ]
+
 dailyItems ∷ Int → Daily → [MatrixItem]
 dailyItems context daily = case fromMaybe [] daily.checklist of
-  [] → [habiticaItem Today context daily.text (HabiticaScore daily.id)]
+  [] → [habiticaItem Today context (withoutTime daily.text) (HabiticaScore daily.id)]
   entries →
     [ habiticaItem
         Today
         context
-        (daily.text <> ": " <> entry.text)
+        (withoutTime daily.text <> ": " <> entry.text)
         (HabiticaTick MkChecklistRef{task = daily.id, item = entry.id, text = entry.text})
     | entry ← entries
     , not entry.completed
