@@ -543,7 +543,7 @@ pageStyle =
     \#dialog-message a:active { background-color: \#9fb4ff; color: \#070d18; }
     \#dialog-message a:focus-visible { outline: 2px solid \#9fb4ff; outline-offset: 1px; }
     \#dialog-options > [hidden] { display: none; }
-    \#dialog-options mark { background: none; color: inherit; text-decoration: underline 2px; text-underline-offset: 3px; }
+    \#dialog-options mark { background: var(--light-e); color: \#0b1422; text-shadow: none; border-radius: 2px; }
     .key-badge { display: none; }
     @media (hover: hover) and (pointer: fine) {
       .key-badge { display: inline-block; margin-right: auto; font: 700 15px/1 "Oxanium", sans-serif; text-transform: none; letter-spacing: normal; background: var(--light-e); color: \#0b1422; padding: 3px 6px; border-radius: 2px; text-shadow: none; box-shadow: 0 0 0 1px \#2040ff; } }
