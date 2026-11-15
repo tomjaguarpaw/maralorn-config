@@ -348,6 +348,17 @@ data Running = MkRunning
 -- | What the user picked for the item on screen.
 data Choice = Do Action | Skip | BackToMenu
 
+-- | How the user moved on from the item on screen.
+data Leaving
+  = -- | “Überspringen”.
+    Skipped
+  | -- | “Hauptmenü”.
+    ToMenu
+  | -- | An 'Update' changed the item.
+    Edited
+  | -- | An action finished the item once this effect has run; it has not run yet.
+    Finished (IO ())
+
 -- | An item ready to be shown.
 data Offer = MkOffer
   { item ∷ Item
@@ -439,7 +450,7 @@ openFrom worker q (item, open) = case q.upcoming of
 --   While an item is shown, every queue loads again through the start screen's loader with that
 --   item counted as done, and the next item comes from that load. Effects of finished items run
 --   on the worker meanwhile; the ones that fail are shown before the next item, and their items
---   are offered again.
+--   are offered again. An item an action leaves open and unchanged is opened again and asked anew.
 offerNext
   ∷ Reflex.Reflex t
   ⇒ IOE e → Worker → Dialog e t (Loader t (Maybe Focus, Handled) Queues, Progress) (Either Progress Progress)
@@ -467,28 +478,38 @@ offerNext io worker = proc (loader, progress) → do
             returnA ⤙ leave handled
           Right () → returnA ⤙ leave handled
       Right (NoneLeft pruned) → returnA ⤙ leave pruned
-      Right (Ready (_, offer)) → do
+      Right (Ready (reopen, offer)) → do
         let item = offer.item
         upcoming ←
           effectIO io (\(l, f, h) → l.reload (f, h)) ⤙ (loader, progress.focus, handled{done = Set.insert item.key handled.done})
         let advance h running = Right MkProgress{focus = progress.focus, handled = h, upcoming = Just upcoming, running}
-        choice ←
-          select
-            ⤙
-              MkPrompt
-                offer.prompt
-                (fmap (fmap Do) offer.actions <> fromList [("Überspringen", Skip), ("Hauptmenü", BackToMenu)])
-        case choice of
-          BackToMenu → returnA ⤙ leave handled
-          Skip → returnA ⤙ advance handled{skipped = Map.insert item.key item.version handled.skipped} still
-          Do action → do
-            outcome ← runAction io ⤙ action
-            case outcome of
-              StillOpen → returnA ⤙ continue handled
-              Changed → returnA ⤙ continue handled
-              Finishing act → do
-                result ← effectIO io (start worker . attempt) ⤙ act
-                returnA ⤙ advance handled{done = Set.insert item.key handled.done} (still :|> MkRunning{key = item.key, result})
+        leaving ← untilLeft askItem ⤙ (reopen, offer)
+        case leaving of
+          ToMenu → returnA ⤙ leave handled
+          Skipped → returnA ⤙ advance handled{skipped = Map.insert item.key item.version handled.skipped} still
+          Edited → returnA ⤙ continue handled
+          Finished act → do
+            result ← effectIO io (start worker . attempt) ⤙ act
+            returnA ⤙ advance handled{done = Set.insert item.key handled.done} (still :|> MkRunning{key = item.key, result})
+ where
+  askItem = proc (reopen, offer) → do
+    choice ←
+      select
+        ⤙
+          MkPrompt
+            offer.prompt
+            (fmap (fmap Do) offer.actions <> fromList [("Überspringen", Skip), ("Hauptmenü", BackToMenu)])
+    case choice of
+      Skip → returnA ⤙ Left Skipped
+      BackToMenu → returnA ⤙ Left ToMenu
+      Do action → do
+        outcome ← runAction io ⤙ action
+        case outcome of
+          StillOpen → do
+            reopened ← effectIO io id ⤙ reopen
+            returnA ⤙ Right (reopen, reopened)
+          Changed → returnA ⤙ Left Edited
+          Finishing act → returnA ⤙ Left (Finished act)
 
 -- | The queues an item is offered from: only those the focus names, if there is one.
 offered ∷ Maybe Focus → [(Queue, a)] → [(Queue, a)]
