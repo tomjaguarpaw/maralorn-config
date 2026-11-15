@@ -83,15 +83,18 @@ loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", en
 
 -- | The start screen: what to do now and the next few items, a table of how much waits in each
 --   visible context, then the actions, among them marking the current item done where it comes from.
-menu ∷ MatrixConfig → Options → IO [Queue] → IO Menu
-menu config opts queueList = do
+--   Skipping the current item hides it until the inbox is closed or “Übersprungene zurücksetzen” is
+--   chosen; the given set holds the titles of the hidden items.
+menu ∷ MatrixConfig → Options → IO [Queue] → Set Text → IO Menu
+menu config opts queueList hidden = do
   visible ← fetchVisible config
   habitica ← habiticaOptions =<< habiticaUserId
   github ← getToken
   (items, problems) ← fetchMatrix config MkMatrixOptions{vikunja = opts, habitica, github}
   names ← either (const []) (fmap (.name)) <$> attempt queueList
-  let current = nowAndNext config visible items
+  let current = filter ((`Set.notMember` hidden) . (.title)) (nowAndNext config visible items)
       now = listToMaybe current
+      skip = now <&> \item → ("Überspringen", Hide item.title)
       shown = [(index, context) | (index, context) ← zip [0 ..] config.contexts, context.key `Set.member` visible]
       taskContexts = Map.fromList [(vikunjaKey n, item.context) | item ← items, Just (VikunjaDone n) ← [item.finish]]
       tick checklist = tickChecklistItem habitica checklist.task checklist.item
@@ -113,7 +116,7 @@ menu config opts queueList = do
     MkMenu
       { summary = matrixSummary config shown items current problems taskContexts
       , entries =
-          fromList (maybeToList focus <> maybeToList done) <> actions config opts
+          fromList (maybeToList focus <> maybeToList done <> maybeToList skip) <> actions config opts
       }
 
 matrixSummary

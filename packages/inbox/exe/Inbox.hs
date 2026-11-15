@@ -138,6 +138,8 @@ data MenuEntry
     Perform Action
   | -- | Work through only the queues the focus names.
     WorkOn Focus
+  | -- | Remember the key as hidden for the session, then show the menu again.
+    Hide Text
 
 -- | A Habitica checklist entry bound to a queue by name.
 data Focus = MkFocus
@@ -151,13 +153,15 @@ data Focus = MkFocus
 --   Working through the queues loads the next item while the current one is shown.
 --   Showing it fetches every queue to count the items left and starts opening the first one;
 --   the given menu is shown until the loaded one arrives, and in its place if loading fails.
-inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → IO Menu → App e t
-inboxApp io worker queues placeholder menu = proc () → untilLeft (menuStep io worker queues placeholder menu) ⤙ MkHandled mempty mempty
+--   The menu loader is given the keys hidden with 'Hide'.
+inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → (Set Text → IO Menu) → App e t
+inboxApp io worker queues placeholder menu = proc () → untilLeft (menuStep io worker queues placeholder menu) ⤙ MkHandled mempty mempty mempty
 
 -- | One visit of the menu; the remembered keys afterwards.
-menuStep ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → IO Menu → Dialog e t Handled (Either () Handled)
+menuStep
+  ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → (Set Text → IO Menu) → Dialog e t Handled (Either () Handled)
 menuStep io worker queues placeholder menu = proc handled → do
-  loaded ← effectIOAsync io (const (attempt menu)) ⤙ ()
+  loaded ← effectIOAsync io (attempt . menu . (.hidden)) ⤙ handled
   (fetched, upcoming) ← effectIO io loadQueues ⤙ handled
   let counts = queueCounts handled fetched
       skipped = skippedCount handled fetched
@@ -177,12 +181,13 @@ menuStep io worker queues placeholder menu = proc handled → do
          in MkPrompt
               (summary <> "\n\n" <> counts <> skippedNote)
               ( fmap (fmap Entry) entries
-                  <> fromList [("Übersprungene zurücksetzen", ResetSkipped) | skipped > 0]
+                  <> fromList [("Übersprungene zurücksetzen", ResetSkipped) | skipped > 0 || not (Set.null handled.hidden)]
                   <> one ("Aktualisieren", Refresh)
               )
   choice ← selectDyn ⤙ prompt <$> loaded
   case choice of
     Refresh → returnA ⤙ Right handled
+    Entry (Hide key) → returnA ⤙ Right handled{hidden = Set.insert key handled.hidden}
     Entry WorkThrough → do
       handled' ← workThrough ⤙ (Nothing, handled, upcoming)
       returnA ⤙ Right handled'
@@ -190,7 +195,7 @@ menuStep io worker queues placeholder menu = proc handled → do
       handled' ← workThrough ⤙ (Just focus, handled, Nothing)
       returnA ⤙ Right handled'
     ResetSkipped → do
-      handled' ← workThrough ⤙ (Nothing, handled{skipped = mempty}, Nothing)
+      handled' ← workThrough ⤙ (Nothing, handled{skipped = mempty, hidden = mempty}, Nothing)
       returnA ⤙ Right handled'
     Entry (Perform action) → do
       outcome ← runAction io ⤙ action
@@ -219,7 +224,7 @@ menuStep io worker queues placeholder menu = proc handled → do
 data MenuChoice
   = -- | One of the menu's own entries.
     Entry MenuEntry
-  | -- | Forget the skipped items and work through all queues.
+  | -- | Forget the skipped and the hidden items and work through all queues.
     ResetSkipped
   | -- | Show the menu again, loaded afresh.
     Refresh
@@ -233,6 +238,9 @@ data Handled = MkHandled
   --   again after “Übersprungene zurücksetzen” in the menu or once their version differs. A run
   --   without a focus that finds no item left forgets the ones no queue lists in that version any
   --   more.
+  , hidden ∷ Set Text
+  -- ^ Keys hidden with 'Hide', given to the menu each time it is loaded. Cleared by
+  --   “Übersprungene zurücksetzen”, never pruned.
   }
 
 -- | Whether the item is not to be offered: an action finished it, or it was skipped and has not changed since.
