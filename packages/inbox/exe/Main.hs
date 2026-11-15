@@ -81,8 +81,8 @@ actions config opts =
 loadingMenu ∷ MatrixConfig → Options → Menu
 loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", entries = actions config opts}
 
--- | The start screen: what to do now and a table of how much waits in each visible context, then
---   the actions, among them marking the current item done where it comes from.
+-- | The start screen: what to do now and the next few items, a table of how much waits in each
+--   visible context, then the actions, among them marking the current item done where it comes from.
 menu ∷ MatrixConfig → Options → IO [Queue] → IO Menu
 menu config opts queueList = do
   visible ← fetchVisible config
@@ -111,7 +111,7 @@ menu config opts queueList = do
         pure ("Erledigt: " <> item.title, Perform (Act finish))
   pure
     MkMenu
-      { summary = matrixSummary config shown items now problems taskContexts
+      { summary = matrixSummary config shown items current problems taskContexts
       , entries =
           fromList (maybeToList focus <> maybeToList done) <> actions config opts
       }
@@ -120,21 +120,26 @@ matrixSummary
   ∷ MatrixConfig
   → [(Int, ContextConfig)]
   → [MatrixItem]
-  → Maybe MatrixItem
+  → [MatrixItem]
+  -- ^ What to do now, then what comes after it.
   → [Text]
   → Map Text Int
   -- ^ Tree context by 'Item.key', of the Vikunja tasks in the matrix.
   → [(Text, Text)]
   → Text
-matrixSummary config shown items now problems taskContexts pending =
+matrixSummary config shown items current problems taskContexts pending =
   Text.intercalate "\n\n" . catMaybes $
-    [ Just ("*Jetzt:* " <> maybe "Nichts zu tun" (typstText . (.title)) now)
+    [ Just ("*Jetzt:* " <> maybe "Nichts zu tun" (typstText . (.title)) (listToMaybe current))
+    , if null next
+        then Nothing
+        else Just (Text.intercalate "\n" ("*Danach:*" : ["- " <> typstText item.title | item ← next]))
     , Just table
     , if null problems
         then Nothing
         else Just (Text.intercalate "\n" ("*Probleme:*" : ["- " <> typstText problem | problem ← problems]))
     ]
  where
+  next = take 3 (drop 1 current)
   table =
     "#table(columns: "
       <> show (length shown + 1)
