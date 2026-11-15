@@ -34,7 +34,9 @@ module Vikunja
   , backlogBucket
   , doingBucket
   , todayBucket
+  , tomorrowBucket
   , weekBucket
+  , nextWeekBucket
   , fetchBoard
   , readContextLabels
   , ContextLabel (..)
@@ -90,7 +92,9 @@ maybeBucket
   , backlogBucket
   , doingBucket
   , todayBucket
+  , tomorrowBucket
   , weekBucket
+  , nextWeekBucket
     ∷ Bucket
 maybeBucket = 52
 awaitingBucket = 53
@@ -100,7 +104,9 @@ projectBucket = 58
 backlogBucket = 42
 doingBucket = 50
 todayBucket = 49
+tomorrowBucket = 122
 weekBucket = 48
+nextWeekBucket = 123
 
 -- | The kanban buckets a task can be scheduled into, labelled with their names in Vikunja.
 scheduleBucketNames ∷ Seq (Text, Bucket)
@@ -108,7 +114,9 @@ scheduleBucketNames =
   fromList
     [ ("Doing", doingBucket)
     , ("Heute", todayBucket)
+    , ("Morgen", tomorrowBucket)
     , ("Diese Woche", weekBucket)
+    , ("Nächste Woche", nextWeekBucket)
     , ("Backlog", backlogBucket)
     ]
 
