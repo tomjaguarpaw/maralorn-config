@@ -69,6 +69,8 @@ module Bluefin.Dialog
   , effectEff
   , effectIO
   , effectIOAsync
+  , Loader (..)
+  , effectIOLoader
   , sampleDyn
 
     -- * Loops
@@ -182,6 +184,34 @@ effectIOAsync io f = effect \i' → MkReflexAction $ effReader \r → withReflex
   result ← reflex r (holdDyn Nothing (Just <$> finished))
   _ ← effIO io (forkIO (f i' >>= deliver))
   pure result
+
+-- | Data loaded in the background whenever 'reload' is called, for @*Dyn@ prompts that keep
+-- showing the last result while the next load runs.
+data Loader t i o = MkLoader
+  { latest ∷ Dynamic t (Maybe o)
+  -- ^ 'Nothing' until a load has finished, then the result of the most recently started load
+  --   that has finished; an older load finishing later is dropped.
+  , reload ∷ i → IO ()
+  -- ^ Start a load in the background. If it throws, the exception goes to stderr and 'latest'
+  --   keeps its value, so catch what it may fail with.
+  }
+
+-- | Build a 'Loader' once, at the start of the app, and call its 'reload' from effects.
+effectIOLoader ∷ IOE e → (i → IO o) → Dialog e t () (Loader t i o)
+effectIOLoader io f = effect \() → MkReflexAction $ effReader \r → withReflex r do
+  (finished, deliver) ← reflex r newTriggerEvent
+  latest ← reflex r (holdDyn Nothing (Just <$> finished))
+  (started, delivered) ← effIO io ((,) <$> newIORef (0 ∷ Int) <*> newIORef 0)
+  pure
+    MkLoader
+      { latest
+      , reload = \i' → do
+          n ← atomicModifyIORef' started (\k → (k + 1, k + 1))
+          void $ forkIO do
+            o ← f i'
+            newest ← atomicModifyIORef' delivered (\d → if n > d then (n, True) else (d, False))
+            when newest (deliver o)
+      }
 
 -- | Sample a reflex 'Dynamic' to its current value when the arrow runs.
 sampleDyn ∷ Dialog e t (Dynamic t a) a
