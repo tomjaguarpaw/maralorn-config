@@ -8,6 +8,7 @@ module StatusScript.Modules.Habitica
   , habiticaUserId
   , fetchDailies
   , fetchTodos
+  , fetchDayStart
   , fetchTags
   , completeTodo
   , tickChecklistItem
@@ -412,6 +413,20 @@ data Preferences = MkPreferences
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically Preferences)
 
+-- | The user document as @GET \/user?userFields=preferences.dayStart@ returns it.
+newtype DayStartUser = MkDayStartUser
+  { preferences ∷ DayStartPreferences
+  }
+  deriving stock (Eq, Show, Generic)
+  deriving Aeson.FromJSON via (Generically DayStartUser)
+
+newtype DayStartPreferences = MkDayStartPreferences
+  { dayStart ∷ Int
+  -- ^ Hour of the custom day start, 0 to 23, in the user's timezone.
+  }
+  deriving stock (Eq, Show, Generic)
+  deriving Aeson.FromJSON via (Generically DayStartPreferences)
+
 -- | The Habitica user id from @HABITICA_USER_ID@.
 habiticaUserId ∷ IO Text
 habiticaUserId = toText <$> Environment.getEnv "HABITICA_USER_ID"
@@ -440,7 +455,7 @@ fetch options path = do
 -- | The dailies of the user, with 'Daily.isDue' computed for the Habitica day, which starts at the
 -- user's custom day start, that the given instant falls in.
 fetchDailies ∷ Wreq.Options → Time.UTCTime → IO [Daily]
-fetchDailies options now = fetch options [i|/tasks/user?type=dailys&dueDate=#{Time.formatTime Time.defaultTimeLocale "%FT%TZ" now}|]
+fetchDailies options instant = fetch options [i|/tasks/user?type=dailys&dueDate=#{Time.formatTime Time.defaultTimeLocale "%FT%TZ" instant}|]
 
 -- | The user's open todos.
 fetchTodos ∷ Wreq.Options → IO [Todo]
@@ -449,6 +464,10 @@ fetchTodos options = fetch options "/tasks/user?type=todos"
 -- | All tags of the user.
 fetchTags ∷ Wreq.Options → IO [Tag]
 fetchTags options = fetch options "/tags"
+
+-- | The hour, in the user's timezone, at which the user's Habitica day starts.
+fetchDayStart ∷ Wreq.Options → IO Int
+fetchDayStart options = (.preferences.dayStart) <$> fetch @DayStartUser options "/user?userFields=preferences.dayStart"
 
 -- | POST to a path below 'apiUrl' with an empty JSON object as body. A non-2xx status throws.
 post ∷ Wreq.Options → Text → IO ()

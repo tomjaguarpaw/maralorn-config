@@ -36,7 +36,7 @@ import Data.Text qualified as Text
 import Data.Time
   ( Day
   , LocalTime (..)
-  , TimeOfDay
+  , TimeOfDay (..)
   , TimeZone
   , UTCTime
   , ZonedTime (..)
@@ -63,6 +63,7 @@ import StatusScript.Modules.Habitica
   , Tag (..)
   , Todo (..)
   , fetchDailies
+  , fetchDayStart
   , fetchTags
   , fetchTodos
   )
@@ -249,6 +250,7 @@ habiticaItems config zone now opts = do
   todos ← fetchTodos opts
   tags ← fetchTags opts
   dailies ← fetchDailies opts (localTimeToUTC zone now)
+  dayStart ← fetchDayStart opts
   let todoContext = findIndex (.habiticaTodos) config.contexts <|> fallbackIndex config
       dailyContext daily = findIndex (any (`elem` tagNames daily) . (.habiticaTags)) config.contexts
       tagNames daily = [tag.name | tag ← tags, tag.id `elem` fromMaybe [] daily.tags]
@@ -266,7 +268,7 @@ habiticaItems config zone now opts = do
          | daily ← dailies
          , daily.isDue
          , not daily.completed
-         , all (<= localTimeOfDay now) (dailyTime daily.text)
+         , all (\time → sinceDayStart dayStart time <= sinceDayStart dayStart (localTimeOfDay now)) (dailyTime daily.text)
          , Just context ← [dailyContext daily]
          , item ← dailyItems context daily
          ]
@@ -284,6 +286,10 @@ dailyTime =
     . mapMaybe (parseTimeM False defaultTimeLocale "%-H:%M" . toString . fst . Text.breakOn ")")
     . drop 1
     . Text.splitOn "("
+
+-- | Minutes from the given day start hour to the time of day, wrapping past midnight.
+sinceDayStart ∷ Int → TimeOfDay → Int
+sinceDayStart dayStart time = (time.todHour * 60 + time.todMin - dayStart * 60) `mod` (24 * 60)
 
 -- | A daily's title without the time 'dailyTime' reads from it.
 withoutTime ∷ Text → Text
