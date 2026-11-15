@@ -186,7 +186,7 @@ inboxApp io worker queues placeholder menu = proc () → do
 menuStep
   ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → Dialog e t (Sources t, Handled) (Either () Handled)
 menuStep io worker queues placeholder = proc (sources, remembered) → do
-  effectIO io (\(s, h) → s.menu.reload () *> s.queues.reload h) ⤙ (sources, remembered)
+  effectIO io (\(s, h) → s.menu.reload () *> void (s.queues.reload h)) ⤙ (sources, remembered)
   (choice, shown) ← selectDyn ⤙ menuPrompt placeholder remembered <$> sources.menu.latest <*> sources.queues.latest
   current ← sampleDyn ⤙ sources.menu.latest
   let prune render = remembered{finished = Set.intersection remembered.finished (render remembered.hidden).listed}

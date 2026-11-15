@@ -192,9 +192,10 @@ data Loader t i o = MkLoader
   { latest ∷ Dynamic t (Maybe o)
   -- ^ 'Nothing' until a load has finished, then the results of the finished loads combined in
   --   the order they were started; an older load finishing after a newer one is dropped.
-  , reload ∷ i → IO ()
-  -- ^ Start a load in the background. If it throws, the exception goes to stderr and 'latest'
-  --   keeps its value, so catch what it may fail with.
+  , reload ∷ i → IO (STM o)
+  -- ^ Start a load in the background; the transaction waits for this load's own result, before
+  --   it is combined with the one held. If the load throws, the exception goes to stderr,
+  --   'latest' keeps its value and the transaction never finishes, so catch what it may fail with.
   }
 
 -- | Build a 'Loader' once, at the start of the app, and call its 'reload' from effects. The
@@ -210,9 +211,12 @@ effectIOLoader io combine f = effect \() → MkReflexAction $ effReader \r → w
       { latest
       , reload = \i' → do
           n ← atomicModifyIORef' started (\k → (k + 1, k + 1))
+          result ← newEmptyTMVarIO
           void $ forkIO do
             o ← f i'
             modifyMVar_ delivered \d → if n > d then deliver o $> n else pure d
+            atomically (putTMVar result o)
+          pure (readTMVar result)
       }
 
 -- | Sample a reflex 'Dynamic' to its current value when the arrow runs.
