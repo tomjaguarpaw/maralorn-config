@@ -1,13 +1,27 @@
 -- | The state of GitHub issues and pull requests that notification mails are about, read with
 --   the read-only token.
-module Inbox.GitHub (Ref, Status (..), githubRef, urlRef, refUrl, fetchStatus, statusRows) where
+module Inbox.GitHub
+  ( Ref
+  , Status (..)
+  , ReviewRequest (..)
+  , Comment (..)
+  , githubRef
+  , urlRef
+  , refUrl
+  , fetchStatus
+  , fetchReviewRequest
+  , statusRows
+  )
+where
 
 import Control.Exception (try)
 import Data.Aeson (Key, Object, Value, eitherDecode', object, withObject, (.:), (.:?), (.=))
 import Data.Aeson.Types (Parser, parseEither)
 import Data.List (lookup)
+import Data.Set qualified as Set
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
+import Data.Time (UTCTime)
 import Inbox (typstLiteral)
 import Network.HTTP.Client (HttpException)
 import Network.Wreq qualified as Wreq
@@ -49,6 +63,40 @@ data Status = MkStatus
   }
   deriving stock (Eq, Show)
 
+-- | A pull request that asks me for a review, with what decides how to review it.
+data ReviewRequest = MkReviewRequest
+  { status ∷ Status
+  -- ^ The state every pull request in the inbox shows.
+  , description ∷ Text
+  -- ^ The pull request's description as plain text; empty when it has none.
+  , requestedAt ∷ Maybe UTCTime
+  -- ^ When I was last asked directly for a review; 'Nothing' when none of the last 20 review
+  --   requests named me, e.g. when a team was asked.
+  , myReview ∷ Maybe Comment
+  -- ^ My latest submitted review; 'Nothing' when I have not reviewed the pull request.
+  , outdated ∷ Bool
+  -- ^ The pull request's head is no longer the commit of 'myReview'; 'False' without one.
+  , discussion ∷ [Comment]
+  -- ^ The latest comments and reviews, oldest first.
+  }
+  deriving stock (Eq, Show)
+
+-- | A comment on a pull request, or a submitted review of it.
+data Comment = MkComment
+  { author ∷ Text
+  -- ^ The GitHub login; @ghost@ for a deleted account.
+  , at ∷ UTCTime
+  -- ^ When it was written or submitted.
+  , verdict ∷ Maybe Text
+  -- ^ A review's state, e.g. @APPROVED@; 'Nothing' for a comment.
+  , text ∷ Text
+  -- ^ The body as plain text; may be empty for a review.
+  , inline ∷ [(Text, Text)]
+  -- ^ A review's comments on the code that are not in a resolved thread, as (file path, text);
+  --   empty for a comment.
+  }
+  deriving stock (Eq, Show)
+
 -- | The issue or pull request a GitHub notification's Message-ID (angle brackets included) is about.
 githubRef ∷ Text → Maybe Ref
 githubRef messageId = pathRef =<< Text.stripSuffix "@github.com>" =<< Text.stripPrefix "<" (Text.strip messageId)
@@ -77,6 +125,10 @@ refUrl ref = "https://github.com/" <> ref.owner <> "/" <> ref.repo <> "/" <> seg
 -- | The current state from the GitHub API; 'Nothing' when GitHub cannot be asked or does not know it.
 fetchStatus ∷ Ref → IO (Maybe Status)
 fetchStatus ref = askGitHub statusQuery ref (answer "issueOrPullRequest" statusOf)
+
+-- | The review request details from the GitHub API; 'Nothing' when GitHub cannot be asked or does not know it.
+fetchReviewRequest ∷ Ref → IO (Maybe ReviewRequest)
+fetchReviewRequest ref = askGitHub reviewQuery ref (answer "pullRequest" reviewRequestOf)
 
 -- | Send a GraphQL query about the issue or pull request and parse the answer; 'Nothing' when
 --   GitHub cannot be asked or the answer does not parse.
@@ -114,6 +166,25 @@ statusQuery =
     <> pullRequestFields
     <> " } } } }"
 
+-- | The selections on a review that make up a 'Comment'.
+reviewFields ∷ Text
+reviewFields = "author { login } state submittedAt bodyText comments(first: 10) { nodes { id path bodyText replyTo { id } } }"
+
+-- | The query for everything a 'ReviewRequest' holds.
+reviewQuery ∷ Text
+reviewQuery =
+  "query($owner: String!, $name: String!, $number: Int!) { repository(owner: $owner, name: $name) { pullRequest(number: $number) { "
+    <> pullRequestFields
+    <> " bodyText headRefOid viewerLatestReview { "
+    <> reviewFields
+    <> " commit { oid } } reviewThreads(last: 100) { nodes { isResolved comments(first: 1) { nodes { id } } } } requests: timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 20) { nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { isViewer } } } } } discussion: timelineItems(itemTypes: [ISSUE_COMMENT, PULL_REQUEST_REVIEW], last: 20) { nodes { ... on IssueComment { author { login } createdAt bodyText } ... on PullRequestReview { "
+    <> reviewFields
+    <> " } } } } } }"
+
+-- | How many of the latest comments and reviews a 'ReviewRequest' keeps.
+shownComments ∷ Int
+shownComments = 3
+
 -- | Unwrap @data.repository.<key>@ of an answer. Fails when GitHub returned nothing there.
 answer ∷ Key → (Object → Parser a) → Value → Parser a
 answer key parse = withObject "response" \response → do
@@ -143,6 +214,58 @@ statusOf item = do
           rollup ← commit .:? "statusCheckRollup"
           traverse (.: "state") rollup
   pure MkStatus{title, state = itemState, reason, draft, review, checks, assignees, labels}
+
+-- | Read a comment or review; 'Nothing' for a pending review. Inline comments in the threads
+--   whose first comment is in the set are dropped.
+commentOf ∷ Set Text → Object → Parser (Maybe Comment)
+commentOf resolved node = do
+  author ← maybe (pure "ghost") (.: "login") =<< node .:? "author"
+  verdict ← node .:? "state"
+  at ← node .:? (if isJust verdict then "submittedAt" else "createdAt")
+  text ← node .: "bodyText"
+  comments ← node .:? "comments"
+  inline ← case comments of
+    Nothing → pure []
+    Just connection → do
+      nodes ← connection .: "nodes"
+      fmap catMaybes . forM nodes $ \comment → do
+        commentId ← comment .: "id"
+        parent ← traverse (.: "id") =<< comment .:? "replyTo"
+        path ← comment .: "path"
+        body ← comment .: "bodyText"
+        pure ((path, body) <$ guard (Set.notMember (fromMaybe commentId parent) resolved))
+  pure (at <&> \written → MkComment{author, at = written, verdict, text, inline})
+
+-- | Read the 'ReviewRequest' fields of a pull request.
+reviewRequestOf ∷ Object → Parser ReviewRequest
+reviewRequestOf item = do
+  status ← statusOf item
+  description ← item .: "bodyText"
+  headRefOid ∷ Text ← item .: "headRefOid"
+  threads ← (.: "nodes") =<< item .: "reviewThreads"
+  resolved ←
+    Set.fromList . catMaybes <$> forM threads \thread → do
+      isResolved ← thread .: "isResolved"
+      firsts ← (.: "nodes") =<< thread .: "comments"
+      case firsts of
+        threadStart : _ | isResolved → Just <$> threadStart .: "id"
+        _ → pure Nothing
+  events ← (.: "nodes") =<< item .: "requests"
+  asked ← forM events \event → do
+    reviewer ← event .:? "requestedReviewer"
+    isViewer ← maybe (pure False) (fmap (fromMaybe False) . (.:? "isViewer")) reviewer
+    createdAt ← event .: "createdAt"
+    pure (createdAt <$ guard isViewer)
+  let requestedAt = viaNonEmpty last (catMaybes asked)
+  latest ← item .:? "viewerLatestReview"
+  myReview ← join <$> traverse (commentOf resolved) latest
+  reviewedOid ← maybe (pure Nothing) (\review → traverse (.: "oid") =<< review .:? "commit") latest
+  let outdated = isJust myReview && reviewedOid /= Just headRefOid
+  nodes ← (.: "nodes") =<< item .: "discussion"
+  comments ← catMaybes <$> traverse (commentOf resolved) nodes
+  let substantial c = c.verdict /= Just "COMMENTED" || not (Text.null (Text.strip c.text)) || not (null c.inline)
+      discussion = reverse (take shownComments (reverse (filter substantial comments)))
+  pure MkReviewRequest{status, description, requestedAt, myReview, outdated, discussion}
 
 -- | Header-table rows for the issue or pull request: its name linked to its page, then its state
 --   when known. Values are typst code.
