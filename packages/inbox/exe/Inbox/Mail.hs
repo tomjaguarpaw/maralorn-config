@@ -23,7 +23,7 @@ import Inbox
   , urlAt
   , withNote
   )
-import Inbox.GitHub (Ref, fetchStatus, githubRef, refUrl, statusRows)
+import Inbox.GitHub (Ref, fetchState, githubRef, refUrl, reviewRows, reviewTypst, statusRows)
 import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
@@ -148,7 +148,8 @@ folderItems opts linkMode mode selection folder = do
     (\thread → mailItem opts linkMode folder (refOf thread) thread)
       <$> filter offered (threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded))
 
--- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any.
+-- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any,
+--   and below the thread the review request when my review of that pull request is due.
 mailItem ∷ Options → Links → Folder → Maybe Ref → NonEmpty FilePath → Item
 mailItem opts linkMode folder ref files =
   MkItem
@@ -163,9 +164,10 @@ mailItem opts linkMode folder ref files =
           maybe shown (\sent → withDate (shortDate now sent) shown) <$> sentAt file
         unsubscribeUrl ← asum <$> traverse unsubscribeUrlOf (reverse (toList files))
         let short = shortenThread mails
-        status ← join <$> traverse fetchStatus ref
-        let rows = maybe [] (`statusRows` status) ref
-        body ← threadTypst rows (last mails) (maybe (toList mails) fst short) (snd <$> short)
+        (status, request) ← maybe (pure (Nothing, Nothing)) fetchState ref
+        let rows = foldMap (reviewRows now) request <> maybe [] (`statusRows` status) ref
+        thread ← threadTypst rows (last mails) (maybe (toList mails) fst short) (snd <$> short)
+        let body = Text.intercalate "\n\n" (thread : foldMap (reviewTypst now) request)
         full ← Text.intercalate "\n\n" <$> traverse mailText (toList mails)
         let urls = links full
             named = anchors full

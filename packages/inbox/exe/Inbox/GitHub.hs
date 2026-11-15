@@ -8,7 +8,7 @@ module Inbox.GitHub
   , githubRef
   , urlRef
   , refUrl
-  , fetchStatus
+  , fetchState
   , fetchReviewRequest
   , statusRows
   , reviewRows
@@ -69,6 +69,9 @@ data Status = MkStatus
 data ReviewRequest = MkReviewRequest
   { status ∷ Status
   -- ^ The state every pull request in the inbox shows.
+  , requested ∷ Bool
+  -- ^ My review is still due: I have not reviewed the pull request, or I was asked again
+  --   after 'myReview'. A request withdrawn without a review still counts.
   , description ∷ Text
   -- ^ The pull request's description as plain text; empty when it has none.
   , requestedAt ∷ Maybe UTCTime
@@ -131,6 +134,13 @@ fetchStatus ref = askGitHub statusQuery ref (answer "issueOrPullRequest" statusO
 -- | The review request details from the GitHub API; 'Nothing' when GitHub cannot be asked or does not know it.
 fetchReviewRequest ∷ Ref → IO (Maybe ReviewRequest)
 fetchReviewRequest ref = askGitHub reviewQuery ref (answer "pullRequest" reviewRequestOf)
+
+-- | The state of an issue or pull request, and the review request when it is a pull request
+--   whose review by me is due; one query either way.
+fetchState ∷ Ref → IO (Maybe Status, Maybe ReviewRequest)
+fetchState ref = case ref.kind of
+  Issue → (,) <$> fetchStatus ref <*> pure Nothing
+  PullRequest → fetchReviewRequest ref <&> \request → ((.status) <$> request, find (.requested) request)
 
 -- | Send a GraphQL query about the issue or pull request and parse the answer; 'Nothing' when
 --   GitHub cannot be asked or the answer does not parse.
@@ -261,13 +271,14 @@ reviewRequestOf item = do
   let requestedAt = viaNonEmpty last (catMaybes asked)
   latest ← item .:? "viewerLatestReview"
   myReview ← join <$> traverse (commentOf resolved) latest
+  let requested = maybe True (\review → any (> review.at) requestedAt) myReview
   reviewedOid ← maybe (pure Nothing) (\review → traverse (.: "oid") =<< review .:? "commit") latest
   let outdated = isJust myReview && reviewedOid /= Just headRefOid
   nodes ← (.: "nodes") =<< item .: "discussion"
   comments ← catMaybes <$> traverse (commentOf resolved) nodes
   let substantial c = c.verdict /= Just "COMMENTED" || not (Text.null (Text.strip c.text)) || not (null c.inline)
       discussion = reverse (take shownComments (reverse (filter substantial comments)))
-  pure MkReviewRequest{status, description, requestedAt, myReview, outdated, discussion}
+  pure MkReviewRequest{status, requested, description, requestedAt, myReview, outdated, discussion}
 
 -- | Header-table rows for the issue or pull request: its name linked to its page, then its state
 --   when known. Values are typst code.
