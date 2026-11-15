@@ -31,7 +31,7 @@ in
         Install.WantedBy = [ "default.target" ];
       };
     }
-    (rollover "day" "*-*-* 04:00")
-    (rollover "week" "Mon 04:00")
+    (rollover "day" "*-*-* 05:00")
+    (rollover "week" "Mon 05:00")
   ];
 }
