@@ -215,6 +215,7 @@ menuStep io worker queues placeholder = proc (sources, remembered) → do
       outcome ← runAction io ⤙ action
       case outcome of
         StillOpen → returnA ⤙ Right handled
+        Changed → returnA ⤙ Right handled
         Finishing act → do
           result ← effectIO io (run worker . attempt) ⤙ act
           case result of
@@ -326,8 +327,10 @@ isHandled h item = Set.member item.key h.done || Map.lookup item.key h.skipped =
 
 -- | How following an action ended.
 data Outcome
-  = -- | The item is still open: “Zurück”, an 'Update', or a problem that was shown.
+  = -- | The item is still open and unchanged: “Zurück”, or a problem that was shown.
     StillOpen
+  | -- | The item is still open, and an 'Update' changed it.
+    Changed
   | -- | The item is finished once this effect has run; it has not run yet.
     Finishing (IO ())
 
@@ -479,6 +482,7 @@ offerNext io worker queues = proc progress → do
             outcome ← runAction io ⤙ action
             case outcome of
               StillOpen → returnA ⤙ continue handled
+              Changed → returnA ⤙ continue handled
               Finishing act → do
                 result ← effectIO io (start worker . attempt) ⤙ act
                 returnA ⤙ advance handled{done = Set.insert item.key handled.done} (still :|> MkRunning{key = item.key, result})
@@ -505,7 +509,7 @@ runAction io = untilLeft step
  where
   step = proc action → case action of
     Act act → returnA ⤙ Left (Finishing act)
-    Update act → effectIO io (fmap (either (Right . Display) (const (Left StillOpen))) . attempt) ⤙ act
+    Update act → effectIO io (fmap (either (Right . Display) (const (Left Changed))) . attempt) ⤙ act
     Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left StillOpen))
     Search question load → do
       loaded ← effectIO io attempt ⤙ load
