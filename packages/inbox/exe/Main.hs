@@ -84,40 +84,40 @@ loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", en
 -- | The start screen: what to do now and the next few items, a table of how much waits in each
 --   visible context, then the actions, among them marking the current item done where it comes from.
 --   Skipping the current item hides it until the inbox is closed or “Übersprungene zurücksetzen” is
---   chosen; the given set holds the titles of the hidden items.
-menu ∷ MatrixConfig → Options → IO [Queue] → Set Text → IO Menu
-menu config opts queueList hidden = do
+--   chosen; the result gives the menu for the titles hidden that way.
+menu ∷ MatrixConfig → Options → IO [Queue] → IO (Set Text → Menu)
+menu config opts queueList = do
   visible ← fetchVisible config
   habitica ← habiticaOptions =<< habiticaUserId
   github ← getToken
   (items, problems) ← fetchMatrix config MkMatrixOptions{vikunja = opts, habitica, github}
   names ← either (const []) (fmap (.name)) <$> attempt queueList
-  let current = filter ((`Set.notMember` hidden) . (.title)) (nowAndNext config visible items)
-      now = listToMaybe current
-      skip = now <&> \item → ("Überspringen", Hide item.title)
-      shown = [(index, context) | (index, context) ← zip [0 ..] config.contexts, context.key `Set.member` visible]
-      taskContexts = Map.fromList [(vikunjaKey n, item.context) | item ← items, Just (VikunjaDone n) ← [item.finish]]
-      tick checklist = tickChecklistItem habitica checklist.task checklist.item
-      focus = do
-        item ← now
-        HabiticaTick checklist ← item.finish
-        guard (checklist.text `elem` names)
-        pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue = checklist.text, finish = tick checklist})
-      done = do
-        item ← now
-        finish ←
-          item.finish <&> \case
-            VikunjaDone n →
-              Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value
-            HabiticaScore todoId → completeTodo habitica todoId
-            HabiticaTick checklist → tick checklist
-        pure ("Erledigt: " <> item.title, Perform (Act finish))
-  pure
-    MkMenu
-      { summary = matrixSummary config shown items current problems taskContexts
-      , entries =
-          fromList (maybeToList focus <> maybeToList done <> maybeToList skip) <> actions config opts
-      }
+  pure \hidden →
+    let current = filter ((`Set.notMember` hidden) . (.title)) (nowAndNext config visible items)
+        now = listToMaybe current
+        skip = now <&> \item → ("Überspringen", Hide item.title)
+        shown = [(index, context) | (index, context) ← zip [0 ..] config.contexts, context.key `Set.member` visible]
+        taskContexts = Map.fromList [(vikunjaKey n, item.context) | item ← items, Just (VikunjaDone n) ← [item.finish]]
+        tick checklist = tickChecklistItem habitica checklist.task checklist.item
+        focus = do
+          item ← now
+          HabiticaTick checklist ← item.finish
+          guard (checklist.text `elem` names)
+          pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue = checklist.text, finish = tick checklist})
+        done = do
+          item ← now
+          finish ←
+            item.finish <&> \case
+              VikunjaDone n →
+                Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value
+              HabiticaScore todoId → completeTodo habitica todoId
+              HabiticaTick checklist → tick checklist
+          pure ("Erledigt: " <> item.title, Perform (Act finish))
+     in MkMenu
+          { summary = matrixSummary config shown items current problems taskContexts
+          , entries =
+              fromList (maybeToList focus <> maybeToList done <> maybeToList skip) <> actions config opts
+          }
 
 matrixSummary
   ∷ MatrixConfig

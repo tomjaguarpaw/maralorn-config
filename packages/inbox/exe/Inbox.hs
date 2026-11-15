@@ -153,15 +153,15 @@ data Focus = MkFocus
 --   Working through the queues loads the next item while the current one is shown.
 --   Showing it fetches every queue to count the items left and starts opening the first one;
 --   the given menu is shown until the loaded one arrives, and in its place if loading fails.
---   The menu loader is given the keys hidden with 'Hide'.
-inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → (Set Text → IO Menu) → App e t
+--   The loaded menu is shown for the keys hidden with 'Hide'.
+inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → IO (Set Text → Menu) → App e t
 inboxApp io worker queues placeholder menu = proc () → untilLeft (menuStep io worker queues placeholder menu) ⤙ MkHandled mempty mempty mempty
 
 -- | One visit of the menu; the remembered keys afterwards.
 menuStep
-  ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → (Set Text → IO Menu) → Dialog e t Handled (Either () Handled)
+  ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → IO (Set Text → Menu) → Dialog e t Handled (Either () Handled)
 menuStep io worker queues placeholder menu = proc handled → do
-  loaded ← effectIOAsync io (attempt . menu . (.hidden)) ⤙ handled
+  loaded ← effectIOAsync io (\h → fmap ($ h.hidden) <$> attempt menu) ⤙ handled
   (fetched, upcoming) ← effectIO io loadQueues ⤙ handled
   let counts = queueCounts handled fetched
       skipped = skippedCount handled fetched
