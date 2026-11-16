@@ -1,5 +1,5 @@
--- | Vikunja tasks: the inbox filter's items, and the unsortiert filter as a queue, whose tasks get
---   placed below a parent task.
+-- | Vikunja tasks: the inbox filter's items, which get scheduled and placed below a parent task, and
+--   the unsortiert filter as a queue, whose tasks get placed below a parent task.
 module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted, vikunjaKey, newTodo) where
 
 import Data.Aeson (Value)
@@ -148,7 +148,7 @@ taskItem opts (value, task) =
               ]
               <> one ("Datum eingeben", Ask "Datum (JJJJ-MM-TT)" "" (fmap (Act . postponeUntil opts (value, task)) . parseDay))
         )
-      , ("Einplanen", Choose "In welche Spalte?" (fmap (\b → Act (void (move b))) <$> scheduleBucketNames))
+      , ("Einplanen", Choose "In welche Spalte?" (fmap schedule <$> scheduleBucketNames))
       , ("Unteraufgaben anlegen", subtasks mempty)
       ]
       <> fromList
@@ -157,6 +157,10 @@ taskItem opts (value, task) =
         , deleteAction opts (value, task)
         ]
   move = ensureBucket opts task defaultProject defaultKanban
+  schedule b
+    | null (openParents task) =
+        Load (parentTree (\parent → Act (setParent opts task parent >> void (move b))) task <$> fetchOpenTasks opts)
+    | otherwise = Act (void (move b))
   subtasks ∷ Seq Text → Action
   subtasks titles =
     Ask ("Unteraufgabe (leere Zeile beendet)\n" <> foldMap (("\n- " <>) . typstText) titles) "" \case
