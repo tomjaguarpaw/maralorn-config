@@ -469,8 +469,6 @@ offerNext io worker = proc (loader, progress) → do
         _ ← runAction io ⤙ Display err
         select ⤙ MkPrompt "Laden fehlgeschlagen." (fromList [("Neu laden", continue handled), ("Hauptmenü", leave handled)])
       Right (FocusDone focus') → do
-        let name = focus'.queue
-        _ ← runAction io ⤙ Display [i|#{name} erledigt.|]
         finished ← effectIO io attempt ⤙ focus'.finish
         case finished of
           Left err → do
