@@ -142,7 +142,8 @@ data MenuEntry
     WorkThrough
   | -- | Follow the action, then show the menu again.
     Perform Action
-  | -- | Work through only the queues the focus names.
+  | -- | Work through only the queues the focus names; once that finishes its item, go on with the
+    --   focus the menu offers next.
     WorkOn Focus
   | -- | Remember the key as hidden for the session, then show the menu again.
     Hide Text
@@ -200,7 +201,7 @@ menuStep io worker placeholder = proc (sources, remembered) → do
       handled' ← workThrough ⤙ (sources.queues, Nothing, handled, pure <$> shown)
       returnA ⤙ Right handled'
     Entry (WorkOn focus) → do
-      handled' ← workThrough ⤙ (sources.queues, Just focus, handled, pure <$> shown)
+      handled' ← untilLeftState focusRun ⤙ (sources, (focus, handled, pure <$> shown))
       returnA ⤙ Right handled'
     ResetSkipped → do
       handled' ←
@@ -231,6 +232,17 @@ menuStep io worker placeholder = proc (sources, remembered) → do
     left ← untilLeftState (offerNext io worker) ⤙ (loader, MkProgress{focus, handled, upcoming, running = mempty})
     broken ← effectIO io (atomically . awaitFailures) ⤙ left.running
     reportFailures ⤙ (broken, left.handled)
+
+  -- \| A run through the focus's queues; once it finished its item, the run for the focus the
+  --   last loaded menu offers next without it, if any.
+  focusRun = proc (sources, (focus, handled, upcoming)) → do
+    handled' ← workThrough ⤙ (sources.queues, Just focus, handled, upcoming)
+    loaded ← sampleDyn ⤙ sources.menu.latest
+    let next = do
+          guard (Set.member focus.title handled'.finished)
+          render ← loaded >>= (.menu)
+          viaNonEmpty head [f | (_, WorkOn f) ← toList (render (handled'.hidden <> handled'.finished)).entries]
+    returnA ⤙ maybe (Left handled') (\f → Right (f, handled', Nothing)) next
 
 -- | What was picked in the menu.
 data MenuChoice
