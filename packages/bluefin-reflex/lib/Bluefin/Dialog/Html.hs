@@ -12,7 +12,7 @@ import Bluefin.Reflex (ReflexAction (MkReflexAction), performEffEvent, reflex, w
 import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
-import Control.Concurrent.Async (race_)
+import Control.Concurrent.Async (concurrently, race_)
 import Control.Concurrent.STM (registerDelay, retry, stateTVar)
 import Data.Char (isUpper, toUpper)
 import Data.List (lookup)
@@ -81,7 +81,7 @@ import Network.Wai.Handler.Warp qualified as Warp
 import Reflex hiding (mapMaybe)
 import Relude hiding (Handle)
 import System.Process.Typed (proc, runProcess_)
-import Typst (bodyContent, typstHTML, typstPlain)
+import Typst (typstPlain, typstSVG)
 
 -- | Serve the dialog as HTML pages on 127.0.0.1 at the given port. Every browser
 -- sees and answers the same, single running dialog; open pages follow prompt
@@ -239,10 +239,12 @@ renderLoop screen pending = forever do
 -- | Render one snapshot of a question: the typst message and the form controls.
 renderPage ∷ Int → Input opts res → (res → IO ()) → Prompt opts → IO Page
 renderPage n input fire p = do
-  compiled ← typstHTML p.msg
+  compiled ← concurrently (typstSVG 360 p.msg) (typstSVG 1000 p.msg)
   (msg ∷ Html ()) ← case compiled of
-    Right html → pure $ div_ [class_ "px-3 py-2 text-[17px] leading-[1.5] break-words"] (toHtmlRaw (bodyContent html))
-    Left _ → do
+    (Right narrow, Right wide) → pure $ div_ [class_ "[&_svg]:block [&_svg]:w-full [&_svg]:h-auto"] do
+      div_ [class_ "md:hidden"] (toHtmlRaw narrow)
+      div_ [class_ "max-md:hidden"] (toHtmlRaw wide)
+    _ → do
       plain ← typstPlain p.msg
       pure $
         pre_ [class_ "px-3 py-2 text-[18px] lg:text-[16px] whitespace-pre-wrap break-words"] (toHtml (fromMaybe p.msg plain))
@@ -538,9 +540,6 @@ pageStyle =
     * { touch-action: manipulation; }
     html, body { margin: 0; height: 100%; }
     body { font-family: "B612", "DejaVu Sans", sans-serif; }
-    \#dialog-message a { color: \#1830c0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; border-radius: 2px; }
-    \#dialog-message a:hover { text-decoration-thickness: 2px; }
-    \#dialog-message a:active { background-color: \#9fb4ff; color: \#070d18; }
     \#dialog-message a:focus-visible { outline: 2px solid \#9fb4ff; outline-offset: 1px; }
     \#dialog-options > [hidden] { display: none !important; }
     \#dialog-options mark { background: var(--light-e); color: \#0b1422; text-shadow: none; border-radius: 2px; }

@@ -1,4 +1,4 @@
-module Typst (typstPNG, typstPNGPages, typstSVG, typstHTML, bodyContent, typstPlain, typstEscape, typstLines, typstString) where
+module Typst (typstPNG, typstPNGPages, typstSVG, typstPlain, typstEscape, typstLines, typstString) where
 
 import Data.ByteString.Lazy qualified as LBS
 import Data.String.Interpolate (i)
@@ -77,14 +77,21 @@ typstPNGPages = \width height rowHeight input → withSystemTempDirectory "dialo
       names ← sort . filter ("page-" `isPrefixOf`) <$> listDirectory dir
       Right <$> traverse (\name → readFileBS (dir <> "/" <> name)) names
 
-typstSVG ∷ Text → IO (Either Text Text)
-typstSVG = fmap (fmap decodeUtf8) . typst typstHeader ["--format", "svg"] "-"
-
--- | Render to HTML via typst's in-development HTML export. The output reflows, so
--- the paged 'typstHeader' is dropped. Note: typst currently omits math from HTML
--- export.
-typstHTML ∷ Text → IO (Either Text Text)
-typstHTML = fmap (fmap decodeUtf8) . typst "" ["--features", "html", "--format", "html"] "-"
+-- | Render typst source as one transparent, frame-less SVG page @width@ pixels wide and as high as its
+-- content, for inlining into a web page whose links open in a new window.
+typstSVG ∷ Int → Text → IO (Either Text Text)
+--         width
+typstSVG = \width input → do
+  let pageSetup =
+        unlines
+          [ ""
+          , "#set page(width: "
+              <> show width
+              <> " * px, margin: (x: 12 * px, y: 8 * px), fill: none, background: none, foreground: none)"
+          , "#show link: it => underline(text(fill: rgb(\"#1830c0\"), it))"
+          ]
+  fmap (Text.replace "<a " "<a target=\"_blank\" " . decodeUtf8)
+    <$> typst (typstHeader <> pageSetup) ["--format", "svg"] "-" input
 
 -- | Best-effort plain-text rendering of typst source via @pandoc@. Used as a
 -- graceful fallback when compilation to an image fails, and to show readable prompt
@@ -141,11 +148,3 @@ typstString = Text.concatMap esc
     '\r' → "\\r"
     '\t' → "\\t"
     c → Text.singleton c
-
--- | Extract the @\<body>@ contents of a typst HTML-export document, since typst
--- emits a whole @\<!DOCTYPE html>…@ page but embedding it in another page needs
--- only the body. Falls back to the whole document if no body is found.
-bodyContent ∷ Text → Text
-bodyContent = \html →
-  let afterOpen = Text.drop 1 $ Text.dropWhile (/= '>') $ snd $ Text.breakOn "<body" html
-   in if Text.null afterOpen then html else fst (Text.breakOn "</body>" afterOpen)
