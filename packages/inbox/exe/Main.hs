@@ -103,7 +103,7 @@ menu config opts queueList = do
           item ← now
           HabiticaTick checklist ← item.finish
           guard (checklist.text `elem` names)
-          pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue = checklist.text, finish = tick checklist})
+          pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue = checklist.text, title = item.title, finish = tick checklist})
         done = do
           item ← now
           finish ←
