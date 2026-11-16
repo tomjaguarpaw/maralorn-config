@@ -77,8 +77,21 @@ typstPNGPages = \width height rowHeight input → withSystemTempDirectory "dialo
       names ← sort . filter ("page-" `isPrefixOf`) <$> listDirectory dir
       Right <$> traverse (\name → readFileBS (dir <> "/" <> name)) names
 
-typstSVG ∷ Text → IO (Either Text Text)
-typstSVG = fmap (fmap decodeUtf8) . typst typstHeader ["--format", "svg"] "-"
+-- | Render typst source as one transparent, frame-less SVG page @width@ pixels wide and as high as its
+-- content, for inlining into a web page whose links open in a new window.
+typstSVG ∷ Int → Text → IO (Either Text Text)
+--         width
+typstSVG = \width input → do
+  let pageSetup =
+        unlines
+          [ ""
+          , "#set page(width: "
+              <> show width
+              <> " * px, margin: (x: 12 * px, y: 8 * px), fill: none, background: none, foreground: none)"
+          , "#show link: it => underline(text(fill: rgb(\"#1830c0\"), it))"
+          ]
+  fmap (Text.replace "<a " "<a target=\"_blank\" " . decodeUtf8)
+    <$> typst (typstHeader <> pageSetup) ["--format", "svg"] "-" input
 
 -- | Render to HTML via typst's in-development HTML export. The output reflows, so
 -- the paged 'typstHeader' is dropped. Note: typst currently omits math from HTML
