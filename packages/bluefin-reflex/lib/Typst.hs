@@ -1,4 +1,4 @@
-module Typst (typstPNG, typstPNGPages, typstSVG, typstHTML, bodyContent, typstPlain, typstEscape, typstLines, typstString) where
+module Typst (typstPNG, typstPNGPages, typstSVG, typstPlain, typstEscape, typstLines, typstString) where
 
 import Data.ByteString.Lazy qualified as LBS
 import Data.String.Interpolate (i)
@@ -93,12 +93,6 @@ typstSVG = \width input → do
   fmap (Text.replace "<a " "<a target=\"_blank\" " . decodeUtf8)
     <$> typst (typstHeader <> pageSetup) ["--format", "svg"] "-" input
 
--- | Render to HTML via typst's in-development HTML export. The output reflows, so
--- the paged 'typstHeader' is dropped. Note: typst currently omits math from HTML
--- export.
-typstHTML ∷ Text → IO (Either Text Text)
-typstHTML = fmap (fmap decodeUtf8) . typst "" ["--features", "html", "--format", "html"] "-"
-
 -- | Best-effort plain-text rendering of typst source via @pandoc@. Used as a
 -- graceful fallback when compilation to an image fails, and to show readable prompt
 -- text (e.g. in the editor header). 'Nothing' when pandoc rejects the source
@@ -154,11 +148,3 @@ typstString = Text.concatMap esc
     '\r' → "\\r"
     '\t' → "\\t"
     c → Text.singleton c
-
--- | Extract the @\<body>@ contents of a typst HTML-export document, since typst
--- emits a whole @\<!DOCTYPE html>…@ page but embedding it in another page needs
--- only the body. Falls back to the whole document if no body is found.
-bodyContent ∷ Text → Text
-bodyContent = \html →
-  let afterOpen = Text.drop 1 $ Text.dropWhile (/= '>') $ snd $ Text.breakOn "<body" html
-   in if Text.null afterOpen then html else fst (Text.breakOn "</body>" afterOpen)
