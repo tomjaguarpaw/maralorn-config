@@ -142,7 +142,8 @@ data MenuEntry
     WorkThrough
   | -- | Follow the action, then show the menu again.
     Perform Action
-  | -- | Work through only the queues the focus names.
+  | -- | Work through only the queues the focus names; once that finishes its item, go on with the
+    --   focus the menu offers next.
     WorkOn Focus
   | -- | Remember the key as hidden for the session, then show the menu again.
     Hide Text
@@ -154,6 +155,9 @@ data MenuEntry
 data Focus = MkFocus
   { queue ∷ Text
   -- ^ Queues with exactly this name are worked through; both mail passes share their name.
+  , title ∷ Text
+  -- ^ The menu's title for the entry, left out of the menu like one finished with 'Finish' once
+  --   'finish' succeeded.
   , finish ∷ IO ()
   -- ^ Run once those queues have no item left apart from ones handled this session.
   }
@@ -163,7 +167,7 @@ data Focus = MkFocus
 --   Working through the queues loads them all again while an item is shown, and takes the next
 --   item from that load; a run starts from the queues on screen.
 --   The given menu is shown until the loaded one arrives, and in its place if loading fails.
---   The loaded menu leaves out the titles hidden with 'Hide' or finished with 'Finish'; a failed
+--   The loaded menu leaves out the titles hidden with 'Hide' or finished with 'Finish' or by a focus run; a failed
 --   load keeps the menu that loaded before it and notes the failure.
 inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → IO [Queue] → Menu → IO (Set Text → Menu) → App e t
 inboxApp io worker queues placeholder menu = proc () → do
@@ -197,7 +201,7 @@ menuStep io worker placeholder = proc (sources, remembered) → do
       handled' ← workThrough ⤙ (sources.queues, Nothing, handled, pure <$> shown)
       returnA ⤙ Right handled'
     Entry (WorkOn focus) → do
-      handled' ← workThrough ⤙ (sources.queues, Just focus, handled, pure <$> shown)
+      handled' ← untilLeftState focusRun ⤙ (sources, (focus, handled, pure <$> shown))
       returnA ⤙ Right handled'
     ResetSkipped → do
       handled' ←
@@ -229,6 +233,17 @@ menuStep io worker placeholder = proc (sources, remembered) → do
     broken ← effectIO io (atomically . awaitFailures) ⤙ left.running
     reportFailures ⤙ (broken, left.handled)
 
+  -- \| A run through the focus's queues; once it finished its item, the run for the focus the
+  --   last loaded menu offers next without it, if any.
+  focusRun = proc (sources, (focus, handled, upcoming)) → do
+    handled' ← workThrough ⤙ (sources.queues, Just focus, handled, upcoming)
+    loaded ← sampleDyn ⤙ sources.menu.latest
+    let next = do
+          guard (Set.member focus.title handled'.finished)
+          render ← loaded >>= (.menu)
+          viaNonEmpty head [f | (_, WorkOn f) ← toList (render (handled'.hidden <> handled'.finished)).entries]
+    returnA ⤙ maybe (Left handled') (\f → Right (f, handled', Nothing)) next
+
 -- | What was picked in the menu.
 data MenuChoice
   = -- | One of the menu's own entries.
@@ -259,7 +274,7 @@ data LoadedMenu = MkLoadedMenu
 --   last loaded value until the new one arrives.
 data Sources t = MkSources
   { menu ∷ Loader t () LoadedMenu
-  -- ^ The menu for the titles hidden with 'Hide' or finished with 'Finish'.
+  -- ^ The menu for the titles hidden with 'Hide' or finished with 'Finish' or by a focus run.
   , queues ∷ Loader t (Maybe Focus, Handled) Queues
   -- ^ The queues, for the counts and the next item of a run, loaded for a run's focus and the
   --   remembered keys.
@@ -320,7 +335,7 @@ data Handled = MkHandled
   -- ^ Keys hidden with 'Hide', given to the menu each time it is loaded. Cleared by
   --   “Übersprungene zurücksetzen” along with the finished titles, never pruned.
   , finished ∷ Set Text
-  -- ^ Titles finished with 'Finish', left out of the menu until a load no longer lists them or
+  -- ^ Titles finished with 'Finish' or by a focus run, left out of the menu until a load no longer lists them or
   --   “Übersprungene zurücksetzen” is chosen.
   }
 
@@ -446,7 +461,7 @@ openFrom worker q (item, open) = case q.upcoming of
 
 -- | Offer the next item; the progress afterwards.
 --   'Left' when the user went back to the menu, no item is left, or the focus was finished. With a focus only the
---   queues it names are offered; once none has an item left apart from handled ones, its action runs.
+--   queues it names are offered; once none has an item left apart from handled ones, its action runs and its title counts as finished.
 --   While an item is shown, every queue loads again through the start screen's loader with that
 --   item counted as done, and the next item comes from that load. Effects of finished items run
 --   on the worker meanwhile; the ones that fail are shown before the next item, and their items
@@ -469,14 +484,12 @@ offerNext io worker = proc (loader, progress) → do
         _ ← runAction io ⤙ Display err
         select ⤙ MkPrompt "Laden fehlgeschlagen." (fromList [("Neu laden", continue handled), ("Hauptmenü", leave handled)])
       Right (FocusDone focus') → do
-        let name = focus'.queue
-        _ ← runAction io ⤙ Display [i|#{name} erledigt.|]
         finished ← effectIO io attempt ⤙ focus'.finish
         case finished of
           Left err → do
             _ ← runAction io ⤙ Display err
             returnA ⤙ leave handled
-          Right () → returnA ⤙ leave handled
+          Right () → returnA ⤙ leave handled{finished = Set.insert focus'.title handled.finished}
       Right (NoneLeft pruned) → returnA ⤙ leave pruned
       Right (Ready (reopen, offer)) → do
         let item = offer.item
