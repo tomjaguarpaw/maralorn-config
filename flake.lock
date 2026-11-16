@@ -639,11 +639,11 @@
     },
     "nixpkgs_9": {
       "locked": {
-        "lastModified": 1793540411,
-        "narHash": "sha256-fiPJ88izTVucjeo2EQ3jk4aWmLg03I1D4vxnX2QjEgE=",
+        "lastModified": 1793726008,
+        "narHash": "sha256-jQp1wKvbwWdLBASTXkSi/VYmDJ5AbBi1WvcMt9HWJC8=",
         "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "0bb2eedc20e4739f29e8045034f2828ad7054f8f",
+        "rev": "1d060086d60cb76a40cf37109f979d88a5bd6396",
         "type": "github"
       },
       "original": {
@@ -677,11 +677,11 @@
         "nixpkgs": "nixpkgs_9"
       },
       "locked": {
-        "lastModified": 1793635215,
-        "narHash": "sha256-YUkKzigF9pXaK0IyBJDFxZIHKGFtDw30NIgpI2xf+M0=",
+        "lastModified": 1794829849,
+        "narHash": "sha256-0QUuOxCCTNGwQoEBzJ5D5lm3pIyy2n7altyRATEsGg4=",
         "ref": "refs/heads/main",
-        "rev": "b3e5f4953078ed85a6539de1bb5ae582e0984ddf",
-        "revCount": 422,
+        "rev": "94ba581a94dd576646f83ac4555d17a4c81f00c2",
+        "revCount": 425,
         "type": "git",
         "url": "ssh://forgejo@code.maralorn.de/maralorn/config-secrets"
       },
