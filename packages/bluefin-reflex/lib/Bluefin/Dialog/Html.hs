@@ -542,7 +542,7 @@ pageStyle =
     \#dialog-message a:hover { text-decoration-thickness: 2px; }
     \#dialog-message a:active { background-color: \#9fb4ff; color: \#070d18; }
     \#dialog-message a:focus-visible { outline: 2px solid \#9fb4ff; outline-offset: 1px; }
-    \#dialog-options > [hidden] { display: none; }
+    \#dialog-options > [hidden] { display: none !important; }
     \#dialog-options mark { background: var(--light-e); color: \#0b1422; text-shadow: none; border-radius: 2px; }
     .key-badge { display: none; }
     @media (hover: hover) and (pointer: fine) {
@@ -581,12 +581,13 @@ pageStyle =
     \#dialog-options.stacked > .segment { border-radius: 0 32px 32px 0; }
     \#dialog-options.stacked:not(.search-rows) > .segment:nth-child(odd) { --f: var(--deep-bg); --e: var(--deep-e); --g: var(--deep-g); }
     \#dialog-options.stacked:not(.search-rows) > .segment:nth-child(even) { --f: var(--light-bg); --e: var(--light-e); --g: var(--light-g); }
-    \#dialog-options.search-rows { grid-template-columns: 1fr; grid-auto-rows: auto; }
+    \#dialog-options.search-rows { grid-template-columns: 1fr; grid-auto-rows: max-content; }
     \#dialog-options.search-rows > .segment { display: block; --f: var(--deep-bg); --e: var(--deep-e); --g: var(--deep-g); border-radius: 0 32px 32px 0; min-height: 0; padding: 10px 20px 10px 12px; text-align: left; font: 600 16px/1.35 "Saira", sans-serif; text-transform: none; letter-spacing: normal; overflow-wrap: break-word; hyphens: manual; }
     \#dialog-form:has(.stacked) { max-height: none; }
     .segment { font-family: "Oxanium", sans-serif; background: var(--f); color: \#fff;
       box-shadow: inset 0 0 0 var(--ew) var(--e), inset 0 0 16px var(--g), 0 0 4px var(--e), 0 0 18px var(--g), 0 0 44px rgba(32, 64, 255, .45);
       text-shadow: 0 0 2px rgba(7, 13, 40, .6), 0 0 8px \#9fb4ff, 0 0 16px \#2040ff; }
+    :where(\#dialog-options.search-rows) > .segment { box-shadow: inset 0 0 0 var(--ew) var(--e), inset 0 0 16px var(--g), 0 0 4px var(--e); text-shadow: 0 0 2px rgba(7, 13, 40, .6); }
     .segment:is(:hover, :focus-visible, :active, .current) { outline: none;
       background: linear-gradient(180deg, rgba(215, 225, 255, .72), rgba(140, 165, 255, .55) 50%, rgba(140, 165, 255, .66));
       box-shadow: inset 0 0 0 2.5px \#fff, inset 0 0 22px rgba(200, 215, 255, .8), 0 0 8px \#fff, 0 0 30px rgba(111, 140, 255, .95), 0 0 70px rgba(32, 64, 255, .7);
