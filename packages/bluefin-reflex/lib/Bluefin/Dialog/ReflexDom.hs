@@ -10,6 +10,7 @@ import Bluefin.Reflex
 import Bluefin.Reflex.Dom
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire)
 import Control.Arrow.Operational (runKleisliProgram)
+import Control.Concurrent.Async (concurrently)
 import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Language.Haskell.TH (bindCode)
@@ -20,7 +21,7 @@ import Reflex qualified
 import Reflex.Dom.Core hiding (Reflex, Widget, el, elAttr, (.~))
 import Reflex.Dom.Core qualified as Dom
 import Relude
-import Typst (bodyContent, typstHTML, typstPlain)
+import Typst (typstPlain, typstSVG)
 
 -- | Interpret the dialog program into a 'Widget'. 'Run' yields its result
 -- immediately (@Left@); 'Query' renders the question via 'renderQuery' (@Right@),
@@ -41,18 +42,20 @@ renderQuery ∷ e :> es ⇒ IOE e → Input opts res → Dynamic t (Prompt opts)
 renderQuery io = \input prompt → MkReflexAction $ effReader $ \r →
   withReflex r $ dynEffEv r $ ffor prompt (renderPrompt io input)
 
--- | Render one snapshot of the prompt: the typst 'msg' as HTML (so its text is
--- selectable) above the input widget that collects the answer. The typst source is
--- recompiled on every rebuild.
+-- | Render one snapshot of the prompt: the typst 'msg' as SVG above the input
+-- widget that collects the answer. The typst source is recompiled on every rebuild.
 renderPrompt ∷ e :> es ⇒ IOE e → Input opts res → Prompt opts → ReflexAction Dom t es (Event t res)
 renderPrompt io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r → withReflex r $ do
-  rendered ← effIO io $ typstHTML msg
+  rendered ← effIO io $ concurrently (typstSVG 360 msg) (typstSVG 1000 msg)
   case rendered of
-    Right html → dom r $ do
-      _ ← elDynHtmlAttr' "div" ("class" =: "p-2 max-lg:text-xs") (constDyn (bodyContent html))
+    (Right narrow, Right wide) → dom r $ do
+      Dom.elClass "div" "[&_svg]:block [&_svg]:w-full [&_svg]:h-auto" do
+        _ ← elDynHtmlAttr' "div" ("class" =: "md:hidden") (constDyn narrow)
+        _ ← elDynHtmlAttr' "div" ("class" =: "max-md:hidden") (constDyn wide)
+        pass
       renderInput input opts
     -- typst failed: show a readable plain-text fallback instead of crashing.
-    Left _ → do
+    _ → do
       plain ← effIO io $ fromMaybe msg <$> typstPlain msg
       dom r $ do
         Dom.elClass "pre" "p-2 max-lg:text-xs" $ Dom.text plain
