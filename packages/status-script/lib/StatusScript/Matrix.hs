@@ -11,6 +11,8 @@ module StatusScript.Matrix
   , MatrixOptions (..)
   , dueHorizon
   , fetchMatrix
+  , habiticaDailyItems
+  , habiticaQueue
   , nowAndNext
   , vikunjaContext
   , queueContext
@@ -248,32 +250,39 @@ habiticaIcon = toEnum 0xf04e5 -- nf-md-sword
 habiticaItems ∷ MatrixConfig → TimeZone → LocalTime → Wreq.Options → IO [MatrixItem]
 habiticaItems config zone now opts = do
   todos ← fetchTodos opts
-  tags ← fetchTags opts
-  dailies ← fetchDailies opts (localTimeToUTC zone now)
-  dayStart ← fetchDayStart opts
+  dailies ← habiticaDailyItems config zone now opts
   let todoContext = findIndex (.habiticaTodos) config.contexts <|> fallbackIndex config
-      dailyContext daily = findIndex (any (`elem` tagNames daily) . (.habiticaTags)) config.contexts
-      tagNames daily = [tag.name | tag ← tags, tag.id `elem` fromMaybe [] daily.tags]
   pure $
     [ habiticaItem
         FromHabitica
-        (maybe Backlog (dueHorizon today . localDayIn zone) todo.date)
+        (maybe Backlog (dueHorizon (localDay now) . localDayIn zone) todo.date)
         context
         todo.text
         (HabiticaScore todo.id)
     | todo ← todos
     , Just context ← [todoContext]
     ]
-      <> [ item
-         | daily ← dailies
-         , daily.isDue
-         , not daily.completed
-         , all (\time → sinceDayStart dayStart time <= sinceDayStart dayStart (localTimeOfDay now)) (dailyTime daily.text)
-         , Just context ← [dailyContext daily]
-         , item ← dailyItems context daily
-         ]
- where
-  today = localDay now
+      <> dailies
+
+-- | The Today items of the Habitica dailies that are due, not completed and past the time their
+--   title names, each in the first context listing one of its tags: one per open checklist entry,
+--   or the daily itself without a checklist.
+habiticaDailyItems ∷ MatrixConfig → TimeZone → LocalTime → Wreq.Options → IO [MatrixItem]
+habiticaDailyItems config zone now opts = do
+  tags ← fetchTags opts
+  dailies ← fetchDailies opts (localTimeToUTC zone now)
+  dayStart ← fetchDayStart opts
+  let dailyContext daily = findIndex (any (`elem` tagNames daily) . (.habiticaTags)) config.contexts
+      tagNames daily = [tag.name | tag ← tags, tag.id `elem` fromMaybe [] daily.tags]
+  pure
+    [ item
+    | daily ← dailies
+    , daily.isDue
+    , not daily.completed
+    , all (\time → sinceDayStart dayStart time <= sinceDayStart dayStart (localTimeOfDay now)) (dailyTime daily.text)
+    , Just context ← [dailyContext daily]
+    , item ← dailyItems context daily
+    ]
 
 habiticaItem ∷ Source → Horizon → Int → Text → Finish → MatrixItem
 habiticaItem source horizon context title finish =
@@ -315,6 +324,14 @@ dailyItems context daily = case fromMaybe [] daily.checklist of
     | entry ← entries
     , not entry.completed
     ]
+
+-- | The inbox queue a Habitica daily item is named after: an open checklist entry by its text,
+--   a daily without checklist by its title.
+habiticaQueue ∷ MatrixItem → Maybe Text
+habiticaQueue item = case item.finish of
+  Just (HabiticaTick checklist) → Just checklist.text
+  Just (HabiticaScore _) | item.source == FromHabiticaDaily → Just item.title
+  _ → Nothing
 
 taskChar ∷ Char
 taskChar = toEnum 0xe640 -- nf-seti-checkbox_unchecked
