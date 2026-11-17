@@ -6,9 +6,9 @@ import Bluefin.Eff (runEff)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as Text
-import Data.Time (getZonedTime)
+import Data.Time (ZonedTime (..), getZonedTime)
 import Inbox (Action (..), Focus (..), Menu (..), MenuEntry (..), Queue (..), attempt, inboxApp, typstText)
-import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue, mailRefs)
+import Inbox.Mail (Folder (..), Links (..), ListedQueue (..), MailQueue (..), Pass (..), listQueue, mailQueue, mailRefs)
 import Inbox.Reviews (reviewQueue)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsorted)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
@@ -25,6 +25,8 @@ import StatusScript.Matrix
   , MatrixOptions (..)
   , fetchMatrix
   , fetchVisible
+  , habiticaDailyItems
+  , habiticaQueue
   , nowAndNext
   , queueContext
   , readMatrixConfig
@@ -43,21 +45,27 @@ main =
       withWorker \worker → runEff \io →
         runTermDialog
           io
-          (inboxApp io worker (queues Listed opts) (loadingMenu config opts) (menu config opts (queues Listed opts)))
+          (inboxApp io worker (queues config Listed opts) (loadingMenu config opts) (menu config opts (queues config Listed opts)))
     ["--window"] → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
         runHtmlWindow
           io
           "inbox"
-          (inboxApp io worker (queues Listed opts) (loadingMenu config opts) (menu config opts (queues Listed opts)))
+          (inboxApp io worker (queues config Listed opts) (loadingMenu config opts) (menu config opts (queues config Listed opts)))
     [arg] | Just port ← readMaybe arg → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
         runHtmlDialog
           io
           port
-          (inboxApp io worker (queues Clickable opts) (loadingMenu config opts) (menu config opts (queues Clickable opts)))
+          ( inboxApp
+              io
+              worker
+              (queues config Clickable opts)
+              (loadingMenu config opts)
+              (menu config opts (queues config Clickable opts))
+          )
     _ → die "usage: inbox [PORT | --window]"
  where
   setup = (,) <$> defaultOptions <*> readMatrixConfig
@@ -98,20 +106,20 @@ menu config opts queueList = do
         skip = now <&> \item → ("Überspringen", Hide item.title)
         shown = [(index, context) | (index, context) ← zip [0 ..] config.contexts, context.key `Set.member` visible]
         taskContexts = Map.fromList [(vikunjaKey n, item.context) | item ← items, Just (VikunjaDone n) ← [item.finish]]
-        tick checklist = tickChecklistItem habitica checklist.task checklist.item
+        finishing = \case
+          VikunjaDone n →
+            Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value
+          HabiticaScore todoId → completeTodo habitica todoId
+          HabiticaTick checklist → tickChecklistItem habitica checklist.task checklist.item
         focus = do
           item ← now
-          HabiticaTick checklist ← item.finish
-          guard (checklist.text `elem` names)
-          pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue = checklist.text, title = item.title, finish = tick checklist})
+          queue ← habiticaQueue item
+          guard (queue `elem` names)
+          finish ← finishing <$> item.finish
+          pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue, title = item.title, finish})
         done = do
           item ← now
-          finish ←
-            item.finish <&> \case
-              VikunjaDone n →
-                Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value
-              HabiticaScore todoId → completeTodo habitica todoId
-              HabiticaTick checklist → tick checklist
+          finish ← finishing <$> item.finish
           pure ("Erledigt: " <> item.title, Finish item.title finish)
      in MkMenu
           { summary = matrixSummary config shown items current problems taskContexts
@@ -185,14 +193,23 @@ mailQueues =
   ]
 
 -- | All queues in processing order for the current work mode: the unread pass of every mail queue,
---   then the read pass, then the Vikunja inbox, then the unsortiert Vikunja tasks,
+--   then the read pass of those a Habitica daily names right now ('habiticaQueue'; all of them
+--   when Habitica cannot be read), then the Vikunja inbox, then the unsortiert Vikunja tasks,
 --   then the GitHub review requests when status-script would show them.
-queues ∷ Links → Options → IO [Queue]
-queues linkMode opts = do
+queues ∷ MatrixConfig → Links → Options → IO [Queue]
+queues config linkMode opts = do
   mode ← fetchWorkMode
   now ← getZonedTime
+  listed ← traverse listQueue mailQueues
+  named ← attempt do
+    habitica ← habiticaOptions =<< habiticaUserId
+    mapMaybe habiticaQueue <$> habiticaDailyItems config (zonedTimeZone now) (zonedTimeToLocalTime now) habitica
   pure $
-    [mailQueue opts linkMode mode selection queue | selection ← [Unread, Read], queue ← mailQueues]
+    [ mailQueue opts linkMode mode selection queue
+    | selection ← [Unread, Read]
+    , queue ← listed
+    , selection == Unread || either (const True) (elem queue.name) named
+    ]
       <> [ MkQueue
              { name = "Inbox"
              , unread = False
@@ -200,4 +217,4 @@ queues linkMode opts = do
              }
          , vikunjaUnsorted opts
          ]
-      <> [reviewQueue linkMode (mailRefs mode mailQueues) | reviewsWanted mode (workingHours now)]
+      <> [reviewQueue linkMode (mailRefs mode listed) | reviewsWanted mode (workingHours now)]
