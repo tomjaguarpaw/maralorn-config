@@ -472,7 +472,7 @@ dialog boot v = \mp q → case mp of
             div_
               [ id_ "dialog-message"
               , class_
-                  "flex-1 [@media(pointer:fine)]:flex-initial min-h-0 overflow-y-auto group-has-[textarea]:flex-initial group-has-[textarea]:max-h-[40%]"
+                  "flex-1 min-h-0 overflow-y-auto group-has-[textarea]:flex-initial group-has-[textarea]:max-h-[40%]"
               ]
               p.msg
             form_
@@ -583,6 +583,9 @@ pageStyle =
     \#dialog-options.search-rows { grid-template-columns: 1fr; grid-auto-rows: max-content; }
     \#dialog-options.search-rows > .segment { display: block; --f: var(--deep-bg); --e: var(--deep-e); --g: var(--deep-g); border-radius: 0 32px 32px 0; min-height: 0; padding: 10px 20px 10px 12px; text-align: left; font: 600 16px/1.35 "Saira", sans-serif; text-transform: none; letter-spacing: normal; overflow-wrap: break-word; hyphens: manual; }
     \#dialog-form:has(.stacked) { max-height: none; }
+    @media (pointer: fine) {
+      \#dialog-body:not(:has(textarea)) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, auto) minmax(0, auto); align-content: start; }
+      \#dialog-body:not(:has(textarea)) > \#dialog-form { max-height: none; } }
     .segment { font-family: "Oxanium", sans-serif; background: var(--f); color: \#fff;
       box-shadow: inset 0 0 0 var(--ew) var(--e), inset 0 0 16px var(--g), 0 0 4px var(--e), 0 0 18px var(--g), 0 0 44px rgba(32, 64, 255, .45);
       text-shadow: 0 0 2px rgba(7, 13, 40, .6), 0 0 8px \#9fb4ff, 0 0 16px \#2040ff; }
