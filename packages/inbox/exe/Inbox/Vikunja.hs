@@ -2,7 +2,7 @@
 --   the unsortiert filter as a queue, whose tasks get placed below a parent task.
 module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted, vikunjaKey, newTodo) where
 
-import Data.Aeson (Value)
+import Data.Aeson (Result (..), Value, fromJSON)
 import Data.ByteString.Lazy qualified as LBS
 import Data.Map.Strict qualified as Map
 import Data.Sequence ((|>))
@@ -70,7 +70,7 @@ unsortedItem opts (value, task) =
         )
       ]
       <> fromList
-        [ renameAction opts (value, task)
+        [ renameAction opts (unsortedItem opts) (value, task)
         , doneAction opts (value, task)
         , deleteAction opts (value, task)
         ]
@@ -152,7 +152,7 @@ taskItem opts (value, task) =
       , ("Unteraufgaben anlegen", subtasks mempty)
       ]
       <> fromList
-        [ renameAction opts (value, task)
+        [ renameAction opts (taskItem opts) (value, task)
         , doneAction opts (value, task)
         , deleteAction opts (value, task)
         ]
@@ -175,13 +175,19 @@ taskText task = do
   body ← if Text.null task.description then pure "" else Text.strip <$> htmlToPlain task.description
   pure (typstText task.title <> if Text.null body then "" else "\n\n" <> typstText body)
 
-renameAction, doneAction, deleteAction ∷ Options → (Value, Task) → (Text, Action)
-renameAction opts (_, task) =
+renameAction ∷ Options → ((Value, Task) → Item) → (Value, Task) → (Text, Action)
+renameAction opts build (value, task) =
   ( "Umbenennen"
   , Ask "Neuer Titel" task.title \case
       "" → Left "Der Titel darf nicht leer sein."
-      newTitle → Right (Update (changeTask opts task.id (setTitle newTitle)))
+      newTitle →
+        let edited = setTitle newTitle value
+         in case fromJSON edited of
+              Error err → Left (toText err)
+              Success renamed → Right (Edit (build (edited, renamed)) (changeTask opts task.id (setTitle newTitle)))
   )
+
+doneAction, deleteAction ∷ Options → (Value, Task) → (Text, Action)
 doneAction opts (_, task) = ("Erledigt", Act (changeTask opts task.id markDone))
 deleteAction opts (_, task) = ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (deleteTask opts task))))
 

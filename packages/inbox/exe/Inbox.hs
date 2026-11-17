@@ -114,8 +114,11 @@ data Item = MkItem
 data Action
   = -- | Do it right away.
     Act (IO ())
-  | -- | Do it right away, then show the item again with its choices.
-    Update (IO ())
+  | -- | Show the given item in place of this one until its source lists it changed; the effect,
+    --   which makes the change, runs in the background.
+    Edit Item (IO ())
+  | -- | Do it, then show the item again with its choices; for local effects such as opening a link.
+    Run (IO ())
   | -- | Ask a follow-up question (typst) and continue with the picked option.
     Choose Text (Seq (Text, Action))
   | -- | Load options when the question (typst) is shown and let the user find one by typing
@@ -352,7 +355,7 @@ isHandled h item = Set.member item.key h.done || Map.lookup item.key h.skipped =
 data Outcome
   = -- | The item is still open and unchanged: “Zurück”, or a problem that was shown.
     StillOpen
-  | -- | The item is still open, and an 'Update' changed it.
+  | -- | The item is still open, and an 'Edit' or 'Run' changed it.
     Changed
   | -- | The item is finished once this effect has run; it has not run yet.
     Finishing (IO ())
@@ -374,7 +377,7 @@ data Leaving
     Skipped
   | -- | “Hauptmenü”.
     ToMenu
-  | -- | An 'Update' changed the item.
+  | -- | An 'Edit' or 'Run' changed the item.
     Edited
   | -- | An action finished the item once this effect has run; it has not run yet.
     Finished (IO ())
@@ -556,7 +559,8 @@ runAction io = untilLeft step
  where
   step = proc action → case action of
     Act act → returnA ⤙ Left (Finishing act)
-    Update act → effectIO io (fmap (either (Right . Display) (const (Left Changed))) . attempt) ⤙ act
+    Edit _ act → effectIO io (fmap (either (Right . Display) (const (Left Changed))) . attempt) ⤙ act
+    Run act → effectIO io (fmap (either (Right . Display) (const (Left Changed))) . attempt) ⤙ act
     Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left StillOpen))
     Search question load → do
       loaded ← effectIO io attempt ⤙ load

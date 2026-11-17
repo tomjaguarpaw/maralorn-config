@@ -41,7 +41,7 @@ reviewItem linkMode issue =
                 (foldMap (reviewRows now) request <> foldMap (\r → statusRows r ((.status) <$> request)) ref)
         pure
           ( Text.intercalate "\n\n" (header : foldMap (reviewTypst now) request)
-          , fromList [("Auf GitHub öffnen", Update (openUrl url)) | Just url ← [htmlUrl], Listed ← [linkMode]]
+          , fromList [("Auf GitHub öffnen", Run (openUrl url)) | Just url ← [htmlUrl], Listed ← [linkMode]]
           )
     }
  where

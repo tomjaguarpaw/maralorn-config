@@ -227,13 +227,13 @@ mailItem opts linkMode folder ref files =
         pure
           ( shown
           , mailActions opts folder files unsubscribeUrl
-              <> fromList [("Auf GitHub öffnen", Update (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
+              <> fromList [("Auf GitHub öffnen", Run (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
               <> fromList [("Ganz lesen", Display full) | isJust short]
               <> fromList
                 [ ( "Links"
                   , Search
                       (shown <> "\n\nWelcher Link?")
-                      (pure (fromList [(label n url, Update (openUrl url)) | (n, url) ← zip [1 ∷ Int ..] urls]))
+                      (pure (fromList [(label n url, Run (openUrl url)) | (n, url) ← zip [1 ∷ Int ..] urls]))
                   )
                 | not (null urls)
                 , Listed ← [linkMode]
