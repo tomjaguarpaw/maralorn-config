@@ -215,7 +215,7 @@ store ∷ Reflex t ⇒ IOE e → MatrixConfig → Links → Options → Dialog e
 store io config linkMode opts = proc () → do
   mode ← source io pollSeconds fetchWorkMode ⤙ ()
   named ← source io pollSeconds (namedQueues config) ⤙ ()
-  mail ← sourceWith io pollSeconds keepListed (listMail mailQueues) ⤙ ()
+  mail ← sourceWith io (Just pollSeconds) keepListed (listMail mailQueues) ⤙ ()
   inbox ← source io pollSeconds (vikunjaInboxItems opts) ⤙ ()
   unsorted ← source io pollSeconds (vikunjaUnsortedItems opts) ⤙ ()
   reviews ← source io pollSeconds (reviewRequests =<< getToken) ⤙ ()
