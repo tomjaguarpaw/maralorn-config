@@ -15,6 +15,7 @@ import StatusScript.Matrix
   , MatrixOptions (..)
   , fetchMatrix
   , fetchVisible
+  , habiticaQueue
   , nowAndNext
   , parseChecklist
   , readMatrixConfig
@@ -60,7 +61,8 @@ getTasks opts (mode, _) = fold <$> sequence [sortmode, checklist]
           )
   on_mode f x = if f mode then x else pure mempty
 
-matrixWarnings ∷ MatrixConfig → MatrixOptions → Modes → IO [Warning]
+-- | The matrix's warnings, and whether a due Habitica daily names the Reviews queue.
+matrixWarnings ∷ MatrixConfig → MatrixOptions → Modes → IO ([Warning], Bool)
 matrixWarnings config options (mode, _) = do
   visible ← fetchVisible config
   (items, problems) ← fetchMatrix config options
@@ -78,7 +80,7 @@ matrixWarnings config options (mode, _) = do
           }
       | not (null problems)
       ]
-  pure (matrix <> problemWarnings)
+  pure (matrix <> problemWarnings, "Reviews" `elem` Relude.mapMaybe habiticaQueue items)
 
 nowWarning ∷ MatrixItem → Warning
 nowWarning item =
@@ -148,7 +150,8 @@ topbar warnings
       pure if found then warning & #barDisplay .~ None else warning
   | otherwise = nothingThere : warnings
 
-tasks ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
+-- | The task warnings, and whether a due Habitica daily names the Reviews queue.
+tasks ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning], Dynamic t Bool)
 tasks env mode = do
   config ← liftIO readMatrixConfig
   vikunja ← liftIO defaultOptions
@@ -158,5 +161,5 @@ tasks env mode = do
   listed ← performEventThreaded env tick (retryIndefinite 60 . getTasks vikunja)
   matrix ← performEventThreaded env tick (matrixWarnings config MkMatrixOptions{vikunja, habitica, github})
   listedDyn ← holdDyn mempty (toList <$> listed)
-  matrixDyn ← holdDyn mempty matrix
-  pure (zipDynWith (\l m → topbar (m <> l)) listedDyn matrixDyn)
+  matrixDyn ← holdDyn ([], False) matrix
+  pure (zipDynWith (\l (m, _) → topbar (m <> l)) listedDyn matrixDyn, snd <$> matrixDyn)

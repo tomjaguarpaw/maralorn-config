@@ -1,8 +1,6 @@
 module StatusScript.Modules.GitHub
   ( runs
   , reviews
-  , workingHours
-  , reviewsWanted
   , reviewRequests
   , discussIssues
   , FoundIssue (..)
@@ -22,17 +20,11 @@ import Data.String.Interpolate (i)
 import Data.Text qualified as Text
 import Data.Time
   ( Day
-  , DayOfWeek (..)
-  , LocalTime (..)
   , NominalDiffTime
-  , TimeOfDay (..)
   , UTCTime
-  , ZonedTime (..)
-  , dayOfWeek
   , diffUTCTime
   , formatTime
   , getCurrentTime
-  , getZonedTime
   , nominalDay
   )
 import Data.Time.Clock (addUTCTime)
@@ -62,30 +54,8 @@ repos = [("heilmannsoftware", "connect")]
 user ∷ Text
 user = "maralorn"
 
--- | Whether it is a weekday afternoon, from 12:00 local time.
-workingHours ∷ ZonedTime → Bool
-workingHours zoned_time = case dayOfWeek d of
-  Saturday → False
-  Sunday → False
-  _ → todHour t_of_day >= 12
- where
-  LocalTime d t_of_day = zonedTimeToLocalTime zoned_time
-
--- | Whether review requests are wanted in the work mode, given whether it is 'workingHours':
---   always when working, during working hours when available, never on holiday.
-reviewsWanted ∷ WorkMode → Bool → Bool
-reviewsWanted = \case
-  Holiday → const False
-  Available → id
-  Working → const True
-
-reviews ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
-reviews = \env mode_dyn → do
-  tick_ev ← tickEvent 60
-  working_hours_dyn ← holdDyn False <=< performEvent $ tick_ev $> (workingHours <$> liftIO getZonedTime)
-  active_dyn ← holdUniqDyn $ ffor2 mode_dyn working_hours_dyn \(mode, work_mode) hours →
-    mode /= DND && reviewsWanted work_mode hours
-  mkFetch fetchReviewRequests env active_dyn
+reviews ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Bool → m (Dynamic t [Warning])
+reviews = \env → mkFetch fetchReviewRequests env <=< holdUniqDyn
 
 discussIssues ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Modes → m (Dynamic t [Warning])
 discussIssues = \env → mkFetch fetchDiscussIssues env . fmap working
