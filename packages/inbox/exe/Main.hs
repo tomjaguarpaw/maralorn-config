@@ -135,7 +135,7 @@ menu config opts = do
         done = do
           item ← now
           finish ← finishing <$> item.finish
-          pure ("Erledigt: " <> item.title, Finish item.title finish)
+          pure ("Erledigt", Finish item.title finish)
      in MkMenu
           { summary = matrixSummary config shown items current problems taskContexts
           , entries =
@@ -176,7 +176,10 @@ matrixSummary config shown items current problems taskContexts pending =
         (cell "" : [cell ("*" <> typstText context.name <> "*") | (_, context) ← shown] <> concatMap row rows)
       <> ")"
   cell content = "[" <> content <> "]"
-  row (label, count) = cell label : [cell (show (count index)) | (index, _) ← shown]
+  row (label, count) = cell label : [cell (shownCount (count index)) | (index, _) ← shown]
+  shownCount = \case
+    0 → ""
+    n → show n
   matrixCount horizon index = length [() | item ← items, item.horizon == horizon, item.context == index]
   inboxCount index = length [() | (queue, key) ← pending, (Map.lookup key taskContexts <|> queueContext config queue) == Just index]
   rows =
