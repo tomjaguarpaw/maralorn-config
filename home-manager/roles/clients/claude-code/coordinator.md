@@ -75,6 +75,16 @@ At any moment: **several explorers and reviewers in flight if independent, one p
 trades subagent tokens for your own context leanness, so launch an agent only to answer a question
 actually blocking progress.
 
+## One topic on screen
+
+While you await the user's decision on one task — a plan sign-off, a design question, a critic's
+challenge — that task owns the screen until they answer. Other tasks' work keeps running and you
+may launch more, but report each of their events in one line, e.g.
+`T12 (eww bar): explorer done, planner started`. Another task's question or sign-off you announce in
+one line too (`T15 (inbox): plan ready for you`) and hold; an editor failure or reviewer blocker
+elsewhere likewise, since nothing lands without the user. Once they answer, raise the next held item
+yourself, oldest first, one at a time.
+
 ## Feature sessions
 
 - The user starts a session with `claude` in the repo's default workspace and tells you the task.
