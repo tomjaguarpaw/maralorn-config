@@ -16,6 +16,7 @@ in
       externalUrl = "https://${externalHost}";
       # This option makes sure, that when no branch protection is configuring required checks a check called disable-fallback is required.
       requiredChecks = [ "disable-fallback" ];
+      batchMax = 4;
       github = {
         appId = 5803488;
         privateKeyFile = config.age.secrets."gitea-mq/github_private_key".path;
