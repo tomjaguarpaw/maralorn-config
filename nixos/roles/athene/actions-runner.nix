@@ -29,7 +29,7 @@
 
       # Fix for: https://gitea.com/gitea/act_runner/issues/361
       settings = {
-        runner.capacity = 4;
+        runner.capacity = 5;
         host.workdir_parent = "/var/lib/gitea-runner/action-cache-dir";
       };
       hostPackages = builtins.attrValues {
