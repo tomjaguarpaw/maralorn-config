@@ -32,7 +32,7 @@ import StatusScript.Matrix
   , readMatrixConfig
   , toggleContext
   )
-import StatusScript.Modules.GitHub (getToken, reviewsWanted, workingHours)
+import StatusScript.Modules.GitHub (getToken)
 import StatusScript.Modules.Habitica (completeTodo, habiticaOptions, habiticaUserId, tickChecklistItem)
 import Vikunja (defaultOptions)
 import Vikunja qualified
@@ -193,9 +193,10 @@ mailQueues =
   ]
 
 -- | All queues in processing order for the current work mode: the unread pass of every mail queue,
---   then the read pass of those a Habitica daily names right now ('habiticaQueue'; all of them
---   when Habitica cannot be read), then the Vikunja inbox, then the unsortiert Vikunja tasks,
---   then the GitHub review requests when status-script would show them.
+--   then the read pass of those a Habitica daily names right now, then the Vikunja inbox, then the
+--   unsortiert Vikunja tasks, then the GitHub review requests while a Habitica daily names them.
+--   A daily names a queue as 'habiticaQueue' says; when Habitica cannot be read, every queue
+--   counts as named.
 queues ∷ MatrixConfig → Links → Options → IO [Queue]
 queues config linkMode opts = do
   mode ← fetchWorkMode
@@ -204,11 +205,12 @@ queues config linkMode opts = do
   named ← attempt do
     habitica ← habiticaOptions =<< habiticaUserId
     mapMaybe habiticaQueue <$> habiticaDailyItems config (zonedTimeZone now) (zonedTimeToLocalTime now) habitica
+  let offered name = either (const True) (elem name) named
   pure $
     [ mailQueue opts linkMode mode selection queue
     | selection ← [Unread, Read]
     , queue ← listed
-    , selection == Unread || either (const True) (elem queue.name) named
+    , selection == Unread || offered queue.name
     ]
       <> [ MkQueue
              { name = "Inbox"
@@ -217,4 +219,4 @@ queues config linkMode opts = do
              }
          , vikunjaUnsorted opts
          ]
-      <> [reviewQueue linkMode (mailRefs mode listed) | reviewsWanted mode (workingHours now)]
+      <> [reviews | let reviews = reviewQueue linkMode (mailRefs mode listed), offered reviews.name]
