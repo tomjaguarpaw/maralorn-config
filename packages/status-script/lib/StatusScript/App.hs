@@ -81,14 +81,13 @@ warnings env = do
   prometheus_alerts_dyn ← PrometheusAlerts.prometheusAlerts env mode
   rbw_dyn ← RBW.rbwStatus env
   throttled_mails_dyn ← delayWarnings mode (gh_discuss_dyn <> mails_dyn)
-  throttled_reviews_dyn ← delayWarnings mode gh_reviews_dyn
   pure . fmap concat . sequence $
     [ modeWarnings <$> modes
     , rbw_dyn
     , ping_dyn
     , notification_dyn
     , prometheus_alerts_dyn
-    , throttled_reviews_dyn
+    , gh_reviews_dyn
     , throttled_mails_dyn
     , gh_runs_dyn
     , task_dyn

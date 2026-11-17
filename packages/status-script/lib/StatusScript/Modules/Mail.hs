@@ -145,12 +145,7 @@ warningsOffset = fmap warningOffset >>> minimumOf folded
 warningOffset ∷ Warning → NominalDiffTime
 warningOffset w = case parseMailKind w.heading of
   Just mailKind → mailKindTimeout mailKind
-  Nothing → headingTimeout w.heading
-
-headingTimeout ∷ Text → NominalDiffTime
-headingTimeout = \case
-  "HS Review" → 60 * minute
-  _ → 180 * minute
+  Nothing → 180 * minute
 
 minute ∷ NominalDiffTime
 minute = 60
