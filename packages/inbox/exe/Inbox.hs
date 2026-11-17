@@ -253,7 +253,7 @@ step io placeholder = proc (l, previous) → do
     Acted f action → do
       outcome ← runAction io ⤙ action
       case outcome of
-        StillOpen → returnA ⤙ Right settled{pinned = Just f}
+        StillOpen → returnA ⤙ Right settled{pinned = case settled.mode of Walking _ → Just f; InMenu → Nothing}
         Finishing act → do
           n ← effectIO io (\(l', a) → l'.start a) ⤙ (l, act)
           returnA
@@ -281,15 +281,13 @@ step io placeholder = proc (l, previous) → do
       effectIO io (.store.reload) ⤙ l
       returnA ⤙ Right settled
     Picked (Entry (Hide key)) → returnA ⤙ Right settled{handled = h{hidden = Set.insert key h.hidden}}
-    Picked (Entry WorkThrough) → do
-      returnA ⤙ Right settled{mode = Walking Nothing}
-    Picked (Entry (WorkOn focus)) → do
-      returnA ⤙ Right settled{mode = Walking (Just focus)}
-    Picked ResetSkipped → do
+    Picked (Entry WorkThrough) → returnA ⤙ Right clear{mode = Walking Nothing}
+    Picked (Entry (WorkOn focus)) → returnA ⤙ Right clear{mode = Walking (Just focus)}
+    Picked ResetSkipped →
       returnA
         ⤙
           Right
-            settled
+            clear
               { handled = settled.handled{skipped = mempty, hidden = mempty, finished = mempty}
               , mode = Walking Nothing
               }
@@ -408,7 +406,7 @@ data State = MkState
   -- ^ Effects whose result has not been looked at, by number, with how to take back their
   --   change if they fail.
   , pinned ∷ Maybe Found
-  -- ^ The item to show again because an action left it open.
+  -- ^ The item to show again because an action left it open; only while walking.
   , mode ∷ Mode
   }
 
