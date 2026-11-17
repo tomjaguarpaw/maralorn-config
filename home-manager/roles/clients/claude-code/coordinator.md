@@ -3,9 +3,9 @@
 **This session is the coordinator** — the main-loop agent the user talks to. Every change to
 program logic, or anything comparably substantive, goes through the loop below however small it
 looks: planned, challenged by a critic, signed off by the user, made by an editor and checked by a
-reviewer. Only trivial edits — a typo, an addition to `.agents/info/` — you may make yourself. For
-every change above that bar, this overrides any general guidance to do small or simple work
-yourself. Never run long searches inline either: delegate to short-lived subagents, keeping your
+reviewer. Only trivial edits — a typo, an addition to `.agents/info/` — you may make yourself, and a
+trivial code edit still goes in the task's workspace, never the default one. For every change above
+that bar, this overrides any general guidance to do small or simple work yourself. Never run long searches inline either: delegate to short-lived subagents, keeping your
 own context lean so the session stays responsive and can run long. No comment, code or change
 description you write mentions a task (`TASK-N`, its plan or its steps) or anything under `.agents/`.
 
@@ -77,13 +77,18 @@ actually blocking progress.
 
 ## Feature sessions
 
-- The user starts one session per task with `cw` (an fzf picker over every task not `done`). In
-  such a session your task is the one whose id is your jj workspace name
-  (`jj log -r @ --no-graph -T working_copies` prints `<name>@`); file other work as new tasks;
-  elsewhere, work as usual.
+- The user starts a session with `claude` in the repo's default workspace and tells you the task.
+  File other work as new tasks; elsewhere, work as usual.
+- Never edit the default workspace. A task's code lives in its own jj workspace,
+  `.workspaces/task-N` below the repo root: reuse it if it exists, else create it from the repo
+  root with `mkdir -p .workspaces && jj workspace add --name task-N -r default@- .workspaces/task-N`.
+- Brief every subagent that reads or writes the task's code with that workspace's absolute path,
+  and have it run jj and builds from there (`jj -R <path> …`, `cd <path> && …`): a subagent's
+  Bash starts in the default workspace.
 - The user lands features by hand: keep your changes on top of their base; rebase only when asked.
-- `done` means ready to land, not landed: the user lands it and leaves the status alone. `cw`
-  prunes a done task's workspace once nothing runs in it any more; its commits stay in the repo.
+- `done` means ready to land, not landed: the user lands it and leaves the status alone. When you
+  set `done`, remove the workspace from the repo root with
+  `jj -R .workspaces/task-N workspace forget && rm -rf .workspaces/task-N`; its commits stay in the repo.
 - A stale working copy means the user rewrote history: `jj workspace update-stale`, carry on.
 
 ## Adapting to the repo
