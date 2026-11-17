@@ -2,7 +2,7 @@
 
 module Main (main) where
 
-import Bluefin.Dialog (Dialog)
+import Bluefin.Dialog (Dialog, effectIO)
 import Bluefin.Dialog.Html (runHtmlDialog, runHtmlWindow)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
@@ -35,6 +35,7 @@ import Inbox.Mail
   , listMail
   , mailQueue
   , mailRefs
+  , watchMail
   )
 import Inbox.Reviews (reviewQueue)
 import Inbox.Source (Source (..), source, sourceWith)
@@ -206,7 +207,7 @@ mailQueues =
       }
   ]
 
--- | How often each source is loaded again in the background.
+-- | How often every source but mail is loaded again in the background.
 pollSeconds ∷ Int
 pollSeconds = 60
 
@@ -215,7 +216,8 @@ store ∷ Reflex t ⇒ IOE e → MatrixConfig → Links → Options → Dialog e
 store io config linkMode opts = proc () → do
   mode ← source io pollSeconds fetchWorkMode ⤙ ()
   named ← source io pollSeconds (namedQueues config) ⤙ ()
-  mail ← sourceWith io (Just pollSeconds) keepListed (listMail mailQueues) ⤙ ()
+  mail ← sourceWith io Nothing keepListed (listMail mailQueues) ⤙ ()
+  effectIO io (watchMail mailQueues) ⤙ mail.reload
   inbox ← source io pollSeconds (vikunjaInboxItems opts) ⤙ ()
   unsorted ← source io pollSeconds (vikunjaUnsortedItems opts) ⤙ ()
   reviews ← source io pollSeconds (reviewRequests =<< getToken) ⤙ ()

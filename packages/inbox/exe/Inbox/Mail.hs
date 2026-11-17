@@ -13,6 +13,7 @@ module Inbox.Mail
   , mailRefs
   , maildir
   , openUrl
+  , watchMail
   )
 where
 
@@ -47,6 +48,7 @@ import StatusScript.MailKind (MailKind, MailThread (..), classifyMail, shownIn)
 import StatusScript.Mode (Mode (..))
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
+import System.FSNotify qualified as Notify
 import System.FilePath (takeFileName, (</>))
 import System.Process.Typed
   ( byteStringInput
@@ -183,6 +185,17 @@ listMail ∷ [MailQueue] → IO (Map FilePath (Either Text [Thread]))
 listMail queues =
   Map.fromList
     <$> mapConcurrently (\folder → (folder.path,) <$> attempt (listFolder folder)) (concatMap (.folders) queues)
+
+-- | Watch the folders of the queues, then run the action once and again whenever a mail arrives
+--   in, leaves or changes in one of them, until the program ends. A folder that cannot be watched
+--   is logged and left unwatched; its listing shows why it cannot be read.
+watchMail ∷ [MailQueue] → IO () → IO ()
+watchMail queues changed = do
+  manager ← Notify.startManager
+  for_ (concatMap (.folders) queues) \folder →
+    for_ ["new", "cur"] \sub →
+      void (attempt (Notify.watchDir manager (maildir </> folder.path </> sub) (const True) (const changed)))
+  changed
 
 -- | A folder's threads, ordered by their oldest mail.
 listFolder ∷ Folder → IO [Thread]
