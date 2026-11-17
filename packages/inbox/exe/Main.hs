@@ -6,7 +6,7 @@ import Bluefin.Eff (runEff)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as Text
-import Data.Time (getZonedTime)
+import Data.Time (ZonedTime (..), getZonedTime)
 import Inbox (Action (..), Focus (..), Menu (..), MenuEntry (..), Queue (..), attempt, inboxApp, typstText)
 import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue, mailRefs)
 import Inbox.Reviews (reviewQueue)
@@ -25,6 +25,7 @@ import StatusScript.Matrix
   , MatrixOptions (..)
   , fetchMatrix
   , fetchVisible
+  , habiticaDailyItems
   , habiticaQueue
   , nowAndNext
   , queueContext
@@ -44,21 +45,27 @@ main =
       withWorker \worker → runEff \io →
         runTermDialog
           io
-          (inboxApp io worker (queues Listed opts) (loadingMenu config opts) (menu config opts (queues Listed opts)))
+          (inboxApp io worker (queues config Listed opts) (loadingMenu config opts) (menu config opts (queues config Listed opts)))
     ["--window"] → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
         runHtmlWindow
           io
           "inbox"
-          (inboxApp io worker (queues Listed opts) (loadingMenu config opts) (menu config opts (queues Listed opts)))
+          (inboxApp io worker (queues config Listed opts) (loadingMenu config opts) (menu config opts (queues config Listed opts)))
     [arg] | Just port ← readMaybe arg → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
         runHtmlDialog
           io
           port
-          (inboxApp io worker (queues Clickable opts) (loadingMenu config opts) (menu config opts (queues Clickable opts)))
+          ( inboxApp
+              io
+              worker
+              (queues config Clickable opts)
+              (loadingMenu config opts)
+              (menu config opts (queues config Clickable opts))
+          )
     _ → die "usage: inbox [PORT | --window]"
  where
   setup = (,) <$> defaultOptions <*> readMatrixConfig
@@ -186,14 +193,22 @@ mailQueues =
   ]
 
 -- | All queues in processing order for the current work mode: the unread pass of every mail queue,
---   then the read pass, then the Vikunja inbox, then the unsortiert Vikunja tasks,
+--   then the read pass of those a Habitica daily names right now ('habiticaQueue'; all of them
+--   when Habitica cannot be read), then the Vikunja inbox, then the unsortiert Vikunja tasks,
 --   then the GitHub review requests when status-script would show them.
-queues ∷ Links → Options → IO [Queue]
-queues linkMode opts = do
+queues ∷ MatrixConfig → Links → Options → IO [Queue]
+queues config linkMode opts = do
   mode ← fetchWorkMode
   now ← getZonedTime
+  named ← attempt do
+    habitica ← habiticaOptions =<< habiticaUserId
+    mapMaybe habiticaQueue <$> habiticaDailyItems config (zonedTimeZone now) (zonedTimeToLocalTime now) habitica
   pure $
-    [mailQueue opts linkMode mode selection queue | selection ← [Unread, Read], queue ← mailQueues]
+    [ mailQueue opts linkMode mode selection queue
+    | selection ← [Unread, Read]
+    , queue ← mailQueues
+    , selection == Unread || either (const True) (elem queue.name) named
+    ]
       <> [ MkQueue
              { name = "Inbox"
              , unread = False
