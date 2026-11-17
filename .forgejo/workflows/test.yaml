@@ -4,6 +4,9 @@ on:
     branches-ignore:
       - "main"
 run-name: Test and build flake
+concurrency:
+  group: nix-eval
+  cancel-in-progress: false
 enable-email-notifications: true
 jobs:
   nix-eval:
