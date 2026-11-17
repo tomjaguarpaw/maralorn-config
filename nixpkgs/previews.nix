@@ -6,6 +6,7 @@ final: prev: {
   unstableHaskellPackages = final.unstable.haskellPackages;
   nix-output-monitor = prev.flake-inputs'.nix-output-monitor.packages.default;
   backlog-md = prev.flake-inputs'.backlog-md.packages.default;
+  inherit (prev.flake-inputs.self.packages.${final.stdenv.hostPlatform.system}) wichteln;
   inherit (final.unstable)
     github-copilot-cli
     copilot-language-server
