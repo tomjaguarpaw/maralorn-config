@@ -1,8 +1,8 @@
 { mkDerivation, aeson, async, base, bluefin, bluefin-reflex
-, bytestring, containers, directory, filepath, github, http-client
-, http-types, lib, optics, reflex, relude, sqlite-simple
-, status-script, stm, string-interpolate, text, time, typed-process
-, vikunja-tools, wreq
+, bytestring, containers, directory, filepath, fsnotify, github
+, http-client, http-types, lib, optics, reflex, relude
+, sqlite-simple, status-script, stm, string-interpolate, text, time
+, typed-process, vikunja-tools, wreq
 }:
 mkDerivation {
   pname = "inbox";
@@ -12,9 +12,9 @@ mkDerivation {
   isExecutable = true;
   executableHaskellDepends = [
     aeson async base bluefin bluefin-reflex bytestring containers
-    directory filepath github http-client http-types optics reflex
-    relude sqlite-simple status-script stm string-interpolate text time
-    typed-process vikunja-tools wreq
+    directory filepath fsnotify github http-client http-types optics
+    reflex relude sqlite-simple status-script stm string-interpolate
+    text time typed-process vikunja-tools wreq
   ];
   license = "unknown";
   mainProgram = "inbox";
