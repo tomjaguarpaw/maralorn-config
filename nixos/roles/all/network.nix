@@ -57,6 +57,7 @@ in
             "notes"
             "books"
             "rss"
+            "mq"
           ];
           hera = [
             "blog"
