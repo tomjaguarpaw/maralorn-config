@@ -46,7 +46,7 @@ renderQuery io = \input prompt → MkReflexAction $ effReader $ \r →
 -- widget that collects the answer. The typst source is recompiled on every rebuild.
 renderPrompt ∷ e :> es ⇒ IOE e → Input opts res → Prompt opts → ReflexAction Dom t es (Event t res)
 renderPrompt io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r → withReflex r $ do
-  rendered ← effIO io $ concurrently (typstSVG 360 msg) (typstSVG 1000 msg)
+  rendered ← effIO io $ concurrently (typstSVG 480 msg) (typstSVG 1000 msg)
   case rendered of
     (Right narrow, Right wide) → dom r $ do
       Dom.elClass "div" "[&_svg]:block [&_svg]:w-full [&_svg]:h-auto" do

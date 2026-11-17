@@ -239,7 +239,7 @@ renderLoop screen pending = forever do
 -- | Render one snapshot of a question: the typst message and the form controls.
 renderPage ∷ Int → Input opts res → (res → IO ()) → Prompt opts → IO Page
 renderPage n input fire p = do
-  compiled ← concurrently (typstSVG 360 p.msg) (typstSVG 1000 p.msg)
+  compiled ← concurrently (typstSVG 480 p.msg) (typstSVG 1000 p.msg)
   (msg ∷ Html ()) ← case compiled of
     (Right narrow, Right wide) → pure $ div_ [class_ "[&_svg]:block [&_svg]:w-full [&_svg]:h-auto"] do
       div_ [class_ "md:hidden"] (toHtmlRaw narrow)
@@ -352,7 +352,7 @@ choose opts fire fields = case lookup "choice" fields of
 -- The caller adds 'segmentClasses' and its sizing.
 choiceClasses ∷ Text
 choiceClasses =
-  "segment flex items-center justify-end min-h-[4rem] px-3 py-1 text-right [overflow-wrap:anywhere] hyphens-auto text-[15px] leading-[1.35] font-bold uppercase tracking-[1.5px]"
+  "segment flex items-center justify-start min-h-[4rem] px-3 py-1 text-left [overflow-wrap:anywhere] hyphens-auto text-[15px] leading-[1.35] font-bold uppercase tracking-[1.5px]"
 
 -- | Colour and rounding of button @i@ of @total@ laid out in rows of 2, of 3 from @sm@ and of 6
 -- from @lg@ on: rows alternate between the two signal blues and the last button of a row gets the
@@ -545,7 +545,7 @@ pageStyle =
     \#dialog-options mark { background: var(--light-e); color: \#0b1422; text-shadow: none; border-radius: 2px; }
     .key-badge { display: none; }
     @media (hover: hover) and (pointer: fine) {
-      .key-badge { display: inline-block; margin-right: auto; font: 700 15px/1 "Oxanium", sans-serif; text-transform: none; letter-spacing: normal; background: var(--light-e); color: \#0b1422; padding: 3px 6px; border-radius: 2px; text-shadow: none; box-shadow: 0 0 0 1px \#2040ff; } }
+      .key-badge { display: inline-block; margin-right: 8px; font: 700 15px/1 "Oxanium", sans-serif; text-transform: none; letter-spacing: normal; background: var(--light-e); color: \#0b1422; padding: 3px 6px; border-radius: 2px; text-shadow: none; box-shadow: 0 0 0 1px \#2040ff; } }
     pre, textarea { font-family: "B612 Mono", "DejaVu Sans Mono", monospace; }
     body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(0deg, rgba(150, 175, 255, .035) 0 1px, transparent 1px 3px); }
     \#dialog-elbow, \#dialog-band, \#dialog-cap { filter: drop-shadow(0 0 14px rgba(40, 80, 255, .85)); }
