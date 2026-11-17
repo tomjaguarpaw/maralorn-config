@@ -19,10 +19,11 @@ data Source t a = MkSource
   -- ^ Load again now instead of at the next poll; asks during a load lead to one more load.
   }
 
--- | Load in the background every given number of seconds. A load that throws ends the program.
+-- | Load in the background every given number of seconds. An exception that 'attempt' does not
+--   describe ends the program.
 source ∷ Reflex t ⇒ IOE e → Int → IO a → Dialog e t () (Source t a)
 source io seconds load = proc () → do
-  loader ← effectIOLoader io keepGood (\() → attempt load) ⤙ ()
+  loader ← effectIOLoader io keepGood pure ⤙ ()
   wake ← effectIO io startPolling ⤙ loader
   returnA ⤙ MkSource{latest = loader.latest, reload = void (atomically (tryPutTMVar wake ()))}
  where
@@ -32,7 +33,8 @@ source io seconds load = proc () → do
   startPolling loader = do
     wake ← newEmptyTMVarIO
     thread ← async $ forever do
-      void (atomically =<< loader.reload ())
+      loaded ← attempt load
+      void (atomically =<< loader.reload loaded)
       delay ← registerDelay (seconds * 1_000_000)
       atomically ((readTVar delay >>= check) <|> takeTMVar wake)
     link thread

@@ -1,19 +1,38 @@
+{-# LANGUAGE Arrows #-}
+
 module Main (main) where
 
+import Bluefin.Dialog (Dialog)
 import Bluefin.Dialog.Html (runHtmlDialog, runHtmlWindow)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
+import Bluefin.IO (IOE)
+import Control.Arrow (returnA)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as Text
-import Data.Time (ZonedTime (..), getZonedTime)
-import Inbox (Action (..), Focus (..), Menu (..), MenuEntry (..), Queue (..), attempt, inboxApp, typstText)
-import Inbox.Mail (Folder (..), Links (..), ListedQueue (..), MailQueue (..), Pass (..), listQueue, mailQueue, mailRefs)
+import Data.Time (ZonedTime (..), getZonedTime, zonedTimeToLocalTime)
+import GitHub (Issue)
+import Inbox
+  ( Action (..)
+  , Focus (..)
+  , Item
+  , Loaded
+  , Menu (..)
+  , MenuEntry (..)
+  , Queue (..)
+  , Store (..)
+  , inboxApp
+  , typstText
+  )
+import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), Thread, listMail, mailQueue, mailRefs)
 import Inbox.Reviews (reviewQueue)
-import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsorted)
+import Inbox.Source (Source (..), source)
+import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsortedItems)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Inbox.Worker (withWorker)
 import Network.Wreq (Options)
+import Reflex (Reflex)
 import Relude
 import StatusScript.Matrix
   ( ChecklistRef (..)
@@ -32,7 +51,7 @@ import StatusScript.Matrix
   , readMatrixConfig
   , toggleContext
   )
-import StatusScript.Modules.GitHub (getToken)
+import StatusScript.Modules.GitHub (getToken, reviewRequests, reviewsWanted, workingHours)
 import StatusScript.Modules.Habitica (completeTodo, habiticaOptions, habiticaUserId, tickChecklistItem)
 import Vikunja (defaultOptions)
 import Vikunja qualified
@@ -43,29 +62,15 @@ main =
     [] → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runTermDialog
-          io
-          (inboxApp io worker (queues config Listed opts) (loadingMenu config opts) (menu config opts (queues config Listed opts)))
+        runTermDialog io (inboxApp io worker (store io config Listed opts) (loadingMenu config opts))
     ["--window"] → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runHtmlWindow
-          io
-          "inbox"
-          (inboxApp io worker (queues config Listed opts) (loadingMenu config opts) (menu config opts (queues config Listed opts)))
+        runHtmlWindow io "inbox" (inboxApp io worker (store io config Listed opts) (loadingMenu config opts))
     [arg] | Just port ← readMaybe arg → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runHtmlDialog
-          io
-          port
-          ( inboxApp
-              io
-              worker
-              (queues config Clickable opts)
-              (loadingMenu config opts)
-              (menu config opts (queues config Clickable opts))
-          )
+        runHtmlDialog io port (inboxApp io worker (store io config Clickable opts) (loadingMenu config opts))
     _ → die "usage: inbox [PORT | --window]"
  where
   setup = (,) <$> defaultOptions <*> readMatrixConfig
@@ -93,14 +98,13 @@ loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", en
 --   visible context, then the actions, among them marking the current item done where it comes from.
 --   Skipping the current item hides it until the inbox is closed or “Übersprungene zurücksetzen” is
 --   chosen; the result gives the menu for the titles hidden with „Überspringen“.
-menu ∷ MatrixConfig → Options → IO [Queue] → IO (Set Text → Menu)
-menu config opts queueList = do
+menu ∷ MatrixConfig → Options → IO (Set Text → [Text] → Menu)
+menu config opts = do
   visible ← fetchVisible config
   habitica ← habiticaOptions =<< habiticaUserId
   github ← getToken
   (items, problems) ← fetchMatrix config MkMatrixOptions{vikunja = opts, habitica, github}
-  names ← either (const []) (fmap (.name)) <$> attempt queueList
-  pure \hidden →
+  pure \hidden names →
     let current = filter ((`Set.notMember` hidden) . (.title)) (nowAndNext config visible items)
         now = listToMaybe current
         skip = now <&> \item → ("Überspringen", Hide item.title)
@@ -191,31 +195,86 @@ mailQueues =
       }
   ]
 
--- | All queues in processing order for the current work mode: the unread pass of every mail queue,
---   then the read pass of those a Habitica daily names right now, then the Vikunja inbox, then the
---   unsortiert Vikunja tasks, then the GitHub review requests while a Habitica daily names them.
---   A daily names a queue as 'habiticaQueue' says; when Habitica cannot be read, every queue
---   counts as named.
-queues ∷ MatrixConfig → Links → Options → IO [Queue]
-queues config linkMode opts = do
-  mode ← fetchWorkMode
+-- | How often each source is loaded again in the background.
+pollSeconds ∷ Int
+pollSeconds = 60
+
+-- | Every source loads in the background; the queues and the menu follow what has loaded.
+store ∷ Reflex t ⇒ IOE e → MatrixConfig → Links → Options → Dialog e t () (Store t)
+store io config linkMode opts = proc () → do
+  clock ← source io pollSeconds getZonedTime ⤙ ()
+  mode ← source io pollSeconds fetchWorkMode ⤙ ()
+  named ← source io pollSeconds (namedQueues config) ⤙ ()
+  mail ← source io pollSeconds (listMail mailQueues) ⤙ ()
+  inbox ← source io pollSeconds (vikunjaInboxItems opts) ⤙ ()
+  unsorted ← source io pollSeconds (vikunjaUnsortedItems opts) ⤙ ()
+  reviews ← source io pollSeconds (reviewRequests =<< getToken) ⤙ ()
+  matrix ← source io pollSeconds (menu config opts) ⤙ ()
+  returnA
+    ⤙
+      MkStore
+        { queues =
+            queueList linkMode opts
+              <$> clock.latest
+              <*> mode.latest
+              <*> named.latest
+              <*> mail.latest
+              <*> inbox.latest
+              <*> unsorted.latest
+              <*> reviews.latest
+        , menu = matrix.latest
+        , reload =
+            sequence_
+              [clock.reload, mode.reload, named.reload, mail.reload, inbox.reload, unsorted.reload, reviews.reload, matrix.reload]
+        }
+
+-- | The names of the queues a Habitica daily names right now.
+namedQueues ∷ MatrixConfig → IO [Text]
+namedQueues config = do
   now ← getZonedTime
-  listed ← traverse listQueue mailQueues
-  named ← attempt do
-    habitica ← habiticaOptions =<< habiticaUserId
-    mapMaybe habiticaQueue <$> habiticaDailyItems config (zonedTimeZone now) (zonedTimeToLocalTime now) habitica
-  let offered name = either (const True) (elem name) named
-  pure $
-    [ mailQueue opts linkMode mode selection queue
-    | selection ← [Unread, Read]
-    , queue ← listed
-    , selection == Unread || offered queue.name
-    ]
-      <> [ MkQueue
-             { name = "Inbox"
-             , unread = False
-             , fetch = vikunjaInboxItems opts
-             }
-         , vikunjaUnsorted opts
-         ]
-      <> [reviews | let reviews = reviewQueue linkMode (mailRefs mode listed), offered reviews.name]
+  habitica ← habiticaOptions =<< habiticaUserId
+  mapMaybe habiticaQueue <$> habiticaDailyItems config (zonedTimeZone now) (zonedTimeToLocalTime now) habitica
+
+-- | Two loaded values as one: loaded once both are, failed when either is.
+both ∷ Loaded a → Loaded b → Loaded (a, b)
+both a b = case (a, b) of
+  (Just (Left err), _) → Just (Left err)
+  (_, Just (Left err)) → Just (Left err)
+  (Just (Right x), Just (Right y)) → Just (Right (x, y))
+  _ → Nothing
+
+-- | All queues in processing order for the current work mode: the unread pass of every mail queue,
+--   then the read pass of those a Habitica daily names right now ('habiticaQueue'; all of them
+--   when Habitica cannot be read), then the Vikunja inbox, then the unsortiert Vikunja tasks,
+--   then the GitHub review requests when status-script would show them. A queue whose data is
+--   still loading is listed without items.
+queueList
+  ∷ Links
+  → Options
+  → Loaded ZonedTime
+  → Loaded WorkMode
+  → Loaded [Text]
+  → Loaded (Map FilePath (Either Text [Thread]))
+  → Loaded (Seq Item)
+  → Loaded (Seq Item)
+  → Loaded [Issue]
+  → [Queue]
+queueList linkMode opts clock mode named mail inbox unsorted reviews =
+  [ candidate{items = if selection == Read && isNothing named then Nothing else candidate.items}
+  | selection ← [Unread, Read]
+  , queue ← mailQueues
+  , selection == Unread || maybe True (either (const True) (elem queue.name)) named
+  , let candidate = mailQueue opts linkMode mode selection mail queue
+  ]
+    <> [ MkQueue{name = "Inbox", unread = False, items = inbox}
+       , MkQueue{name = "Sortieren", unread = False, items = unsorted}
+       ]
+    <> reviewQueues
+ where
+  reviewQueues = case both clock mode of
+    Nothing → [MkQueue{name = "Reviews", unread = False, items = Nothing}]
+    Just (Left err) → [MkQueue{name = "Reviews", unread = False, items = Just (Left err)}]
+    Just (Right (now, workMode)) →
+      [ reviewQueue linkMode (foldMap (mailRefs workMode mailQueues) (mail >>= rightToMaybe)) (mail *> reviews)
+      | reviewsWanted workMode (workingHours now)
+      ]

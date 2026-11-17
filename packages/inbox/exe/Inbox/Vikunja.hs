@@ -1,6 +1,6 @@
 -- | Vikunja tasks: the inbox filter's items, which get scheduled and placed below a parent task, and
---   the unsortiert filter as a queue, whose tasks get placed below a parent task.
-module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted, vikunjaKey, newTodo) where
+--   the unsortiert filter's items, which get placed below a parent task.
+module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsortedItems, vikunjaKey, newTodo) where
 
 import Data.Aeson (Result (..), Value, fromJSON)
 import Data.ByteString.Lazy qualified as LBS
@@ -22,7 +22,7 @@ import Data.Time
   , midnight
   , zonedTimeToLocalTime
   )
-import Inbox (Action (..), Item (..), Queue (..), parseDay, typstText)
+import Inbox (Action (..), Item (..), parseDay, typstText)
 import Network.Wreq (Options)
 import Relude
 import System.Exit (ExitCode (..))
@@ -46,13 +46,8 @@ vikunjaKey ∷ Int → Text
 vikunjaKey n = "vikunja:" <> show n
 
 -- | The tasks of the unsortiert filter, to be placed below a parent task.
-vikunjaUnsorted ∷ Options → Queue
-vikunjaUnsorted opts =
-  MkQueue
-    { name = "Sortieren"
-    , unread = False
-    , fetch = fmap (unsortedItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
-    }
+vikunjaUnsortedItems ∷ Options → IO (Seq Item)
+vikunjaUnsortedItems opts = fmap (unsortedItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
 
 unsortedItem ∷ Options → (Value, Task) → Item
 unsortedItem opts (value, task) =
