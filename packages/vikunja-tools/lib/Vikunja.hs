@@ -15,6 +15,7 @@ module Vikunja
   , scheduleBucketNames
   , ensureBucket
   , ensureChange
+  , changeTask
   , setStartDate
   , setTitle
   , markDone
@@ -303,6 +304,11 @@ timeLocaltime = #_Time % _Just % lens zonedTimeToLocalTime (\z l → z{zonedTime
 ensureColor ∷ Text → Value → Value
 ensureColor color = set (key "hex_color" % _String) color
 
+-- | Change a task by the given edit of its current JSON, read just before writing, so changes made
+--   since it was listed are kept; nothing if the task is gone.
+changeTask ∷ Options → Int → (Value → Value) → IO ()
+changeTask opts n f = fetchTask opts n >>= traverse_ \(value, task) → ensureChange opts task f value
+
 ensureChange ∷ Options → Task → (Value → Value) → Value → IO ()
 ensureChange opts task f task_js = when (new_task /= task_js) $ do
   putTextLn [i|Updating #{task} to #{new_task}|]
@@ -315,11 +321,11 @@ ensureChange opts task f task_js = when (new_task /= task_js) $ do
 setStartDate ∷ ZonedTime → Value → Value
 setStartDate time = set (key "start_date") (toJSON (Time (Just time)))
 
--- | Set a task's title in its full JSON, for use with 'ensureChange'.
+-- | Set a task's title in its full JSON, for use with 'changeTask'.
 setTitle ∷ Text → Value → Value
 setTitle = set (key "title") . String
 
--- | Mark a task done in its full JSON, for use with 'ensureChange'.
+-- | Mark a task done in its full JSON, for use with 'changeTask'.
 markDone ∷ Value → Value
 markDone = set (key "done") (Bool True)
 

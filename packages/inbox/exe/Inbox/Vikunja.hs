@@ -1,8 +1,8 @@
 -- | Vikunja tasks: the inbox filter's items, which get scheduled and placed below a parent task, and
---   the unsortiert filter as a queue, whose tasks get placed below a parent task.
-module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsorted, vikunjaKey, newTodo) where
+--   the unsortiert filter's items, which get placed below a parent task.
+module Inbox.Vikunja (vikunjaInboxItems, vikunjaUnsortedItems, vikunjaKey, newTodo) where
 
-import Data.Aeson (Value)
+import Data.Aeson (Result (..), Value, fromJSON)
 import Data.ByteString.Lazy qualified as LBS
 import Data.Map.Strict qualified as Map
 import Data.Sequence ((|>))
@@ -22,7 +22,7 @@ import Data.Time
   , midnight
   , zonedTimeToLocalTime
   )
-import Inbox (Action (..), Item (..), Queue (..), parseDay, typstText)
+import Inbox (Action (..), Item (..), parseDay, typstText)
 import Network.Wreq (Options)
 import Relude
 import System.Exit (ExitCode (..))
@@ -46,13 +46,8 @@ vikunjaKey ∷ Int → Text
 vikunjaKey n = "vikunja:" <> show n
 
 -- | The tasks of the unsortiert filter, to be placed below a parent task.
-vikunjaUnsorted ∷ Options → Queue
-vikunjaUnsorted opts =
-  MkQueue
-    { name = "Sortieren"
-    , unread = False
-    , fetch = fmap (unsortedItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
-    }
+vikunjaUnsortedItems ∷ Options → IO (Seq Item)
+vikunjaUnsortedItems opts = fmap (unsortedItem opts) <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
 
 unsortedItem ∷ Options → (Value, Task) → Item
 unsortedItem opts (value, task) =
@@ -66,47 +61,50 @@ unsortedItem opts (value, task) =
     fromList
       [
         ( "Einsortieren"
-        , Load (parentTree (Act . setParent opts task) task <$> fetchOpenTasks opts)
+        , Load parentQuestion (parentOptions (Act . setParent opts task) task <$> fetchOpenTasks opts)
         )
       ]
       <> fromList
-        [ renameAction opts (value, task)
+        [ renameAction opts (unsortedItem opts) (value, task)
         , doneAction opts (value, task)
         , deleteAction opts (value, task)
         ]
 
--- | Find the new parent of the task by walking down the task tree and continue with the action for
---   it. The top lists the tasks without an open parent that have open subtasks or are categories,
---   and “Suchen” for any task; every further step offers the task chosen above itself and its open
---   subtasks.
-parentTree ∷ (Task → Action) → Task → Seq Task → Action
-parentTree pick self tasks = level []
+parentQuestion ∷ Text
+parentQuestion = "Unter welche Aufgabe?"
+
+-- | The options for finding the new parent of the task by walking down the task tree, each
+--   continuing with the action for it. The top lists the tasks without an open parent that have
+--   open subtasks or are categories, and “Suchen” for any task; every further step offers the
+--   task chosen above itself and its open subtasks.
+parentOptions ∷ (Task → Action) → Task → Seq Task → Seq (Text, Action)
+parentOptions pick self tasks = levelOptions []
  where
   excluded = descendants self tasks
   candidates = Seq.filter (\t → t.id /= self.id && t.id `Set.notMember` excluded) tasks
   known = Set.fromList (toList ((.id) <$> candidates))
   children = Map.fromListWith (<>) [(p, one t) | t ← toList candidates, p ← openParents t, Set.member p known]
   isTop t = not (any (`Set.member` known) (openParents t)) && (Map.member t.id children || isCategory t)
-  level path =
-    Choose (question path) $
-      fromList
-        ( [("Eine Ebene hoch", level rest) | _ : rest ← [path]]
-            <> [("Hierher", pick t) | t : _ ← [path]]
-            <> [("Suchen", parentSearch pick self tasks) | null path]
-        )
-        <> fmap (entry path) (Seq.sortOn (.title) (maybe (Seq.filter isTop candidates) below (viaNonEmpty head path)))
+  level path = Choose (question path) (levelOptions path)
+  levelOptions path =
+    fromList
+      ( [("Eine Ebene hoch", level rest) | _ : rest ← [path]]
+          <> [("Hierher", pick t) | t : _ ← [path]]
+          <> [("Suchen", parentSearch pick self tasks) | null path]
+      )
+      <> fmap (entry path) (Seq.sortOn (.title) (maybe (Seq.filter isTop candidates) below (viaNonEmpty head path)))
   below t = Map.findWithDefault mempty t.id children
   entry path t
     | Map.member t.id children = (t.title <> " ›", level (t : path))
     | otherwise = (t.title, pick t)
   question path =
-    "Unter welche Aufgabe?"
+    parentQuestion
       <> if null path then "" else "\n\n" <> typstText (Text.intercalate " › " (reverse ((.title) <$> path)))
 
 -- | Find the new parent of the task by its path in the task tree and continue with the action for it.
 parentSearch ∷ (Task → Action) → Task → Seq Task → Action
 parentSearch pick self tasks =
-  Search "Unter welche Aufgabe?" (pure (fmap pick <$> parentChoices self tasks))
+  Search parentQuestion (fmap pick <$> parentChoices self tasks)
 
 -- | The tasks labelled with their path from the top of the task tree, sorted by it.
 --   Leaves out the given task and everything below it.
@@ -152,14 +150,16 @@ taskItem opts (value, task) =
       , ("Unteraufgaben anlegen", subtasks mempty)
       ]
       <> fromList
-        [ renameAction opts (value, task)
+        [ renameAction opts (taskItem opts) (value, task)
         , doneAction opts (value, task)
         , deleteAction opts (value, task)
         ]
   move = ensureBucket opts task defaultProject defaultKanban
   schedule b
     | null (openParents task) =
-        Load (parentTree (\parent → Act (setParent opts task parent >> void (move b))) task <$> fetchOpenTasks opts)
+        Load
+          parentQuestion
+          (parentOptions (\parent → Act (setParent opts task parent >> void (move b))) task <$> fetchOpenTasks opts)
     | otherwise = Act (void (move b))
   subtasks ∷ Seq Text → Action
   subtasks titles =
@@ -175,22 +175,28 @@ taskText task = do
   body ← if Text.null task.description then pure "" else Text.strip <$> htmlToPlain task.description
   pure (typstText task.title <> if Text.null body then "" else "\n\n" <> typstText body)
 
-renameAction, doneAction, deleteAction ∷ Options → (Value, Task) → (Text, Action)
-renameAction opts (value, task) =
+renameAction ∷ Options → ((Value, Task) → Item) → (Value, Task) → (Text, Action)
+renameAction opts build (value, task) =
   ( "Umbenennen"
   , Ask "Neuer Titel" task.title \case
       "" → Left "Der Titel darf nicht leer sein."
-      newTitle → Right (Update (ensureChange opts task (setTitle newTitle) value))
+      newTitle →
+        let edited = setTitle newTitle value
+         in case fromJSON edited of
+              Error err → Left (toText err)
+              Success renamed → Right (Edit (build (edited, renamed)) (changeTask opts task.id (setTitle newTitle)))
   )
-doneAction opts (value, task) = ("Erledigt", Act (ensureChange opts task markDone value))
+
+doneAction, deleteAction ∷ Options → (Value, Task) → (Text, Action)
+doneAction opts (_, task) = ("Erledigt", Act (changeTask opts task.id markDone))
 deleteAction opts (_, task) = ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (deleteTask opts task))))
 
 postponeUntil ∷ Options → (Value, Task) → Day → IO ()
-postponeUntil opts (value, task) day = do
+postponeUntil opts (_, task) day = do
   let start = LocalTime day midnight
   current ← getCurrentTimeZone
   tz ← getTimeZone (localTimeToUTC current start)
-  ensureChange opts task (setStartDate (ZonedTime start tz)) value
+  changeTask opts task.id (setStartDate (ZonedTime start tz))
 
 postponeBy ∷ Options → (Value, Task) → Integer → IO ()
 postponeBy opts vt n = do

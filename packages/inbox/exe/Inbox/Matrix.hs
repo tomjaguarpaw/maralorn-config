@@ -1,5 +1,5 @@
 -- | Joined Matrix rooms with messages that notify the user since the room was last marked done, or since the user last read it. Read and done state live on the homeserver: the read receipt Element shares, and room account data; encrypted messages are shown as the local gomuks client decrypted them.
-module Inbox.Matrix (matrixQueue) where
+module Inbox.Matrix (matrixItems) where
 
 import Control.Monad (foldM)
 import Data.Aeson (Value (..), eitherDecode', encode, object, parseJSON, (.=))
@@ -10,7 +10,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text qualified as Text
 import Data.Time (UTCTime, getZonedTime, utcToLocalZonedTime)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
-import Inbox (Action (..), Item (..), Queue (..), plainTypst, shortDate, typstLiteral, typstText, withNote)
+import Inbox (Action (..), Item (..), plainTypst, shortDate, typstLiteral, typstText, withNote)
 import Inbox.Matrix.Decrypted (Decrypted (..), decryptedEvents)
 import Inbox.Matrix.PushRules (Context (..), PushRules, notifies, parsePushRules)
 import Network.HTTP.Types.URI (urlEncode)
@@ -49,17 +49,12 @@ data Message = MkMessage
   -- ^ The event as synced, with @room_id@ added and, when decrypted, its type and content replaced, for the push rules.
   }
 
--- | The queue of rooms with pending notifying messages, oldest first. \"Aufgabe\" creates its task with the given options.
-matrixQueue ∷ Options → Queue
-matrixQueue opts =
-  MkQueue
-    { name = "Matrix"
-    , unread = False
-    , fetch = do
-        (rules, rooms) ← fetchRooms
-        let pending = [(room, ms) | room ← rooms, Just ms ← [nonEmpty (pendingMessages rules room)]]
-        pure . fromList $ uncurry (roomItem opts) <$> sortOn (\(_, ms) → head ms & (.sentAt)) pending
-    }
+-- | The rooms with pending notifying messages as items, oldest first. \"Aufgabe\" creates its task with the given options.
+matrixItems ∷ Options → IO (Seq Item)
+matrixItems opts = do
+  (rules, rooms) ← fetchRooms
+  let pending = [(room, ms) | room ← rooms, Just ms ← [nonEmpty (pendingMessages rules room)]]
+  pure . fromList $ uncurry (roomItem opts) <$> sortOn (\(_, ms) → head ms & (.sentAt)) pending
 
 -- | The wreq options carrying the homeserver access token.
 matrixOptions ∷ IO Options

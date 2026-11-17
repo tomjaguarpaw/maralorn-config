@@ -1,9 +1,22 @@
 -- | Folders of the local Maildir as queues. Most actions only change the Maildir, and mbsync carries
 --   those changes to the server; “Aufgabe” creates a task in Vikunja and “Abbestellen” sends an
 --   unsubscribe request, both over HTTP.
-module Inbox.Mail (Folder (..), MailQueue (..), ListedQueue (..), Links (..), Pass (..), listQueue, mailQueue, mailRefs, openUrl) where
+module Inbox.Mail
+  ( Folder (..)
+  , MailQueue (..)
+  , Links (..)
+  , Pass (..)
+  , Thread
+  , keepListed
+  , listMail
+  , mailQueue
+  , mailRefs
+  , maildir
+  , openUrl
+  )
+where
 
-import Control.Concurrent.MVar (modifyMVar)
+import Control.Concurrent.Async (mapConcurrently)
 import Data.Char (isDigit, isSpace)
 import Data.List (lookup)
 import Data.List.NonEmpty qualified as NonEmpty
@@ -15,7 +28,9 @@ import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Inbox
   ( Action (..)
   , Item (..)
+  , Loaded
   , Queue (..)
+  , attempt
   , headerTypst
   , plainTypst
   , shortDate
@@ -70,14 +85,6 @@ data MailQueue = MkMailQueue
   -- ^ Worked through in this order, each folder's threads oldest first.
   }
 
--- | A mail queue for one load: each folder is listed at most once, however many passes ask.
-data ListedQueue = MkListedQueue
-  { name ∷ Text
-  -- ^ As the 'MailQueue''s.
-  , folders ∷ [(Folder, IO [Thread])]
-  -- ^ The queue's folders in order, each with its listing, run on first use and then kept.
-  }
-
 -- | Which threads of a folder a queue offers.
 data Pass
   = -- | Threads with at least one mail without the seen flag.
@@ -128,39 +135,54 @@ data Links
     Listed
 
 -- | The threads of a queue's folders in one pass that are offered in the given work mode: each
---   folder's threads ordered by their oldest mail, the folders in order.
-mailQueue ∷ Options → Links → WorkMode → Pass → ListedQueue → Queue
-mailQueue opts linkMode mode selection queue =
+--   folder's threads ordered by their oldest mail, the folders in order. No items while the work
+--   mode or the listing is still loading.
+mailQueue ∷ Options → Links → Loaded WorkMode → Pass → Loaded (Map FilePath (Either Text [Thread])) → MailQueue → Queue
+mailQueue opts linkMode loadedMode selection loadedListing queue =
   MkQueue
     { name = queue.name
     , unread = selection == Unread
-    , fetch =
-        fromList . concat
-          <$> forM queue.folders \(folder, listing) →
-            fmap (\thread → mailItem opts linkMode folder thread.ref thread.files)
-              . filter (offers mode selection folder)
-              <$> listing
+    , items = do
+        modeResult ← loadedMode
+        listingResult ← loadedListing
+        pure do
+          mode ← modeResult
+          listing ← listingResult
+          fromList . concat <$> forM queue.folders \folder → do
+            listed ← fromMaybe (Left (toText folder.path <> ": nicht gelistet")) (Map.lookup folder.path listing)
+            pure
+              ( fmap
+                  (\thread → mailItem opts linkMode folder thread.ref thread.files)
+                  (filter (offers mode selection folder) listed)
+              )
     }
 
 -- | The GitHub issues and pull requests the threads offered in the given work mode are about,
 --   in either pass.
-mailRefs ∷ WorkMode → [ListedQueue] → IO [Ref]
-mailRefs mode queues = do
-  listed ← sequence [(folder,) <$> listing | queue ← queues, (folder, listing) ← queue.folders]
-  pure
-    [ ref
-    | (folder, found) ← listed
-    , thread ← found
-    , any (\selection → offers mode selection folder thread) [Unread, Read]
-    , Just ref ← [thread.ref]
-    ]
+mailRefs ∷ WorkMode → [MailQueue] → Map FilePath (Either Text [Thread]) → [Ref]
+mailRefs mode queues listing =
+  [ ref
+  | queue ← queues
+  , folder ← queue.folders
+  , Just (Right found) ← [Map.lookup folder.path listing]
+  , thread ← found
+  , any (\selection → offers mode selection folder thread) [Unread, Read]
+  , Just ref ← [thread.ref]
+  ]
 
--- | The mail queue with each folder's listing put off until first used, then kept for the
---   queue's other pass and the review refs.
-listQueue ∷ MailQueue → IO ListedQueue
-listQueue queue = do
-  folders ← forM queue.folders \folder → (folder,) <$> once (listFolder folder)
-  pure MkListedQueue{name = queue.name, folders}
+-- | A new listing of the folders, keeping a folder's last listing while listing it again fails.
+keepListed
+  ∷ Map FilePath (Either Text [Thread]) → Map FilePath (Either Text [Thread]) → Map FilePath (Either Text [Thread])
+keepListed = Map.unionWith \new old → case (new, old) of
+  (Left _, Right _) → old
+  _ → new
+
+-- | Every folder of the queues listed concurrently, by its path; 'Left' for a folder that could
+--   not be listed.
+listMail ∷ [MailQueue] → IO (Map FilePath (Either Text [Thread]))
+listMail queues =
+  Map.fromList
+    <$> mapConcurrently (\folder → (folder.path,) <$> attempt (listFolder folder)) (concatMap (.folders) queues)
 
 -- | A folder's threads, ordered by their oldest mail.
 listFolder ∷ Folder → IO [Thread]
@@ -227,13 +249,13 @@ mailItem opts linkMode folder ref files =
         pure
           ( shown
           , mailActions opts folder files unsubscribeUrl
-              <> fromList [("Auf GitHub öffnen", Update (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
+              <> fromList [("Auf GitHub öffnen", Run (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
               <> fromList [("Ganz lesen", Display full) | isJust short]
               <> fromList
                 [ ( "Links"
                   , Search
                       (shown <> "\n\nWelcher Link?")
-                      (pure (fromList [(label n url, Update (openUrl url)) | (n, url) ← zip [1 ∷ Int ..] urls]))
+                      (fromList [(label n url, Run (openUrl url)) | (n, url) ← zip [1 ∷ Int ..] urls])
                   )
                 | not (null urls)
                 , Listed ← [linkMode]
@@ -264,15 +286,6 @@ threads messageIdOf sorted threaded = sortOn (position . head) (mapMaybe (nonEmp
         <> [ (fromMaybe fresh (Map.lookup file messageIdOf >>= (`Map.lookup` threadOfId)), [file])
            | (fresh, file) ← zip [length groups ..] (filter (`Set.notMember` printed) sorted)
            ]
-
--- | The action run at most once: the first call runs it, later and concurrent calls get its
---   result. When it fails, the next call tries again.
-once ∷ IO a → IO (IO a)
-once action = do
-  result ← newMVar Nothing
-  pure $ modifyMVar result \case
-    Just value → pure (Just value, value)
-    Nothing → action <&> \value → (Just value, value)
 
 -- | One header's value for each mail, read from the output of @mhdr -H … -h <header>@.
 headerValues ∷ Text → Map FilePath Text
