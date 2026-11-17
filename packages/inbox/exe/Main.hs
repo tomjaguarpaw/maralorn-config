@@ -25,6 +25,7 @@ import StatusScript.Matrix
   , MatrixOptions (..)
   , fetchMatrix
   , fetchVisible
+  , habiticaQueue
   , nowAndNext
   , queueContext
   , readMatrixConfig
@@ -98,20 +99,20 @@ menu config opts queueList = do
         skip = now <&> \item → ("Überspringen", Hide item.title)
         shown = [(index, context) | (index, context) ← zip [0 ..] config.contexts, context.key `Set.member` visible]
         taskContexts = Map.fromList [(vikunjaKey n, item.context) | item ← items, Just (VikunjaDone n) ← [item.finish]]
-        tick checklist = tickChecklistItem habitica checklist.task checklist.item
+        finishing = \case
+          VikunjaDone n →
+            Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value
+          HabiticaScore todoId → completeTodo habitica todoId
+          HabiticaTick checklist → tickChecklistItem habitica checklist.task checklist.item
         focus = do
           item ← now
-          HabiticaTick checklist ← item.finish
-          guard (checklist.text `elem` names)
-          pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue = checklist.text, title = item.title, finish = tick checklist})
+          queue ← habiticaQueue item
+          guard (queue `elem` names)
+          finish ← finishing <$> item.finish
+          pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue, title = item.title, finish})
         done = do
           item ← now
-          finish ←
-            item.finish <&> \case
-              VikunjaDone n →
-                Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value
-              HabiticaScore todoId → completeTodo habitica todoId
-              HabiticaTick checklist → tick checklist
+          finish ← finishing <$> item.finish
           pure ("Erledigt: " <> item.title, Finish item.title finish)
      in MkMenu
           { summary = matrixSummary config shown items current problems taskContexts
