@@ -353,6 +353,7 @@
         ".nix-gc-roots"
         # No trailing slash, so the pattern also covers a symlink, which jj would track for good.
         ".agents"
+        ".workspaces"
         "hls.json"
         "result"
         ".claude/settings.local.json"
