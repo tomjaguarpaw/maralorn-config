@@ -83,7 +83,7 @@ actions config opts =
     , ("Inbox abarbeiten", WorkThrough)
     ,
       ( "Kontexte"
-      , Perform (Load (fetchVisible config <&> \visible → Choose "Kontexte" (fromList (toggle visible <$> config.contexts))))
+      , Perform (Load "Kontexte" (fetchVisible config <&> \visible → fromList (toggle visible <$> config.contexts)))
       )
     ]
  where

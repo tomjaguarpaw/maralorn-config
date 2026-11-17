@@ -37,8 +37,9 @@ import Bluefin.Dialog
   , editor
   , effect
   , effectIO
+  , effectIOAsync
   , sampleDyn
-  , search
+  , searchDyn
   , select
   , selectDyn
   , typstString
@@ -149,9 +150,9 @@ data Action
     Ask Text Text (Text → Either Text Action)
   | -- | Show plain text in full, outside the typst prompt, then return to the item's choices.
     Display Text
-  | -- | Run the IO once chosen and continue with the action it returns, e.g. to fetch what
-    --   a series of follow-up questions is built from.
-    Load (IO Action)
+  | -- | Ask a follow-up question (typst) whose options load when it is shown; it shows at once
+    --   and fills in when they arrive.
+    Load Text (IO (Seq (Text, Action)))
 
 -- | The start screen, shown again whenever a run through the queues or a menu action ends.
 data Menu = MkMenu
@@ -718,19 +719,26 @@ runAction io = untilLeft step
     Run act → effectIO io (fmap (either (Right . Display) (const (Left StillOpen))) . attempt) ⤙ act
     Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left StillOpen))
     Search question load → do
-      loaded ← effectIO io attempt ⤙ load
-      case loaded of
-        Left err → returnA ⤙ Right (Display err)
-        Right opts → search ⤙ MkPrompt question (one ("Zurück", Left StillOpen) <> fmap (fmap Right) opts)
+      opts ← effectIOAsync io attempt ⤙ load
+      searchDyn ⤙ loadPrompt question <$> opts
     Ask question prefill parse → do
       answer ← validatedText ⤙ (question, parse . Text.strip, prefill)
       returnA ⤙ maybe (Left StillOpen) Right answer
     Display full → do
       _ ← editor ⤙ MkPrompt "" full
       returnA ⤙ Left StillOpen
-    Load load → do
-      next ← effectIO io (fmap (either Display id) . attempt) ⤙ load
-      returnA ⤙ Right next
+    Load question load → do
+      opts ← effectIOAsync io attempt ⤙ load
+      selectDyn ⤙ loadPrompt question <$> opts
+
+-- | The follow-up question while its options load, once they are loaded or when loading failed.
+loadPrompt ∷ Text → Maybe (Either Text (Seq (Text, Action))) → Prompt (Seq (Text, Either Outcome Action))
+loadPrompt question loaded = MkPrompt text (one ("Zurück", Left StillOpen) <> options)
+ where
+  (text, options) = case loaded of
+    Nothing → (question <> "\n\nLädt …", mempty)
+    Just (Left err) → (question <> "\n\n" <> plainTypst err, mempty)
+    Just (Right opts) → (question, fmap (fmap Right) opts)
 
 -- | Pending items per queue name in queue order, “Name n”, joined by “ · ”, or “Alles erledigt”
 --   when there are none: items handled this session are not counted, queues sharing a name are
