@@ -176,21 +176,21 @@ taskText task = do
   pure (typstText task.title <> if Text.null body then "" else "\n\n" <> typstText body)
 
 renameAction, doneAction, deleteAction ∷ Options → (Value, Task) → (Text, Action)
-renameAction opts (value, task) =
+renameAction opts (_, task) =
   ( "Umbenennen"
   , Ask "Neuer Titel" task.title \case
       "" → Left "Der Titel darf nicht leer sein."
-      newTitle → Right (Update (ensureChange opts task (setTitle newTitle) value))
+      newTitle → Right (Update (changeTask opts task.id (setTitle newTitle)))
   )
-doneAction opts (value, task) = ("Erledigt", Act (ensureChange opts task markDone value))
+doneAction opts (_, task) = ("Erledigt", Act (changeTask opts task.id markDone))
 deleteAction opts (_, task) = ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (deleteTask opts task))))
 
 postponeUntil ∷ Options → (Value, Task) → Day → IO ()
-postponeUntil opts (value, task) day = do
+postponeUntil opts (_, task) day = do
   let start = LocalTime day midnight
   current ← getCurrentTimeZone
   tz ← getTimeZone (localTimeToUTC current start)
-  ensureChange opts task (setStartDate (ZonedTime start tz)) value
+  changeTask opts task.id (setStartDate (ZonedTime start tz))
 
 postponeBy ∷ Options → (Value, Task) → Integer → IO ()
 postponeBy opts vt n = do

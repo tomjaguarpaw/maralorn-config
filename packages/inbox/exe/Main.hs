@@ -107,8 +107,7 @@ menu config opts queueList = do
         shown = [(index, context) | (index, context) ← zip [0 ..] config.contexts, context.key `Set.member` visible]
         taskContexts = Map.fromList [(vikunjaKey n, item.context) | item ← items, Just (VikunjaDone n) ← [item.finish]]
         finishing = \case
-          VikunjaDone n →
-            Vikunja.fetchTask opts n >>= traverse_ \(value, task) → Vikunja.ensureChange opts task Vikunja.markDone value
+          VikunjaDone n → Vikunja.changeTask opts n Vikunja.markDone
           HabiticaScore todoId → completeTodo habitica todoId
           HabiticaTick checklist → tickChecklistItem habitica checklist.task checklist.item
         focus = do
