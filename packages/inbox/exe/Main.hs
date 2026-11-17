@@ -8,7 +8,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time (ZonedTime (..), getZonedTime)
 import Inbox (Action (..), Focus (..), Menu (..), MenuEntry (..), Queue (..), attempt, inboxApp, typstText)
-import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), mailQueue, mailRefs)
+import Inbox.Mail (Folder (..), Links (..), ListedQueue (..), MailQueue (..), Pass (..), listQueue, mailQueue, mailRefs)
 import Inbox.Reviews (reviewQueue)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsorted)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
@@ -200,13 +200,14 @@ queues ∷ MatrixConfig → Links → Options → IO [Queue]
 queues config linkMode opts = do
   mode ← fetchWorkMode
   now ← getZonedTime
+  listed ← traverse listQueue mailQueues
   named ← attempt do
     habitica ← habiticaOptions =<< habiticaUserId
     mapMaybe habiticaQueue <$> habiticaDailyItems config (zonedTimeZone now) (zonedTimeToLocalTime now) habitica
   pure $
     [ mailQueue opts linkMode mode selection queue
     | selection ← [Unread, Read]
-    , queue ← mailQueues
+    , queue ← listed
     , selection == Unread || either (const True) (elem queue.name) named
     ]
       <> [ MkQueue
@@ -216,4 +217,4 @@ queues config linkMode opts = do
              }
          , vikunjaUnsorted opts
          ]
-      <> [reviewQueue linkMode (mailRefs mode mailQueues) | reviewsWanted mode (workingHours now)]
+      <> [reviewQueue linkMode (mailRefs mode listed) | reviewsWanted mode (workingHours now)]

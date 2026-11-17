@@ -1,8 +1,9 @@
 -- | Folders of the local Maildir as queues. Most actions only change the Maildir, and mbsync carries
 --   those changes to the server; “Aufgabe” creates a task in Vikunja and “Abbestellen” sends an
 --   unsubscribe request, both over HTTP.
-module Inbox.Mail (Folder (..), MailQueue (..), Links (..), Pass (..), mailQueue, mailRefs, openUrl) where
+module Inbox.Mail (Folder (..), MailQueue (..), ListedQueue (..), Links (..), Pass (..), listQueue, mailQueue, mailRefs, openUrl) where
 
+import Control.Concurrent.MVar (modifyMVar)
 import Data.Char (isDigit, isSpace)
 import Data.List (lookup)
 import Data.List.NonEmpty qualified as NonEmpty
@@ -27,7 +28,7 @@ import Inbox.GitHub (Ref, fetchState, githubRef, refUrl, reviewRows, reviewTypst
 import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
-import StatusScript.MailKind (MailThread (..), classifyMail, shownIn)
+import StatusScript.MailKind (MailKind, MailThread (..), classifyMail, shownIn)
 import StatusScript.Mode (Mode (..))
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
@@ -69,6 +70,14 @@ data MailQueue = MkMailQueue
   -- ^ Worked through in this order, each folder's threads oldest first.
   }
 
+-- | A mail queue for one load: each folder is listed at most once, however many passes ask.
+data ListedQueue = MkListedQueue
+  { name ∷ Text
+  -- ^ As the 'MailQueue''s.
+  , folders ∷ [(Folder, IO [Thread])]
+  -- ^ The queue's folders in order, each with its listing, run on first use and then kept.
+  }
+
 -- | Which threads of a folder a queue offers.
 data Pass
   = -- | Threads with at least one mail without the seen flag.
@@ -76,6 +85,16 @@ data Pass
   | -- | Threads whose mails all have the seen flag.
     Read
   deriving stock (Eq, Show)
+
+-- | A thread of a folder as listed, before a pass picks its threads.
+data Thread = MkThread
+  { files ∷ NonEmpty FilePath
+  -- ^ The thread's mails, oldest first.
+  , ref ∷ Maybe Ref
+  -- ^ The GitHub issue or pull request it is about, if any.
+  , kind ∷ MailKind
+  -- ^ How the status overlay classifies it.
+  }
 
 -- | A mail as mshow shows it.
 data Mail = MkMail
@@ -110,28 +129,42 @@ data Links
 
 -- | The threads of a queue's folders in one pass that are offered in the given work mode: each
 --   folder's threads ordered by their oldest mail, the folders in order.
-mailQueue ∷ Options → Links → WorkMode → Pass → MailQueue → Queue
+mailQueue ∷ Options → Links → WorkMode → Pass → ListedQueue → Queue
 mailQueue opts linkMode mode selection queue =
   MkQueue
     { name = queue.name
     , unread = selection == Unread
     , fetch =
         fromList . concat
-          <$> forM queue.folders \folder →
-            fmap (uncurry (mailItem opts linkMode folder)) <$> folderThreads mode selection folder
+          <$> forM queue.folders \(folder, listing) →
+            fmap (\thread → mailItem opts linkMode folder thread.ref thread.files)
+              . filter (offers mode selection folder)
+              <$> listing
     }
 
 -- | The GitHub issues and pull requests the threads offered in the given work mode are about,
 --   in either pass.
-mailRefs ∷ WorkMode → [MailQueue] → IO [Ref]
-mailRefs mode queues =
-  concatMap (mapMaybe fst)
-    <$> sequence [folderThreads mode selection folder | selection ← [Unread, Read], queue ← queues, folder ← queue.folders]
+mailRefs ∷ WorkMode → [ListedQueue] → IO [Ref]
+mailRefs mode queues = do
+  listed ← sequence [(folder,) <$> listing | queue ← queues, (folder, listing) ← queue.folders]
+  pure
+    [ ref
+    | (folder, found) ← listed
+    , thread ← found
+    , any (\selection → offers mode selection folder thread) [Unread, Read]
+    , Just ref ← [thread.ref]
+    ]
 
--- | The offered threads of one folder in one pass, ordered by their oldest mail, each with the
---   GitHub issue or pull request it is about, if any.
-folderThreads ∷ WorkMode → Pass → Folder → IO [(Maybe Ref, NonEmpty FilePath)]
-folderThreads mode selection folder = do
+-- | The mail queue with each folder's listing put off until first used, then kept for the
+--   queue's other pass and the review refs.
+listQueue ∷ MailQueue → IO ListedQueue
+listQueue queue = do
+  folders ← forM queue.folders \folder → (folder,) <$> once (listFolder folder)
+  pure MkListedQueue{name = queue.name, folders}
+
+-- | A folder's threads, ordered by their oldest mail.
+listFolder ∷ Folder → IO [Thread]
+listFolder folder = do
   listed ← readProcessStdout_ (Process.proc "mlist" [maildir </> folder.path])
   sorted ← readProcessStdout_ (setStdin (byteStringInput listed) (Process.proc "msort" ["-d"]))
   threaded ← readProcessStdout_ (setStdin (byteStringInput sorted) (Process.proc "mthread" []))
@@ -141,25 +174,28 @@ folderThreads mode selection folder = do
   let messageIdOf = headerValues (decodeUtf8 ids)
       fromOf = headerValues (decodeUtf8 froms)
       subjectOf = headerValues (decodeUtf8 subjects)
-      refOf thread = asum (githubRef <$> reverse (mapMaybe (`Map.lookup` messageIdOf) (toList thread)))
-      wanted thread = case selection of
-        Unread → not (all seen thread)
-        Read → all seen thread
-      overlayShows thread =
-        let kind =
-              classifyMail
-                MkMailThread
-                  { subject = fromMaybe "" (Map.lookup (last thread) subjectOf)
-                  , authors = Text.intercalate ", " (mapMaybe (`Map.lookup` fromOf) (toList thread))
-                  , messageIds = Text.unwords (mapMaybe (`Map.lookup` messageIdOf) (toList thread))
-                  }
-         in any (\overlayMode → shownIn (overlayMode, mode) (selection == Unread) kind) [Normal, Sort]
-      offered thread = wanted thread && (folder.shownFrom <= mode || overlayShows thread)
+      refOf files = asum (githubRef <$> reverse (mapMaybe (`Map.lookup` messageIdOf) (toList files)))
+      kindOf files =
+        classifyMail
+          MkMailThread
+            { subject = fromMaybe "" (Map.lookup (last files) subjectOf)
+            , authors = Text.intercalate ", " (mapMaybe (`Map.lookup` fromOf) (toList files))
+            , messageIds = Text.unwords (mapMaybe (`Map.lookup` messageIdOf) (toList files))
+            }
   pure
-    [ (refOf thread, thread)
-    | thread ← threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded)
-    , offered thread
+    [ MkThread{files, ref = refOf files, kind = kindOf files}
+    | files ← threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded)
     ]
+
+-- | Whether a pass offers a listed thread of the folder in the given work mode: from the folder's
+--   'shownFrom' on every thread of the pass, below it only those the status overlay shows.
+offers ∷ WorkMode → Pass → Folder → Thread → Bool
+offers mode selection folder thread = wanted && (folder.shownFrom <= mode || overlayShows)
+ where
+  wanted = case selection of
+    Unread → not (all seen thread.files)
+    Read → all seen thread.files
+  overlayShows = any (\overlayMode → shownIn (overlayMode, mode) (selection == Unread) thread.kind) [Normal, Sort]
 
 -- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any,
 --   and below the thread the review request while that pull request asks me for a review.
@@ -228,6 +264,15 @@ threads messageIdOf sorted threaded = sortOn (position . head) (mapMaybe (nonEmp
         <> [ (fromMaybe fresh (Map.lookup file messageIdOf >>= (`Map.lookup` threadOfId)), [file])
            | (fresh, file) ← zip [length groups ..] (filter (`Set.notMember` printed) sorted)
            ]
+
+-- | The action run at most once: the first call runs it, later and concurrent calls get its
+--   result. When it fails, the next call tries again.
+once ∷ IO a → IO (IO a)
+once action = do
+  result ← newMVar Nothing
+  pure $ modifyMVar result \case
+    Just value → pure (Just value, value)
+    Nothing → action <&> \value → (Just value, value)
 
 -- | One header's value for each mail, read from the output of @mhdr -H … -h <header>@.
 headerValues ∷ Text → Map FilePath Text
