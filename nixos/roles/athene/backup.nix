@@ -43,6 +43,8 @@ let
     "/disk/persist/var/lib/rss-bridge" = "cache";
     "/disk/persist/var/lib/private/five-e-tools" = "downloaded static content";
     "/disk/persist/root/.config/borg" = "key material, and useless inside the repository it unlocks";
+    "/disk/persist/etc/cryptsetup-keys.d" =
+      "LUKS keyslot key for kexec; must not leave the encrypted disk";
   };
 
   # Scope note: this checks only the system-level persist lists. The per-user list in

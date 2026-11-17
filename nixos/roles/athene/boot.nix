@@ -19,6 +19,13 @@ in
     key = "/disk/persist/boot-ssh-key";
   };
 
+  environment.persistence.snapshoted.directories = [
+    {
+      directory = "/etc/cryptsetup-keys.d";
+      mode = "0700";
+    }
+  ];
+
   boot.initrd = {
     availableKernelModules = [
       "ccm"
