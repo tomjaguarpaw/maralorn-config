@@ -305,9 +305,7 @@ let
       inherit (pkgs)
         coreutils
         git
-        jq
         jujutsu
-        util-linux
         ;
     };
     text = ''
@@ -337,13 +335,21 @@ let
     "nixpkgs"
   ];
 
-  # pid 2 of the hub (bwrap's init is pid 1): the hub, and every session in it, ends when this exits.
+  # pid 2 of the hub (bwrap's init is pid 1): the hub, and everything in it, ends when this exits.
+  # A joined session's first process has its parent outside the hub, so it reads PPid 0 here, like
+  # pid 1; whatever a session leaves behind is reparented to pid 1 and does not keep the hub up.
   hubHolder = pkgs.writeShellApplication {
     name = "claude-hub-holder";
+    runtimeInputs = builtins.attrValues {
+      inherit (pkgs)
+        coreutils
+        gnugrep
+        ;
+    };
     text = ''
       while sleep 10; do
-        procs=(/proc/[0-9]*)
-        [ "''${#procs[@]}" -gt 2 ] || exit 0
+        sessions=$(grep -lx 'PPid:[[:space:]]*0' /proc/[0-9]*/status 2>/dev/null | grep -cvx /proc/1/status || true)
+        [ "$sessions" -gt 0 ] || exit 0
       done
     '';
   };
@@ -355,7 +361,9 @@ let
         bubblewrap
         coreutils
         git
+        jq
         jujutsu
+        util-linux
         ;
     };
     text = ''
@@ -447,8 +455,9 @@ let
       # one. Another exception is share-nvim/site, where home-manager installs lazy.nvim:
       # nvim cannot start without it, so it is bound back in read-only below.
       #
-      # The sandbox must outlive the call that started it, so nothing ties it to its parent. The
-      # alive fd stays open in it, so alive.lock is held for exactly its lifetime.
+      # The sandbox must outlive the call that started it, so nothing ties it to its parent. Of its
+      # processes only the holder keeps the alive fd open (bwrap closes the fds it inherits), so
+      # alive.lock is held exactly as long as the sandbox lives.
       start_hub() {
         state="$HOME/.local/state/claude-sandbox/hub"
         mkdir -p "$HOME/.cache/nix" "$state/share-nvim" "$state/state-nvim" "$state/share-direnv" \
@@ -457,7 +466,10 @@ let
         for repo in ${lib.escapeShellArgs hubRepos}; do
           dir="$HOME/git/$repo"
           [ -d "$dir" ] || continue
-          store_paths=$(${lib.getExe claude-agents-store} "$dir")
+          store_paths=$(${lib.getExe claude-agents-store} "$dir") || {
+            echo "claude-sandbox: leaving out $dir, whose agent store cannot be resolved" >&2
+            continue
+          }
           agents=''${store_paths#*$'\n'}
           # bwrap would create the mountpoint, but $dir is a real bind so it would land on disk
           # and look like an empty store from outside.
@@ -520,15 +532,26 @@ let
         start_hub
       fi
       exec {alive}>&-
-      pid=""
+      # bwrap reports pid 1 before it has pivoted, mapped the uid and mounted everything; it forks
+      # the holder only after that, so the holder is both the sign that the sandbox is ready and
+      # the process to join.
+      holder=""
       for _ in $(seq 100); do
         pid=$(jq -r '."child-pid" // empty' "$hub/info" 2>/dev/null || true)
-        [ -z "$pid" ] || break
+        if [ -n "$pid" ]; then
+          holder=$(cat "/proc/$pid/task/$pid/children" 2>/dev/null || true)
+          holder=''${holder%% *}
+          [ -z "$holder" ] || break
+        fi
         sleep 0.1
       done
       exec {start}>&-
-      if [ -z "$pid" ]; then
+      if [ -z "$holder" ]; then
         echo "claude-sandbox: the shared sandbox did not start; see $hub/log" >&2
+        exit 1
+      fi
+      if [ ! -d "/proc/$holder/root$chdir" ]; then
+        echo "claude-sandbox: $chdir is not in the running sandbox, which started before it existed; it is mounted from the next start, once every session has ended." >&2
         exit 1
       fi
 
@@ -541,18 +564,24 @@ let
       #
       # ZDOTDIR normally comes from ~/.zshenv, a home-manager symlink that the tmpfs over $HOME
       # hides, and without it zsh reads no user config at all — no starship prompt, no aliases.
-      exec nsenter --target "$pid" --user --mount --pid --ipc --uts --cgroup --preserve-credentials --root -- \
+      status=0
+      nsenter --target "$holder" --user --mount --pid --ipc --uts --cgroup --preserve-credentials --root -- \
         ${lib.getExe' pkgs.coreutils "env"} -C "$chdir" \
         -u DBUS_SESSION_BUS_ADDRESS -u DISPLAY -u GITHUB_TOKEN -u KITTY_LISTEN_ON -u SSH_AUTH_SOCK -u WAYLAND_DISPLAY \
         CLAUDE_SANDBOX="$repo_dir" CBM_ALLOWED_ROOT="$repo_dir" JJ_CONFIG=${jjConfig} ZDOTDIR="$HOME/.config/zsh" \
-        ${lib.getExe sandboxInit} "$@"
+        ${lib.getExe sandboxInit} "$@" || status=$?
+      # The last session can end, and the sandbox with it, between finding the holder and joining it.
+      if [ "$status" -ne 0 ] && [ ! -e "/proc/$holder" ]; then
+        echo "claude-sandbox: the shared sandbox has ended; run again to start a new one." >&2
+      fi
+      exit "$status"
     '';
   };
 in
 {
   # One sandbox for coding agents, shared by every session: the listed repos, ~/.claude and the
-  # host's ~/.cache/nix are writable, the nix daemon is reachable so `nix build` and `nix develop` work, and nothing else
-  # of $HOME exists inside.
+  # host's ~/.cache/nix are writable, the nix daemon is reachable so `nix build` and
+  # `nix develop` work, and nothing else of $HOME exists inside.
   # Handing out the daemon socket is only safe because this user is not in nix.settings
   # trusted-users: an untrusted client cannot pass `--option sandbox false`, so it cannot get
   # the daemon to build a derivation that reads the parts of $HOME hidden here.
