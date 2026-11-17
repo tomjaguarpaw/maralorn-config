@@ -334,21 +334,17 @@ tidy io = proc (l, previous) → do
 
 -- | Run the finish effect of every focus and count their titles as finished.
 finishing ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t (Live t, State, [Focus]) State
-finishing io = proc (l, session, foci) → case foci of
-  [] → returnA ⤙ session
-  focus : rest
-    | focus.title `Set.member` session.handled.finished → finishing io ⤙ (l, session, rest)
-    | otherwise → do
-        n ← effectIO io (\(l', f) → l'.start f.finish) ⤙ (l, focus)
-        finishing io
-          ⤙
-            ( l
-            , session
-                { handled = session.handled{finished = Set.insert focus.title session.handled.finished}
-                , running = Map.insert n (\x → x{finished = Set.delete focus.title x.finished}) session.running
-                }
-            , rest
-            )
+finishing io = proc (l, session, foci) → do
+  started ← effectIO io (\(l', fs) → traverse (\f → (f,) <$> l'.start f.finish) fs) ⤙ (l, due session foci)
+  returnA ⤙ foldl' finish session started
+ where
+  due session = reverse . snd . foldl' pick (session.handled.finished, [])
+  pick (seen, acc) f = if Set.member f.title seen then (seen, acc) else (Set.insert f.title seen, f : acc)
+  finish s (f, n) =
+    s
+      { handled = s.handled{finished = Set.insert f.title s.handled.finished}
+      , running = Map.insert n (\x → x{finished = Set.delete f.title x.finished}) s.running
+      }
 
 -- | What was picked in the menu.
 data MenuChoice
