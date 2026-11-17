@@ -8,6 +8,7 @@ let
     "home"
     "habitica"
     "books"
+    "mq"
   ];
 in
 {
