@@ -623,6 +623,12 @@ menuPrompt ∷ Menu → Handled → Loaded (Set Text → [Text] → Menu) → [Q
 menuPrompt placeholder handled loaded queues =
   let skipped = skippedCount handled queues
       skippedNote = if skipped == 0 then "" else [i| (#{skipped} übersprungen)|] ∷ Text
+      countsLine = case queueCounts handled queues of
+        Nothing | skipped == 0 → Nothing
+        counts → Just (fromMaybe "Alles erledigt" counts <> skippedNote)
+      offered = \case
+        (_, WorkThrough) → isJust countsLine
+        _ → True
       names = ordNub ((.name) <$> queues)
       waiting = [(queue.name, item.key) | queue ← queues, item ← toList (pendingIn handled queue)]
       (summary, entries) = case loaded of
@@ -632,8 +638,8 @@ menuPrompt placeholder handled loaded queues =
           let m = render (handled.hidden <> handled.finished) names
            in (m.summary waiting, m.entries)
    in MkPrompt
-        (summary <> "\n\n" <> queueCounts handled queues <> skippedNote)
-        ( fmap (fmap Entry) entries
+        (summary <> foldMap ("\n\n" <>) countsLine)
+        ( fmap (fmap Entry) (Seq.filter offered entries)
             <> fromList
               [ ("Übersprungene zurücksetzen", ResetSkipped)
               | skipped > 0 || not (Set.null handled.hidden) || not (Set.null handled.finished)
@@ -772,11 +778,11 @@ loadPrompt question loaded = MkPrompt text (options <> one ("Zurück", Left Stil
     Just (Left err) → (question <> "\n\n" <> plainTypst err, mempty)
     Just (Right opts) → (question, fmap (fmap Right) opts)
 
--- | Pending items per queue name in queue order, “Name n”, joined by “ · ”, or “Alles erledigt”
+-- | Pending items per queue name in queue order, “Name n”, joined by “ · ”, or 'Nothing'
 --   when there are none: items handled this session are not counted, queues sharing a name are
 --   summed and names without items left out. A name with a queue that could not be loaded shows
 --   “Name: Fehler”, one still loading “Name …”.
-queueCounts ∷ Handled → [Queue] → Text
+queueCounts ∷ Handled → [Queue] → Maybe Text
 queueCounts handled queues =
   let counts = [(queue.name, (length (pendingIn handled queue) <$) <$> queue.items) | queue ← queues]
       shown name =
@@ -790,8 +796,8 @@ queueCounts handled queues =
                     0 → Nothing
                     n → Just [i|#{typstText name} #{n}|]
    in case mapMaybe shown (ordNub (fst <$> counts)) of
-        [] → "Alles erledigt"
-        parts → Text.intercalate " · " parts
+        [] → Nothing
+        parts → Just (Text.intercalate " · " parts)
 
 -- | How many skipped items the queues still list in the version they were skipped in.
 skippedCount ∷ Handled → [Queue] → Int
