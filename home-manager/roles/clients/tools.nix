@@ -14,6 +14,7 @@
       tinymist
       typst
       typstyle
+      wichteln
       poppler-utils
       pdftk
       qpdf

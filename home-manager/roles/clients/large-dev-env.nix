@@ -8,7 +8,7 @@
         rust-analyzer # rust language server
         taplo # toml language server
         texlab # latex language server
-        lean # lean language server
+        lean4 # lean language server
         yaml-language-server
         ltex-ls # languagetool support for markdown
         lua-language-server

@@ -219,7 +219,18 @@ in
       inherit haskellPackagesOverlay;
     };
   };
-  perSystem = {
-    inherit packages;
+  perSystem.packages = packages // {
+    wichteln =
+      stable-pkgs.runCommand "wichteln"
+        {
+          nativeBuildInputs = [ stable-pkgs.lean4 ];
+          meta.mainProgram = "wichteln";
+        }
+        ''
+          cp ${./wichteln/Wichteln.lean} Wichteln.lean
+          lean -c wichteln.c Wichteln.lean
+          mkdir -p $out/bin
+          leanc wichteln.c -o $out/bin/wichteln
+        '';
   };
 }
