@@ -13,6 +13,7 @@ module Inbox
   , Menu (..)
   , MenuEntry (..)
   , Focus (..)
+  , Loaded
   , attempt
   , headerTypst
   , inboxApp
@@ -81,6 +82,10 @@ import System.Exit (ExitCode (..))
 import System.IO (hPutStrLn)
 import System.Process.Typed (ExitCodeException (..))
 import Vikunja (NewTask (..))
+
+-- | Data as last loaded in the background: 'Nothing' until the first load finished, 'Left' when
+--   no load has succeeded yet.
+type Loaded a = Maybe (Either Text a)
 
 -- | A source of items to decide on one at a time, e.g. a group of mail folders or the Vikunja inbox.
 data Queue = MkQueue
