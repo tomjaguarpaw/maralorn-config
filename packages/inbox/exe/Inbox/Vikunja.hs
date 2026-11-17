@@ -61,7 +61,7 @@ unsortedItem opts (value, task) =
     fromList
       [
         ( "Einsortieren"
-        , Load "Unter welche Aufgabe?" (parentOptions (Act . setParent opts task) task <$> fetchOpenTasks opts)
+        , Load parentQuestion (parentOptions (Act . setParent opts task) task <$> fetchOpenTasks opts)
         )
       ]
       <> fromList
@@ -70,10 +70,13 @@ unsortedItem opts (value, task) =
         , deleteAction opts (value, task)
         ]
 
+parentQuestion ∷ Text
+parentQuestion = "Unter welche Aufgabe?"
+
 -- | The options for finding the new parent of the task by walking down the task tree, each
---   continuing with the action for it. The top lists the tasks without an open parent that have open subtasks or are categories,
---   and “Suchen” for any task; every further step offers the task chosen above itself and its open
---   subtasks.
+--   continuing with the action for it. The top lists the tasks without an open parent that have
+--   open subtasks or are categories, and “Suchen” for any task; every further step offers the
+--   task chosen above itself and its open subtasks.
 parentOptions ∷ (Task → Action) → Task → Seq Task → Seq (Text, Action)
 parentOptions pick self tasks = levelOptions []
  where
@@ -95,13 +98,13 @@ parentOptions pick self tasks = levelOptions []
     | Map.member t.id children = (t.title <> " ›", level (t : path))
     | otherwise = (t.title, pick t)
   question path =
-    "Unter welche Aufgabe?"
+    parentQuestion
       <> if null path then "" else "\n\n" <> typstText (Text.intercalate " › " (reverse ((.title) <$> path)))
 
 -- | Find the new parent of the task by its path in the task tree and continue with the action for it.
 parentSearch ∷ (Task → Action) → Task → Seq Task → Action
 parentSearch pick self tasks =
-  Search "Unter welche Aufgabe?" (pure (fmap pick <$> parentChoices self tasks))
+  Search parentQuestion (fmap pick <$> parentChoices self tasks)
 
 -- | The tasks labelled with their path from the top of the task tree, sorted by it.
 --   Leaves out the given task and everything below it.
@@ -155,7 +158,7 @@ taskItem opts (value, task) =
   schedule b
     | null (openParents task) =
         Load
-          "Unter welche Aufgabe?"
+          parentQuestion
           (parentOptions (\parent → Act (setParent opts task parent >> void (move b))) task <$> fetchOpenTasks opts)
     | otherwise = Act (void (move b))
   subtasks ∷ Seq Text → Action

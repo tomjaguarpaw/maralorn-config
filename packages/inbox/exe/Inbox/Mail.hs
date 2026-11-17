@@ -255,7 +255,7 @@ mailItem opts linkMode folder ref files =
                 [ ( "Links"
                   , Search
                       (shown <> "\n\nWelcher Link?")
-                      (pure (fromList [(label n url, Run (openUrl url)) | (n, url) ← zip [1 ∷ Int ..] urls]))
+                      (fromList [(label n url, Run (openUrl url)) | (n, url) ← zip [1 ∷ Int ..] urls])
                   )
                 | not (null urls)
                 , Listed ← [linkMode]

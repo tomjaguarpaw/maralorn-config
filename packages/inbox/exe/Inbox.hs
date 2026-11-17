@@ -39,7 +39,7 @@ import Bluefin.Dialog
   , effectIO
   , effectIOAsync
   , sampleDyn
-  , searchDyn
+  , search
   , select
   , selectDyn
   , typstString
@@ -143,9 +143,8 @@ data Action
     Run (IO ())
   | -- | Ask a follow-up question (typst) and continue with the picked option.
     Choose Text (Seq (Text, Action))
-  | -- | Load options when the question (typst) is shown and let the user find one by typing
-    --   part of its label.
-    Search Text (IO (Seq (Text, Action)))
+  | -- | Let the user find one of the options by typing part of its label; the question is typst.
+    Search Text (Seq (Text, Action))
   | -- | Ask for a line of text (typst question, then the suggested answer) and continue with
     --   the resulting action; 'Left' is an error shown while asking again.
     Ask Text Text (Text → Either Text Action)
@@ -752,16 +751,14 @@ pendingItems focus h queues = [item | queue ← offered focus queues, item ← t
 
 -- | Follow the action through its questions; the item's effect, not yet run, when it is finished.
 runAction ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t Action Outcome
-runAction io = untilLeft step
+runAction io = untilLeft follow
  where
-  step = proc action → case action of
+  follow = proc action → case action of
     Act act → returnA ⤙ Left (Finishing act)
     Edit item act → returnA ⤙ Left (Editing item act)
     Run act → effectIO io (fmap (either (Right . Display) (const (Left StillOpen))) . attempt) ⤙ act
     Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left StillOpen))
-    Search question load → do
-      opts ← effectIOAsync io attempt ⤙ load
-      searchDyn ⤙ loadPrompt question <$> opts
+    Search question opts → search ⤙ MkPrompt question (one ("Zurück", Left StillOpen) <> fmap (fmap Right) opts)
     Ask question prefill parse → do
       answer ← validatedText ⤙ (question, parse . Text.strip, prefill)
       returnA ⤙ maybe (Left StillOpen) Right answer
@@ -774,7 +771,7 @@ runAction io = untilLeft step
 
 -- | The follow-up question while its options load, once they are loaded or when loading failed.
 loadPrompt ∷ Text → Maybe (Either Text (Seq (Text, Action))) → Prompt (Seq (Text, Either Outcome Action))
-loadPrompt question loaded = MkPrompt text (one ("Zurück", Left StillOpen) <> options)
+loadPrompt question loaded = MkPrompt text (options <> one ("Zurück", Left StillOpen))
  where
   (text, options) = case loaded of
     Nothing → (question <> "\n\nLädt …", mempty)
