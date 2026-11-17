@@ -1,6 +1,6 @@
 {-# LANGUAGE Arrows #-}
 
-module Inbox.Source (Source (..), source) where
+module Inbox.Source (Source (..), source, sourceWith) where
 
 import Bluefin.Dialog (Dialog, Loader (..), effectIO, effectIOLoader)
 import Bluefin.IO (IOE)
@@ -22,13 +22,19 @@ data Source t a = MkSource
 -- | Load in the background every given number of seconds. An exception that 'attempt' does not
 --   describe ends the program.
 source ∷ Reflex t ⇒ IOE e → Int → IO a → Dialog e t () (Source t a)
-source io seconds load = proc () → do
+source io seconds = sourceWith io seconds const
+
+-- | Like 'source', combining a successful load with the data held, e.g. to keep the good parts of
+--   the last load.
+sourceWith ∷ Reflex t ⇒ IOE e → Int → (a → a → a) → IO a → Dialog e t () (Source t a)
+sourceWith io seconds merge load = proc () → do
   loader ← effectIOLoader io keepGood pure ⤙ ()
   wake ← effectIO io startPolling ⤙ loader
   returnA ⤙ MkSource{latest = loader.latest, reload = void (atomically (tryPutTMVar wake ()))}
  where
   keepGood new old = case (new, old) of
     (Left _, Right _) → old
+    (Right n, Right o) → Right (merge n o)
     _ → new
   startPolling loader = do
     wake ← newEmptyTMVarIO

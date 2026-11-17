@@ -321,11 +321,11 @@ ensureChange opts task f task_js = when (new_task /= task_js) $ do
 setStartDate ∷ ZonedTime → Value → Value
 setStartDate time = set (key "start_date") (toJSON (Time (Just time)))
 
--- | Set a task's title in its full JSON, for use with 'ensureChange'.
+-- | Set a task's title in its full JSON, for use with 'changeTask'.
 setTitle ∷ Text → Value → Value
 setTitle = set (key "title") . String
 
--- | Mark a task done in its full JSON, for use with 'ensureChange'.
+-- | Mark a task done in its full JSON, for use with 'changeTask'.
 markDone ∷ Value → Value
 markDone = set (key "done") (Bool True)
 

@@ -1,7 +1,20 @@
 -- | Folders of the local Maildir as queues. Most actions only change the Maildir, and mbsync carries
 --   those changes to the server; “Aufgabe” creates a task in Vikunja and “Abbestellen” sends an
 --   unsubscribe request, both over HTTP.
-module Inbox.Mail (Folder (..), MailQueue (..), Links (..), Pass (..), Thread, listMail, mailQueue, mailRefs, maildir, openUrl) where
+module Inbox.Mail
+  ( Folder (..)
+  , MailQueue (..)
+  , Links (..)
+  , Pass (..)
+  , Thread
+  , keepListed
+  , listMail
+  , mailQueue
+  , mailRefs
+  , maildir
+  , openUrl
+  )
+where
 
 import Control.Concurrent.Async (mapConcurrently)
 import Data.Char (isDigit, isSpace)
@@ -156,6 +169,13 @@ mailRefs mode queues listing =
   , any (\selection → offers mode selection folder thread) [Unread, Read]
   , Just ref ← [thread.ref]
   ]
+
+-- | A new listing of the folders, keeping a folder's last listing while listing it again fails.
+keepListed
+  ∷ Map FilePath (Either Text [Thread]) → Map FilePath (Either Text [Thread]) → Map FilePath (Either Text [Thread])
+keepListed = Map.unionWith \new old → case (new, old) of
+  (Left _, Right _) → old
+  _ → new
 
 -- | Every folder of the queues listed concurrently, by its path; 'Left' for a folder that could
 --   not be listed.

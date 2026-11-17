@@ -25,9 +25,19 @@ import Inbox
   , inboxApp
   , typstText
   )
-import Inbox.Mail (Folder (..), Links (..), MailQueue (..), Pass (..), Thread, listMail, mailQueue, mailRefs)
+import Inbox.Mail
+  ( Folder (..)
+  , Links (..)
+  , MailQueue (..)
+  , Pass (..)
+  , Thread
+  , keepListed
+  , listMail
+  , mailQueue
+  , mailRefs
+  )
 import Inbox.Reviews (reviewQueue)
-import Inbox.Source (Source (..), source)
+import Inbox.Source (Source (..), source, sourceWith)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsortedItems)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Inbox.Worker (withWorker)
@@ -51,7 +61,7 @@ import StatusScript.Matrix
   , readMatrixConfig
   , toggleContext
   )
-import StatusScript.Modules.GitHub (getToken, reviewRequests, reviewsWanted, workingHours)
+import StatusScript.Modules.GitHub (getToken, reviewRequests)
 import StatusScript.Modules.Habitica (completeTodo, habiticaOptions, habiticaUserId, tickChecklistItem)
 import Vikunja (defaultOptions)
 import Vikunja qualified
@@ -97,7 +107,8 @@ loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", en
 -- | The start screen: what to do now and the next few items, a table of how much waits in each
 --   visible context, then the actions, among them marking the current item done where it comes from.
 --   Skipping the current item hides it until the inbox is closed or “Übersprungene zurücksetzen” is
---   chosen; the result gives the menu for the titles hidden with „Überspringen“.
+--   chosen; the result gives the menu for the titles hidden with „Überspringen“ and the names of the
+--   queues listed now, of which a Habitica daily item must name one to offer its focus entry.
 menu ∷ MatrixConfig → Options → IO (Set Text → [Text] → Menu)
 menu config opts = do
   visible ← fetchVisible config
@@ -202,10 +213,9 @@ pollSeconds = 60
 -- | Every source loads in the background; the queues and the menu follow what has loaded.
 store ∷ Reflex t ⇒ IOE e → MatrixConfig → Links → Options → Dialog e t () (Store t)
 store io config linkMode opts = proc () → do
-  clock ← source io pollSeconds getZonedTime ⤙ ()
   mode ← source io pollSeconds fetchWorkMode ⤙ ()
   named ← source io pollSeconds (namedQueues config) ⤙ ()
-  mail ← source io pollSeconds (listMail mailQueues) ⤙ ()
+  mail ← sourceWith io pollSeconds keepListed (listMail mailQueues) ⤙ ()
   inbox ← source io pollSeconds (vikunjaInboxItems opts) ⤙ ()
   unsorted ← source io pollSeconds (vikunjaUnsortedItems opts) ⤙ ()
   reviews ← source io pollSeconds (reviewRequests =<< getToken) ⤙ ()
@@ -215,8 +225,7 @@ store io config linkMode opts = proc () → do
       MkStore
         { queues =
             queueList linkMode opts
-              <$> clock.latest
-              <*> mode.latest
+              <$> mode.latest
               <*> named.latest
               <*> mail.latest
               <*> inbox.latest
@@ -225,7 +234,7 @@ store io config linkMode opts = proc () → do
         , menu = matrix.latest
         , reload =
             sequence_
-              [clock.reload, mode.reload, named.reload, mail.reload, inbox.reload, unsorted.reload, reviews.reload, matrix.reload]
+              [mode.reload, named.reload, mail.reload, inbox.reload, unsorted.reload, reviews.reload, matrix.reload]
         }
 
 -- | The names of the queues a Habitica daily names right now.
@@ -235,23 +244,14 @@ namedQueues config = do
   habitica ← habiticaOptions =<< habiticaUserId
   mapMaybe habiticaQueue <$> habiticaDailyItems config (zonedTimeZone now) (zonedTimeToLocalTime now) habitica
 
--- | Two loaded values as one: loaded once both are, failed when either is.
-both ∷ Loaded a → Loaded b → Loaded (a, b)
-both a b = case (a, b) of
-  (Just (Left err), _) → Just (Left err)
-  (_, Just (Left err)) → Just (Left err)
-  (Just (Right x), Just (Right y)) → Just (Right (x, y))
-  _ → Nothing
-
 -- | All queues in processing order for the current work mode: the unread pass of every mail queue,
---   then the read pass of those a Habitica daily names right now ('habiticaQueue'; all of them
---   when Habitica cannot be read), then the Vikunja inbox, then the unsortiert Vikunja tasks,
---   then the GitHub review requests when status-script would show them. A queue whose data is
---   still loading is listed without items.
+--   then the read pass of those a Habitica daily names right now, then the Vikunja inbox, then the unsortiert Vikunja tasks,
+--   then the GitHub review requests while a Habitica daily names them. A daily names a queue as
+--   'habiticaQueue' says; when Habitica cannot be read, every queue counts as named. A queue whose
+--   data is still loading is listed without items.
 queueList
   ∷ Links
   → Options
-  → Loaded ZonedTime
   → Loaded WorkMode
   → Loaded [Text]
   → Loaded (Map FilePath (Either Text [Thread]))
@@ -259,11 +259,11 @@ queueList
   → Loaded (Seq Item)
   → Loaded [Issue]
   → [Queue]
-queueList linkMode opts clock mode named mail inbox unsorted reviews =
+queueList linkMode opts mode named mail inbox unsorted reviews =
   [ candidate{items = if selection == Read && isNothing named then Nothing else candidate.items}
   | selection ← [Unread, Read]
   , queue ← mailQueues
-  , selection == Unread || maybe True (either (const True) (elem queue.name)) named
+  , selection == Unread || offered queue.name
   , let candidate = mailQueue opts linkMode mode selection mail queue
   ]
     <> [ MkQueue{name = "Inbox", unread = False, items = inbox}
@@ -271,10 +271,10 @@ queueList linkMode opts clock mode named mail inbox unsorted reviews =
        ]
     <> reviewQueues
  where
-  reviewQueues = case both clock mode of
-    Nothing → [MkQueue{name = "Reviews", unread = False, items = Nothing}]
-    Just (Left err) → [MkQueue{name = "Reviews", unread = False, items = Just (Left err)}]
-    Just (Right (now, workMode)) →
-      [ reviewQueue linkMode (foldMap (mailRefs workMode mailQueues) (mail >>= rightToMaybe)) (mail *> reviews)
-      | reviewsWanted workMode (workingHours now)
-      ]
+  offered name = maybe True (either (const True) (elem name)) named
+  refs = fold (mailRefs <$> (mode >>= rightToMaybe) <*> pure mailQueues <*> (mail >>= rightToMaybe))
+  reviewQueues =
+    [ requested{items = if isNothing named then Nothing else requested.items}
+    | let requested = reviewQueue linkMode refs (mode *> mail *> reviews)
+    , offered requested.name
+    ]

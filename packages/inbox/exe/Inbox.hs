@@ -128,7 +128,7 @@ data Item = MkItem
   --   items whose key already changes with their content.
   , open ∷ IO (Text, Seq (Text, Action))
   -- ^ Typst source shown for the item and its labelled choices in display order.
-  --   Only run for the item on screen.
+  --   Run in the background for the items a walk will offer next, and for the item on screen.
   }
 
 -- | What choosing an action does. Every follow-up question can be left with “Zurück”.
@@ -257,8 +257,12 @@ step io placeholder = proc (l, previous) → do
             ⤙
               Right
                 clear
-                  { handled = h{edited = Map.insert f.item.key (f.item.version, new) h.edited}
-                  , running = Map.insert n (\x → x{edited = Map.delete f.item.key x.edited}) session.running
+                  { handled = h{edited = Map.insert f.item.key (n, f.item.version, new) h.edited}
+                  , running =
+                      Map.insert
+                        n
+                        (\x → x{edited = Map.update (\entry@(m, _, _) → if m == n then Nothing else Just entry) f.item.key x.edited})
+                        session.running
                   }
     Picked Refresh → do
       effectIO io (.store.reload) ⤙ l
@@ -296,7 +300,7 @@ step io placeholder = proc (l, previous) → do
         Editing _ act → background ⤙ (l, session, act)
  where
   background = proc (l, session, act) → do
-    n ← effectIO io (\(l', a) → l'.start a) ⤙ (l, act)
+    n ← effectIO io (\(l', a) → l'.start (a *> l'.store.reload)) ⤙ (l, act)
     returnA ⤙ Right session{running = Map.insert n id session.running}
 
 -- | The queues' focus of a mode: the one a walk is restricted to.
@@ -491,9 +495,9 @@ data Handled = MkHandled
   , finished ∷ Set Text
   -- ^ Titles finished with 'Finish' or by a focus run, left out of the menu until a load no longer lists them or
   --   “Übersprungene zurücksetzen” is chosen.
-  , edited ∷ Map Text (Text, Item)
-  -- ^ Items an 'Edit' replaced, by key: the version it was edited in and the replacement. Applies
-  --   while the queues list the item in that version.
+  , edited ∷ Map Text (Int, Text, Item)
+  -- ^ Items an 'Edit' replaced, by key: the number of the effect making the edit, the version it
+  --   was edited in and the replacement. Applies while the queues list the item in that version.
   }
 
 -- | Whether the item is not to be offered: an action finished it, or it was skipped and has not changed since.
@@ -504,7 +508,7 @@ isHandled h item = Set.member item.key h.done || Map.lookup item.key h.skipped =
 --   that was edited.
 edit ∷ Handled → Item → Item
 edit h item = case Map.lookup item.key h.edited of
-  Just (version, new) | version == item.version → new
+  Just (_, version, new) | version == item.version → new
   _ → item
 
 -- | How following an action ended.
