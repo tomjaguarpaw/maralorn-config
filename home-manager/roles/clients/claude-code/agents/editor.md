@@ -31,8 +31,9 @@ rewrite or describe a change you did not create.
 
 ## Report
 
-The change id + description, what you changed, and **the exact verification commands and their
-output**. If you deviated from the plan, say precisely how and why.
+The change id + description, what you changed, and **each verification command with its exit
+status**, plus the last line or two of its output on success and the failing lines on failure. If
+you deviated from the plan, say precisely how and why.
 
 ## Verification
 
