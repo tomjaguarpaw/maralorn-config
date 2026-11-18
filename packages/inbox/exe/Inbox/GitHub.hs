@@ -82,7 +82,10 @@ data ReviewRequest = MkReviewRequest
   , outdated ∷ Bool
   -- ^ The pull request's head is no longer the commit of 'myReview'; 'False' without one.
   , discussion ∷ [Comment]
-  -- ^ The latest comments and reviews, oldest first.
+  -- ^ The comments and reviews among the latest 20, oldest first by when they were written or
+  --   submitted, without reviews that have no verdict, text or open comment on the code.
+  , messageId ∷ Text
+  -- ^ The Message-ID of GitHub's notification mail announcing the pull request, angle brackets included.
   }
   deriving stock (Eq, Show)
 
@@ -99,6 +102,10 @@ data Comment = MkComment
   , inline ∷ [(Text, Text)]
   -- ^ A review's comments on the code that are not in a resolved thread, as (file path, text);
   --   empty for a comment.
+  , messageId ∷ Maybe Text
+  -- ^ The Message-ID of GitHub's notification mail about it, angle brackets included, e.g.
+  --   @<o/r/pull/7/c123@github.com>@ for a comment or @<o/r/pull/7/review/456@github.com>@ for a review; 'Nothing'
+  --   when GitHub gives no id, so no mail matches it.
   }
   deriving stock (Eq, Show)
 
@@ -121,11 +128,21 @@ pathRef path = case Text.splitOn "/" path of
 
 -- | The issue's or pull request's page on github.com.
 refUrl ∷ Ref → Text
-refUrl ref = "https://github.com/" <> ref.owner <> "/" <> ref.repo <> "/" <> segment <> "/" <> show ref.number
+refUrl ref = "https://github.com/" <> refPath ref
+
+-- | The path naming the issue or pull request on github.com and in its notifications' Message-IDs,
+--   e.g. @owner/repo/pull/7@.
+refPath ∷ Ref → Text
+refPath ref = ref.owner <> "/" <> ref.repo <> "/" <> segment <> "/" <> show ref.number
  where
   segment = case ref.kind of
     Issue → "issues"
     PullRequest → "pull"
+
+-- | The Message-ID of a GitHub notification about the issue or pull request, given what follows
+--   its path, e.g. @/c123@; the empty text gives the mail announcing it.
+mailId ∷ Ref → Text → Text
+mailId ref suffix = "<" <> refPath ref <> suffix <> "@github.com>"
 
 -- | The current state from the GitHub API; 'Nothing' when GitHub cannot be asked or does not know it.
 fetchStatus ∷ Ref → IO (Maybe Status)
@@ -133,7 +150,7 @@ fetchStatus ref = askGitHub statusQuery ref (answer "issueOrPullRequest" statusO
 
 -- | The review request details from the GitHub API; 'Nothing' when GitHub cannot be asked or does not know it.
 fetchReviewRequest ∷ Ref → IO (Maybe ReviewRequest)
-fetchReviewRequest ref = askGitHub reviewQuery ref (answer "pullRequest" reviewRequestOf)
+fetchReviewRequest ref = askGitHub reviewQuery ref (answer "pullRequest" (reviewRequestOf ref))
 
 -- | The state of an issue or pull request, and the review request when it is a pull request
 --   that asks me for a review; one query either way.
@@ -180,7 +197,8 @@ statusQuery =
 
 -- | The selections on a review that make up a 'Comment'.
 reviewFields ∷ Text
-reviewFields = "author { login } state submittedAt bodyText comments(first: 10) { nodes { id path bodyText replyTo { id } } }"
+reviewFields =
+  "fullDatabaseId author { login } state submittedAt bodyText comments(first: 10) { nodes { id path bodyText replyTo { id } } }"
 
 -- | The query for everything a 'ReviewRequest' holds.
 reviewQuery ∷ Text
@@ -189,11 +207,11 @@ reviewQuery =
     <> pullRequestFields
     <> " bodyText headRefOid reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { isViewer } } } } viewerLatestReview { "
     <> reviewFields
-    <> " commit { oid } } reviewThreads(last: 100) { nodes { isResolved comments(first: 1) { nodes { id } } } } requests: timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 20) { nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { isViewer } } } } } discussion: timelineItems(itemTypes: [ISSUE_COMMENT, PULL_REQUEST_REVIEW], last: 20) { nodes { ... on IssueComment { author { login } createdAt bodyText } ... on PullRequestReview { "
+    <> " commit { oid } } reviewThreads(last: 100) { nodes { isResolved comments(first: 1) { nodes { id } } } } requests: timelineItems(itemTypes: [REVIEW_REQUESTED_EVENT], last: 20) { nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { isViewer } } } } } discussion: timelineItems(itemTypes: [ISSUE_COMMENT, PULL_REQUEST_REVIEW], last: 20) { nodes { ... on IssueComment { fullDatabaseId author { login } createdAt bodyText } ... on PullRequestReview { "
     <> reviewFields
     <> " } } } } } }"
 
--- | How many of the latest comments and reviews a 'ReviewRequest' keeps.
+-- | How many of the latest comments and reviews no mail shows 'reviewTypst' keeps.
 shownComments ∷ Int
 shownComments = 3
 
@@ -229,10 +247,12 @@ statusOf item = do
 
 -- | Read a comment or review; 'Nothing' for a pending review. Inline comments in the threads
 --   whose first comment is in the set are dropped.
-commentOf ∷ Set Text → Object → Parser (Maybe Comment)
-commentOf resolved node = do
+commentOf ∷ Ref → Set Text → Object → Parser (Maybe Comment)
+commentOf ref resolved node = do
   author ← maybe (pure "ghost") (.: "login") =<< node .:? "author"
   verdict ← node .:? "state"
+  databaseId ∷ Maybe Text ← node .:? "fullDatabaseId"
+  let messageId = mailId ref . ((if isJust verdict then "/review/" else "/c") <>) <$> databaseId
   at ← node .:? (if isJust verdict then "submittedAt" else "createdAt")
   text ← node .: "bodyText"
   comments ← node .:? "comments"
@@ -246,7 +266,7 @@ commentOf resolved node = do
         path ← comment .: "path"
         body ← comment .: "bodyText"
         pure ((path, body) <$ guard (Set.notMember (fromMaybe commentId parent) resolved))
-  pure (at <&> \written → MkComment{author, at = written, verdict, text, inline})
+  pure (at <&> \written → MkComment{author, at = written, verdict, text, inline, messageId})
 
 -- | Whether a review request names me as the reviewer.
 viewerAsked ∷ Object → Parser Bool
@@ -255,8 +275,8 @@ viewerAsked node = do
   maybe (pure False) (fmap (fromMaybe False) . (.:? "isViewer")) reviewer
 
 -- | Read the 'ReviewRequest' fields of a pull request.
-reviewRequestOf ∷ Object → Parser ReviewRequest
-reviewRequestOf item = do
+reviewRequestOf ∷ Ref → Object → Parser ReviewRequest
+reviewRequestOf ref item = do
   status ← statusOf item
   description ← item .: "bodyText"
   headRefOid ∷ Text ← item .: "headRefOid"
@@ -275,16 +295,17 @@ reviewRequestOf item = do
     pure (createdAt <$ guard isViewer)
   let requestedAt = viaNonEmpty last (catMaybes asked)
   latest ← item .:? "viewerLatestReview"
-  myReview ← join <$> traverse (commentOf resolved) latest
+  myReview ← join <$> traverse (commentOf ref resolved) latest
   open ∷ [Object] ← (.: "nodes") =<< item .: "reviewRequests"
   requested ← or <$> traverse viewerAsked open
   reviewedOid ← maybe (pure Nothing) (\review → traverse (.: "oid") =<< review .:? "commit") latest
   let outdated = isJust myReview && reviewedOid /= Just headRefOid
   nodes ← (.: "nodes") =<< item .: "discussion"
-  comments ← catMaybes <$> traverse (commentOf resolved) nodes
+  comments ← catMaybes <$> traverse (commentOf ref resolved) nodes
   let substantial c = c.verdict /= Just "COMMENTED" || not (Text.null (Text.strip c.text)) || not (null c.inline)
-      discussion = reverse (take shownComments (reverse (filter substantial comments)))
-  pure MkReviewRequest{status, requested, description, requestedAt, myReview, outdated, discussion}
+      discussion = sortOn (.at) (filter substantial comments)
+  pure
+    MkReviewRequest{status, requested, description, requestedAt, myReview, outdated, discussion, messageId = mailId ref ""}
 
 -- | Header-table rows for the issue or pull request: its name linked to its page, then its state
 --   when known. Values are typst code.
@@ -328,11 +349,15 @@ reviewRows now r =
       ", "
       (foldMap (one . stateName) c.verdict <> [localTime now c.at] <> ["seitdem neue Commits" | r.outdated])
 
--- | Typst blocks below the header for a review request: the description, then the discussion
---   with each review's comments on the code.
-reviewTypst ∷ ZonedTime → ReviewRequest → [Text]
-reviewTypst now r = [plainTypst r.description | not (isBlank r.description)] <> fmap block r.discussion
+-- | Typst blocks below the header for a review request, each with when it was written, leaving out
+--   what the notification mails with the given Message-IDs show: the description, without a time as
+--   it comes first, then the latest comments and reviews, each review with its comments on the code.
+reviewTypst ∷ ZonedTime → Set Text → ReviewRequest → [(Maybe UTCTime, Text)]
+reviewTypst now mailed r =
+  [(Nothing, plainTypst r.description) | not (isBlank r.description), Set.notMember r.messageId mailed]
+    <> [(Just c.at, block c) | c ← latest]
  where
+  latest = reverse (take shownComments (reverse (filter (\c → maybe True (`Set.notMember` mailed) c.messageId) r.discussion)))
   block c =
     "#strong("
       <> typstLiteral c.author

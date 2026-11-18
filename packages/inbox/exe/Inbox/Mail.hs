@@ -251,7 +251,7 @@ mailItem opts linkMode folder ref files =
         (status, request) ← maybe (pure (Nothing, Nothing)) fetchState ref
         let rows = foldMap (reviewRows now) request <> maybe [] (`statusRows` status) ref
         thread ← threadTypst rows (last mails) (maybe (toList mails) fst short) (snd <$> short)
-        let body = Text.intercalate "\n\n" (thread : foldMap (reviewTypst now) request)
+        let body = Text.intercalate "\n\n" (thread : foldMap (fmap snd . reviewTypst now mempty) request)
         full ← Text.intercalate "\n\n" <$> traverse mailText (toList mails)
         let urls = links full
             named = anchors full
