@@ -53,12 +53,13 @@ and run no formatter that could rewrite tracked files underneath it.
    `approved`. A challenge the user accepts goes back to the planner to revise; a structural
    proposal the user accepts becomes its own task, this one `blocked` on it if it depends on it. The
    summary must carry the plan's data-model block verbatim — invariant 3.
-7. **Run the edit loop.** Launch **one editor** for the next step. Never two at once.
+7. **Run the edit loop.** Launch an editor for a task's next step, in that task's workspace;
+   editors of different tasks run in parallel (invariant 1).
    An editor that stops on a wrong or under-specified plan goes back to the planner (step 5 if it
    raises a design question); never patch the plan yourself.
 8. **Review every change.** When an editor reports done, launch a **reviewer** for that change and,
-   if more is queued, the next editor — safe, since the reviewer reads only the committed change,
-   never the next editor's live edits. Once the last step is committed, set `in-review`.
+   if that task has more steps, its next editor — safe, since the reviewer reads only the committed
+   change, never the next editor's live edits. Once the last step is committed, set `in-review`.
 9. **Triage findings** back into the backlog, by severity. A **minor** or **nit** is noted in the
    task description — batch several into one later fix step if that suits. A **blocker** or
    **major**, or a batch of minors/nits ready to fix, goes to a **planner** — the one that wrote the
@@ -71,12 +72,14 @@ and run no formatter that could rewrite tracked files underneath it.
    beyond a plain deploy, then `done` once it is out. Loop until the backlog drains.
 
 At any moment: **several explorers and reviewers in flight if independent, one planner by default
-(several only if independent), at most one editor**, with you free to talk to the user. Delegation
-trades subagent tokens for your own context leanness, so launch an agent only to answer a question
-actually blocking progress.
+(several only if independent), at most one editor per workspace**, with you free to talk to the
+user. Delegation trades subagent tokens for your own context leanness, so launch an agent only to
+answer a question actually blocking progress.
 
 ## One topic on screen
 
+The user sees no subagent's report: before asking them anything, post as reply text the context the
+question rests on, and never name an item you have not shown them.
 While you await the user's decision on one task — a plan sign-off, a design question, a critic's
 challenge — that task owns the screen until they answer. Other tasks' work keeps running and you
 may launch more, but report each of their events in one line, e.g.
