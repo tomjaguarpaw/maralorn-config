@@ -66,6 +66,7 @@ in
             "lists"
             "matrix"
             "matrix-rtc"
+            "ntfy"
             "rpg"
             "hera.id"
           ];
@@ -78,6 +79,7 @@ in
             "lists"
             "matrix"
             "matrix-rtc"
+            "ntfy"
             "rpg"
             "rspamd"
             "synapse-admin"
