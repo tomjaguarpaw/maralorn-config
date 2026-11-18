@@ -197,9 +197,44 @@ let
     };
 
   claudeCode = lib.getExe config.programs.claude-code.finalPackage;
-  # Every claude session starts as the coordinator; claude-simple is the plain one. Claude's
-  # subcommands accept the flag and ignore it.
-  coordinator = "${claudeCode} --append-system-prompt-file ${./claude-code/coordinator.md}";
+  coordinatorCompactInstructions = pkgs.writeShellScript "coordinator-compact-instructions" ''
+    cat ${./claude-code/compact-instructions.md}
+  '';
+  coordinatorBacklogQueue = pkgs.writeShellScript "coordinator-backlog-queue" ''
+    ${lib.getExe backlog} task list --status approved --plain || true
+    ${lib.getExe backlog} task list --status in-review --plain || true
+    ${lib.getExe backlog} task list --exclude-status done --plain || true
+  '';
+  coordinatorSettings = pkgs.writeText "coordinator-settings.json" (
+    builtins.toJSON {
+      hooks = {
+        PreCompact = [
+          {
+            hooks = [
+              {
+                type = "command";
+                command = "${coordinatorCompactInstructions}";
+              }
+            ];
+          }
+        ];
+        SessionStart = [
+          {
+            matcher = "compact";
+            hooks = [
+              {
+                type = "command";
+                command = "${coordinatorBacklogQueue}";
+              }
+            ];
+          }
+        ];
+      };
+    }
+  );
+  # Every claude session starts as the coordinator, with its compaction settings; claude-simple is
+  # the plain one. Claude's subcommands accept the flags and ignore them.
+  coordinator = "${claudeCode} --append-system-prompt-file ${./claude-code/coordinator.md} --settings ${coordinatorSettings}";
 
   vim-ai = pkgs.writeShellApplication {
     name = "vim-ai-inner";
