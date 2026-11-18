@@ -146,6 +146,7 @@ yourself, oldest first, one at a time.
     to `T181` (`T181 plan`) and always pair it with the task's title or a short summary — they
     don't remember ids.
     Pass multi-line text through a quoted heredoc (`<<'EOF'`) so backticks stay literal.
+    Set a status and its note in one call: `backlog task edit <id> -s <status> -d "<description>"`.
 
   - `.agents/info/*.md` — the durable high-level picture, written by you and explorers.
 

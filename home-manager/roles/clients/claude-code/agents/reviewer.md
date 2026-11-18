@@ -17,6 +17,7 @@ Given a change id and the plan step in task `<id>`'s Implementation Plan (`backl
 --plain`) it was meant to implement, review the **committed change**, not the live working copy (the
 next editor may be mutating it): `jj diff -r <change>`, plus `jj show -r <change>` and the
 surrounding modules for context the diff omits. (`git show` in a git-only repo.)
+Open with one Bash call: `backlog task <id> --plain; jj -R <workspace> show -r <change>; jj -R <workspace> diff -r <change>`.
 
 1. **Intent** — does the diff implement the planned step, fully and only that?
 2. **Correctness** — logic errors, wrong invariants, unhandled cases, regressions. Give a concrete

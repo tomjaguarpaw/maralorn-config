@@ -27,8 +27,9 @@ verification line, so the coordinator and editor can name it directly. If that s
 introduces, changes or removes a type, schema or interface, give it its own `### Data model`
 sub-block nested under that heading, in the same literal, before-and-after form as item 4 below
 — the block the coordinator lifts verbatim for re-sign-off. Only a full re-plan (e.g. the user
-rejected the plan) may replace the field with `--plan`. Read `.agents/info/` for the project's
-high-level picture. Return the task id plus one line per step. The plan contains:
+rejected the plan) may replace the field with `--plan`. Open with one Bash call that reads the task and the `.agents/info/` files bearing on it
+(`backlog task <id> --plain; cat .agents/info/<topic>.md …`), unless your brief already carries
+them. Return the task id plus one line per step. The plan contains:
 
 1. **Goal** — one sentence of user intent.
 2. **Evidence** — the exact files/symbols/lines the change touches (`path:line`), quoted enough
