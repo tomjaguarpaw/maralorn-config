@@ -24,7 +24,7 @@ import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as Text
-import Data.Time (ZonedTime, getZonedTime, utcToLocalZonedTime)
+import Data.Time (UTCTime, ZonedTime, getZonedTime, utcToLocalZonedTime, zonedTimeToUTC)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Inbox
   ( Action (..)
@@ -103,6 +103,8 @@ data Thread = MkThread
   -- ^ The GitHub issue or pull request it is about, if any.
   , kind ∷ MailKind
   -- ^ How the status overlay classifies it.
+  , messageIds ∷ Set Text
+  -- ^ The Message-IDs of its mails, angle brackets included.
   }
 
 -- | A mail as mshow shows it.
@@ -111,6 +113,8 @@ data Mail = MkMail
   -- ^ The shown header fields in mshow's order, e.g. @("From", "Alice <alice@example.org>")@.
   , parts ∷ [Part]
   -- ^ The shown body parts in order.
+  , sent ∷ Maybe UTCTime
+  -- ^ When it was sent; 'Nothing' when its Date header is missing or unreadable.
   }
 
 -- | One shown body part.
@@ -154,7 +158,7 @@ mailQueue opts linkMode loadedMode selection loadedListing queue =
             listed ← fromMaybe (Left (toText folder.path <> ": nicht gelistet")) (Map.lookup folder.path listing)
             pure
               ( fmap
-                  (\thread → mailItem opts linkMode folder thread.ref thread.files)
+                  (mailItem opts linkMode folder)
                   (filter (offers mode selection folder) listed)
               )
     }
@@ -218,7 +222,12 @@ listFolder folder = do
             , messageIds = Text.unwords (mapMaybe (`Map.lookup` messageIdOf) (toList files))
             }
   pure
-    [ MkThread{files, ref = refOf files, kind = kindOf files}
+    [ MkThread
+        { files
+        , ref = refOf files
+        , kind = kindOf files
+        , messageIds = Set.fromList (Text.strip <$> mapMaybe (`Map.lookup` messageIdOf) (toList files))
+        }
     | files ← threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded)
     ]
 
@@ -233,9 +242,10 @@ offers mode selection folder thread = wanted && (folder.shownFrom <= mode || ove
   overlayShows = any (\overlayMode → shownIn (overlayMode, mode) (selection == Unread) thread.kind) [Normal, Sort]
 
 -- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any,
---   and below the thread the review request while that pull request asks me for a review.
-mailItem ∷ Options → Links → Folder → Maybe Ref → NonEmpty FilePath → Item
-mailItem opts linkMode folder ref files =
+--   and, while that pull request asks me for a review, its description and comments and reviews in
+--   time order among the mails, leaving out those a mail of the thread shows.
+mailItem ∷ Options → Links → Folder → Thread → Item
+mailItem opts linkMode folder MkThread{files, ref, messageIds} =
   MkItem
     { key = "mail:" <> toText (takeWhile (/= ':') (takeFileName (last files)))
     , version = ""
@@ -245,13 +255,18 @@ mailItem opts linkMode folder ref files =
           shown ←
             parseMail . decodeUtf8
               <$> readProcessStdout_ (Process.proc "mshow" ["-n", "-A", "text/html:text/plain", "-h", "from:to:cc:date:subject", file])
-          maybe shown (\sent → withDate (shortDate now sent) shown) <$> sentAt file
+          maybe shown (\sent → withDate now sent shown) <$> sentAt file
         unsubscribeUrl ← asum <$> traverse unsubscribeUrlOf (reverse (toList files))
         let short = shortenThread mails
         (status, request) ← maybe (pure (Nothing, Nothing)) fetchState ref
         let rows = foldMap (reviewRows now) request <> maybe [] (`statusRows` status) ref
-        thread ← threadTypst rows (last mails) (maybe (toList mails) fst short) (snd <$> short)
-        let body = Text.intercalate "\n\n" (thread : foldMap (reviewTypst now) request)
+        body ←
+          threadTypst
+            rows
+            (last mails)
+            (maybe (toList mails) fst short)
+            (foldMap (reviewTypst now messageIds) request)
+            (snd <$> short)
         full ← Text.intercalate "\n\n" <$> traverse mailText (toList mails)
         let urls = links full
             named = anchors full
@@ -336,7 +351,7 @@ sentAt file = do
 --   rendered through MAILFILTER are Markdown. GitHub's notification footer is left out and runs of
 --   blank lines are reduced to one.
 parseMail ∷ Text → Mail
-parseMail shown = MkMail{headers = mapMaybe field headerLines, parts = go Plain [] bodyLines}
+parseMail shown = MkMail{headers = mapMaybe field headerLines, parts = go Plain [] bodyLines, sent = Nothing}
  where
   (headerLines, bodyLines) = break Text.null (Text.lines shown)
   field line = case Text.breakOn ": " line of
@@ -357,9 +372,14 @@ parseMail shown = MkMail{headers = mapMaybe field headerLines, parts = go Plain 
      in "--- " `Text.isPrefixOf` line && not (Text.null number) && ": " `Text.isPrefixOf` rest
   dropLevels line = maybe line dropLevels (Text.stripPrefix "--- " line)
 
--- | The mail with the given value in its Date field.
-withDate ∷ Text → Mail → Mail
-withDate date mail = MkMail [(name, if name == "Date" then date else value) | (name, value) ← mail.headers] mail.parts
+-- | The mail sent at the given time, its Date field showing that time relative to now.
+withDate ∷ ZonedTime → ZonedTime → Mail → Mail
+withDate now sent mail =
+  MkMail
+    { headers = [(name, if name == "Date" then shortDate now sent else value) | (name, value) ← mail.headers]
+    , parts = mail.parts
+    , sent = Just (zonedTimeToUTC sent)
+    }
 
 -- | The lines of a body part without the footer GitHub puts under its notifications: everything
 --   from the last line that is just “—” on, when the rest says why the mail was sent and has a
@@ -454,15 +474,15 @@ shortenThread mails
   | removed == 0 = Nothing
   | otherwise = Just (kept, removed)
  where
-  kept = [MkMail mail.headers (regroup (stripped mail)) | mail ← toList mails]
+  kept = [MkMail mail.headers (regroup (stripped mail)) mail.sent | mail ← toList mails]
   removed = sum (length . tagged <$> mails) - sum (length . tagged <$> kept)
 
--- | Typst for a thread: the newest mail's header table, the shown mails oldest first (each
---   introduced by sender and date when several are shown), and a marker when quoted lines were hidden.
---   The header table gets the given extra rows.
-threadTypst ∷ [(Text, Text)] → Mail → [Mail] → Maybe Int → IO Text
-threadTypst rows newest shown cut = do
-  bodies ← forM shown \mail → (byline mail <>) <$> traverse partTypst mail.parts
+-- | Typst for a thread: the newest mail's header table, then the shown mails and the given blocks in
+--   time order, those without a time first (each mail introduced by sender and date when there is more
+--   than one entry), and a marker when quoted lines were hidden. The header table gets the given extra rows.
+threadTypst ∷ [(Text, Text)] → Mail → [Mail] → [(Maybe UTCTime, Text)] → Maybe Int → IO Text
+threadTypst rows newest shown blocks cut = do
+  bodies ← forM shown \mail → (mail.sent,) . (byline mail <>) <$> traverse partTypst mail.parts
   pure . Text.intercalate "\n\n" $
     [ Text.unlines
         [ "#let horizontalrule = line(length: 100%)"
@@ -472,12 +492,12 @@ threadTypst rows newest shown cut = do
         ]
     , headerTypst newest.headers rows
     ]
-      <> concat bodies
+      <> concatMap snd (sortOn fst (bodies <> fmap (second one) blocks))
       <> [typstText ("[… " <> show n <> " zitierte Zeilen ausgeblendet]") | n ← toList cut]
  where
   byline mail =
     [ "#strong(" <> typstLiteral (field "From") <> ") " <> typstText (field "Date")
-    | length shown > 1
+    | length shown + length blocks > 1
     , let field name = fromMaybe "" (lookup name mail.headers)
     ]
 
