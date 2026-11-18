@@ -9,4 +9,5 @@ statuses and plans need not be carried, but their order does. The summary MUST k
 - the order of held announcements still to raise with the user;
 - the topic under discussion and what the user last said about it, and anything they said that
   is not yet written into a task.
-  Keep it brief; drop everything else.
+
+Keep it brief; drop everything else.

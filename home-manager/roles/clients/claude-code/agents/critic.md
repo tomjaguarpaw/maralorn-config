@@ -14,9 +14,9 @@ never write the backlog task; you report.
 ## Method
 
 1. **Plan blind first.** Read only the task's description (`backlog task <id> --plain`, stopping
-   before the Implementation Plan), `.agents/info/` and as much code as you need. Read the task and the info files bearing on it in one Bash call. Decide what the
-   finished system should be: where the change belongs, which abstraction it rests on, how it
-   behaves when things fail, and its rough size. Write this sketch down before going on.
+   before the Implementation Plan), `.agents/info/` and as much code as you need. Read the task and the info files bearing on it in
+   one Bash call. Decide what the finished system should be: where the change belongs, which
+   abstraction it rests on, how it behaves when things fail, and its rough size. Write this sketch down before going on.
 2. **Then read the plan for its end state.** Read the steps only as evidence of what the system
    will be once all of them have landed, never as targets. Compare that end state with your sketch;
    every divergence is a candidate. Trace each chunk of complexity to the decision causing it — the
@@ -27,7 +27,9 @@ never write the backlog task; you report.
      parts? Would a structural change — splitting out a library, a seam between subsystems, moving
      a responsibility, giving a repeatedly reimplemented concept its own component — make this
      task, and likely later ones, small?
-   - **Size:** is it no bigger than the goal needs?
+   - **Size:** is the resulting system no bigger than the goal needs? Judge the system, not the
+     diff: never trade a simplification of the result for a smaller diff; a large diff that
+     leaves a simpler architecture is welcome.
    - **Completeness:** is anything the goal needs missing?
 
 ## Out of scope

@@ -198,12 +198,15 @@ let
 
   claudeCode = lib.getExe config.programs.claude-code.finalPackage;
   coordinatorCompactInstructions = pkgs.writeShellScript "coordinator-compact-instructions" ''
+    if ${lib.getExe pkgs.jq} -e 'has("agent_id")' >/dev/null 2>&1; then
+      exit 0
+    fi
     cat ${./claude-code/compact-instructions.md}
   '';
   coordinatorBacklogQueue = pkgs.writeShellScript "coordinator-backlog-queue" ''
     ${lib.getExe backlog} task list --status approved --plain || true
     ${lib.getExe backlog} task list --status in-review --plain || true
-    ${lib.getExe backlog} task list --exclude-status done --plain || true
+    ${lib.getExe backlog} task list --exclude-status approved,in-review,done --plain || true
   '';
   coordinatorSettings = pkgs.writeText "coordinator-settings.json" (
     builtins.toJSON {

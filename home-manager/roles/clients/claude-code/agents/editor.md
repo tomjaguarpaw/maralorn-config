@@ -31,9 +31,10 @@ rewrite or describe a change you did not create.
 
 ## Report
 
-The change id + description, what you changed, and **each verification command with its exit
-status**, plus the last line or two of its output on success and the failing lines on failure. If
-you deviated from the plan, say precisely how and why.
+The change id + description, what you changed, and **each exact verification command with its
+own exit status** — never a pipe's (`cmd | tail` reports `tail`'s; use `set -o pipefail`) — plus
+the last line or two of its output on success and the failing lines on failure. If you deviated
+from the plan, say precisely how and why.
 
 ## Verification
 
