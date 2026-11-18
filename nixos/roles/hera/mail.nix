@@ -2,6 +2,7 @@
   pkgs,
   config,
   lib,
+  options,
   ...
 }:
 let
@@ -167,6 +168,12 @@ in
     ];
     accounts = pkgs.privateValue "mail/users";
     hierarchySeparator = "/";
+    mailboxes = options.mailserver.mailboxes.default // {
+      "Junk/Archiv" = {
+        auto = "subscribe";
+        autoexpunge = "26 weeks";
+      };
+    };
     x509 = {
       certificateFile = "${certPath}/fullchain.pem";
       privateKeyFile = "${certPath}/key.pem";
