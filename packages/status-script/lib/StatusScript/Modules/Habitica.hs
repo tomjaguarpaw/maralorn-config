@@ -513,14 +513,18 @@ questContent options cache key = do
 -- the first poll succeeds; a failing request is retried rather than published, so the panel keeps its
 -- last value.
 habiticaState ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t [HabiticaState])
-habiticaState env = do
+habiticaState env = whenTokenPresent do
+  contentCache ← liftIO (newIORef mempty)
+  holdDyn [] =<< flexiblePoll env (retryIndefinite 60 (fetchState contentCache) <&> (,pollInterval))
+
+-- | Runs the producer only when the API token exists; otherwise logs and yields the empty list.
+whenTokenPresent ∷ (Reflex t, MonadIO m) ⇒ m (Dynamic t [a]) → m (Dynamic t [a])
+whenTokenPresent producer =
   liftIO (Directory.doesFileExist tokenPath) >>= \case
     False → do
       sayErr [i|No Habitica token at #{tokenPath}, disabling Habitica support.|]
       pure (constDyn [])
-    True → do
-      contentCache ← liftIO (newIORef mempty)
-      holdDyn [] =<< flexiblePoll env (retryIndefinite 60 (fetchState contentCache) <&> (,pollInterval))
+    True → producer
 
 fetchState ∷ QuestContentCache → IO [HabiticaState]
 fetchState contentCache = do
