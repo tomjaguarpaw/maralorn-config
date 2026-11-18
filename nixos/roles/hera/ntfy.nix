@@ -6,6 +6,9 @@ in
   services = {
     ntfy-sh = {
       enable = true;
+      # NTFY_AUTH_USERS; an env var replaces the YAML key of the same name, so users and tokens
+      # are only ever declared here.
+      environmentFile = config.age.secrets.ntfy-sh-env.path;
       settings = {
         base-url = "https://${hostName}";
         behind-proxy = true;
