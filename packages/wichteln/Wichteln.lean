@@ -158,7 +158,7 @@ def send (people : People) : IO Unit := do
     else
       let receiver := (← IO.FS.readFile (fileName giver)).trimAscii.toString
       sendMail addr <| unlines
-        [ s!"Liebe*r {giver},", ""
+        [ s!"Liebe:r {giver},", ""
         , s!"Du darfst {receiver} ein Geschenk machen.", ""
         , "Liebe Grüße", "der Zufallsgenerator" ]
 
