@@ -30,25 +30,55 @@ in
     }
   ];
   services = {
-    dovecot2.settings."imapsieve_from Junk"."sieve_script ham".path = lib.mkForce (
-      pkgs.writeText "report-ham.sieve" ''
-        require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];
+    dovecot2.settings = {
+      "imapsieve_from Junk"."sieve_script ham".path = lib.mkForce (
+        pkgs.writeText "report-ham.sieve" ''
+          require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];
 
-        if environment :matches "imap.mailbox" "*" {
-          set "mailbox" "''${1}";
-        }
+          if environment :matches "imap.mailbox" "*" {
+            set "mailbox" "''${1}";
+          }
 
-        if string "''${mailbox}" ["Trash", "Junk/Archiv"] {
-          stop;
-        }
+          if string "''${mailbox}" ["Trash", "Junk/Archiv"] {
+            stop;
+          }
 
-        if environment :matches "imap.user" "*" {
-          set "username" "''${1}";
-        }
+          if environment :matches "imap.user" "*" {
+            set "username" "''${1}";
+          }
 
-        pipe :copy "rspamd-learn-ham.sh" [ "''${username}" ];
-      ''
-    );
+          pipe :copy "rspamd-learn-ham.sh" [ "''${username}" ];
+        ''
+      );
+      "sieve_script ham_append" = {
+        cause = "append";
+        type = "before";
+        path = pkgs.writeText "learn-ham-on-append.sieve" ''
+          require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];
+
+          if environment :matches "imap.mailbox" "*" {
+            set "mailbox" "''${1}";
+          }
+
+          if string "''${mailbox}" ["Junk", "Junk/Archiv", "Trash"] {
+            stop;
+          }
+
+          if not anyof (allof (string :matches "''${mailbox}" "Archiv/*",
+                               exists "X-Spamd-Result"),
+                        header :is "X-Spam" "Yes") {
+            stop;
+          }
+
+          if environment :matches "imap.user" "*" {
+            set "username" "''${1}";
+          }
+
+          pipe :copy "rspamd-learn-ham.sh" [ "''${username}" ];
+        '';
+        bin_path = "/tmp/sieve/common/";
+      };
+    };
     nginx.virtualHosts.${virtualHosts.rspamd}.locations."/" = {
       proxyPass = "http://${rspamd-address}";
       proxyWebsockets = true;
