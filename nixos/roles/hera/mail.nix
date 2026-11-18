@@ -47,6 +47,10 @@ in
               github.com
               sit-mainz.info # Bistum Mainz
             '';
+            msgid-rcpt = builtins.toFile "msgid-rcpt.map" ''
+              /^[0-9a-f]{8}\.[0-9]{1,8}@maralorn\.de$/i
+              /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}@maralorn\.de$/i
+            '';
           in
           ''
             # local.d/multimap.conf
@@ -64,6 +68,15 @@ in
               score = -4;
               map = "${allow-host}";
               description = "Submitting host RDNS listed in local allow list";
+            }
+            # block lists
+            LOCAL_BL_RCPT_MSGID {
+              type = "rcpt";
+              filter = "email:addr";
+              regexp = true;
+              map = "${msgid-rcpt}";
+              score = 10;
+              description = "Recipient is a harvested Message-ID";
             }
           '';
       };
