@@ -40,24 +40,23 @@ in
       locals = {
         "multimap.conf".text =
           let
-            allow-ip = builtins.toFile "allow-ip.map" "";
             allow-host = builtins.toFile "allow-host.map" ''
               discourse.cloud
               haskell.org
               github.com
               sit-mainz.info # Bistum Mainz
             '';
+            msgid-rcpt = builtins.toFile "msgid-rcpt.map" ''
+              /^[0-9a-f]{8}\.[0-9]{1,8}@maralorn\.de$/i
+              /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}@maralorn\.de$/i
+            '';
+            burned-aliases = builtins.toFile "burned-aliases.map" (
+              lib.concatLines (pkgs.privateValue "mail/burned-aliases")
+            );
           in
           ''
             # local.d/multimap.conf
             # allow lists
-            LOCAL_AL_IP {
-              type = "ip"; # matches IP of the host that performed message handoff (against radix map)
-              map = "${allow-ip}";
-              group = "local_al_ip";
-              score = -4;
-              description = "Submitting IP listed in local allow list";
-            }
             LOCAL_AL_HOST {
               type = "hostname"; # matches reverse DNS name of the host that performed message handoff
               filter = "tld" ; # matches eSLD (effective second level domain - a second-level domain or something that’s effectively so like example.com or example.za.org)
@@ -65,7 +64,35 @@ in
               map = "${allow-host}";
               description = "Submitting host RDNS listed in local allow list";
             }
+            # block lists
+            LOCAL_BL_RCPT_MSGID {
+              type = "rcpt";
+              filter = "email:addr";
+              regexp = true;
+              map = "${msgid-rcpt}";
+              score = 10;
+              description = "Recipient is a harvested Message-ID";
+            }
+            LOCAL_BL_RCPT_BURNED {
+              type = "rcpt";
+              filter = "email:addr";
+              map = "${burned-aliases}";
+              score = 10;
+              description = "Recipient is a leaked catch-all alias";
+            }
           '';
+        "external_relay.conf".text = ''
+          enabled = true;
+          rules {
+            LOCAL_FORWARDING_RELAY {
+              strategy = "ip_map";
+              ip_map = [
+                "173.249.0.211"
+                "2a02:c207:3006:3643::/64"
+              ];
+            }
+          }
+        '';
       };
     };
     postfix = {
