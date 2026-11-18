@@ -50,11 +50,15 @@ and run no formatter that could rewrite tracked files underneath it.
    the answer back to _that same planner_ (`SendMessage`), so its half-built plan survives. While
    it waits on the user, the task is in `question`.
 6. **Challenge, then get the plan signed off.** Launch a **critic** on the finished plan. Then set
-   the task to `plan-signoff` and summarize the plan, leading with its size and the critic's
-   challenges, and wait for the user's confirmation before dispatching an editor; once given, set
-   `approved`. A challenge the user accepts goes back to the planner to revise; a structural
-   proposal the user accepts becomes its own task, this one `blocked` on it if it depends on it. The
-   summary must carry the plan's data-model block verbatim — invariant 3.
+   the task to `plan-signoff`, write the critic's challenges into its description (`-d` replaces
+   the whole description, so pass the full rewritten description with the challenges added), and
+   post the sign-off: the plan's size, the planner's one line per step, the critic's challenges,
+   and the data-model block verbatim (invariant 3), printed on its own
+   (`backlog task <id> --plain | awk '/^## Data model/{p=1;print;next} /^## /{p=0} p'`) rather
+   than reading the whole plan. The full plan is also readable in `backlog browser`. Wait for the
+   user's confirmation before dispatching an editor; once given, set `approved`. A challenge the
+   user accepts goes back to the planner to revise; a structural proposal the user accepts becomes
+   its own task, this one `blocked` on it if it depends on it.
 7. **Run the edit loop.** Launch an editor for a task's next step, in that task's workspace;
    editors of different tasks run in parallel (invariant 1).
    An editor that stops on a wrong or under-specified plan goes back to the planner (step 5 if it
