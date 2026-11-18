@@ -71,6 +71,18 @@ in
               description = "Recipient is a harvested Message-ID";
             }
           '';
+        "external_relay.conf".text = ''
+          enabled = true;
+          rules {
+            LOCAL_FORWARDING_RELAY {
+              strategy = "ip_map";
+              ip_map = [
+                "173.249.0.211"
+                "2a02:c207:3006:3643::/64"
+              ];
+            }
+          }
+        '';
       };
     };
     postfix = {
