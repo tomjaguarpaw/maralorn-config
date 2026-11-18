@@ -80,10 +80,12 @@ warnings env = do
   gh_discuss_dyn ← GitHub.discussIssues env modes
   prometheus_alerts_dyn ← PrometheusAlerts.prometheusAlerts env mode
   rbw_dyn ← RBW.rbwStatus env
+  habitica_cron_dyn ← Habitica.cronWarning env mode
   throttled_mails_dyn ← delayWarnings mode (gh_discuss_dyn <> mails_dyn)
   pure . fmap concat . sequence $
     [ modeWarnings <$> modes
     , rbw_dyn
+    , habitica_cron_dyn
     , ping_dyn
     , notification_dyn
     , prometheus_alerts_dyn

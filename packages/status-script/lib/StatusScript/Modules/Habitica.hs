@@ -1,5 +1,6 @@
 module StatusScript.Modules.Habitica
   ( habiticaState
+  , cronWarning
   , Daily (..)
   , ChecklistItem (..)
   , Tag (..)
@@ -30,7 +31,9 @@ import Relude
 import Say (sayErr)
 import StatusScript.CommandUtil (retryIndefinite)
 import StatusScript.Env (Env)
+import StatusScript.Mode (Mode (..))
 import StatusScript.ReflexUtil (flexiblePoll)
+import StatusScript.Warnings (BarDisplay (..), Warning (..))
 import System.Directory qualified as Directory
 import System.Environment qualified as Environment
 import System.Timeout (timeout)
@@ -47,6 +50,10 @@ tokenPath = "/run/agenix/habitica/api_token"
 -- | Nothing here is urgent, and every poll is a full user-document read on a Celeron.
 pollInterval ∷ Int
 pollInterval = 60_000_000
+
+-- | Cron flips at most once a day, so this only bounds how late the warning appears after day start.
+cronPollInterval ∷ Int
+cronPollInterval = 900_000_000
 
 -- | Wall-clock bound on resolving one quest key against @\/content@. That happens on a cache
 -- miss only — about once per quest, since a party changes quest every few days — so this is not a
@@ -427,6 +434,15 @@ newtype DayStartPreferences = MkDayStartPreferences
   deriving stock (Eq, Show, Generic)
   deriving Aeson.FromJSON via (Generically DayStartPreferences)
 
+-- | The user document as a plain @GET \/user@, without @userFields@, returns it, cut to the cron flag.
+newtype CronUser = MkCronUser
+  { needsCron ∷ Bool
+  -- ^ The user's day has rolled over since the last cron. Computed by the server from the day start
+  --   and timezone, and only present when the request carried no @userFields@.
+  }
+  deriving stock (Eq, Show, Generic)
+  deriving Aeson.FromJSON via (Generically CronUser)
+
 -- | The Habitica user id from @HABITICA_USER_ID@.
 habiticaUserId ∷ IO Text
 habiticaUserId = toText <$> Environment.getEnv "HABITICA_USER_ID"
@@ -525,6 +541,32 @@ whenTokenPresent producer =
       sayErr [i|No Habitica token at #{tokenPath}, disabling Habitica support.|]
       pure (constDyn [])
     True → producer
+
+-- | A warning while the user's Habitica day has rolled over without a cron, hidden in 'DND'.
+-- Polls every minute while it shows, so it clears soon after cron runs.
+cronWarning ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Mode → m (Dynamic t [Warning])
+cronWarning env mode = do
+  warning_dyn ← whenTokenPresent $ holdDyn [] =<< flexiblePoll env (retryIndefinite 60 fetchCronWarning <&> mkPoll)
+  pure $ zipDynWith (\case DND → const []; _ → id) mode warning_dyn
+ where
+  mkPoll warnings = (warnings, if null warnings then cronPollInterval else pollInterval)
+
+-- | Must request the whole user document: the server omits @needsCron@ when @userFields@ is set.
+fetchCronWarning ∷ IO [Warning]
+fetchCronWarning = do
+  options ← wreqOptions
+  user ← fetch @CronUser options "/user"
+  pure [cronPending | user.needsCron]
+
+cronPending ∷ Warning
+cronPending =
+  MkWarning
+    { description = ["Cron ist heute noch nicht gelaufen"]
+    , heading = "Habitica"
+    , barDisplay = Text "Cron"
+    , group = toEnum 0xf04e5 -- nf-md-sword
+    , subgroup = Nothing
+    }
 
 fetchState ∷ QuestContentCache → IO [HabiticaState]
 fetchState contentCache = do
