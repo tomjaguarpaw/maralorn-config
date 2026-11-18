@@ -42,7 +42,6 @@ let
       o = submenu "Orga" {
         t = cmd "Tasks" (link "https://todo.darmstadt.ccc.de/projects/33/kanban");
         i = cmd "Inbox" (run-or-raise "inbox" "inbox --window");
-        c = cmd "Checklisten" (link "https://todo.darmstadt.ccc.de/projects/-4/list");
         k = cmd "Kalendar" (
           run-or-raise-term "ikhal" (
             pkgs.writeShellScript "ikhal-filtered" "ikhal -d 'Importierte Termine' -d 'Externe Termine'"

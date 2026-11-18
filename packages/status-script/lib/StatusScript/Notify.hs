@@ -79,7 +79,6 @@ mkNotification with_unread w' =
     | otherwise = filter (hasn't (#subgroup % _Just % only unreadChar)) w'
   notification_icon
     | elemOf (folded % #subgroup % _Just) unreadChar w = "mdi:new-box"
-    | elemOf (folded % #heading) "Checklisten" w = "mdi:clipboard-list-outline"
     | null warnings = "mdi:check-all"
     | otherwise = "mdi:format-list-checks"
 

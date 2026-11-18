@@ -273,16 +273,6 @@ ensureBucket opts task project view' bucket = do
  where
   new_task = task & #bucket_id .~ bucket
 
-ensureUncheckedDescription ∷ UTCTime → Task → Value → Value
-ensureUncheckedDescription now t
-  | isPostponed now t =
-      over
-        (key "description" % _String)
-        ( Text.replace "data-checked=\"true\"" "data-checked=\"false\""
-            >>> Text.replace "checked=\"checked\"" ""
-        )
-  | otherwise = id
-
 ensureRecentRepetition ∷ UTCTime → Task → Value → Value
 ensureRecentRepetition now t
   | t.repeat_mode == 0
@@ -597,16 +587,7 @@ updateContextLabels opts = do
           ensureLabel opts task (Label label) (Just j == context task)
 
 update ∷ Options → IO ()
-update opts = do
-  updateCheckLists opts
-  updateDefaultProject opts
-
-updateCheckLists ∷ Options → IO ()
-updateCheckLists opts = do
-  tasks ← fetchAll MkQuery{opts, path = [i|#{url}/projects/40/tasks|], inBuckets = False}
-  now ← getCurrentTime
-  forM_ tasks $ \(value, t) →
-    ensureChange opts t (ensureRecentRepetition now t >>> ensureUncheckedDescription now t) value
+update = updateDefaultProject
 
 defaultOptions ∷ IO Options
 defaultOptions = do

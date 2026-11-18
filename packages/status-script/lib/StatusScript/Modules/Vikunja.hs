@@ -2,7 +2,7 @@ module StatusScript.Modules.Vikunja (tasks) where
 
 import Data.Sequence qualified as Seq
 import Data.String.Interpolate (i)
-import Network.Wreq (Options, param)
+import Network.Wreq (Options)
 import Optics hiding (Empty)
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
@@ -29,37 +29,12 @@ import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import Vikunja
 
-checklistBucket ∷ Bucket
-checklistBucket = 57
-
-checklistProject, checklistView ∷ Int
-checklistProject = 40
-checklistView = 132
-
-bucketOpts ∷ Bucket → Options → Options
-bucketOpts bucket = (set (lensVL (param "filter")) ["bucket_id=" <> show bucket])
-
-data Level = Active | Upcoming | Listing
-
 getTasks ∷ Options → Modes → IO (Seq Warning)
-getTasks opts (mode, _) = fold <$> sequence [sortmode, checklist]
- where
-  sortmode =
-    on_mode (\case Sort → True; _ → False) $
-      (taskWarnings "Inbox" inboxChar Listing <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
-        <> ( taskWarnings "Unsortiert" unsortedChar Listing
-               <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False)
-           )
-  checklist =
-    on_mode (/= DND) $
-      taskWarnings "Checklisten" checklistChar Active
-        <$> fetchAll
-          ( MkQuery
-              ((over (lensVL (param "filter")) (fmap ("start_date<=now-2h && " <>))) $ bucketOpts checklistBucket opts)
-              [i|#{url}/projects/#{checklistProject}/views/#{checklistView}/tasks|]
-              False
-          )
-  on_mode f x = if f mode then x else pure mempty
+getTasks opts (mode, _)
+  | mode == Sort =
+      (taskWarnings "Inbox" inboxChar <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
+        <> (taskWarnings "Unsortiert" unsortedChar <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
+  | otherwise = pure mempty
 
 -- | The matrix's warnings, and whether a due Habitica daily names the Reviews queue.
 matrixWarnings ∷ MatrixConfig → MatrixOptions → Modes → IO ([Warning], Bool)
@@ -104,27 +79,21 @@ nextWarning item =
     , subgroup = Nothing
     }
 
-checklistChar, unsortedChar, inboxChar, missingChar, activeChar ∷ Char
-checklistChar = toEnum 0xf10d5 -- nf-md-clipboard_list_outline
+unsortedChar, inboxChar, missingChar, activeChar ∷ Char
 inboxChar = toEnum 0xf1272 -- nf-md-inbox_full
 unsortedChar = toEnum 0xebba -- nf-cod-type_hierarchy_sub
 missingChar = toEnum 0xf12ed -- nf-md-checkbox_blank_off_outline
 activeChar = toEnum 0xf070e -- nf-md-run
 
-taskWarnings ∷ Text → Char → Level → Seq (a, Task) → Seq Warning
-taskWarnings t c d = fmap (taskWarning t c d . snd) . Seq.sortOn (view (_2 % #position))
+taskWarnings ∷ Text → Char → Seq (a, Task) → Seq Warning
+taskWarnings t c = fmap (taskWarning t c . snd) . Seq.sortOn (view (_2 % #position))
 
-taskWarning ∷ Text → Char → Level → Task → Warning
-taskWarning heading group' level t =
+taskWarning ∷ Text → Char → Task → Warning
+taskWarning heading group' t =
   MkWarning
     { description = t.title : ffor subtasks (\s → [i|#{taskChar}  #{s}|])
     , heading
-    , barDisplay = case level of
-        Listing → Count
-        Active → Text case subtasks of
-          [] → t.title
-          s : _ → s
-        Upcoming → None
+    , barDisplay = Count
     , group = group'
     , subgroup = Nothing
     }
