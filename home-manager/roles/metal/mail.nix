@@ -211,6 +211,8 @@ in
           ${move-message-folder-hook "heilmann" "s" "Spam"}
           ${move-message-folder-hook "hera" "t" "Move/todo"}
           ${move-message-folder-hook "hera" "l" "Move/readlater"}
+          folder-hook . "unmacro index S"
+          folder-hook hera/Junk$ "macro index S \":set confirmappend=no\n<tag-pattern>~A\n<save-message>=hera/Junk/Archiv\n:set confirmappend=yes\n<sync-mailbox>\" \"acknowledge all spam: move to hera/Junk/Archiv\""
           macro attach 'V' "<shell-escape>mkdir -p ~/.cache/mutt<enter><pipe-entry>iconv -c --to-code=UTF8 > ~/.cache/mutt/mail.html<enter><shell-escape>firefox ~/.cache/mutt/mail.html<enter>"
 
           macro index,pager <F6> "<shell-escape>${pkgs.zsh}/bin/zsh -c '${pkgs.sieve-connect}/bin/sieve-connect -s ${
