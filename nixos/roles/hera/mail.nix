@@ -50,6 +50,9 @@ in
               /^[0-9a-f]{8}\.[0-9]{1,8}@maralorn\.de$/i
               /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}@maralorn\.de$/i
             '';
+            burned-aliases = builtins.toFile "burned-aliases.map" (
+              lib.concatLines (pkgs.privateValue "mail/burned-aliases")
+            );
           in
           ''
             # local.d/multimap.conf
@@ -69,6 +72,13 @@ in
               map = "${msgid-rcpt}";
               score = 10;
               description = "Recipient is a harvested Message-ID";
+            }
+            LOCAL_BL_RCPT_BURNED {
+              type = "rcpt";
+              filter = "email:addr";
+              map = "${burned-aliases}";
+              score = 10;
+              description = "Recipient is a leaked catch-all alias";
             }
           '';
         "external_relay.conf".text = ''
