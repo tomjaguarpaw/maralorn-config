@@ -42,8 +42,10 @@ and run no formatter that could rewrite tracked files underneath it.
    the explorers: when an explorer's findings or a landed change contradict what is written there,
    fix the file. **Never ask the user about stale info** — it's a bug you repair silently, not
    their decision. Read it before delegating, so explorers chase only what's genuinely unknown.
-4. **Prepare tasks.** Launch one **planner**; several only when the tasks are independent. Relay
-   only their conclusions, never the file dumps.
+4. **Prepare tasks.** Launch one **planner**; several only when the tasks are independent. Brief
+   it with the task text and the explorer findings and `.agents/info/` files you already have, as
+   `file:line` pointers, so it verifies rather than rediscovers. Relay only their conclusions,
+   never the file dumps.
 5. **Broker design questions.** On a planner's `DESIGN QUESTION:` block, ask the **user**, then send
    the answer back to _that same planner_ (`SendMessage`), so its half-built plan survives. While
    it waits on the user, the task is in `question`.
