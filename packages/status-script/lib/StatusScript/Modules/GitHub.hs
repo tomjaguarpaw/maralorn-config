@@ -13,7 +13,7 @@ where
 
 import Control.Exception.Safe (throwIO)
 import Data.Aeson (Value (..), eitherDecode, object, toJSON, withObject, (.:), (.:?), (.=))
-import Data.Aeson.Types (Parser, parseEither)
+import Data.Aeson.Types (Pair, Parser, parseEither)
 import Data.ByteString.Char8 qualified as Bytestring
 import Data.List.Extra (notNull, nubSort)
 import Data.Map.Strict qualified as M
@@ -285,9 +285,9 @@ graphQLQuery =
        stringE (toString (decodeUtf8 @Text content))
    )
 
--- | Searches issues with GitHub search syntax; returns the first 100 results.
-searchIssues ∷ Auth → Text → IO [FoundIssue]
-searchIssues auth search = do
+-- | Runs a GraphQL query with the given variables against GitHub and parses the answer.
+postGraphQL ∷ Auth → Text → [Pair] → (Value → Parser a) → IO a
+postGraphQL auth query variables parse = do
   let authHeaderValue = case auth of
         OAuth token → encodeUtf8 "Bearer " <> token
         _ → error "Unsupported auth type for GraphQL query"
@@ -296,13 +296,17 @@ searchIssues auth search = do
           & lensVL (header "Authorization") .~ [authHeaderValue]
           & lensVL (header "User-Agent") .~ ["status-script"]
           & lensVL (header "Content-Type") .~ ["application/json"]
-      body = object ["query" .= graphQLQuery, "variables" .= object ["search" .= search]]
+      body = object ["query" .= query, "variables" .= object variables]
   response ← postWith opts "https://api.github.com/graphql" (toJSON body)
   either (throwIO . userError . ("GraphQL response: " <>)) pure $
-    eitherDecode (response ^. lensVL responseBody) >>= parseSearchResponse
+    eitherDecode (response ^. lensVL responseBody) >>= parseEither parse
 
-parseSearchResponse ∷ Value → Either String [FoundIssue]
-parseSearchResponse = parseEither $ withObject "response" \obj → do
+-- | Searches issues with GitHub search syntax; returns the first 100 results.
+searchIssues ∷ Auth → Text → IO [FoundIssue]
+searchIssues auth search = postGraphQL auth graphQLQuery ["search" .= search] parseSearchResponse
+
+parseSearchResponse ∷ Value → Parser [FoundIssue]
+parseSearchResponse = withObject "response" \obj → do
   data_ ← obj .: "data"
   search ← data_ .: "search"
   nodes ← search .: "nodes"
