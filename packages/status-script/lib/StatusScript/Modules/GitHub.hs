@@ -2,6 +2,7 @@ module StatusScript.Modules.GitHub
   ( runs
   , reviews
   , reviewRequests
+  , discussRequests
   , discussIssues
   , FoundIssue (..)
   , IssueRef (..)
@@ -112,17 +113,20 @@ mkReviewWarning issue =
  where
   userName = untagName issue.issueUser.simpleUserLogin
 
+-- | The open issues in heilmannsoftware assigned to maralorn that are labelled for discussion.
+discussRequests ∷ Auth → IO [Issue]
+discussRequests token =
+  toList . (.searchResultResults)
+    <$> ( unpackError
+            =<< github
+              token
+              (searchIssuesR "is:issue is:open assignee:@me org:heilmannsoftware label:discuss -label:top -label:deferred" FetchAll)
+        )
+
 fetchDiscussIssues ∷ Auth → IO ([Warning], Maybe IsActive)
 fetchDiscussIssues token = do
-  res ←
-    unpackError
-      =<< github
-        token
-        (searchIssuesR "is:issue is:open assignee:@me org:heilmannsoftware label:discuss -label:top -label:deferred" FetchAll)
-  pure
-    ( ffor (toList res.searchResultResults) mkDiscussWarning
-    , if res.searchResultTotalCount > 0 then Just IsActive else Nothing
-    )
+  issues ← discussRequests token
+  pure (mkDiscussWarning <$> issues, guard (notNull issues) $> IsActive)
 
 mkDiscussWarning ∷ Issue → Warning
 mkDiscussWarning issue =
