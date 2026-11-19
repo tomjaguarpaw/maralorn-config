@@ -1,4 +1,4 @@
-module StatusScript.Modules.Mail (mail, unreadChar, delayWarnings) where
+module StatusScript.Modules.Mail (mail, unreadChar, delayWarnings, unreadQuery) where
 
 import Data.Aeson (FromJSON, eitherDecode')
 import Data.Text qualified as Text
@@ -95,6 +95,15 @@ shownThreads workMode =
       , let kind = classifyMail MkMailThread{subject = info.subject, authors = info.authors, messageIds = fst info.query}
       , shownIn workMode folder kind
       ]
+
+-- | The notmuch query for the unread threads the work mode shows, or an empty text if it shows none.
+unreadQuery ∷ WorkMode → IO Text
+unreadQuery workMode = do
+  threads ← shownThreads workMode
+  pure
+    if null threads
+      then ""
+      else "tag:unread and (" <> Text.intercalate " or " ["thread:" <> info.thread | (info, _) ← threads] <> ")"
 
 unreadChar ∷ Char
 unreadChar = toEnum 0xf0394 -- nf-md-new_box

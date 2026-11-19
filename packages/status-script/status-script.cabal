@@ -129,3 +129,9 @@ executable status-notify
   ghc-options:
     -threaded
     -with-rtsopts=-maxN4
+
+executable mail-query
+  import: common-config
+  main-is: Main.hs
+  build-depends: status-script
+  hs-source-dirs: mail-query-exe
