@@ -3,6 +3,7 @@ let
     c:
     {
       fallback = false;
+      followsWorkMode = false;
       vikunjaLabel = null;
       vikunjaRoots = [ ];
       habiticaTags = [ ];
@@ -18,6 +19,7 @@ in
       {
         key = "work";
         name = "Arbeit";
+        followsWorkMode = true;
         vikunjaLabel = 36;
         vikunjaRoots = [ 226 ];
         habiticaTags = [ "work" ];

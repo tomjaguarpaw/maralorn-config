@@ -90,7 +90,6 @@ warnings env mode = do
         (_, Holiday) → const []
         (DND, _) → const []
         (Normal, _) → id
-        (Sort, _) → id
   tick ←
     liftIO (which "klog") >>= \case
       Nothing → pure never

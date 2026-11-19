@@ -41,11 +41,10 @@ import Inbox
   , withNote
   )
 import Inbox.GitHub (Ref, fetchState, githubRef, refUrl, reviewRows, reviewTypst, statusRows)
-import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
-import StatusScript.MailKind (MailKind, MailThread (..), classifyMail, shownIn)
-import StatusScript.Mode (Mode (..))
+import StatusScript.MailKind (MailKind, MailThread (..), classifyMail, shownIn, showsFolder)
+import StatusScript.Mode (WorkMode)
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
 import System.FSNotify qualified as Notify
@@ -74,9 +73,6 @@ data Folder = MkFolder
   -- ^ Where “Archivieren” and “Abbestellen” file a mail.
   , spam ∷ FilePath
   -- ^ Where “Spam” files a mail.
-  , shownFrom ∷ WorkMode
-  -- ^ From this work mode on the whole folder is offered; below it only the threads the
-  --   status overlay shows.
   }
 
 -- | Mail folders worked through as one queue.
@@ -231,15 +227,12 @@ listFolder folder = do
     | files ← threads messageIdOf (toString <$> lines (decodeUtf8 sorted)) (decodeUtf8 threaded)
     ]
 
--- | Whether a pass offers a listed thread of the folder in the given work mode: from the folder's
---   'shownFrom' on every thread of the pass, below it only those the status overlay shows.
+-- | Whether a pass offers a listed thread of the folder in the given work mode: an unread one
+--   when the status overlay shows it, a read one when the work mode shows the whole folder.
 offers ∷ WorkMode → Pass → Folder → Thread → Bool
-offers mode selection folder thread = wanted && (folder.shownFrom <= mode || overlayShows)
- where
-  wanted = case selection of
-    Unread → not (all seen thread.files)
-    Read → all seen thread.files
-  overlayShows = any (\overlayMode → shownIn (overlayMode, mode) (selection == Unread) thread.kind) [Normal, Sort]
+offers mode selection folder thread = case selection of
+  Unread → not (all seen thread.files) && shownIn mode folder.path thread.kind
+  Read → all seen thread.files && showsFolder mode folder.path
 
 -- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any,
 --   and, while that pull request asks me for a review, its description and comments and reviews in

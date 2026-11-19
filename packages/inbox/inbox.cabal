@@ -48,7 +48,6 @@ executable inbox
     Inbox.Matrix.PushRules
     Inbox.Source
     Inbox.Vikunja
-    Inbox.WorkMode
     Inbox.Worker
 
   build-depends:

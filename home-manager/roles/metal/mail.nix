@@ -27,24 +27,15 @@ let
     mshow -N -h "list-unsubscribe" -q - | rg 'https://github.com/notifications/unsubscribe/one-click/[A-Z0-9=]+' -o | (read url;  curl -d List-Unsubscribe=One-Click -L "$url")
   '';
   maildir = config.accounts.email.maildirBasePath;
-  mail =
-    let
-      mail = param: "neomutt ${param}; notmuch new --quiet";
-    in
-    pkgs.writeShellScriptBin "mail" ''
-      work_mode=$((curl -m2 -s -H "Authorization: Bearer $(cat /run/agenix/home-assistant-token | tr -d "\\n" )" "https://home.maralorn.de/api/states/input_select.working" || echo '{"state":"Verfügbar"}') | jq -r .state)
-      mode="$(cat ~/.mode 2>/dev/null || echo Normal)"
-
-      case $mode$work_mode in
-        DND*) ${mail ""};;
-        NormalUrlaub) ${mail "-f \"notmuch://?query=tag:unread and folder:/hera/Inbox|/Code/\""};;
-        NormalVerfügbar) ${mail "-f \"notmuch://?query=tag:unread and folder://Inbox|/Code/\""};;
-        NormalArbeitend) ${mail "-f \"notmuch://?query=tag:unread and folder://Inbox|/Code|/HS/\""};;
-        SortUrlaub) ${mail "-f \"notmuch://?query=folder:/hera/Inbox|/Code/\""};;
-        SortVerfügbar) ${mail "-f \"notmuch://?query=folder://Inbox|/Code/\""};;
-        SortArbeitend) ${mail "-f \"notmuch://?query=folder://Inbox|/Code|/HS/\""};;
-      esac
-    '';
+  mail = pkgs.writeShellScriptBin "mail" ''
+    query="$(${lib.getExe' pkgs.status-script "mail-query"})"
+    if [ -n "$query" ]; then
+      neomutt -f "notmuch://?query=$query"
+    else
+      neomutt
+    fi
+    notmuch new --quiet
+  '';
 in
 {
   services = {

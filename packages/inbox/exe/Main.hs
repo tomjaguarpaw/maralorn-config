@@ -40,7 +40,6 @@ import Inbox.Mail
   )
 import Inbox.Source (Source (..), source, sourceWith)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsortedItems)
-import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Inbox.Worker (withWorker)
 import Network.Wreq (Options)
 import Reflex (Reflex)
@@ -60,8 +59,9 @@ import StatusScript.Matrix
   , nowAndNext
   , queueContext
   , readMatrixConfig
-  , toggleContext
+  , setContext
   )
+import StatusScript.Mode (WorkMode (..), setWorkMode, workModeNow, workModeOption)
 import StatusScript.Modules.GitHub (discussRequests, getToken, reviewRequests)
 import StatusScript.Modules.Habitica (completeTodo, habiticaOptions, habiticaUserId, tickChecklistItem)
 import Vikunja (defaultOptions)
@@ -73,46 +73,40 @@ main =
     [] → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runTermDialog io (inboxApp io worker (store io config Listed opts) (loadingMenu config opts))
+        runTermDialog io (inboxApp io worker (store io config Listed opts) (loadingMenu opts))
     ["--window"] → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runHtmlWindow io "inbox" (inboxApp io worker (store io config Listed opts) (loadingMenu config opts))
+        runHtmlWindow io "inbox" (inboxApp io worker (store io config Listed opts) (loadingMenu opts))
     [arg] | Just port ← readMaybe arg → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runHtmlDialog io port (inboxApp io worker (store io config Clickable opts) (loadingMenu config opts))
+        runHtmlDialog io port (inboxApp io worker (store io config Clickable opts) (loadingMenu opts))
     _ → die "usage: inbox [PORT | --window]"
  where
   setup = (,) <$> defaultOptions <*> readMatrixConfig
 
 -- | The menu entries that need nothing loaded, shown at once.
-actions ∷ MatrixConfig → Options → Seq (Text, MenuEntry)
-actions config opts =
+actions ∷ Options → Seq (Text, MenuEntry)
+actions opts =
   fromList
     [ ("Neues Todo", Perform (newTodo opts))
     , ("Inbox abarbeiten", WorkThrough)
-    ,
-      ( "Kontexte"
-      , Perform (Load "Kontexte" (fetchVisible config <&> \visible → fromList (toggle visible <$> config.contexts)))
-      )
     ]
- where
-  toggle visible context =
-    (context.name <> if context.key `Set.member` visible then " ausblenden" else " einblenden", Act (toggleContext context))
 
 -- | Shown until 'menu' has loaded.
-loadingMenu ∷ MatrixConfig → Options → Menu
-loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", entries = actions config opts, listed = mempty}
+loadingMenu ∷ Options → Menu
+loadingMenu opts = MkMenu{summary = const "*Jetzt:* wird geladen …", entries = actions opts, listed = mempty}
 
 -- | The start screen: what to do now and the next few items, a table of how much waits in each
---   visible context, then the actions, among them marking the current item done where it comes from.
+--   visible context, then the actions, a switch per context and a button for each other work mode, among them marking the current item done where it comes from.
 --   Skipping the current item hides it until the inbox is closed or “Übersprungene zurücksetzen” is
 --   chosen; the result gives the menu for the titles hidden with „Überspringen“ and the names of the
 --   queues listed now, of which a Habitica daily item must name one to offer its focus entry.
 menu ∷ MatrixConfig → Options → IO (Set Text → [Text] → Menu)
 menu config opts = do
-  visible ← fetchVisible config
+  workMode ← workModeNow
+  visible ← fetchVisible config (fromMaybe Available workMode)
   habitica ← habiticaOptions =<< habiticaUserId
   github ← getToken
   (items, problems) ← fetchMatrix config MkMatrixOptions{vikunja = opts, habitica, github}
@@ -132,6 +126,15 @@ menu config opts = do
           guard (queue `elem` names)
           finish ← finishing <$> item.finish
           pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue, title = item.title, finish})
+        contextSwitches =
+          fromList
+            [ if context.key `Set.member` visible
+                then (context.name <> " ausblenden", Perform (Act (setContext context False)))
+                else (context.name <> " einblenden", Perform (Act (setContext context True)))
+            | context ← config.contexts
+            , not context.followsWorkMode
+            ]
+        workModes = fromList [(workModeOption m, Perform (Act (setWorkMode m))) | m ← universe, Just m /= workMode]
         done = do
           item ← now
           finish ← finishing <$> item.finish
@@ -139,7 +142,7 @@ menu config opts = do
      in MkMenu
           { summary = matrixSummary config shown items current problems taskContexts
           , entries =
-              fromList (maybeToList focus <> maybeToList done <> maybeToList skip) <> actions config opts
+              fromList (maybeToList focus <> maybeToList done <> maybeToList skip) <> actions opts <> contextSwitches <> workModes
           , listed = Set.fromList ((.title) <$> nowAndNext config visible items)
           }
 
@@ -197,15 +200,15 @@ mailQueues =
   [ MkMailQueue
       { name = "E-Mails"
       , folders =
-          [ MkFolder{path = "hera/Inbox", archive = "hera/Archiv/unsortiert", spam = "hera/Junk", shownFrom = Holiday}
-          , MkFolder{path = "hera/Code", archive = "hera/Archiv/unsortiert", spam = "hera/Junk", shownFrom = Holiday}
+          [ MkFolder{path = "hera/Inbox", archive = "hera/Archiv/unsortiert", spam = "hera/Junk"}
+          , MkFolder{path = "hera/Code", archive = "hera/Archiv/unsortiert", spam = "hera/Junk"}
           ]
       }
   , MkMailQueue
       { name = "Arbeit-E-Mails"
       , folders =
-          [ MkFolder{path = "heilmann/Inbox", archive = "heilmann/Archive", spam = "heilmann/Spam", shownFrom = Available}
-          , MkFolder{path = "hera/HS", archive = "hera/Archiv/unsortiert", spam = "hera/Junk", shownFrom = Working}
+          [ MkFolder{path = "heilmann/Inbox", archive = "heilmann/Archive", spam = "heilmann/Spam"}
+          , MkFolder{path = "hera/HS", archive = "hera/Archiv/unsortiert", spam = "hera/Junk"}
           ]
       }
   ]
@@ -217,7 +220,7 @@ pollSeconds = 60
 -- | Every source loads in the background; the queues and the menu follow what has loaded.
 store ∷ Reflex t ⇒ IOE e → MatrixConfig → Links → Options → Dialog e t () (Store t)
 store io config linkMode opts = proc () → do
-  mode ← source io pollSeconds fetchWorkMode ⤙ ()
+  mode ← source io pollSeconds (fromMaybe Available <$> workModeNow) ⤙ ()
   named ← source io pollSeconds (namedQueues config) ⤙ ()
   mail ← sourceWith io Nothing keepListed (listMail mailQueues) ⤙ ()
   effectIO io (watchMail mailQueues) ⤙ mail.reload

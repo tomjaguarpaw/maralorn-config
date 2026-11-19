@@ -1,13 +1,10 @@
 module StatusScript.Modules.Vikunja (tasks) where
 
-import Data.Sequence qualified as Seq
 import Data.String.Interpolate (i)
-import Network.Wreq (Options)
 import Optics hiding (Empty)
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
 import Relude
-import StatusScript.CommandUtil
 import StatusScript.Env
 import StatusScript.Matrix
   ( MatrixConfig
@@ -17,10 +14,8 @@ import StatusScript.Matrix
   , fetchVisible
   , habiticaQueue
   , nowAndNext
-  , parseChecklist
   , readMatrixConfig
   , taskChar
-  , truncateSubTask
   )
 import StatusScript.Mode
 import StatusScript.Modules.GitHub (getToken)
@@ -29,17 +24,10 @@ import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import Vikunja
 
-getTasks ∷ Options → Modes → IO (Seq Warning)
-getTasks opts (mode, _)
-  | mode == Sort =
-      (taskWarnings "Inbox" inboxChar <$> fetchAll (MkQuery opts [i|#{url}/projects/-2/tasks|] False))
-        <> (taskWarnings "Unsortiert" unsortedChar <$> fetchAll (MkQuery opts [i|#{url}/projects/-3/tasks|] False))
-  | otherwise = pure mempty
-
 -- | The matrix's warnings, and whether a due Habitica daily names the Reviews queue.
 matrixWarnings ∷ MatrixConfig → MatrixOptions → Modes → IO ([Warning], Bool)
-matrixWarnings config options (mode, _) = do
-  visible ← fetchVisible config
+matrixWarnings config options (mode, workMode) = do
+  visible ← fetchVisible config workMode
   (items, problems) ← fetchMatrix config options
   let
     matrix = case nowAndNext config visible items of
@@ -79,26 +67,9 @@ nextWarning item =
     , subgroup = Nothing
     }
 
-unsortedChar, inboxChar, missingChar, activeChar ∷ Char
-inboxChar = toEnum 0xf1272 -- nf-md-inbox_full
-unsortedChar = toEnum 0xebba -- nf-cod-type_hierarchy_sub
+missingChar, activeChar ∷ Char
 missingChar = toEnum 0xf12ed -- nf-md-checkbox_blank_off_outline
 activeChar = toEnum 0xf070e -- nf-md-run
-
-taskWarnings ∷ Text → Char → Seq (a, Task) → Seq Warning
-taskWarnings t c = fmap (taskWarning t c . snd) . Seq.sortOn (view (_2 % #position))
-
-taskWarning ∷ Text → Char → Task → Warning
-taskWarning heading group' t =
-  MkWarning
-    { description = t.title : ffor subtasks (\s → [i|#{taskChar}  #{s}|])
-    , heading
-    , barDisplay = Count
-    , group = group'
-    , subgroup = Nothing
-    }
- where
-  subtasks = truncateSubTask <$> parseChecklist t.description
 
 nothingThere ∷ Warning
 nothingThere =
@@ -127,8 +98,6 @@ tasks env mode = do
   habitica ← liftIO (habiticaOptions =<< habiticaUserId)
   github ← liftIO getToken
   tick ← taggedAndUpdated mode <$> tickEvent 60
-  listed ← performEventThreaded env tick (retryIndefinite 60 . getTasks vikunja)
   matrix ← performEventThreaded env tick (matrixWarnings config MkMatrixOptions{vikunja, habitica, github})
-  listedDyn ← holdDyn mempty (toList <$> listed)
   matrixDyn ← holdDyn ([], False) matrix
-  pure (zipDynWith (\l (m, _) → topbar (m <> l)) listedDyn matrixDyn, snd <$> matrixDyn)
+  pure ((\(m, _) → topbar m) <$> matrixDyn, snd <$> matrixDyn)

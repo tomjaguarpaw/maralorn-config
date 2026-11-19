@@ -65,10 +65,10 @@ runWithEnv w = Notify.withManager \watch_manager → do
   sayErr "Exiting because of previous errors."
   exitFailure
 
-warnings ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t [Warning])
-warnings env = do
-  modes ← Mode.getModes env
-  let mode = fst <$> modes
+warnings ∷ MonadHeadlessApp t m ⇒ Env → Dynamic t Mode → m (Dynamic t [Warning])
+warnings env mode = do
+  work_mode ← Mode.getWorkMode env
+  modes ← holdUniqDyn (zipDyn mode work_mode)
   ping_dyn ← ping' env
   mails_dyn ← Mail.mail env modes
   notification_dyn ← notifications env mode
@@ -105,7 +105,7 @@ uptime ∷ (Reflex t, MonadIO m) ⇒ m (Dynamic t Int)
 uptime = liftIO $ constDyn . round <$> Time.getPOSIXTime
 
 notify ∷ IO ()
-notify = runWithEnv \env → notifyHomeAssistant env =<< warnings env
+notify = runWithEnv \env → notifyHomeAssistant env =<< warnings env (constDyn Normal)
 
 publishSockets ∷ IO ()
 publishSockets = runWithEnv \env → do
@@ -114,7 +114,7 @@ publishSockets = runWithEnv \env → do
   agents_dyn ← Agents.agentStatuses env
   agent_sessions_dyn ← Agents.agentSessions env agents_dyn
   niri_dyn ← niriWorkspaces env agent_sessions_dyn
-  warnings_dyn ← (<> (snd <$> niri_dyn)) <$> warnings env
+  warnings_dyn ← (<> (snd <$> niri_dyn)) <$> (warnings env =<< Mode.getMode env)
   publishJson' env "warnings" (warningSections <$> warnings_dyn)
   publishJson' env "warninggroups" (warningGroups <$> warnings_dyn)
   publishJson env "players" =<< Player.playerModule env

@@ -1,4 +1,4 @@
-module StatusScript.Modules.Mail (mail, unreadChar, delayWarnings) where
+module StatusScript.Modules.Mail (mail, unreadChar, delayWarnings, unreadQuery) where
 
 import Data.Aeson (FromJSON, eitherDecode')
 import Data.Text qualified as Text
@@ -15,8 +15,8 @@ import StatusScript.CommandUtil
 import StatusScript.CommandUtil qualified as CommandUtil
 import StatusScript.Env (Env (..))
 import StatusScript.FileWatch qualified as FileWatch
-import StatusScript.MailKind (MailKind (..), MailThread (..), classifyMail, shownIn)
-import StatusScript.Mode (Mode (..), Modes)
+import StatusScript.MailKind (MailKind (..), MailThread (..), classifyMail, mailFolders, shownIn)
+import StatusScript.Mode (Mode (..), Modes, WorkMode)
 import StatusScript.ReflexUtil
 import StatusScript.Warnings
 import System.FilePath ((</>))
@@ -27,7 +27,8 @@ Shh.load Shh.Absolute ["notmuch"]
 missingExecutables ∷ IO [FilePath]
 
 data NotmuchInfo = MkNotmuchInfo
-  { matched ∷ Int
+  { thread ∷ Text
+  , matched ∷ Int
   , total ∷ Int
   , authors ∷ Text
   , subject ∷ Text
@@ -71,21 +72,38 @@ parseMailKind = \case
   "E-Mail" → Just EMail
   _ → Nothing
 
-mkWarning ∷ Modes → NotmuchInfo → Maybe Warning
-mkWarning modes info
-  | shownIn modes isUnread mailKind = Just w
-  | otherwise = Nothing
+mkWarning ∷ NotmuchInfo → MailKind → Warning
+mkWarning info mailKind =
+  MkWarning
+    { description = [fst (Text.breakOn "|" info.authors) <> ": " <> info.subject]
+    , heading = mailKindHeading mailKind
+    , barDisplay = Count
+    , group = mailKindIcon mailKind
+    , subgroup = if isUnread then Just unreadChar else Nothing
+    }
  where
-  w =
-    MkWarning
-      { description = [fst (Text.breakOn "|" info.authors) <> ": " <> info.subject]
-      , heading = mailKindHeading mailKind
-      , barDisplay = Count
-      , group = mailKindIcon mailKind
-      , subgroup = if isUnread then Just unreadChar else Nothing
-      }
   isUnread = "unread" `elem` info.tags
-  mailKind = classifyMail MkMailThread{subject = info.subject, authors = info.authors, messageIds = fst info.query}
+
+-- | The unread threads of the 'mailFolders' that the work mode shows, each with its kind.
+shownThreads ∷ WorkMode → IO [(NotmuchInfo, MailKind)]
+shownThreads workMode =
+  concat <$> forM mailFolders \(folder, _) → do
+    found ← notmuch "search" "--format=json" ("tag:unread and folder:" <> folder) |> Shh.captureTrim
+    pure
+      [ (info, kind)
+      | info ← either (error . toText) id (eitherDecode' found)
+      , let kind = classifyMail MkMailThread{subject = info.subject, authors = info.authors, messageIds = fst info.query}
+      , shownIn workMode folder kind
+      ]
+
+-- | The notmuch query for the unread threads the work mode shows, or an empty text if it shows none.
+unreadQuery ∷ WorkMode → IO Text
+unreadQuery workMode = do
+  threads ← shownThreads workMode
+  pure
+    if null threads
+      then ""
+      else "tag:unread and (" <> Text.intercalate " or " ["thread:" <> info.thread | (info, _) ← threads] <> ")"
 
 unreadChar ∷ Char
 unreadChar = toEnum 0xf0394 -- nf-md-new_box
@@ -96,9 +114,7 @@ mail env mode = do
   notmuch_update ← FileWatch.watchFile env (env.homeDir </> "Maildir/.notmuch/xapian") "flintlock"
   events ← performEventThreaded env (taggedAndUpdated mode notmuch_update) \case
     (DND, _) → pure mempty
-    mode' →
-      retryIndefinite 5 (notmuch "search" "--format=json" "folder:/\\/Inbox|\\/HS|\\/Code/" |> Shh.captureTrim)
-        <&> (eitherDecode' >>> either (error . toText) id >>> fmapMaybe (mkWarning mode') >>> sortOn (.heading))
+    (Normal, workMode) → retryIndefinite 5 (shownThreads workMode) <&> (fmap (uncurry mkWarning) >>> sortOn (.heading))
   holdDyn [] events
 
 delayWarnings ∷ MonadHeadlessApp t m ⇒ Dynamic t Mode → Dynamic t [Warning] → m (Dynamic t [Warning])
@@ -127,7 +143,6 @@ calcTimeout m ws = do
   pure case m of
     DND → id
     _ | null ws → (const Nothing) -- No warnings, reset timeout.
-    Sort → minMaybe (Just now') -- Show now.
     Normal → minMaybe $ flip addUTCTime now' <$> warningsOffset ws -- Calculate minimum of current and previous timeout.
  where
   -- Calculate minimum on both Justs otherwise use the given value if any.
