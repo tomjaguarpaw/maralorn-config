@@ -1,14 +1,29 @@
-module StatusScript.Mode (getMode, getWorkMode, workModeNow, wreqOptions, WorkMode (..), Mode (..), Modes, workModeIcon, modeIcon, modeWarnings) where
+module StatusScript.Mode
+  ( getMode
+  , getWorkMode
+  , workModeNow
+  , workModeOption
+  , setWorkMode
+  , wreqOptions
+  , WorkMode (..)
+  , Mode (..)
+  , Modes
+  , workModeIcon
+  , modeIcon
+  , modeWarnings
+  )
+where
 
 import Control.Exception (try)
-import Data.Aeson (ToJSON, Value (..), eitherDecode', withObject, (.:))
+import Data.Aeson (ToJSON, Value (..), eitherDecode', withObject, (.:), (.=))
+import Data.Aeson qualified as Aeson
 import Data.Aeson.Types (Parser, parseEither)
 import Data.String.Interpolate (i)
 import Data.Text (strip, toLower)
 import Data.Text qualified as Text
 import GHC.Generics (Generically (..))
 import Network.HTTP.Client (HttpException)
-import Network.Wreq (defaults, getWith, header, responseBody)
+import Network.Wreq (defaults, getWith, header, postWith, responseBody)
 import Network.Wreq qualified as Wreq
 import Optics
 import Reflex
@@ -83,14 +98,27 @@ workModeNow = do
     Just (Right r) → rightToMaybe (parseEither parseWorkMode =<< eitherDecode' (r ^. lensVL responseBody))
     _ → Nothing
 
+-- | The option of @input_select.working@ that stands for a work mode.
+workModeOption ∷ WorkMode → Text
+workModeOption = \case
+  Holiday → "Urlaub"
+  Available → "Verfügbar"
+  Working → "Arbeitend"
+
+-- | Choose the work mode in Home Assistant.
+setWorkMode ∷ WorkMode → IO ()
+setWorkMode mode = do
+  opts ← wreqOptions
+  void $
+    postWith
+      opts
+      "https://home.maralorn.de/api/services/input_select/select_option"
+      (Aeson.object ["entity_id" .= ("input_select.working" ∷ Text), "option" .= workModeOption mode])
+
 parseWorkMode ∷ Value → Parser WorkMode
-parseWorkMode = withObject "WorkMode" $ \obj → do
+parseWorkMode = withObject "WorkMode" \obj → do
   workState ← obj .: "state"
-  case workState of
-    "Urlaub" → pure Holiday
-    "Verfügbar" → pure Available
-    "Arbeitend" → pure Working
-    other → fail $ "Unknown work mode state: " <> show other
+  maybe (fail ("Unknown work mode state: " <> show workState)) pure (find ((== workState) . workModeOption) universe)
 
 modeIcon ∷ Mode → Maybe Char
 modeIcon = \case
