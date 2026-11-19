@@ -234,16 +234,7 @@ fetchRuns token = do
     if null response
       then pure []
       else do
-        branches ←
-          fmap (fmap (.branchName) . toList) $
-            unpackError
-              =<< github
-                token
-                ( branchesForR
-                    (mkName Proxy owner)
-                    (mkName Proxy repo)
-                    FetchAll
-                )
+        branches ← openPullRequestBranches token owner repo
         forM (filter (\r → r.workflowRunHeadBranch `elem` branches) response) $ \r →
           fmap ((r,) . toList . (.withTotalCountItems)) . unpackError
             =<< github
@@ -300,6 +291,19 @@ postGraphQL auth query variables parse = do
   response ← postWith opts "https://api.github.com/graphql" (toJSON body)
   either (throwIO . userError . ("GraphQL response: " <>)) pure $
     eitherDecode (response ^. lensVL responseBody) >>= parseEither parse
+
+-- | The head branches of my open pull requests in a repository, drafts included; the first 100.
+openPullRequestBranches ∷ Auth → Text → Text → IO [Text]
+openPullRequestBranches auth owner repo =
+  postGraphQL auth query ["search" .= ([i|is:pr is:open author:@me repo:#{owner}/#{repo}|] ∷ Text)] $
+    withObject "response" \obj → do
+      data_ ← obj .: "data"
+      search ← data_ .: "search"
+      nodes ← search .: "nodes"
+      traverse (withObject "pullRequest" (.: "headRefName")) nodes
+ where
+  query =
+    "query($search: String!) { search(query: $search, type: ISSUE, first: 100) { nodes { ... on PullRequest { headRefName } } } }"
 
 -- | Searches issues with GitHub search syntax; returns the first 100 results.
 searchIssues ∷ Auth → Text → IO [FoundIssue]
