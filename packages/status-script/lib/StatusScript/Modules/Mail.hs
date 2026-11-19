@@ -44,7 +44,6 @@ mailKindHeading = \case
   HSChat → "HS Chat"
   HSGitHub → "HS GitHub"
   GitHub → "GitHub"
-  FlatAlert → "Wohnungsangebot"
   EMail → "E-Mail"
 
 mailKindIcon ∷ MailKind → Char
@@ -54,7 +53,6 @@ mailKindIcon = \case
   HSGitHub → toEnum 0xf10ca -- nf-md-account_tie_outline
   GitHub → toEnum 0xea84 -- nf-cod-github
   EMail → toEnum 0xeb1c -- nf-cod-mail
-  FlatAlert → toEnum 0xf02dc -- nf-md-home
 
 mailKindTimeout ∷ MailKind → NominalDiffTime
 mailKindTimeout = \case
@@ -63,7 +61,6 @@ mailKindTimeout = \case
   HSGitHub → 180 * minute
   GitHub → 180 * minute
   EMail → 180 * minute
-  FlatAlert → 0
 
 parseMailKind ∷ Text → Maybe MailKind
 parseMailKind = \case
@@ -72,7 +69,6 @@ parseMailKind = \case
   "HS GitHub" → Just HSGitHub
   "GitHub" → Just GitHub
   "E-Mail" → Just EMail
-  "Wohnungsangebot" → Just FlatAlert
   _ → Nothing
 
 mkWarning ∷ Modes → NotmuchInfo → Maybe Warning
