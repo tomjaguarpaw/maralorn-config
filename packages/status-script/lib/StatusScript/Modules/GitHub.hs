@@ -150,7 +150,7 @@ mkRunWarnings time =
 
 runToWarning ∷ UTCTime → (WorkflowRun, [Job]) → Maybe (Warning, Maybe IsActive)
 runToWarning time (wfRun, wfJobs) = case status of
-  "success" | diffUTCTime time wfRun.workflowRunUpdatedAt > 600 → Nothing
+  _ | not (running || failed) → Nothing
   _ | notNull failedSteps && all (Text.isPrefixOf "Asserting that branch didn’t change") failedSteps → Nothing
   _ →
     Just
@@ -167,15 +167,11 @@ runToWarning time (wfRun, wfJobs) = case status of
               )
                 : step_msgs
           , heading = "GitHub Actions"
-          , barDisplay = if status == "failure" && diffUTCTime time wfRun.workflowRunUpdatedAt < 3600 then Count else None
+          , barDisplay = if failed && diffUTCTime time wfRun.workflowRunUpdatedAt < 3600 then Count else None
           , group = toEnum 0xeaff -- nf-cod-github_action
           , subgroup
           }
-      , case status of
-          "in_progress" → Just IsActive
-          "queued" → Just IsActive
-          "pending" → Just IsActive
-          _ → Nothing
+      , guard running $> IsActive
       )
  where
   steps = foldMap ((.jobSteps) >>> toList) wfJobs
@@ -189,13 +185,14 @@ runToWarning time (wfRun, wfJobs) = case status of
       (untagName step.jobStepName <> " failed")
   step_msgs = nubSort (failedSteps <> runningSteps)
   status = fromMaybe wfRun.workflowRunStatus wfRun.workflowRunConclusion
+  running = status `elem` ["queued", "pending", "in_progress"]
+  failed = status `elem` ["failure", "timed_out"]
   subgroup = case status of
     "in_progress" → Just (toEnum 0xf051f) -- nf-md-timer_send
-    "success" → Just (toEnum 0xf0e1e) -- nf-md-check_bold
     "failure" → Just (toEnum 0xe654) -- nf-seti-error
+    "timed_out" → Just (toEnum 0xe654) -- nf-seti-error
     "queued" → Just (toEnum 0xf1571) -- nf-md-human_queue
     "pending" → Just (toEnum 0xf051f) -- nf-md-timer_sand
-    "cancelled" → Just (toEnum 0xf073a) -- nf-md-cancel
     _ → Nothing
 
 printDuration ∷ NominalDiffTime → Text
