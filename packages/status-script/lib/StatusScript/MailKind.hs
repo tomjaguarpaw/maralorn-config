@@ -1,8 +1,9 @@
-module StatusScript.MailKind (MailKind (..), MailThread (..), classifyMail, shownIn) where
+module StatusScript.MailKind (MailKind (..), MailThread (..), classifyMail, mailFolders, showsFolder, shownIn) where
 
+import Data.List qualified as List
 import Data.Text qualified as Text
 import Relude
-import StatusScript.Mode (Mode (..), Modes, WorkMode (..))
+import StatusScript.Mode (WorkMode (..))
 
 data MailKind
   = HSPing
@@ -32,13 +33,26 @@ classifyMail thread
  where
   anyIn = \needles haystack → any (`Text.isInfixOf` haystack) needles
 
--- | Whether the status overlay shows a mail thread of this kind in these modes, given whether
---   the thread is unread.
-shownIn ∷ Modes → Bool → MailKind → Bool
-shownIn modes isUnread kind = kind `elem` kinds && (isUnread || not onlyUnread)
+-- | The mail folders whose unread threads the status overlay and the inbox offer, relative to the
+--   Maildir base directory, each with the work mode from which all of them show.
+mailFolders ∷ [(FilePath, WorkMode)]
+mailFolders =
+  [ ("hera/Inbox", Holiday)
+  , ("hera/Code", Holiday)
+  , ("heilmann/Inbox", Working)
+  , ("hera/HS", Working)
+  ]
+
+-- | Whether the work mode shows every thread of the mail folder.
+showsFolder ∷ WorkMode → FilePath → Bool
+showsFolder mode folder = any (<= mode) (List.lookup folder mailFolders)
+
+-- | Whether the work mode shows an unread mail thread of this kind in the mail folder: every
+--   thread of a folder it shows in full, elsewhere the kinds it lets through.
+shownIn ∷ WorkMode → FilePath → MailKind → Bool
+shownIn mode folder kind = showsFolder mode folder || kind `elem` kinds
  where
-  (kinds, onlyUnread) = case modes of
-    (DND, _) → ([], True)
-    (Normal, Holiday) → ([GitHub, EMail, HSPing], True)
-    (Normal, Available) → ([GitHub, EMail, HSPing, HSChat], True)
-    (Normal, Working) → ([minBound .. maxBound], True)
+  kinds = case mode of
+    Holiday → [GitHub, EMail, HSPing]
+    Available → [GitHub, EMail, HSPing, HSChat]
+    Working → [minBound .. maxBound]
