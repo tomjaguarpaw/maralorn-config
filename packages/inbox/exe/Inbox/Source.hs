@@ -16,6 +16,8 @@ import Relude
 data Source t a = MkSource
   { latest ∷ Dynamic t (Loaded a)
   -- ^ A failed load replaces only a failure, so data once loaded stays until a later load succeeds.
+  , newest ∷ Dynamic t (Loaded a)
+  -- ^ What the most recent load gave, a failure included, not combined with the data held.
   , reload ∷ IO ()
   -- ^ Load now; asks during a load lead to one more load.
   }
@@ -30,10 +32,17 @@ source io seconds = sourceWith io (Just seconds) const
 --   first time included.
 sourceWith ∷ Reflex t ⇒ IOE e → Maybe Int → (a → a → a) → IO a → Dialog e t () (Source t a)
 sourceWith io seconds merge load = proc () → do
-  loader ← effectIOLoader io keepGood pure ⤙ ()
+  loader ← effectIOLoader io keep (\loaded → pure (loaded, loaded)) ⤙ ()
   wake ← effectIO io startLoading ⤙ loader
-  returnA ⤙ MkSource{latest = loader.latest, reload = void (atomically (tryPutTMVar wake ()))}
+  returnA
+    ⤙
+      MkSource
+        { latest = fmap fst <$> loader.latest
+        , newest = fmap snd <$> loader.latest
+        , reload = void (atomically (tryPutTMVar wake ()))
+        }
  where
+  keep (new, loaded) (old, _) = (keepGood new old, loaded)
   keepGood new old = case (new, old) of
     (Left _, Right _) → old
     (Right n, Right o) → Right (merge n o)
