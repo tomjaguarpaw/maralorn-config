@@ -25,6 +25,7 @@ import Inbox
   , inboxApp
   , typstText
   )
+import Inbox.Issues (reviewQueue)
 import Inbox.Mail
   ( Folder (..)
   , Links (..)
@@ -37,7 +38,6 @@ import Inbox.Mail
   , mailRefs
   , watchMail
   )
-import Inbox.Reviews (reviewQueue)
 import Inbox.Source (Source (..), source, sourceWith)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsortedItems)
 import Inbox.WorkMode (WorkMode (..), fetchWorkMode)

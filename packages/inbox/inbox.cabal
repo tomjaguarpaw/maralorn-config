@@ -41,11 +41,11 @@ executable inbox
   other-modules:
     Inbox
     Inbox.GitHub
+    Inbox.Issues
     Inbox.Mail
     Inbox.Matrix
     Inbox.Matrix.Decrypted
     Inbox.Matrix.PushRules
-    Inbox.Reviews
     Inbox.Source
     Inbox.Vikunja
     Inbox.WorkMode
