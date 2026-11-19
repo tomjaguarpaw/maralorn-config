@@ -52,6 +52,7 @@ import StatusScript.Matrix
   , MatrixConfig (..)
   , MatrixItem (..)
   , MatrixOptions (..)
+  , Source (FromHabiticaDaily)
   , fetchMatrix
   , fetchVisible
   , habiticaDailyItems
@@ -63,7 +64,7 @@ import StatusScript.Matrix
   )
 import StatusScript.Mode (WorkMode (..), setWorkMode, workModeNow, workModeOption)
 import StatusScript.Modules.GitHub (discussRequests, getToken, reviewRequests)
-import StatusScript.Modules.Habitica (completeTodo, habiticaOptions, habiticaUserId, tickChecklistItem)
+import StatusScript.Modules.Habitica (completeDaily, completeTodo, habiticaOptions, habiticaUserId, tickChecklistItem)
 import Vikunja (defaultOptions)
 import Vikunja qualified
 
@@ -116,15 +117,17 @@ menu config opts = do
         skip = now <&> \item → ("Überspringen", Hide item.title)
         shown = [(index, context) | (index, context) ← zip [0 ..] config.contexts, context.key `Set.member` visible]
         taskContexts = Map.fromList [(vikunjaKey n, item.context) | item ← items, Just (VikunjaDone n) ← [item.finish]]
-        finishing = \case
+        finishing item = \case
           VikunjaDone n → Vikunja.changeTask opts n Vikunja.markDone
-          HabiticaScore todoId → completeTodo habitica todoId
+          HabiticaScore taskId
+            | item.source == FromHabiticaDaily → completeDaily habitica taskId
+            | otherwise → completeTodo habitica taskId
           HabiticaTick checklist → tickChecklistItem habitica checklist.task checklist.item
         focus = do
           item ← now
           queue ← habiticaQueue item
           guard (queue `elem` names)
-          finish ← finishing <$> item.finish
+          finish ← finishing item <$> item.finish
           pure ("Aufgabe abarbeiten", WorkOn MkFocus{queue, title = item.title, finish})
         contextSwitches =
           fromList
@@ -137,7 +140,7 @@ menu config opts = do
         workModes = fromList [(workModeOption m, Perform (Act (setWorkMode m))) | m ← universe, Just m /= workMode]
         done = do
           item ← now
-          finish ← finishing <$> item.finish
+          finish ← finishing item <$> item.finish
           pure ("Erledigt", Finish item.title finish)
      in MkMenu
           { summary = matrixSummary config shown items current problems taskContexts
