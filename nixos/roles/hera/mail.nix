@@ -15,41 +15,51 @@ let
 in
 {
 
-  assertions = [
-    {
-      assertion =
-        let
-          scripts = lib.filterAttrs (n: _: lib.hasPrefix "sieve_script " n) (
-            config.services.dovecot2.settings."imapsieve_from Junk" or { }
-          );
-        in
-        lib.attrNames scripts == [ "sieve_script ham" ]
-        && scripts."sieve_script ham".cause or null == "copy"
-        && scripts."sieve_script ham".type or null == "before";
-      message = "SNM's imapsieve ham rule changed shape; the report-ham.sieve override in nixos/roles/hera/mail.nix no longer replaces it.";
-    }
-  ];
   services = {
     dovecot2.settings = {
-      "imapsieve_from Junk"."sieve_script ham".path = lib.mkForce (
-        pkgs.writeText "report-ham.sieve" ''
-          require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];
+      "mailbox Junk" = lib.mkForce {
+        "sieve_script spam" = {
+          cause = [
+            "APPEND"
+            "COPY"
+          ];
+          type = "before";
+          path = pkgs.writeText "report-spam.sieve" ''
+            require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];
 
-          if environment :matches "imap.mailbox" "*" {
-            set "mailbox" "''${1}";
-          }
+            if environment :matches "imap.user" "*" {
+              set "username" "''${1}";
+            }
 
-          if string "''${mailbox}" ["Trash", "Junk/Archiv"] {
-            stop;
-          }
+            pipe :copy "rspamd-learn-spam.sh" [ "''${username}" ];
+          '';
+          bin_path = "/tmp/sieve/common/";
+        };
+      };
+      "imapsieve_from Junk" = lib.mkForce {
+        "sieve_script ham" = {
+          cause = "copy";
+          type = "before";
+          path = pkgs.writeText "report-ham.sieve" ''
+            require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];
 
-          if environment :matches "imap.user" "*" {
-            set "username" "''${1}";
-          }
+            if environment :matches "imap.mailbox" "*" {
+              set "mailbox" "''${1}";
+            }
 
-          pipe :copy "rspamd-learn-ham.sh" [ "''${username}" ];
-        ''
-      );
+            if string "''${mailbox}" ["Trash", "Junk/Archiv"] {
+              stop;
+            }
+
+            if environment :matches "imap.user" "*" {
+              set "username" "''${1}";
+            }
+
+            pipe :copy "rspamd-learn-ham.sh" [ "''${username}" ];
+          '';
+          bin_path = "/tmp/sieve/common/";
+        };
+      };
       "sieve_script ham_append" = {
         cause = "append";
         type = "before";
