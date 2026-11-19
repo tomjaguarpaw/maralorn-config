@@ -12,10 +12,17 @@ let
   inherit (config.myOptions.global) publicHosts;
   inherit (config.myOptions.local) virtualHosts;
   rspamd-address = "[::1]:11334";
+  rspamc-fuzzy =
+    command:
+    pkgs.writeShellScriptBin "rspamd-fuzzy-${command}.sh" "exec ${lib.getExe' config.services.rspamd.package "rspamc"} -h /run/rspamd/worker-controller.sock fuzzy_${command} -S LOCAL_FUZZY_DENIED";
 in
 {
 
   services = {
+    dovecot2.sieve.pipeBins = map (command: lib.getExe (rspamc-fuzzy command)) [
+      "add"
+      "del"
+    ];
     dovecot2.settings = {
       "mailbox Junk" = lib.mkForce {
         "sieve_script spam" = {
@@ -31,6 +38,7 @@ in
               set "username" "''${1}";
             }
 
+            pipe :copy :try "rspamd-fuzzy-add.sh";
             pipe :copy "rspamd-learn-spam.sh" [ "''${username}" ];
           '';
           bin_path = "/tmp/sieve/common/";
@@ -41,20 +49,22 @@ in
           cause = "copy";
           type = "before";
           path = pkgs.writeText "report-ham.sieve" ''
-            require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];
+              require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];
 
-            if environment :matches "imap.mailbox" "*" {
-              set "mailbox" "''${1}";
-            }
+              if environment :matches "imap.mailbox" "*" {
+                set "mailbox" "''${1}";
+              }
 
-            if string "''${mailbox}" ["Trash", "Junk/Archiv"] {
-              stop;
-            }
+              if string "''${mailbox}" ["Trash", "Junk/Archiv"] {
+                stop;
+              }
 
-            if environment :matches "imap.user" "*" {
-              set "username" "''${1}";
-            }
+              if environment :matches "imap.user" "*" {
+                set "username" "''${1}";
+              }
 
+              pipe :copy :try "rspamd-fuzzy-del.sh";
+              pipe :copy :try "rspamd-fuzzy-del.sh";
             pipe :copy "rspamd-learn-ham.sh" [ "''${username}" ];
           '';
           bin_path = "/tmp/sieve/common/";
