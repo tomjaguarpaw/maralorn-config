@@ -39,8 +39,6 @@ shownIn modes isUnread kind = kind `elem` kinds && (isUnread || not onlyUnread)
  where
   (kinds, onlyUnread) = case modes of
     (DND, _) → ([], True)
-    (Sort, Working) → ([minBound .. maxBound], False)
-    (Sort, _) → ([GitHub, EMail], False)
     (Normal, Holiday) → ([GitHub, EMail, HSPing], True)
     (Normal, Available) → ([GitHub, EMail, HSPing, HSChat], True)
     (Normal, Working) → ([minBound .. maxBound], True)

@@ -238,7 +238,7 @@ offers mode selection folder thread = wanted && (folder.shownFrom <= mode || ove
   wanted = case selection of
     Unread → not (all seen thread.files)
     Read → all seen thread.files
-  overlayShows = any (\overlayMode → shownIn (overlayMode, mode) (selection == Unread) thread.kind) [Normal, Sort]
+  overlayShows = shownIn (Normal, mode) (selection == Unread) thread.kind
 
 -- | A thread as one item, with the state of the GitHub issue or pull request it is about, if any,
 --   and, while that pull request asks me for a review, its description and comments and reviews in

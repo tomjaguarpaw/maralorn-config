@@ -1,4 +1,4 @@
-module StatusScript.Mode (getModes, workModeNow, wreqOptions, WorkMode (..), Mode (..), Modes, workModeIcon, modeIcon, modeWarnings) where
+module StatusScript.Mode (getMode, getWorkMode, workModeNow, wreqOptions, WorkMode (..), Mode (..), Modes, workModeIcon, modeIcon, modeWarnings) where
 
 import Control.Exception (try)
 import Data.Aeson (ToJSON, Value (..), eitherDecode', withObject, (.:))
@@ -21,7 +21,7 @@ import StatusScript.ReflexUtil
 import StatusScript.Warnings (BarDisplay (..), Warning (..))
 import System.Timeout (timeout)
 
-data Mode = DND | Normal | Sort
+data Mode = DND | Normal
   deriving (Eq, Ord, Show, Enum, Bounded, Generic)
   deriving ToJSON via (Generically Mode)
 
@@ -58,9 +58,6 @@ modeWarnings (mode, work_mode) = catMaybes [mkWarning modeIcon mode, mkWarning w
         , barDisplay = Count
         , heading = "Mode"
         }
-
-getModes ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t Modes)
-getModes env = holdUniqDyn =<< liftA2 (liftA2 (,)) (getMode env) (getWorkMode env)
 
 getWorkMode ∷ MonadHeadlessApp t m ⇒ Env → m (Dynamic t WorkMode)
 getWorkMode env = do
@@ -99,7 +96,6 @@ modeIcon ∷ Mode → Maybe Char
 modeIcon = \case
   DND → Just $ toEnum 0xf15e2 -- nf-md-comment_off_outline
   Normal → Nothing
-  Sort → Just $ toEnum 0xf1386 -- nf-md-sort_bool_ascending_variant
 
 workModeIcon ∷ WorkMode → Maybe Char
 workModeIcon = \case

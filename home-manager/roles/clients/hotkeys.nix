@@ -35,7 +35,6 @@ let
         {
           d = mode "DND";
           n = mode "Normal";
-          s = mode "Sort";
         }
       );
       k = cmd "Search" "firefox --new-tab https://kagi.com";

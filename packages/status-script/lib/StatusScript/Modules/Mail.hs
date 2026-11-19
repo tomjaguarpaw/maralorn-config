@@ -127,7 +127,6 @@ calcTimeout m ws = do
   pure case m of
     DND → id
     _ | null ws → (const Nothing) -- No warnings, reset timeout.
-    Sort → minMaybe (Just now') -- Show now.
     Normal → minMaybe $ flip addUTCTime now' <$> warningsOffset ws -- Calculate minimum of current and previous timeout.
  where
   -- Calculate minimum on both Justs otherwise use the given value if any.
