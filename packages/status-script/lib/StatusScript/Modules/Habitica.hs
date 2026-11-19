@@ -12,6 +12,7 @@ module StatusScript.Modules.Habitica
   , fetchDayStart
   , fetchTags
   , completeTodo
+  , completeDaily
   , tickChecklistItem
   )
 where
@@ -492,6 +493,12 @@ post options path = void (Wreq.postWith options [i|#{apiUrl}#{path}|] (Aeson.obj
 -- | Check off a todo, or a daily.
 completeTodo ∷ Wreq.Options → Text → IO ()
 completeTodo options todoId = post options [i|/tasks/#{todoId}/score/up|]
+
+-- | Check off a daily, unless it already is, so a second tick from a stale listing does nothing.
+completeDaily ∷ Wreq.Options → Text → IO ()
+completeDaily options dailyId = do
+  daily ← fetch @Daily options [i|/tasks/#{dailyId}|]
+  unless daily.completed (post options [i|/tasks/#{dailyId}/score/up|])
 
 -- | Tick one checklist entry of a daily; the entry is left alone when it is already ticked, because
 -- the call toggles. When that leaves every entry ticked, the daily itself is checked off, unless it
