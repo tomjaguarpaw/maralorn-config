@@ -40,7 +40,6 @@ import Inbox.Mail
   )
 import Inbox.Source (Source (..), source, sourceWith)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsortedItems)
-import Inbox.WorkMode (WorkMode (..), fetchWorkMode)
 import Inbox.Worker (withWorker)
 import Network.Wreq (Options)
 import Reflex (Reflex)
@@ -62,6 +61,7 @@ import StatusScript.Matrix
   , readMatrixConfig
   , toggleContext
   )
+import StatusScript.Mode (WorkMode (..), workModeNow)
 import StatusScript.Modules.GitHub (discussRequests, getToken, reviewRequests)
 import StatusScript.Modules.Habitica (completeTodo, habiticaOptions, habiticaUserId, tickChecklistItem)
 import Vikunja (defaultOptions)
@@ -217,7 +217,7 @@ pollSeconds = 60
 -- | Every source loads in the background; the queues and the menu follow what has loaded.
 store ∷ Reflex t ⇒ IOE e → MatrixConfig → Links → Options → Dialog e t () (Store t)
 store io config linkMode opts = proc () → do
-  mode ← source io pollSeconds fetchWorkMode ⤙ ()
+  mode ← source io pollSeconds (fromMaybe Available <$> workModeNow) ⤙ ()
   named ← source io pollSeconds (namedQueues config) ⤙ ()
   mail ← sourceWith io Nothing keepListed (listMail mailQueues) ⤙ ()
   effectIO io (watchMail mailQueues) ⤙ mail.reload

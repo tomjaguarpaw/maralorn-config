@@ -41,11 +41,10 @@ import Inbox
   , withNote
   )
 import Inbox.GitHub (Ref, fetchState, githubRef, refUrl, reviewRows, reviewTypst, statusRows)
-import Inbox.WorkMode (WorkMode)
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Relude
 import StatusScript.MailKind (MailKind, MailThread (..), classifyMail, shownIn)
-import StatusScript.Mode (Mode (..))
+import StatusScript.Mode (Mode (..), WorkMode)
 import System.Directory (removeFile)
 import System.Exit (ExitCode (..))
 import System.FSNotify qualified as Notify
