@@ -100,6 +100,7 @@ in
           '';
         };
         normal = { };
+        fuzzy.bindSockets = [ "localhost:11335" ];
       };
       locals = {
         "multimap.conf".text =
@@ -161,6 +162,31 @@ in
           symbols {
             "BAYES_SPAM" {
               weight = 6.1;
+            }
+          }
+        '';
+        "fuzzy_check.conf".text = ''
+          rule "local" {
+            algorithm = "mumhash";
+            servers = "localhost:11335";
+            symbol = "LOCAL_FUZZY_UNKNOWN";
+            read_only = no;
+            skip_unknown = yes;
+            min_width = 150;
+            min_height = 150;
+            fuzzy_map = {
+              LOCAL_FUZZY_DENIED {
+                hits_limit = 1.0;
+                flag = 11;
+              }
+            }
+          }
+        '';
+        "fuzzy_group.conf".text = ''
+          symbols {
+            "LOCAL_FUZZY_DENIED" {
+              weight = 5.0;
+              description = "Fuzzy hash of mail filed into Junk";
             }
           }
         '';
