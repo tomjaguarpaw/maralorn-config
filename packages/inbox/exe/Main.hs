@@ -25,7 +25,7 @@ import Inbox
   , inboxApp
   , typstText
   )
-import Inbox.Issues (reviewQueue)
+import Inbox.Issues (discussQueue, reviewQueue)
 import Inbox.Mail
   ( Folder (..)
   , Links (..)
@@ -62,7 +62,7 @@ import StatusScript.Matrix
   , readMatrixConfig
   , toggleContext
   )
-import StatusScript.Modules.GitHub (getToken, reviewRequests)
+import StatusScript.Modules.GitHub (discussRequests, getToken, reviewRequests)
 import StatusScript.Modules.Habitica (completeTodo, habiticaOptions, habiticaUserId, tickChecklistItem)
 import Vikunja (defaultOptions)
 import Vikunja qualified
@@ -224,6 +224,7 @@ store io config linkMode opts = proc () → do
   inbox ← source io pollSeconds (vikunjaInboxItems opts) ⤙ ()
   unsorted ← source io pollSeconds (vikunjaUnsortedItems opts) ⤙ ()
   reviews ← source io pollSeconds (reviewRequests =<< getToken) ⤙ ()
+  discuss ← source io pollSeconds (discussRequests =<< getToken) ⤙ ()
   matrix ← source io pollSeconds (menu config opts) ⤙ ()
   returnA
     ⤙
@@ -236,10 +237,11 @@ store io config linkMode opts = proc () → do
               <*> inbox.latest
               <*> unsorted.latest
               <*> reviews.latest
+              <*> discuss.latest
         , menu = matrix.latest
         , reload =
             sequence_
-              [mode.reload, named.reload, mail.reload, inbox.reload, unsorted.reload, reviews.reload, matrix.reload]
+              [mode.reload, named.reload, mail.reload, inbox.reload, unsorted.reload, reviews.reload, discuss.reload, matrix.reload]
         }
 
 -- | The names of the queues a Habitica daily names right now.
@@ -249,9 +251,19 @@ namedQueues config = do
   habitica ← habiticaOptions =<< habiticaUserId
   mapMaybe habiticaQueue <$> habiticaDailyItems config (zonedTimeZone now) (zonedTimeToLocalTime now) habitica
 
+-- | The data while the work mode is the given one or above it, empty below it; loading while the
+--   work mode is.
+fromWorkMode ∷ Monoid a ⇒ WorkMode → Loaded WorkMode → Loaded a → Loaded a
+fromWorkMode from mode loaded =
+  mode >>= \case
+    Left err → Just (Left err)
+    Right current | from <= current → loaded
+    Right _ → Just (Right mempty)
+
 -- | All queues in processing order for the current work mode: the unread pass of every mail queue,
 --   then the read pass of those a Habitica daily names right now, then the Vikunja inbox, then the unsortiert Vikunja tasks,
---   then the GitHub review requests while a Habitica daily names them. A daily names a queue as
+--   then the GitHub review requests while a Habitica daily names them, then the GitHub issues assigned for discussion
+--   while the work mode is Working. A daily names a queue as
 --   'habiticaQueue' says; when Habitica cannot be read, every queue counts as named. A queue whose
 --   data is still loading is listed without items.
 queueList
@@ -263,8 +275,9 @@ queueList
   → Loaded (Seq Item)
   → Loaded (Seq Item)
   → Loaded [Issue]
+  → Loaded [Issue]
   → [Queue]
-queueList linkMode opts mode named mail inbox unsorted reviews =
+queueList linkMode opts mode named mail inbox unsorted reviews discuss =
   [ candidate{items = if selection == Read && isNothing named then Nothing else candidate.items}
   | selection ← [Unread, Read]
   , queue ← mailQueues
@@ -275,6 +288,7 @@ queueList linkMode opts mode named mail inbox unsorted reviews =
        , MkQueue{name = "Sortieren", unread = False, items = unsorted}
        ]
     <> reviewQueues
+    <> [discussQueue linkMode refs (fromWorkMode Working mode (mail *> discuss))]
  where
   offered name = maybe True (either (const True) (elem name)) named
   refs = fold (mailRefs <$> (mode >>= rightToMaybe) <*> pure mailQueues <*> (mail >>= rightToMaybe))

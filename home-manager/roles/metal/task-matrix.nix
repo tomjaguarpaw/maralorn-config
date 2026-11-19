@@ -30,6 +30,7 @@ in
         inboxQueues = [
           "Arbeit-E-Mails"
           "Reviews"
+          "Discuss"
         ];
       }
       {
