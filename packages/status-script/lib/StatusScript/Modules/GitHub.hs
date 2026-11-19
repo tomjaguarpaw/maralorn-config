@@ -13,7 +13,7 @@ where
 
 import Control.Exception.Safe (throwIO)
 import Data.Aeson (Value (..), eitherDecode, object, toJSON, withObject, (.:), (.:?), (.=))
-import Data.Aeson.Types (Parser, parseEither)
+import Data.Aeson.Types (Pair, Parser, parseEither)
 import Data.ByteString.Char8 qualified as Bytestring
 import Data.List.Extra (notNull, nubSort)
 import Data.Map.Strict qualified as M
@@ -150,7 +150,7 @@ mkRunWarnings time =
 
 runToWarning ∷ UTCTime → (WorkflowRun, [Job]) → Maybe (Warning, Maybe IsActive)
 runToWarning time (wfRun, wfJobs) = case status of
-  "success" | diffUTCTime time wfRun.workflowRunUpdatedAt > 600 → Nothing
+  _ | not (running || failed) → Nothing
   _ | notNull failedSteps && all (Text.isPrefixOf "Asserting that branch didn’t change") failedSteps → Nothing
   _ →
     Just
@@ -167,15 +167,11 @@ runToWarning time (wfRun, wfJobs) = case status of
               )
                 : step_msgs
           , heading = "GitHub Actions"
-          , barDisplay = if status == "failure" && diffUTCTime time wfRun.workflowRunUpdatedAt < 3600 then Count else None
+          , barDisplay = if failed && diffUTCTime time wfRun.workflowRunUpdatedAt < 3600 then Count else None
           , group = toEnum 0xeaff -- nf-cod-github_action
           , subgroup
           }
-      , case status of
-          "in_progress" → Just IsActive
-          "queued" → Just IsActive
-          "pending" → Just IsActive
-          _ → Nothing
+      , guard running $> IsActive
       )
  where
   steps = foldMap ((.jobSteps) >>> toList) wfJobs
@@ -189,13 +185,14 @@ runToWarning time (wfRun, wfJobs) = case status of
       (untagName step.jobStepName <> " failed")
   step_msgs = nubSort (failedSteps <> runningSteps)
   status = fromMaybe wfRun.workflowRunStatus wfRun.workflowRunConclusion
+  running = status `elem` ["queued", "pending", "in_progress"]
+  failed = status `elem` ["failure", "timed_out"]
   subgroup = case status of
     "in_progress" → Just (toEnum 0xf051f) -- nf-md-timer_send
-    "success" → Just (toEnum 0xf0e1e) -- nf-md-check_bold
     "failure" → Just (toEnum 0xe654) -- nf-seti-error
+    "timed_out" → Just (toEnum 0xe654) -- nf-seti-error
     "queued" → Just (toEnum 0xf1571) -- nf-md-human_queue
     "pending" → Just (toEnum 0xf051f) -- nf-md-timer_sand
-    "cancelled" → Just (toEnum 0xf073a) -- nf-md-cancel
     _ → Nothing
 
 printDuration ∷ NominalDiffTime → Text
@@ -234,16 +231,7 @@ fetchRuns token = do
     if null response
       then pure []
       else do
-        branches ←
-          fmap (fmap (.branchName) . toList) $
-            unpackError
-              =<< github
-                token
-                ( branchesForR
-                    (mkName Proxy owner)
-                    (mkName Proxy repo)
-                    FetchAll
-                )
+        branches ← openPullRequestBranches token owner repo
         forM (filter (\r → r.workflowRunHeadBranch `elem` branches) response) $ \r →
           fmap ((r,) . toList . (.withTotalCountItems)) . unpackError
             =<< github
@@ -285,9 +273,9 @@ graphQLQuery =
        stringE (toString (decodeUtf8 @Text content))
    )
 
--- | Searches issues with GitHub search syntax; returns the first 100 results.
-searchIssues ∷ Auth → Text → IO [FoundIssue]
-searchIssues auth search = do
+-- | Runs a GraphQL query with the given variables against GitHub and parses the answer.
+postGraphQL ∷ Auth → Text → [Pair] → (Value → Parser a) → IO a
+postGraphQL auth query variables parse = do
   let authHeaderValue = case auth of
         OAuth token → encodeUtf8 "Bearer " <> token
         _ → error "Unsupported auth type for GraphQL query"
@@ -296,13 +284,30 @@ searchIssues auth search = do
           & lensVL (header "Authorization") .~ [authHeaderValue]
           & lensVL (header "User-Agent") .~ ["status-script"]
           & lensVL (header "Content-Type") .~ ["application/json"]
-      body = object ["query" .= graphQLQuery, "variables" .= object ["search" .= search]]
+      body = object ["query" .= query, "variables" .= object variables]
   response ← postWith opts "https://api.github.com/graphql" (toJSON body)
   either (throwIO . userError . ("GraphQL response: " <>)) pure $
-    eitherDecode (response ^. lensVL responseBody) >>= parseSearchResponse
+    eitherDecode (response ^. lensVL responseBody) >>= parseEither parse
 
-parseSearchResponse ∷ Value → Either String [FoundIssue]
-parseSearchResponse = parseEither $ withObject "response" \obj → do
+-- | The head branches of my open pull requests in a repository, drafts included; the first 100.
+openPullRequestBranches ∷ Auth → Text → Text → IO [Text]
+openPullRequestBranches auth owner repo =
+  postGraphQL auth query ["search" .= ([i|is:pr is:open author:@me repo:#{owner}/#{repo}|] ∷ Text)] $
+    withObject "response" \obj → do
+      data_ ← obj .: "data"
+      search ← data_ .: "search"
+      nodes ← search .: "nodes"
+      traverse (withObject "pullRequest" (.: "headRefName")) nodes
+ where
+  query =
+    "query($search: String!) { search(query: $search, type: ISSUE, first: 100) { nodes { ... on PullRequest { headRefName } } } }"
+
+-- | Searches issues with GitHub search syntax; returns the first 100 results.
+searchIssues ∷ Auth → Text → IO [FoundIssue]
+searchIssues auth search = postGraphQL auth graphQLQuery ["search" .= search] parseSearchResponse
+
+parseSearchResponse ∷ Value → Parser [FoundIssue]
+parseSearchResponse = withObject "response" \obj → do
   data_ ← obj .: "data"
   search ← data_ .: "search"
   nodes ← search .: "nodes"
