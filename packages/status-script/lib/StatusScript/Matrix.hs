@@ -17,7 +17,7 @@ module StatusScript.Matrix
   , vikunjaContext
   , queueContext
   , fetchVisible
-  , toggleContext
+  , setContext
   , taskChar
   , parseChecklist
   , truncateSubTask
@@ -57,7 +57,7 @@ import Network.Wreq qualified as Wreq
 import Optics
 import Relude
 import Say (sayErr)
-import StatusScript.Mode (wreqOptions)
+import StatusScript.Mode (WorkMode (..), wreqOptions)
 import StatusScript.Modules.GitHub (FoundIssue (..), IssueRef (..), searchIssues)
 import StatusScript.Modules.Habitica
   ( ChecklistItem (..)
@@ -81,9 +81,11 @@ newtype MatrixConfig = MkMatrixConfig {contexts ∷ [ContextConfig]}
 -- | A context and what goes into it. Earlier contexts win where an item matches several.
 data ContextConfig = MkContextConfig
   { key ∷ Text
-  -- ^ Names the Home Assistant switch @input_boolean.kontext_\<key\>@.
+  -- ^ Names the Home Assistant switch @input_boolean.kontext_\<key\>@, unless 'followsWorkMode'.
   , name ∷ Text
   -- ^ Shown to the user.
+  , followsWorkMode ∷ Bool
+  -- ^ Visible exactly when the work mode is 'Working'; it has no switch.
   , fallback ∷ Bool
   -- ^ Takes the items no other context claims, except Habitica dailies; the first such entry wins.
   , vikunjaLabel ∷ Maybe Int
@@ -384,14 +386,18 @@ issueHorizon today project issue
 entityId ∷ ContextConfig → Text
 entityId context = "input_boolean.kontext_" <> context.key
 
--- | The keys of the visible contexts. A switch that is missing, unreachable, unparsable or takes
---   longer than two seconds counts as on.
-fetchVisible ∷ MatrixConfig → IO (Set Text)
-fetchVisible config = do
+-- | The keys of the visible contexts. A context that follows the work mode is visible while
+--   working. For the others, a switch that is missing, unreachable, unparsable or takes longer
+--   than two seconds counts as on.
+fetchVisible ∷ MatrixConfig → WorkMode → IO (Set Text)
+fetchVisible config workMode = do
   opts ← tryAny wreqOptions
-  states ← forConcurrently config.contexts \context → do
-    switch ← timeout 2_000_000 (tryAny (either throwIO (`switchState` context) opts))
-    pure (context.key, maybe True (either (const True) (/= "off")) switch)
+  states ← forConcurrently config.contexts \context →
+    if context.followsWorkMode
+      then pure (context.key, workMode == Working)
+      else do
+        switch ← timeout 2_000_000 (tryAny (either throwIO (`switchState` context) opts))
+        pure (context.key, maybe True (either (const True) (/= "off")) switch)
   pure (Set.fromList [key | (key, True) ← states])
 
 switchState ∷ Wreq.Options → ContextConfig → IO Text
@@ -403,12 +409,12 @@ switchState opts context = do
   parseState ∷ Value → Parser Text
   parseState = withObject "state" (.: "state")
 
--- | Flip one context's switch.
-toggleContext ∷ ContextConfig → IO ()
-toggleContext context = do
+-- | Turn one context's switch on or off.
+setContext ∷ ContextConfig → Bool → IO ()
+setContext context on = do
   opts ← wreqOptions
   void $
     Wreq.postWith
       opts
-      "https://home.maralorn.de/api/services/input_boolean/toggle"
+      [i|https://home.maralorn.de/api/services/input_boolean/turn_#{if on then "on" else "off" ∷ Text}|]
       (Aeson.object ["entity_id" .= entityId context])

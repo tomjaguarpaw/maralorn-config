@@ -26,8 +26,8 @@ import Vikunja
 
 -- | The matrix's warnings, and whether a due Habitica daily names the Reviews queue.
 matrixWarnings ∷ MatrixConfig → MatrixOptions → Modes → IO ([Warning], Bool)
-matrixWarnings config options (mode, _) = do
-  visible ← fetchVisible config
+matrixWarnings config options (mode, workMode) = do
+  visible ← fetchVisible config workMode
   (items, problems) ← fetchMatrix config options
   let
     matrix = case nowAndNext config visible items of

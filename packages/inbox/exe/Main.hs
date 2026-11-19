@@ -59,7 +59,7 @@ import StatusScript.Matrix
   , nowAndNext
   , queueContext
   , readMatrixConfig
-  , toggleContext
+  , setContext
   )
 import StatusScript.Mode (WorkMode (..), workModeNow)
 import StatusScript.Modules.GitHub (discussRequests, getToken, reviewRequests)
@@ -94,12 +94,19 @@ actions config opts =
     , ("Inbox abarbeiten", WorkThrough)
     ,
       ( "Kontexte"
-      , Perform (Load "Kontexte" (fetchVisible config <&> \visible → fromList (toggle visible <$> config.contexts)))
+      , Perform
+          ( Load
+              "Kontexte"
+              ( workModeNow >>= fetchVisible config . fromMaybe Available <&> \visible → fromList (toggle visible <$> filter (not . (.followsWorkMode)) config.contexts)
+              )
+          )
       )
     ]
  where
   toggle visible context =
-    (context.name <> if context.key `Set.member` visible then " ausblenden" else " einblenden", Act (toggleContext context))
+    ( context.name <> if context.key `Set.member` visible then " ausblenden" else " einblenden"
+    , Act (setContext context (context.key `Set.notMember` visible))
+    )
 
 -- | Shown until 'menu' has loaded.
 loadingMenu ∷ MatrixConfig → Options → Menu
@@ -112,7 +119,8 @@ loadingMenu config opts = MkMenu{summary = const "*Jetzt:* wird geladen …", en
 --   queues listed now, of which a Habitica daily item must name one to offer its focus entry.
 menu ∷ MatrixConfig → Options → IO (Set Text → [Text] → Menu)
 menu config opts = do
-  visible ← fetchVisible config
+  workMode ← workModeNow
+  visible ← fetchVisible config (fromMaybe Available workMode)
   habitica ← habiticaOptions =<< habiticaUserId
   github ← getToken
   (items, problems) ← fetchMatrix config MkMatrixOptions{vikunja = opts, habitica, github}

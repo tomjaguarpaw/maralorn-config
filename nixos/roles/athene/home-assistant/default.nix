@@ -6,6 +6,10 @@
 }:
 let
   homeAssistantDir = "/disk/persist/home-assistant";
+  switchContexts =
+    lib.filter (context: !context.followsWorkMode)
+      (builtins.fromJSON config.home-manager.users.maralorn.xdg.configFile."task-matrix.json".text)
+      .contexts;
 in
 {
   systemd.tmpfiles.rules = [ "d ${homeAssistantDir} - - - - -" ];
@@ -34,9 +38,9 @@ in
         homeassistant = pkgs.privateValue "homeassistant-home";
         frontend.themes.ourdefault.modes.dark.primary-color = "#858EFF";
         input_boolean = lib.listToAttrs (
-          map (context: lib.nameValuePair "kontext_${context.key}" { name = "Kontext ${context.name}"; })
-            (builtins.fromJSON config.home-manager.users.maralorn.xdg.configFile."task-matrix.json".text)
-            .contexts
+          map (
+            context: lib.nameValuePair "kontext_${context.key}" { name = "Kontext ${context.name}"; }
+          ) switchContexts
         );
         input_select = {
           working = {
@@ -100,7 +104,8 @@ in
                   {
                     entity = "input_select.working";
                   }
-                ];
+                ]
+                ++ map (context: { entity = "input_boolean.kontext_${context.key}"; }) switchContexts;
               }
             ];
           };
