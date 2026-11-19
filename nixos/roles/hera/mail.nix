@@ -49,22 +49,21 @@ in
           cause = "copy";
           type = "before";
           path = pkgs.writeText "report-ham.sieve" ''
-              require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];
+            require ["vnd.dovecot.pipe", "copy", "imapsieve", "environment", "variables"];
 
-              if environment :matches "imap.mailbox" "*" {
-                set "mailbox" "''${1}";
-              }
+            if environment :matches "imap.mailbox" "*" {
+              set "mailbox" "''${1}";
+            }
 
-              if string "''${mailbox}" ["Trash", "Junk/Archiv"] {
-                stop;
-              }
+            if string "''${mailbox}" ["Trash", "Junk/Archiv"] {
+              stop;
+            }
 
-              if environment :matches "imap.user" "*" {
-                set "username" "''${1}";
-              }
+            if environment :matches "imap.user" "*" {
+              set "username" "''${1}";
+            }
 
-              pipe :copy :try "rspamd-fuzzy-del.sh";
-              pipe :copy :try "rspamd-fuzzy-del.sh";
+            pipe :copy :try "rspamd-fuzzy-del.sh";
             pipe :copy "rspamd-learn-ham.sh" [ "''${username}" ];
           '';
           bin_path = "/tmp/sieve/common/";
@@ -94,6 +93,7 @@ in
             set "username" "''${1}";
           }
 
+          pipe :copy :try "rspamd-fuzzy-del.sh";
           pipe :copy "rspamd-learn-ham.sh" [ "''${username}" ];
         '';
         bin_path = "/tmp/sieve/common/";
