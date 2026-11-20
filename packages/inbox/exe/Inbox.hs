@@ -163,6 +163,9 @@ data Menu = MkMenu
   , listed ∷ Set Text
   -- ^ Titles of the items the menu could offer as „Jetzt“, so finished ones can be forgotten
   --   once a load no longer lists them.
+  , foci ∷ [Focus]
+  -- ^ The focus of every Habitica daily the menu lists that names a queue listed now, in the
+  --   menu's order; finished without a walk once that queue is empty.
   }
 
 -- | What choosing a menu entry does.
