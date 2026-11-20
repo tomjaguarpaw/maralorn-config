@@ -21,6 +21,7 @@ import Inbox
   , Menu (..)
   , MenuEntry (..)
   , Queue (..)
+  , Scope (..)
   , Store (..)
   , inboxApp
   , typstText
@@ -92,7 +93,7 @@ actions ∷ Options → Seq (Text, MenuEntry)
 actions opts =
   fromList
     [ ("Neues Todo", Perform (newTodo opts))
-    , ("Inbox abarbeiten", WorkThrough)
+    , ("Inbox abarbeiten", WorkThrough Urgent)
     ]
 
 -- | Shown until 'menu' has loaded.
@@ -238,14 +239,16 @@ store io config linkMode opts = proc () → do
     ⤙
       MkStore
         { queues =
-            queueList linkMode opts
-              <$> mode.latest
-              <*> named.latest
-              <*> mail.latest
-              <*> inbox.latest
-              <*> unsorted.latest
-              <*> reviews.latest
-              <*> discuss.latest
+            const
+              <$> ( queueList linkMode opts
+                      <$> mode.latest
+                      <*> named.latest
+                      <*> mail.latest
+                      <*> inbox.latest
+                      <*> unsorted.latest
+                      <*> reviews.latest
+                      <*> discuss.latest
+                  )
         , contents =
             queueContents linkMode opts
               <$> mail.newest

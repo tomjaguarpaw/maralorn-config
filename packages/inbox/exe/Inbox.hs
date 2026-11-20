@@ -15,6 +15,7 @@ module Inbox
   , Menu (..)
   , MenuEntry (..)
   , Focus (..)
+  , Scope (..)
   , Loaded
   , Store (..)
   , attempt
@@ -168,10 +169,19 @@ data Menu = MkMenu
   --   menu's order; finished without a walk once that queue is empty.
   }
 
+-- | How much of the queues a walk works through.
+data Scope
+  = -- | Only the urgent or active parts: unread mail, and the read mail and reviews a Habitica
+    --   daily names, as the work mode shows them.
+    Urgent
+  | -- | Every queue completely; the work queues as in 'Urgent' while the work mode is Holiday.
+    Full
+  deriving stock Eq
+
 -- | What choosing a menu entry does.
 data MenuEntry
-  = -- | Work through all queues until “Hauptmenü” or until no item is left.
-    WorkThrough
+  = -- | Work through the scope's queues until “Hauptmenü” or until no item is left.
+    WorkThrough Scope
   | -- | Follow the action, then show the menu again.
     Perform Action
   | -- | Work through only the queues the focus names; once that finishes its item, go on with the
@@ -219,7 +229,7 @@ step ∷ Reflex.Reflex t ⇒ IOE e → Menu → Dialog e t (Live t, State) (Eith
 step io placeholder = proc (l, previous) → do
   turn ← turnStart ⤙ (l, previous)
   session ← tidy io ⤙ (l, turn)
-  effectIO io (\(l', s) → l'.ahead (focusOf s.mode) s.handled) ⤙ (l, session)
+  effectIO io (\(l', s) → l'.ahead (scopeOf s.mode) (focusOf s.mode) s.handled) ⤙ (l, session)
   let handled = (`visible` session) <$> l.results
   view ←
     latchMenu
@@ -235,7 +245,7 @@ step io placeholder = proc (l, previous) → do
           <*> handled
   let ready =
         ( \(mode, foci) qs h → case mode of
-            Walking focus → readyOf focus (finishedBy foci h) qs
+            Walking scope focus → readyOf focus (finishedBy foci h) (qs scope)
             InMenu → Nothing
         )
           <$> view
@@ -243,7 +253,7 @@ step io placeholder = proc (l, previous) → do
           <*> handled
       wanted = maybe ready (constDyn . Just) session.pinned
   found ← case session.mode of
-    Walking _ → pin io ⤙ (l, wanted)
+    Walking _ _ → pin io ⤙ (l, wanted)
     InMenu → returnA ⤙ constDyn Nothing
   let prompt = screen placeholder <$> l.store.menu <*> l.store.queues <*> l.opened <*> handled <*> view <*> found
   answer ← selectDyn <<< distinct ⤙ prompt
@@ -257,7 +267,7 @@ step io placeholder = proc (l, previous) → do
     Acted f action → do
       outcome ← runAction io ⤙ action
       case outcome of
-        StillOpen → returnA ⤙ Right settled{pinned = case settled.mode of Walking _ → Just f; InMenu → Nothing}
+        StillOpen → returnA ⤙ Right settled{pinned = case settled.mode of Walking _ _ → Just f; InMenu → Nothing}
         Finishing act → do
           n ← effectIO io (\(l', a) → l'.start a) ⤙ (l, act)
           returnA
@@ -285,15 +295,15 @@ step io placeholder = proc (l, previous) → do
       effectIO io (.store.reload) ⤙ l
       returnA ⤙ Right settled
     Picked (Entry (Hide key)) → returnA ⤙ Right settled{handled = h{hidden = Set.insert key h.hidden}}
-    Picked (Entry WorkThrough) → returnA ⤙ Right clear{mode = Walking Nothing}
-    Picked (Entry (WorkOn focus)) → returnA ⤙ Right clear{mode = Walking (Just focus)}
+    Picked (Entry (WorkThrough scope)) → returnA ⤙ Right clear{mode = Walking scope Nothing}
+    Picked (Entry (WorkOn focus)) → returnA ⤙ Right clear{mode = Walking Urgent (Just focus)}
     Picked ResetSkipped →
       returnA
         ⤙
           Right
             clear
               { handled = settled.handled{skipped = mempty, hidden = mempty, finished = mempty}
-              , mode = Walking Nothing
+              , mode = Walking Urgent Nothing
               }
     Picked (Entry (Finish title act)) → do
       n ← effectIO io (\(l', a) → l'.start a) ⤙ (l, act)
@@ -318,8 +328,14 @@ step io placeholder = proc (l, previous) → do
 -- | The queues' focus of a mode: the one a walk is restricted to.
 focusOf ∷ Mode → Maybe Focus
 focusOf = \case
-  Walking focus → focus
+  Walking _ focus → focus
   InMenu → Nothing
+
+-- | The scope a mode works through; the menu's is 'Urgent'.
+scopeOf ∷ Mode → Scope
+scopeOf = \case
+  Walking scope _ → scope
+  InMenu → Urgent
 
 -- | The session brought up to date with what has loaded: finished titles the menu no longer lists
 --   are forgotten, and a walk that has run out of items ends; every focus whose queues are cleared
@@ -329,7 +345,7 @@ tidy io = proc (l, previous) → do
   loaded ← sampleDyn ⤙ l.store.menu
   queues ← sampleDyn ⤙ l.store.queues
   contents ← sampleDyn ⤙ l.store.contents
-  let names = ordNub ((.name) <$> queues)
+  let names = ordNub ((.name) <$> queues Urgent)
       prune render h = h{finished = Set.intersection h.finished (render h.hidden names).listed}
       pruned = previous{handled = maybe previous.handled (`prune` previous.handled) (loaded >>= rightToMaybe)}
       (mode, done) = case previous.pinned of
@@ -362,8 +378,8 @@ data MenuChoice
 
 -- | The item sources as the app sees them.
 data Store t = MkStore
-  { queues ∷ Dynamic t [Queue]
-  -- ^ Every queue in processing order, from the sources as last loaded.
+  { queues ∷ Dynamic t (Scope → [Queue])
+  -- ^ Every queue of the scope in processing order, from the sources as last loaded.
   , contents ∷ Dynamic t [Queue]
   -- ^ Every queue with all it holds in any work mode, whether a Habitica daily names it or not, as
   --   its source's most recent load gave it: loading or failed rather than older data.
@@ -394,12 +410,12 @@ data Live t = MkLive
   , results ∷ Dynamic t (Map Int (Either Text ()))
   -- ^ Results of the effects started with 'start', by number; 'Left' as from 'attempt'.
   , opened ∷ Dynamic t (Map Text Opened)
-  -- ^ Openings by key, kept while the key is listed in a queue.
+  -- ^ Openings by key, kept while the key is listed in a queue of the 'Full' scope.
   , start ∷ IO () → IO Int
   -- ^ Run the effect on the worker; its number in 'results'.
   , open ∷ Item → IO ()
   -- ^ Open the item now; its key's opening is replaced once done.
-  , ahead ∷ Maybe Focus → Handled → IO ()
+  , ahead ∷ Scope → Maybe Focus → Handled → IO ()
   -- ^ Where a walk stands: the first two items it would offer are opened in the background.
   }
 
@@ -418,8 +434,8 @@ data State = MkState
 data Mode
   = -- | The menu.
     InMenu
-  | -- | Working through the queues, only those the focus names if there is one.
-    Walking (Maybe Focus)
+  | -- | Working through the scope's queues, only those the focus names if there is one.
+    Walking Scope (Maybe Focus)
 
 -- | What was picked on the screen.
 data Answer
@@ -446,10 +462,11 @@ live io worker = effect \store → MkReflexAction $ effReader \r → withReflex 
   results ← reflex r (foldDyn (uncurry Map.insert) mempty settled)
   (counter, inFlight) ← effIO io ((,) <$> newIORef (0 ∷ Int) <*> newIORef (Set.empty ∷ Set (Text, Text)))
   (openedEv, deliver) ← reflex r newTriggerEvent
-  let listedKeys = ffor store.queues \qs →
-        if any (isNothing . (.items)) qs
-          then Nothing
-          else Just (Set.fromList [item.key | q ← qs, Just (Right items) ← [q.items], item ← toList items])
+  let listedKeys = ffor store.queues \byScope →
+        let qs = byScope Full
+         in if any (isNothing . (.items)) qs
+              then Nothing
+              else Just (Set.fromList [item.key | q ← qs, Just (Right items) ← [q.items], item ← toList items])
       changes = leftmost [uncurry Insert <$> openedEv, Prune <$> updated listedKeys]
       change = \case
         Insert key o → Map.insert key o
@@ -472,13 +489,13 @@ live io worker = effect \store → MkReflexAction $ effReader \r → withReflex 
       keyed = fmap \item → (item.key, item.version)
       needed ops = filter \item → maybe True ((/= item.version) . (.version)) (Map.lookup item.key ops)
   (aheadEv, setAhead) ← reflex r newTriggerEvent
-  want ← reflex r (holdDyn (Nothing, emptyHandled) aheadEv)
+  want ← reflex r (holdDyn ((Urgent, Nothing), emptyHandled) aheadEv)
   nextItems ←
     reflex
       r
       ( holdUniqDynBy
           (\a b → keyed a == keyed b)
-          (ffor ((,) <$> want <*> store.queues) \(w, qs) → take 2 (uncurry pendingItems w qs))
+          (ffor ((,) <$> want <*> store.queues) \(((scope, focus), h), qs) → take 2 (pendingItems focus h (qs scope)))
       )
   initialOps ← reflex r (sample (current opened))
   initialNext ← reflex r (sample (current nextItems))
@@ -493,7 +510,7 @@ live io worker = effect \store → MkReflexAction $ effReader \r → withReflex 
       , opened
       , start = startEffect
       , open
-      , ahead = curry setAhead
+      , ahead = \scope focus h → setAhead ((scope, focus), h)
       }
 
 -- | What the session remembers: item keys, so lagging sources do not offer them again, and titles the menu leaves out.
@@ -608,13 +625,13 @@ latchMenu = effect \d → MkReflexAction $ effReader \r → withReflex r do
   initial ← reflex r (sample (current d))
   case fst initial of
     InMenu → pure d
-    Walking _ → do
+    Walking _ _ → do
       firstMenu ← reflex r (headE (ffilter (isMenu . fst) (updated d)))
       reflex r (join <$> holdDyn d (constDyn <$> firstMenu))
  where
   isMenu = \case
     InMenu → True
-    Walking _ → False
+    Walking _ _ → False
 
 -- | The prompt without the updates that change neither its text nor its options' labels, which the
 --   terminal would redraw as an image each time.
@@ -625,15 +642,17 @@ distinct = effect \d → MkReflexAction $ effReader \r → withReflex r do
   reflex r (holdUniqDynBy (\a b → a.msg == b.msg && fmap fst a.opts == fmap fst b.opts) d)
 
 -- | The menu with what has loaded so far.
-menuPrompt ∷ Menu → Handled → Loaded (Set Text → [Text] → Menu) → [Queue] → Prompt (Seq (Text, MenuChoice))
-menuPrompt placeholder handled loaded queues =
-  let skipped = skippedCount handled queues
+menuPrompt ∷ Menu → Handled → Loaded (Set Text → [Text] → Menu) → (Scope → [Queue]) → Prompt (Seq (Text, MenuChoice))
+menuPrompt placeholder handled loaded byScope =
+  let queues = byScope Urgent
+      skipped = skippedCount handled (byScope Full)
       skippedNote = if skipped == 0 then "" else [i| (#{skipped} übersprungen)|] ∷ Text
       countsLine = case queueCounts handled queues of
         Nothing | skipped == 0 → Nothing
         counts → Just (fromMaybe "Alles erledigt" counts <> skippedNote)
-      offered = \case
-        (_, WorkThrough) → isJust countsLine
+      walkOffered = \case
+        (_, WorkThrough scope) →
+          isJust (queueCounts handled (byScope scope)) || skippedCount handled (byScope scope) > 0
         _ → True
       names = ordNub ((.name) <$> queues)
       waiting = [(queue.name, item.key) | queue ← queues, item ← toList (pendingIn handled queue)]
@@ -645,7 +664,7 @@ menuPrompt placeholder handled loaded queues =
            in (m.summary waiting, m.entries)
    in MkPrompt
         (summary <> foldMap ("\n\n" <>) countsLine)
-        ( fmap (fmap Entry) (Seq.filter offered entries)
+        ( fmap (fmap Entry) (Seq.filter walkOffered entries)
             <> fromList
               [ ("Übersprungene zurücksetzen", ResetSkipped)
               | skipped > 0 || not (Set.null handled.hidden) || not (Set.null handled.finished)
@@ -659,21 +678,21 @@ menuPrompt placeholder handled loaded queues =
 --   or to the menu if it offers none. In the menu, every focus it lists whose queue is cleared
 --   counts as finished too. The finished focuses, in order. A focus whose title already counts as
 --   finished is passed without being listed again.
-walkEnd ∷ Loaded (Set Text → [Text] → Menu) → [Queue] → (Text → Bool) → Handled → Mode → (Mode, [Focus])
-walkEnd loaded queues cleared = go []
+walkEnd ∷ Loaded (Set Text → [Text] → Menu) → (Scope → [Queue]) → (Text → Bool) → Handled → Mode → (Mode, [Focus])
+walkEnd loaded byScope cleared = go []
  where
-  names = ordNub ((.name) <$> queues)
+  names = ordNub ((.name) <$> byScope Urgent)
   rendered h = (\render → render (h.hidden <> h.finished) names) <$> (loaded >>= rightToMaybe)
   go acc h = \case
     InMenu → (InMenu, reverse acc <> filter (cleared . (.queue)) (maybe [] (.foci) (rendered h)))
-    mode@(Walking focus) → case pending focus h queues of
+    mode@(Walking scope focus) → case pending focus h (byScope scope) of
       Just (Right NoneLeft) → case focus of
         Just f
           | cleared f.queue →
               let h' = h{finished = Set.insert f.title h.finished}
                   listed = [f | f.title `Set.notMember` h.finished]
                   next = rendered h' >>= \m → viaNonEmpty head [f' | (_, WorkOn f') ← toList m.entries]
-               in go (listed <> acc) h' (maybe InMenu (Walking . Just) next)
+               in go (listed <> acc) h' (maybe InMenu (Walking scope . Just) next)
         _ → go acc h InMenu
       _ → (mode, reverse acc)
 
@@ -682,16 +701,16 @@ walkEnd loaded queues cleared = go []
 screen
   ∷ Menu
   → Loaded (Set Text → [Text] → Menu)
-  → [Queue]
+  → (Scope → [Queue])
   → Map Text Opened
   → Handled
   → (Mode, [Focus])
   -- ^ Where the walk stands and the focuses it finished on the way, as 'walkEnd' gives them.
   → Maybe Found
   → Prompt (Seq (Text, Answer))
-screen placeholder loaded queues opened handled (mode, foci) = \case
+screen placeholder loaded byScope opened handled (mode, foci) = \case
   Just found →
-    let sharing = filter ((== found.name) . (.name)) queues
+    let sharing = filter ((== found.name) . (.name)) (byScope (scopeOf mode))
         counts = [(queue.unread, length (pendingIn handled queue)) | queue ← sharing]
         total = sum (snd <$> counts)
         unread = sum [n | (True, n) ← counts]
@@ -705,9 +724,9 @@ screen placeholder loaded queues opened handled (mode, foci) = \case
     let handled' = finishedBy foci handled
      in case mode of
           InMenu →
-            let menu = menuPrompt placeholder handled' loaded queues
+            let menu = menuPrompt placeholder handled' loaded byScope
              in menu{opts = fmap (fmap Picked) menu.opts}
-          Walking focus → case pending focus handled' queues of
+          Walking scope focus → case pending focus handled' (byScope scope) of
             Just (Left err) → MkPrompt ("Laden fehlgeschlagen.\n\n" <> plainTypst err) (one ("Hauptmenü", BackToMenu))
             _ → MkPrompt "Lädt …" (one ("Hauptmenü", BackToMenu))
 
