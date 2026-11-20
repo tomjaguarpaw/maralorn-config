@@ -601,13 +601,13 @@ pin io = effect \(l, d) → MkReflexAction $ effReader \r → withReflex r do
             effIO io (unless (Map.member found.item.key ops) (l.open found.item))
       reflex r (holdDyn Nothing (Just <$> arrived))
 
--- | The walk's position as it changes, until it reaches the menu, which it then keeps: a menu
+-- | The walk's position as it changes. A walk that reaches the menu keeps that menu: a menu
 --   reached because nothing was left stays on screen when a later load brings a new item.
 latchMenu ∷ Reflex.Reflex t ⇒ Dialog e t (Dynamic t (Mode, [Focus])) (Dynamic t (Mode, [Focus]))
 latchMenu = effect \d → MkReflexAction $ effReader \r → withReflex r do
   initial ← reflex r (sample (current d))
   case fst initial of
-    InMenu → pure (constDyn initial)
+    InMenu → pure d
     Walking _ → do
       firstMenu ← reflex r (headE (ffilter (isMenu . fst) (updated d)))
       reflex r (join <$> holdDyn d (constDyn <$> firstMenu))
@@ -656,15 +656,16 @@ menuPrompt placeholder handled loaded queues =
 -- | Where a walk stands once the queues are looked at again: 'Walking' moves to the menu when no
 --   item is left, and when the focus's queues are cleared, as the given test says of its queue's
 --   name, it counts the focus as finished and moves on to the focus the loaded menu offers next,
---   or to the menu if it offers none. The finished focuses, in order. A focus whose title already
---   counts as finished is passed without being listed again.
+--   or to the menu if it offers none. In the menu, every focus it lists whose queue is cleared
+--   counts as finished too. The finished focuses, in order. A focus whose title already counts as
+--   finished is passed without being listed again.
 walkEnd ∷ Loaded (Set Text → [Text] → Menu) → [Queue] → (Text → Bool) → Handled → Mode → (Mode, [Focus])
 walkEnd loaded queues cleared = go []
  where
   names = ordNub ((.name) <$> queues)
   rendered h = (\render → render (h.hidden <> h.finished) names) <$> (loaded >>= rightToMaybe)
   go acc h = \case
-    InMenu → (InMenu, reverse acc)
+    InMenu → (InMenu, reverse acc <> filter (cleared . (.queue)) (maybe [] (.foci) (rendered h)))
     mode@(Walking focus) → case pending focus h queues of
       Just (Right NoneLeft) → case focus of
         Just f
