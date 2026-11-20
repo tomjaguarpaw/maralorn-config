@@ -303,7 +303,7 @@ step io placeholder = proc (l, previous) → do
           Right
             clear
               { handled = settled.handled{skipped = mempty, hidden = mempty, finished = mempty}
-              , mode = Walking Urgent Nothing
+              , mode = InMenu
               }
     Picked (Entry (Finish title act)) → do
       n ← effectIO io (\(l', a) → l'.start a) ⤙ (l, act)
@@ -371,7 +371,7 @@ finishing io = proc (l, session, foci) → do
 data MenuChoice
   = -- | One of the menu's own entries.
     Entry MenuEntry
-  | -- | Forget the skipped, the hidden and the finished items and work through all queues.
+  | -- | Forget the skipped, the hidden and the finished items and show the menu again.
     ResetSkipped
   | -- | Load every source again now.
     Refresh
