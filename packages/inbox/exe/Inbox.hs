@@ -188,7 +188,7 @@ data Focus = MkFocus
   -- ^ The menu's title for the entry, left out of the menu like one finished with 'Finish' once
   --   'finish' succeeded.
   , finish ∷ IO ()
-  -- ^ Run once those queues have no item left apart from ones handled this session.
+  -- ^ Run once every queue with this name holds, in any work mode, only items handled this session.
   }
 
 -- | Show the menu for as long as the page is open. Every source loads in the background and
@@ -221,13 +221,14 @@ step io placeholder = proc (l, previous) → do
   view ←
     latchMenu
       ⤙
-        ( \loaded qs h →
+        ( \loaded qs cs h →
             if isJust session.pinned
               then (session.mode, [])
-              else walkEnd loaded qs h session.mode
+              else walkEnd loaded qs (emptied cs h.done) h session.mode
         )
           <$> l.store.menu
           <*> l.store.queues
+          <*> l.store.contents
           <*> handled
   let ready =
         ( \(mode, foci) qs h → case mode of
@@ -324,11 +325,12 @@ tidy ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t (Live t, State) State
 tidy io = proc (l, previous) → do
   loaded ← sampleDyn ⤙ l.store.menu
   queues ← sampleDyn ⤙ l.store.queues
+  contents ← sampleDyn ⤙ l.store.contents
   let names = ordNub ((.name) <$> queues)
       prune render h = h{finished = Set.intersection h.finished (render h.hidden names).listed}
       pruned = previous{handled = maybe previous.handled (`prune` previous.handled) (loaded >>= rightToMaybe)}
       (mode, done) = case previous.pinned of
-        Nothing → walkEnd loaded queues pruned.handled pruned.mode
+        Nothing → walkEnd loaded queues (emptied contents pruned.handled.done) pruned.handled pruned.mode
         Just _ → (pruned.mode, [])
   finishing io ⤙ (l, pruned{mode}, done)
 
@@ -533,8 +535,6 @@ data Outcome
 data Next a
   = -- | The item to show.
     Ready a
-  | -- | The focus's queues hold only items an action finished this session.
-    FocusDone Focus
   | -- | No item is left to offer.
     NoneLeft
   deriving stock (Functor, Foldable, Traversable)
@@ -651,24 +651,26 @@ menuPrompt placeholder handled loaded queues =
         )
 
 -- | Where a walk stands once the queues are looked at again: 'Walking' moves to the menu when no
---   item is left, and past every focus whose queues hold only handled items to the focus the loaded
---   menu offers next, or to the menu if it offers none. The finished focuses, in order. A focus
---   whose title already counts as finished is passed without being listed again.
-walkEnd ∷ Loaded (Set Text → [Text] → Menu) → [Queue] → Handled → Mode → (Mode, [Focus])
-walkEnd loaded queues = go []
+--   item is left, and when the focus's queues are cleared, as the given test says of its queue's
+--   name, it counts the focus as finished and moves on to the focus the loaded menu offers next,
+--   or to the menu if it offers none. The finished focuses, in order. A focus whose title already
+--   counts as finished is passed without being listed again.
+walkEnd ∷ Loaded (Set Text → [Text] → Menu) → [Queue] → (Text → Bool) → Handled → Mode → (Mode, [Focus])
+walkEnd loaded queues cleared = go []
  where
   names = ordNub ((.name) <$> queues)
+  rendered h = (\render → render (h.hidden <> h.finished) names) <$> (loaded >>= rightToMaybe)
   go acc h = \case
     InMenu → (InMenu, reverse acc)
     mode@(Walking focus) → case pending focus h queues of
-      Just (Right NoneLeft) → (InMenu, reverse acc)
-      Just (Right (FocusDone f)) →
-        let h' = h{finished = Set.insert f.title h.finished}
-            listed = [f | f.title `Set.notMember` h.finished]
-            next = do
-              render ← loaded >>= rightToMaybe
-              viaNonEmpty head [f' | (_, WorkOn f') ← toList (render (h'.hidden <> h'.finished) names).entries]
-         in maybe (InMenu, reverse (listed <> acc)) (go (listed <> acc) h' . Walking . Just) next
+      Just (Right NoneLeft) → case focus of
+        Just f
+          | cleared f.queue →
+              let h' = h{finished = Set.insert f.title h.finished}
+                  listed = [f | f.title `Set.notMember` h.finished]
+                  next = rendered h' >>= \m → viaNonEmpty head [f' | (_, WorkOn f') ← toList m.entries]
+               in go (listed <> acc) h' (maybe InMenu (Walking . Just) next)
+        _ → go acc h InMenu
       _ → (mode, reverse acc)
 
 -- | The screen: the pinned item with its opening, otherwise the menu or the walk's wait or error
@@ -726,19 +728,14 @@ pendingIn handled queue = case queue.items of
   _ → mempty
 
 -- | What the queues offer a walk next: the first item of the focus's queues the remembered keys do
---   not hide; otherwise whether the focus is finished. 'Nothing' while a queue the decision needs
+--   not hide, otherwise that none is left. 'Nothing' while a queue the decision needs
 --   is loading: those up to the first with a pending item and those sharing its name, or every
 --   offered queue when none has one. 'Left' when one of them could not be loaded.
 pending ∷ Maybe Focus → Handled → [Queue] → Maybe (Either Text (Next Found))
 pending focus h queues = go (offered focus queues)
  where
   go = \case
-    [] →
-      Just . Right $
-        let listed = [item | queue ← offered focus queues, Just (Right items) ← [queue.items], item ← toList items]
-         in case focus of
-              Just f | all ((`Set.member` h.done) . (.key)) listed → FocusDone f
-              _ → NoneLeft
+    [] → Just (Right NoneLeft)
     queue : rest → case queue.items of
       Nothing → Nothing
       Just (Left err) → Just (Left err)
@@ -747,6 +744,16 @@ pending focus h queues = go (offered focus queues)
         item :<| _ →
           traverse (fmap void . (.items)) (filter ((== queue.name) . (.name)) rest)
             <&> \sharing → Ready MkFound{name = queue.name, item} <$ sequence_ sharing
+
+-- | Whether the queues of the given name hold only items with the given keys: not while one of
+--   them is loading or failed, nor when there is none.
+emptied ∷ [Queue] → Set Text → Text → Bool
+emptied contents gone name = not (null named) && all cleared named
+ where
+  named = filter ((== name) . (.name)) contents
+  cleared queue = case queue.items of
+    Just (Right items) → all ((`Set.member` gone) . (.key)) items
+    _ → False
 
 -- | All pending items of a walk with the focus, in the order it offers them.
 pendingItems ∷ Maybe Focus → Handled → [Queue] → [Item]
