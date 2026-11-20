@@ -278,14 +278,14 @@ fromWorkMode from mode loaded =
     Right _ → Just (Right mempty)
 
 -- | The work mode the work queues are shown in when every queue is worked through completely:
---   all of them, unless the work mode is Holiday.
+--   Working, so that every work queue shows completely, unless the work mode is Holiday.
 completeMode ∷ WorkMode → WorkMode
 completeMode = \case
   Holiday → Holiday
   _ → Working
 
--- | All queues of the scope in processing order for the current work mode: the unread pass of every
---   mail queue, then the read pass of those a Habitica daily names right now, then the Vikunja
+-- | All queues of the scope in processing order. In 'Urgent' they are, for the current work mode: the
+--   unread pass of every mail queue, then the read pass of those a Habitica daily names right now, then the Vikunja
 --   inbox, then the unsortiert Vikunja tasks, then the GitHub review requests while a Habitica
 --   daily names them, then the GitHub issues assigned for discussion while the work mode is
 --   Working. A daily names a queue as 'habiticaQueue' says; when Habitica cannot be read, every

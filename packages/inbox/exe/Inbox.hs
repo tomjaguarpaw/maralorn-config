@@ -410,7 +410,7 @@ data Live t = MkLive
   , results ∷ Dynamic t (Map Int (Either Text ()))
   -- ^ Results of the effects started with 'start', by number; 'Left' as from 'attempt'.
   , opened ∷ Dynamic t (Map Text Opened)
-  -- ^ Openings by key, kept while the key is listed in a queue of the 'Full' scope.
+  -- ^ Openings by key, kept while the key is listed in a queue of either scope.
   , start ∷ IO () → IO Int
   -- ^ Run the effect on the worker; its number in 'results'.
   , open ∷ Item → IO ()
@@ -463,7 +463,7 @@ live io worker = effect \store → MkReflexAction $ effReader \r → withReflex 
   (counter, inFlight) ← effIO io ((,) <$> newIORef (0 ∷ Int) <*> newIORef (Set.empty ∷ Set (Text, Text)))
   (openedEv, deliver) ← reflex r newTriggerEvent
   let listedKeys = ffor store.queues \byScope →
-        let qs = byScope Full
+        let qs = byScope Urgent <> byScope Full
          in if any (isNothing . (.items)) qs
               then Nothing
               else Just (Set.fromList [item.key | q ← qs, Just (Right items) ← [q.items], item ← toList items])
@@ -645,7 +645,7 @@ distinct = effect \d → MkReflexAction $ effReader \r → withReflex r do
 menuPrompt ∷ Menu → Handled → Loaded (Set Text → [Text] → Menu) → (Scope → [Queue]) → Prompt (Seq (Text, MenuChoice))
 menuPrompt placeholder handled loaded byScope =
   let queues = byScope Urgent
-      skipped = skippedCount handled (byScope Full)
+      skipped = skippedCount handled (byScope Urgent <> byScope Full)
       skippedNote = if skipped == 0 then "" else [i| (#{skipped} übersprungen)|] ∷ Text
       countsLine = case queueCounts handled queues of
         Nothing | skipped == 0 → Nothing
@@ -673,7 +673,7 @@ menuPrompt placeholder handled loaded byScope =
         )
 
 -- | Where a walk stands once the queues are looked at again: 'Walking' moves to the menu when no
---   item is left, and when the focus's queues are cleared, as the given test says of its queue's
+--   item is left in its scope, and when the focus's queues are cleared, as the given test says of its queue's
 --   name, it counts the focus as finished and moves on to the focus the loaded menu offers next,
 --   or to the menu if it offers none. In the menu, every focus it lists whose queue is cleared
 --   counts as finished too. The finished focuses, in order. A focus whose title already counts as
@@ -832,16 +832,17 @@ queueCounts handled queues =
         [] → Nothing
         parts → Just (Text.intercalate " · " parts)
 
--- | How many skipped items the queues still list in the version they were skipped in.
+-- | How many distinct skipped items the queues still list in the version they were skipped in.
 skippedCount ∷ Handled → [Queue] → Int
 skippedCount handled queues =
-  length
-    [ ()
-    | queue ← queues
-    , Just (Right items) ← [queue.items]
-    , item ← toList items
-    , Map.lookup item.key handled.skipped == Just item.version
-    ]
+  Set.size $
+    Set.fromList
+      [ item.key
+      | queue ← queues
+      , Just (Right items) ← [queue.items]
+      , item ← toList items
+      , Map.lookup item.key handled.skipped == Just item.version
+      ]
 
 -- | Run the IO, giving the message of a failed HTTP request, external command, file access,
 --   GitHub request or JSON response instead of throwing it. The full exception also goes to stderr.
