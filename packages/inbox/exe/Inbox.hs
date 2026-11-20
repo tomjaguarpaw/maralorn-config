@@ -247,8 +247,8 @@ step io placeholder = proc (l, previous) → do
     InMenu → returnA ⤙ constDyn Nothing
   let prompt = screen placeholder <$> l.store.menu <*> l.store.queues <*> l.opened <*> handled <*> view <*> found
   answer ← selectDyn <<< distinct ⤙ prompt
-  (mode, foci) ← sampleDyn ⤙ view
-  settled ← finishing io ⤙ (l, session{mode}, foci)
+  (mode, _) ← sampleDyn ⤙ view
+  let settled = session{mode}
   let h = settled.handled
       clear = settled{pinned = Nothing}
   case answer of
@@ -322,8 +322,8 @@ focusOf = \case
   InMenu → Nothing
 
 -- | The session brought up to date with what has loaded: finished titles the menu no longer lists
---   are forgotten, and a walk that has run out of items ends, finishing every focus it has
---   completed (unless an item is pinned).
+--   are forgotten, and a walk that has run out of items ends; every focus whose queues
+--   are cleared is finished, the only place one is (unless an item is pinned).
 tidy ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t (Live t, State) State
 tidy io = proc (l, previous) → do
   loaded ← sampleDyn ⤙ l.store.menu
