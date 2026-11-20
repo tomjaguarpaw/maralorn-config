@@ -244,6 +244,13 @@ store io config linkMode opts = proc () → do
               <*> unsorted.latest
               <*> reviews.latest
               <*> discuss.latest
+        , contents =
+            queueContents linkMode opts
+              <$> mail.newest
+              <*> inbox.newest
+              <*> unsorted.newest
+              <*> reviews.newest
+              <*> discuss.newest
         , menu = matrix.latest
         , reload =
             sequence_
@@ -303,3 +310,27 @@ queueList linkMode opts mode named mail inbox unsorted reviews discuss =
     | let requested = reviewQueue linkMode refs (mode *> mail *> reviews)
     , offered requested.name
     ]
+
+-- | Every queue with all it would hold in any work mode, whether a Habitica daily names it or
+--   not, and keeping the issues a mail is about: what must be gone before a daily naming the queue
+--   counts as done.
+queueContents
+  ∷ Links
+  → Options
+  → Loaded (Map FilePath (Either Text [Thread]))
+  → Loaded (Seq Item)
+  → Loaded (Seq Item)
+  → Loaded [Issue]
+  → Loaded [Issue]
+  → [Queue]
+queueContents linkMode opts mail inbox unsorted reviews discuss =
+  [ mailQueue opts linkMode (Just (Right mode)) selection mail queue
+  | mode ← universe
+  , selection ← [Unread, Read]
+  , queue ← mailQueues
+  ]
+    <> [ MkQueue{name = "Inbox", unread = False, items = inbox}
+       , MkQueue{name = "Sortieren", unread = False, items = unsorted}
+       , reviewQueue linkMode [] reviews
+       , discussQueue linkMode [] discuss
+       ]

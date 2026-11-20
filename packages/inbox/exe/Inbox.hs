@@ -359,6 +359,9 @@ data MenuChoice
 data Store t = MkStore
   { queues ∷ Dynamic t [Queue]
   -- ^ Every queue in processing order, from the sources as last loaded.
+  , contents ∷ Dynamic t [Queue]
+  -- ^ Every queue with all it holds in any work mode, whether a Habitica daily names it or not, as
+  --   its source's most recent load gave it: loading or failed rather than older data.
   , menu ∷ Dynamic t (Loaded (Set Text → [Text] → Menu))
   -- ^ The start screen, given the titles to leave out and the names of the queues listed now.
   , reload ∷ IO ()
