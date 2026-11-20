@@ -249,7 +249,7 @@ step io placeholder = proc (l, previous) → do
   answer ← selectDyn <<< distinct ⤙ prompt
   (mode, _) ← sampleDyn ⤙ view
   let settled = session{mode}
-  let h = settled.handled
+      h = settled.handled
       clear = settled{pinned = Nothing}
   case answer of
     Passed f → returnA ⤙ Right clear{handled = h{skipped = Map.insert f.item.key f.item.version h.skipped}}
@@ -322,8 +322,8 @@ focusOf = \case
   InMenu → Nothing
 
 -- | The session brought up to date with what has loaded: finished titles the menu no longer lists
---   are forgotten, and a walk that has run out of items ends; every focus whose queues
---   are cleared is finished, the only place one is (unless an item is pinned).
+--   are forgotten, and a walk that has run out of items ends; every focus whose queues are cleared
+--   is finished, the only place one is (unless an item is pinned).
 tidy ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t (Live t, State) State
 tidy io = proc (l, previous) → do
   loaded ← sampleDyn ⤙ l.store.menu
@@ -732,9 +732,9 @@ pendingIn handled queue = case queue.items of
   _ → mempty
 
 -- | What the queues offer a walk next: the first item of the focus's queues the remembered keys do
---   not hide, otherwise that none is left. 'Nothing' while a queue the decision needs
---   is loading: those up to the first with a pending item and those sharing its name, or every
---   offered queue when none has one. 'Left' when one of them could not be loaded.
+--   not hide, otherwise that none is left. 'Nothing' while a queue the decision needs is loading:
+--   those up to the first with a pending item and those sharing its name, or every offered queue
+--   when none has one. 'Left' when one of them could not be loaded.
 pending ∷ Maybe Focus → Handled → [Queue] → Maybe (Either Text (Next Found))
 pending focus h queues = go (offered focus queues)
  where

@@ -490,7 +490,7 @@ fetchDayStart options = (.preferences.dayStart) <$> fetch @DayStartUser options 
 post ∷ Wreq.Options → Text → IO ()
 post options path = void (Wreq.postWith options [i|#{apiUrl}#{path}|] (Aeson.object []))
 
--- | Check off a todo, or a daily.
+-- | Check off a todo.
 completeTodo ∷ Wreq.Options → Text → IO ()
 completeTodo options todoId = post options [i|/tasks/#{todoId}/score/up|]
 

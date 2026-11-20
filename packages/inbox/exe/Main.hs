@@ -100,10 +100,11 @@ loadingMenu ∷ Options → Menu
 loadingMenu opts = MkMenu{summary = const "*Jetzt:* wird geladen …", entries = actions opts, listed = mempty, foci = []}
 
 -- | The start screen: what to do now and the next few items, a table of how much waits in each
---   visible context, then the actions, a switch per context and a button for each other work mode, among them marking the current item done where it comes from.
---   Skipping the current item hides it until the inbox is closed or “Übersprungene zurücksetzen” is
---   chosen; the result gives the menu for the titles hidden with „Überspringen“ and the names of the
---   queues listed now, of which a Habitica daily item must name one to offer its focus entry or be among the menu's foci.
+--   visible context, then the actions, a switch per context and a button for each other work mode,
+--   among them marking the current item done where it comes from. Skipping the current item hides
+--   it until the inbox is closed or “Übersprungene zurücksetzen” is chosen; the result gives the
+--   menu for the titles hidden with „Überspringen“ and the names of the queues listed now, of which
+--   a Habitica daily item must name one to offer its focus entry or be among the menu's foci.
 menu ∷ MatrixConfig → Options → IO (Set Text → [Text] → Menu)
 menu config opts = do
   workMode ← workModeNow
