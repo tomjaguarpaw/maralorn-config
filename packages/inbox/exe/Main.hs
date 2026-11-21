@@ -75,15 +75,15 @@ main =
     [] → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runTermDialog io (inboxApp io worker (store io config Listed opts) (loadingMenu opts))
+        runTermDialog io (inboxApp io worker (store io (pure True) config Listed opts) (loadingMenu opts))
     ["--window"] → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runHtmlWindow io "inbox" (inboxApp io worker (store io config Listed opts) (loadingMenu opts))
+        runHtmlWindow io "inbox" (inboxApp io worker (store io (pure True) config Listed opts) (loadingMenu opts))
     [arg] | Just port ← readMaybe arg → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runHtmlDialog io port (inboxApp io worker (store io config Clickable opts) (loadingMenu opts))
+        runHtmlDialog io port (inboxApp io worker (store io (pure True) config Clickable opts) (loadingMenu opts))
     _ → die "usage: inbox [PORT | --window]"
  where
   setup = (,) <$> defaultOptions <*> readMatrixConfig
@@ -228,18 +228,19 @@ mailQueues =
 pollSeconds ∷ Int
 pollSeconds = 60
 
--- | Every source loads in the background; the queues and the menu follow what has loaded.
-store ∷ Reflex t ⇒ IOE e → MatrixConfig → Links → Options → Dialog e t () (Store t)
-store io config linkMode opts = proc () → do
-  mode ← source io pollSeconds (fromMaybe Available <$> workModeNow) ⤙ ()
-  named ← source io pollSeconds (namedQueues config) ⤙ ()
-  mail ← sourceWith io Nothing keepListed (listMail mailQueues) ⤙ ()
+-- | Every source loads in the background while the transaction gives 'True'; the queues and the menu
+--   follow what has loaded.
+store ∷ Reflex t ⇒ IOE e → STM Bool → MatrixConfig → Links → Options → Dialog e t () (Store t)
+store io watched config linkMode opts = proc () → do
+  mode ← source io watched pollSeconds (fromMaybe Available <$> workModeNow) ⤙ ()
+  named ← source io watched pollSeconds (namedQueues config) ⤙ ()
+  mail ← sourceWith io watched Nothing keepListed (listMail mailQueues) ⤙ ()
   effectIO io (watchMail mailQueues) ⤙ mail.reload
-  inbox ← source io pollSeconds (vikunjaInboxItems opts) ⤙ ()
-  unsorted ← source io pollSeconds (vikunjaUnsortedItems opts) ⤙ ()
-  reviews ← source io pollSeconds (reviewRequests =<< getToken) ⤙ ()
-  discuss ← source io pollSeconds (discussRequests =<< getToken) ⤙ ()
-  matrix ← source io pollSeconds (menu config opts) ⤙ ()
+  inbox ← source io watched pollSeconds (vikunjaInboxItems opts) ⤙ ()
+  unsorted ← source io watched pollSeconds (vikunjaUnsortedItems opts) ⤙ ()
+  reviews ← source io watched pollSeconds (reviewRequests =<< getToken) ⤙ ()
+  discuss ← source io watched pollSeconds (discussRequests =<< getToken) ⤙ ()
+  matrix ← source io watched pollSeconds (menu config opts) ⤙ ()
   returnA
     ⤙
       MkStore
