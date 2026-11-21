@@ -617,7 +617,7 @@ fuzzyScript ∷ Text
 fuzzyScript =
   $$(bindCode (addDependentFile "vendor/fzf.umd.js" *> liftIO (decodeUtf8 <$> readFileBS "vendor/fzf.umd.js")) liftTyped)
 
--- | Follows the screen version over server-sent events and swaps the dialog
+-- | Follows the screen version over server-sent events while the page is visible and swaps the dialog
 -- area when it changes, keeping what the user typed and where they scrolled in the same question.
 -- Marks a submitted form as pending and flashes the message when a new question arrives.
 -- Ranks and highlights the search options with fzf as the user types; the arrow keys move the
@@ -628,7 +628,7 @@ liveScript ∷ Text
 liveScript =
   [__i|
     const box = () => document.getElementById("dialog");
-    let latest = 0, delay = 1000;
+    let latest = 0, delay = 1000, source = null;
     const arrived = (dialog) => {
       const question = dialog.dataset.question;
       try {
@@ -770,15 +770,21 @@ liveScript =
       }
     };
     const listen = () => {
-      const source = new EventSource("/events");
-      source.onopen = () => { delay = 1000; };
-      source.onmessage = (event) => refresh(event.data);
-      source.onerror = () => {
-        if (source.readyState !== EventSource.CLOSED) return;
+      if (document.hidden || (source && source.readyState !== EventSource.CLOSED)) return;
+      const current = new EventSource("/events");
+      source = current;
+      current.onopen = () => { delay = 1000; };
+      current.onmessage = (event) => refresh(event.data);
+      current.onerror = () => {
+        if (current.readyState !== EventSource.CLOSED) return;
         setTimeout(listen, delay);
         delay = Math.min(delay * 2, 30000);
       };
     };
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) source?.close();
+      else listen();
+    });
     if (navigator.vibrate) document.addEventListener("click", (event) => { if (event.target.closest?.("\#dialog :is(button, a)")) navigator.vibrate(10); });
     document.addEventListener("submit", (event) => {
       const form = event.target;
