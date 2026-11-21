@@ -35,7 +35,6 @@ import Bluefin.Dialog
   ( App
   , Dialog
   , Prompt (..)
-  , editor
   , effect
   , effectIO
   , effectIOAsync
@@ -149,7 +148,7 @@ data Action
   | -- | Ask for a line of text (typst question, then the suggested answer) and continue with
     --   the resulting action; 'Left' is an error shown while asking again.
     Ask Text Text (Text → Either Text Action)
-  | -- | Show plain text in full, outside the typst prompt, then return to the item's choices.
+  | -- | Show a message (typst) with a single “OK”, then return to the item's choices.
     Display Text
   | -- | Ask a follow-up question (typst) whose options load when it is shown; it shows at once
     --   and fills in when they arrive.
@@ -582,14 +581,12 @@ turnStart = proc (l, session) → do
   let (settled, failures) = settle results session
   if null failures
     then returnA ⤙ ()
-    else do
-      _ ←
-        editor
-          ⤙
-            MkPrompt
-              ""
-              (Text.intercalate "\n\n" ("Im Hintergrund fehlgeschlagen; das Element wird wieder angeboten." : failures))
-      returnA ⤙ ()
+    else
+      select
+        ⤙
+          MkPrompt
+            (plainTypst (Text.intercalate "\n\n" ("Im Hintergrund fehlgeschlagen; das Element wird wieder angeboten." : failures)))
+            (one ("OK", ()))
   returnA ⤙ settled
 
 -- | The item a walk with the focus takes next, if the queues decide it.
@@ -789,15 +786,13 @@ runAction io = untilLeft follow
   follow = proc action → case action of
     Act act → returnA ⤙ Left (Finishing act)
     Edit item act → returnA ⤙ Left (Editing item act)
-    Run act → effectIO io (fmap (either (Right . Display) (const (Left StillOpen))) . attempt) ⤙ act
+    Run act → effectIO io (fmap (either (Right . Display . plainTypst) (const (Left StillOpen))) . attempt) ⤙ act
     Choose question opts → select ⤙ MkPrompt question (fmap (fmap Right) opts <> one ("Zurück", Left StillOpen))
     Search question opts → search ⤙ MkPrompt question (one ("Zurück", Left StillOpen) <> fmap (fmap Right) opts)
     Ask question prefill parse → do
       answer ← validatedText ⤙ (question, parse . Text.strip, prefill)
       returnA ⤙ maybe (Left StillOpen) Right answer
-    Display full → do
-      _ ← editor ⤙ MkPrompt "" full
-      returnA ⤙ Left StillOpen
+    Display message → select ⤙ MkPrompt message (one ("OK", Left StillOpen))
     Load question load → do
       opts ← effectIOAsync io attempt ⤙ load
       selectDyn ⤙ loadPrompt question <$> opts

@@ -253,25 +253,28 @@ mailItem opts linkMode folder MkThread{files, ref, messageIds} =
         let short = shortenThread mails
         (status, request) ← maybe (pure (Nothing, Nothing)) fetchState ref
         let rows = foldMap (reviewRows now) request <> maybe [] (`statusRows` status) ref
+            reviews = foldMap (reviewTypst now messageIds) request
         body ←
           threadTypst
             rows
             (last mails)
             (maybe (toList mails) fst short)
-            (foldMap (reviewTypst now messageIds) request)
+            reviews
             (snd <$> short)
+        whole ← forM short \_ → threadTypst rows (last mails) (toList mails) reviews Nothing
         full ← Text.intercalate "\n\n" <$> traverse mailText (toList mails)
         let urls = links full
             named = anchors full
             label n url = show n <> ". " <> maybe url (\anchor → anchor <> " — " <> url) (Map.lookup url named)
-            shown = case linkMode of
-              Clickable → body
-              Listed → numberLinks urls body
+            linked = case linkMode of
+              Clickable → id
+              Listed → numberLinks urls
+            shown = linked body
         pure
           ( shown
           , mailActions opts folder files unsubscribeUrl
               <> fromList [("Auf GitHub öffnen", Run (openUrl (refUrl r))) | Just r ← [ref], Listed ← [linkMode]]
-              <> fromList [("Ganz lesen", Display full) | isJust short]
+              <> fromList [("Ganz lesen", Display (linked w)) | Just w ← [whole]]
               <> fromList
                 [ ( "Links"
                   , Search
