@@ -83,7 +83,7 @@ main =
     [arg] | Just port ← readMaybe arg → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runHtmlDialog io port (inboxApp io worker (store io (pure True) config Clickable opts) (loadingMenu opts))
+        runHtmlDialog io port \watched → inboxApp io worker (store io watched config Clickable opts) (loadingMenu opts)
     _ → die "usage: inbox [PORT | --window]"
  where
   setup = (,) <$> defaultOptions <*> readMatrixConfig

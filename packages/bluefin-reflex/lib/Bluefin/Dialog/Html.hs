@@ -14,6 +14,7 @@ import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
 import Control.Concurrent.Async (concurrently, race_)
 import Control.Concurrent.STM (registerDelay, retry, stateTVar)
+import Control.Exception (bracket_)
 import Data.Char (isUpper, toUpper)
 import Data.List (lookup)
 import Data.String.Interpolate (__i)
@@ -85,13 +86,14 @@ import Typst (typstPlain, typstSVG)
 
 -- | Serve the dialog as HTML pages on 127.0.0.1 at the given port. Every browser
 -- sees and answers the same, single running dialog; open pages follow prompt
--- updates live. Returns when the dialog ends.
+-- updates live. The dialog is given whether any page is open and follows it now.
+-- Returns when the dialog ends.
 runHtmlDialog
   ∷ ∀ es
    . IOE es
   → Int
   -- ^ Port.
-  → (∀ t. Reflex.Reflex t ⇒ App es t)
+  → (∀ t. Reflex.Reflex t ⇒ STM Bool → App es t)
   → Eff es ()
 runHtmlDialog io = \port →
   serveDialog io \web running →
@@ -108,12 +110,16 @@ runHtmlWindow
   -- ^ Wayland app id.
   → (∀ t. Reflex.Reflex t ⇒ App es t)
   → Eff es ()
-runHtmlWindow io = \appId →
-  serveDialog io \web running →
-    Warp.withApplicationSettings Warp.defaultSettings (pure web) \port →
-      race_
-        (runProcess_ (proc "dialog-window" [toString appId, "http://127.0.0.1:" <> show port <> "/"]))
-        running
+runHtmlWindow io = \appId app →
+  serveDialog
+    io
+    ( \web running →
+        Warp.withApplicationSettings Warp.defaultSettings (pure web) \port →
+          race_
+            (runProcess_ (proc "dialog-window" [toString appId, "http://127.0.0.1:" <> show port <> "/"]))
+            running
+    )
+    (const app)
 
 -- | Run the dialog while @host@ serves its pages. @host@ gets the web application and
 -- the running dialog and returns when either should end.
@@ -121,17 +127,18 @@ serveDialog
   ∷ ∀ es
    . IOE es
   → (Application → IO () → IO ())
-  → (∀ t. Reflex.Reflex t ⇒ App es t)
+  → (∀ t. Reflex.Reflex t ⇒ STM Bool → App es t)
   → Eff es ()
 serveDialog io = \host app → effIO io do
   boot ← (\t → show (round (t * 1_000_000) ∷ Integer)) <$> getPOSIXTime
   screen ← newTVarIO (MkScreen 0 Nothing Nothing 0 Nothing)
   pending ← newTVarIO Nothing
-  host (application boot screen) $
+  watchers ← newTVarIO (0 ∷ Int)
+  host (application boot screen watchers) $
     race_ (renderLoop screen pending) $
       -- TODO: Get rid of this unsafeUnEff
       Internal.unsafeUnEff $ runReflexHeadless \r →
-        let MkReflexAction act = runWidget' (runApp io screen pending app)
+        let MkReflexAction act = runWidget' (runApp io screen pending (app ((> 0) <$> readTVar watchers)))
          in runEffReader r act
 
 -- | What every browser is shown.
@@ -399,8 +406,9 @@ awaitPage screen = do
         expired ← readTVar timeout
         if expired then pure (Left s.version) else retry
 
-application ∷ Text → TVar Screen → Application
-application boot screen = \req respond → case (requestMethod req, pathInfo req) of
+-- | The 'TVar' 'Int' counts the open @/events@ streams.
+application ∷ Text → TVar Screen → TVar Int → Application
+application boot screen watchers = \req respond → case (requestMethod req, pathInfo req) of
   ("GET", []) → do
     shown ← awaitPage screen
     case shown of
@@ -426,7 +434,7 @@ application boot screen = \req respond → case (requestMethod req, pathInfo req
             case changed of
               Just v → write (fromString ("data: " <> toString (wireId boot v) <> "\n\n")) *> flush *> loop v
               Nothing → write ": \n\n" *> flush *> loop seen
-       in loop (-1)
+       in bracket_ (atomically (modifyTVar' watchers (+ 1))) (atomically (modifyTVar' watchers (subtract 1))) (loop (-1))
   ("POST", []) → do
     body ← strictRequestBody req
     let fields = [(decodeUtf8 k, decodeUtf8 v) | (k, v) ← parseSimpleQuery (toStrict body)]
