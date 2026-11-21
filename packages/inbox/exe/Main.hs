@@ -102,7 +102,7 @@ loadingMenu ∷ Options → Menu
 loadingMenu opts = MkMenu{summary = const "*Jetzt:* wird geladen …", entries = actions opts, listed = mempty, foci = []}
 
 -- | The start screen: what to do now and the next few items, a table of how much waits in each
---   visible context, then the actions, a switch per context and a button for each other work mode,
+--   visible context, headed by the work mode, then the actions, a switch per context and a button for each other work mode,
 --   among them marking the current item done where it comes from. Skipping the current item hides
 --   it until the inbox is closed or “Übersprungene zurücksetzen” is chosen; the result gives the
 --   menu for the titles hidden with „Überspringen“ and the names of the queues listed now, of which
@@ -146,7 +146,7 @@ menu config opts = do
           finish ← finishing item <$> item.finish
           pure ("Erledigt", Finish item.title finish)
      in MkMenu
-          { summary = matrixSummary config shown items current problems taskContexts
+          { summary = matrixSummary config workMode shown items current problems taskContexts
           , entries =
               fromList (maybeToList focus <> maybeToList done <> maybeToList skip) <> actions opts <> contextSwitches <> workModes
           , listed = Set.fromList ((.title) <$> nowAndNext config visible items)
@@ -155,6 +155,8 @@ menu config opts = do
 
 matrixSummary
   ∷ MatrixConfig
+  → Maybe WorkMode
+  -- ^ The work mode, 'Nothing' if Home Assistant did not tell it.
   → [(Int, ContextConfig)]
   → [MatrixItem]
   → [MatrixItem]
@@ -164,7 +166,7 @@ matrixSummary
   -- ^ Tree context by 'Item.key', of the Vikunja tasks in the matrix.
   → [(Text, Text)]
   → Text
-matrixSummary config shown items current problems taskContexts pending =
+matrixSummary config workMode shown items current problems taskContexts pending =
   Text.intercalate "\n\n" . catMaybes $
     [ Just ("*Jetzt:* " <> maybe "Nichts zu tun" (typstText . (.title)) (listToMaybe current))
     , if null next
@@ -183,7 +185,9 @@ matrixSummary config shown items current problems taskContexts pending =
       <> ", "
       <> Text.intercalate
         ", "
-        (cell "" : [cell ("*" <> typstText context.name <> "*") | (_, context) ← shown] <> concatMap row rows)
+        ( cell (maybe "unbekannt" workModeOption workMode)
+            : [cell ("*" <> typstText context.name <> "*") | (_, context) ← shown] <> concatMap row rows
+        )
       <> ")"
   cell content = "[" <> content <> "]"
   row (label, count) = cell label : [cell (shownCount (count index)) | (index, _) ← shown]
