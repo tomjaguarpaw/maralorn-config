@@ -289,16 +289,36 @@ completeMode = \case
   Holiday → Holiday
   _ → Working
 
--- | All queues of the scope in processing order. In 'Urgent' they are, for the current work mode: the
---   unread pass of every mail queue, then the read pass of those a Habitica daily names right now,
---   then the Vikunja inbox, the unsortiert Vikunja tasks and the GitHub review requests while a
---   Habitica daily names them, then the GitHub issues assigned for discussion while the work mode
---   is Working. A daily names a queue as 'habiticaQueue' says; when Habitica cannot be read, every
---   queue counts as named. A queue whose data is still loading is listed without items.
---
---   In 'Full' every read pass, the Vikunja queues and the review requests are listed regardless of the dailies, and
---   the work mail and the issues for discussion as in work mode Working, unless the work mode is
---   Holiday: then the work queues are as in 'Urgent'.
+-- | In which scope a queue is listed. Whether a work mode shows its items is up to the queue.
+data Shown
+  = -- | In every scope.
+    Always
+  | -- | In 'Urgent' only while a Habitica daily names it, in 'Full' always.
+    WhenNamed
+  | -- | Like 'WhenNamed', but in 'Full' too while the work mode is Holiday.
+    WorkWhenNamed
+
+-- | The queue as listed in the scope, or 'Nothing' if it is not listed. While the dailies are
+--   loading, a queue that needs one is listed without items; when Habitica cannot be read,
+--   every queue counts as named.
+shownQueue ∷ Scope → Loaded WorkMode → Loaded [Text] → Shown → Queue → Maybe Queue
+shownQueue scope mode named shown queue
+  | not needsDaily = Just queue
+  | otherwise = case named of
+      Nothing → Just queue{items = Nothing}
+      Just (Left _) → Just queue
+      Just (Right names) → queue <$ guard (queue.name `elem` names)
+ where
+  needsDaily = case shown of
+    Always → False
+    WhenNamed → scope == Urgent
+    WorkWhenNamed → scope == Urgent || mode == Just (Right Holiday)
+
+-- | All queues of the scope in processing order, each listed as its 'Shown' says: the unread
+--   and then the read pass of every mail queue, the Vikunja inbox, the unsortiert Vikunja tasks,
+--   the GitHub review requests and the GitHub issues assigned for discussion. The mail queues
+--   and the issues for discussion hold what the work mode shows, in 'Full' that of
+--   'completeMode'; the issues for discussion only from work mode Working.
 queueList
   ∷ Links
   → Options
@@ -312,34 +332,20 @@ queueList
   → Scope
   → [Queue]
 queueList linkMode opts haMode named mail inbox unsorted reviews discuss scope =
-  [ candidate{items = if selection == Read && waitsForNamed then Nothing else candidate.items}
-  | selection ← [Unread, Read]
-  , queue ← mailQueues
-  , selection == Unread || scope == Full || offered queue.name
-  , let candidate = mailQueue opts linkMode mode selection mail queue
-  ]
-    <> [ queue{items = if waitsForNamed then Nothing else queue.items}
-       | queue ←
-           [ MkQueue{name = "Inbox", unread = False, items = inbox}
-           , MkQueue{name = "Sortieren", unread = False, items = unsorted}
-           ]
-       , scope == Full || offered queue.name
-       ]
-    <> reviewQueues
-    <> [discussQueue linkMode refs (fromWorkMode Working mode (mail *> discuss))]
+  mapMaybe (uncurry (shownQueue scope haMode named)) $
+    [(Always, mailPass Unread queue) | queue ← mailQueues]
+      <> [(WhenNamed, mailPass Read queue) | queue ← mailQueues]
+      <> [ (WhenNamed, MkQueue{name = "Inbox", unread = False, items = inbox})
+         , (WhenNamed, MkQueue{name = "Sortieren", unread = False, items = unsorted})
+         , (WorkWhenNamed, reviewQueue linkMode refs (mode *> mail *> reviews))
+         , (Always, discussQueue linkMode refs (fromWorkMode Working mode (mail *> discuss)))
+         ]
  where
   mode = case scope of
     Urgent → haMode
     Full → fmap completeMode <$> haMode
-  waitsForNamed = scope == Urgent && isNothing named
-  reviewsComplete = scope == Full && haMode /= Just (Right Holiday)
-  offered name = maybe True (either (const True) (elem name)) named
+  mailPass selection = mailQueue opts linkMode mode selection mail
   refs = fold (mailRefs <$> (mode >>= rightToMaybe) <*> pure mailQueues <*> (mail >>= rightToMaybe))
-  reviewQueues =
-    [ requested{items = if not reviewsComplete && isNothing named then Nothing else requested.items}
-    | let requested = reviewQueue linkMode refs (mode *> mail *> reviews)
-    , reviewsComplete || offered requested.name
-    ]
 
 -- | Every queue with all it would hold in any work mode, whether a Habitica daily names it or
 --   not, and keeping the issues a mail is about: what must be gone before a daily naming the queue

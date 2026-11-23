@@ -170,7 +170,7 @@ data Menu = MkMenu
 
 -- | How much of the queues a walk works through.
 data Scope
-  = -- | Only the urgent or active parts: unread mail, and the read mail and reviews a Habitica
+  = -- | Only the urgent or active parts: unread mail, and the read mail, Vikunja queues and reviews a Habitica
     --   daily names, as the work mode shows them.
     Urgent
   | -- | Every queue completely; the work queues as in 'Urgent' while the work mode is Holiday.
