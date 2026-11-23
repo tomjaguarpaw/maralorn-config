@@ -24,6 +24,7 @@ module Inbox
   , parseDay
   , plainTypst
   , shortDate
+  , signal
   , typstLiteral
   , typstText
   , urlAt
@@ -83,6 +84,7 @@ import Network.HTTP.Types (statusCode, statusMessage)
 import Network.Wreq (JSONError)
 import Reflex
   ( Dynamic
+  , Event
   , attachWith
   , constDyn
   , current
@@ -453,6 +455,12 @@ data OpenedChange
     Insert Text Opened
   | -- | The keys the queues list now; 'Nothing' while a queue still loads.
     Prune (Maybe (Set Text))
+
+-- | An event and the action firing it, for effects outside the network to make requests of it.
+signal ∷ Dialog e t () (Event t (), IO ())
+signal = effect \() → MkReflexAction $ effReader \r → withReflex r do
+  (ev, fire) ← reflex r newTriggerEvent
+  pure (ev, fire ())
 
 -- | Build the network of outside data once: effect results, openings and the open-ahead.
 live ∷ Reflex.Reflex t ⇒ IOE e → Worker → Dialog e t (Store t) (Live t)

@@ -2,7 +2,7 @@
 
 module Main (main) where
 
-import Bluefin.Dialog (Dialog, Visible (..), effectIO)
+import Bluefin.Dialog (Dialog, Visible (..))
 import Bluefin.Dialog.Html (runHtmlDialog, runHtmlWindow)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
@@ -24,6 +24,7 @@ import Inbox
   , Scope (..)
   , Store (..)
   , inboxApp
+  , signal
   , typstText
   )
 import Inbox.Issues (discussQueue, reviewQueue)
@@ -35,15 +36,15 @@ import Inbox.Mail
   , Thread
   , keepListed
   , listMail
+  , mailChanges
   , mailQueue
   , mailRefs
-  , watchMail
   )
 import Inbox.Source (Source (..), source, sourceWith)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsortedItems)
 import Inbox.Worker (withWorker)
 import Network.Wreq (Options)
-import Reflex (Dynamic, Reflex, constDyn)
+import Reflex (Dynamic, Reflex, constDyn, leftmost)
 import Relude
 import StatusScript.Matrix
   ( ChecklistRef (..)
@@ -232,15 +233,16 @@ pollSeconds = 60
 --   follow what has loaded.
 store ∷ Reflex t ⇒ IOE e → Dynamic t Visible → MatrixConfig → Links → Options → Dialog e t () (Store t)
 store io visible config linkMode opts = proc () → do
-  mode ← source io visible pollSeconds (fromMaybe Available <$> workModeNow) ⤙ ()
-  named ← source io visible pollSeconds (namedQueues config) ⤙ ()
-  mail ← sourceWith io visible Nothing keepListed (listMail mailQueues) ⤙ ()
-  effectIO io (watchMail mailQueues) ⤙ mail.reload
-  inbox ← source io visible pollSeconds (vikunjaInboxItems opts) ⤙ ()
-  unsorted ← source io visible pollSeconds (vikunjaUnsortedItems opts) ⤙ ()
-  reviews ← source io visible pollSeconds (reviewRequests =<< getToken) ⤙ ()
-  discuss ← source io visible pollSeconds (discussRequests =<< getToken) ⤙ ()
-  matrix ← source io visible pollSeconds (menu config opts) ⤙ ()
+  (reloads, reload) ← signal ⤙ ()
+  mode ← source io visible pollSeconds (fromMaybe Available <$> workModeNow) ⤙ reloads
+  named ← source io visible pollSeconds (namedQueues config) ⤙ reloads
+  changed ← mailChanges io mailQueues ⤙ ()
+  mail ← sourceWith io visible Nothing keepListed (listMail mailQueues) ⤙ leftmost [reloads, changed]
+  inbox ← source io visible pollSeconds (vikunjaInboxItems opts) ⤙ reloads
+  unsorted ← source io visible pollSeconds (vikunjaUnsortedItems opts) ⤙ reloads
+  reviews ← source io visible pollSeconds (reviewRequests =<< getToken) ⤙ reloads
+  discuss ← source io visible pollSeconds (discussRequests =<< getToken) ⤙ reloads
+  matrix ← source io visible pollSeconds (menu config opts) ⤙ reloads
   returnA
     ⤙
       MkStore
@@ -261,9 +263,7 @@ store io visible config linkMode opts = proc () → do
               <*> reviews.newest
               <*> discuss.newest
         , menu = matrix.latest
-        , reload =
-            sequence_
-              [mode.reload, named.reload, mail.reload, inbox.reload, unsorted.reload, reviews.reload, discuss.reload, matrix.reload]
+        , reload
         }
 
 -- | The names of the queues a Habitica daily names right now.

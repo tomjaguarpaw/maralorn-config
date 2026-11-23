@@ -10,13 +10,15 @@ module Inbox.Mail
   , keepListed
   , listMail
   , mailQueue
+  , mailChanges
   , mailRefs
   , maildir
   , openUrl
-  , watchMail
   )
 where
 
+import Bluefin.Dialog (Dialog, effectIO)
+import Bluefin.IO (IOE)
 import Control.Concurrent.Async (mapConcurrently)
 import Data.Char (isDigit, isSpace)
 import Data.List (lookup)
@@ -35,6 +37,7 @@ import Inbox
   , headerTypst
   , plainTypst
   , shortDate
+  , signal
   , typstLiteral
   , typstText
   , urlAt
@@ -42,6 +45,7 @@ import Inbox
   )
 import Inbox.GitHub (Ref, fetchState, githubRef, refUrl, reviewRows, reviewTypst, statusRows)
 import Network.Wreq (FormParam ((:=)), Options, post)
+import Reflex (Event)
 import Relude
 import StatusScript.MailKind (MailKind, MailThread (..), classifyMail, shownIn, showsFolder)
 import StatusScript.Mode (WorkMode)
@@ -186,16 +190,18 @@ listMail queues =
   Map.fromList
     <$> mapConcurrently (\folder → (folder.path,) <$> attempt (listFolder folder)) (concatMap (.folders) queues)
 
--- | Watch the folders of the queues, then run the action once and again whenever a mail arrives
---   in, leaves or changes in one of them, until the program ends. A folder that cannot be watched
---   is logged and left unwatched; its listing shows why it cannot be read.
-watchMail ∷ [MailQueue] → IO () → IO ()
-watchMail queues changed = do
-  manager ← Notify.startManager
-  for_ (concatMap (.folders) queues) \folder →
-    for_ ["new", "cur"] \sub →
-      void (attempt (Notify.watchDir manager (maildir </> folder.path </> sub) (const True) (const changed)))
-  changed
+-- | An event at every change in the queues' folders, and one once the watches are set up, until the
+--   program ends. A folder that cannot be watched is logged and left unwatched; its listing shows
+--   why it cannot be read.
+mailChanges ∷ IOE e → [MailQueue] → Dialog e t () (Event t ())
+mailChanges io queues = signal >>> effectIO io (\(changes, changed) → changes <$ watch changed)
+ where
+  watch changed = do
+    manager ← Notify.startManager
+    for_ (concatMap (.folders) queues) \folder →
+      for_ ["new", "cur"] \sub →
+        void (attempt (Notify.watchDir manager (maildir </> folder.path </> sub) (const True) (const changed)))
+    changed
 
 -- | A folder's threads, ordered by their oldest mail.
 listFolder ∷ Folder → IO [Thread]
