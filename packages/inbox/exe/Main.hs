@@ -291,12 +291,12 @@ completeMode = \case
 
 -- | All queues of the scope in processing order. In 'Urgent' they are, for the current work mode: the
 --   unread pass of every mail queue, then the read pass of those a Habitica daily names right now, then the Vikunja
---   inbox, then the unsortiert Vikunja tasks, then the GitHub review requests while a Habitica
---   daily names them, then the GitHub issues assigned for discussion while the work mode is
+--   inbox and the unsortiert Vikunja tasks while a Habitica daily names them, then the GitHub
+--   review requests while a Habitica daily names them, then the GitHub issues assigned for discussion while the work mode is
 --   Working. A daily names a queue as 'habiticaQueue' says; when Habitica cannot be read, every
 --   queue counts as named. A queue whose data is still loading is listed without items.
 --
---   In 'Full' every read pass and the review requests are listed regardless of the dailies, and
+--   In 'Full' every read pass, the Vikunja queues and the review requests are listed regardless of the dailies, and
 --   the work mail and the issues for discussion as in work mode Working, unless the work mode is
 --   Holiday: then the work queues are as in 'Urgent'.
 queueList
@@ -318,8 +318,12 @@ queueList linkMode opts haMode named mail inbox unsorted reviews discuss scope =
   , selection == Unread || scope == Full || offered queue.name
   , let candidate = mailQueue opts linkMode mode selection mail queue
   ]
-    <> [ MkQueue{name = "Inbox", unread = False, items = inbox}
-       , MkQueue{name = "Sortieren", unread = False, items = unsorted}
+    <> [ queue{items = if waitsForNamed then Nothing else queue.items}
+       | queue ←
+           [ MkQueue{name = "Inbox", unread = False, items = inbox}
+           , MkQueue{name = "Sortieren", unread = False, items = unsorted}
+           ]
+       , scope == Full || offered queue.name
        ]
     <> reviewQueues
     <> [discussQueue linkMode refs (fromWorkMode Working mode (mail *> discuss))]
