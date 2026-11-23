@@ -146,8 +146,8 @@ pagesShown ∷ Handle (h t) ⇒ IOE e → TMVar (Int → IO ()) → ReflexAction
 pagesShown io opened = MkReflexAction $ effReader \r → withReflex r do
   (changes, count) ← reflex r newTriggerEvent
   shown ← reflex r do
-    open ← foldDyn (+) (0 ∷ Int) changes
-    holdUniqDyn (bool Hidden Visible . (> 0) <$> open)
+    pages ← foldDyn (+) (0 ∷ Int) changes
+    holdUniqDyn (bool Hidden Visible . (> 0) <$> pages)
   effIO io (atomically (putTMVar opened count))
   pure shown
 
@@ -434,7 +434,8 @@ application boot screen opened = \req respond → case (requestMethod req, pathI
   ("GET", ["events"]) → do
     Warp.pauseTimeout req
     respond $ responseStream status200 [(hContentType, "text/event-stream"), (hCacheControl, "no-store")] \write flush →
-      let loop seen = do
+      let count n = atomically (readTMVar opened) >>= ($ n)
+          loop seen = do
             timeout ← registerDelay 20_000_000
             changed ← atomically do
               v ← (.version) <$> readTVar screen
@@ -444,8 +445,7 @@ application boot screen opened = \req respond → case (requestMethod req, pathI
             case changed of
               Just v → write (fromString ("data: " <> toString (wireId boot v) <> "\n\n")) *> flush *> loop v
               Nothing → write ": \n\n" *> flush *> loop seen
-       in let count n = atomically (readTMVar opened) >>= ($ n)
-           in bracket_ (count 1) (count (-1)) (loop (-1))
+       in bracket_ (count 1) (count (-1)) (loop (-1))
   ("POST", []) → do
     body ← strictRequestBody req
     let fields = [(decodeUtf8 k, decodeUtf8 v) | (k, v) ← parseSimpleQuery (toStrict body)]
