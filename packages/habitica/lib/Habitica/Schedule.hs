@@ -6,11 +6,12 @@ module Habitica.Schedule
   )
 where
 
-import Data.Aeson.TH (deriveFromJSON)
+import Data.Aeson (FromJSON (..), genericParseJSON)
 import Data.Time
   ( Day
   , DayOfWeek
   , dayOfWeek
+  , diffDays
   , fromGregorian
   , toGregorian
   , toModifiedJulianDay
@@ -24,9 +25,21 @@ data Schedule
     Weekly DayOfWeek
   | -- | Every month on this day, clipped to the length of short months.
     Monthly Int
-  deriving stock (Show, Eq)
+  | -- | Every few weeks, on the weekday of 'start'. The cycle runs both ways from
+    -- 'start', so any past or future creation day can serve as it.
+    EveryWeeks
+      { every ∷ Int
+      -- ^ Weeks from one creation to the next; at least 1.
+      , start ∷ Day
+      -- ^ A day on which the todo is created; its turn in the rotation is the first slot.
+      }
+  deriving stock (Show, Eq, Generic)
 
-$(deriveFromJSON singleFieldOptions ''Schedule)
+instance FromJSON Schedule where
+  parseJSON =
+    genericParseJSON singleFieldOptions >=> \case
+      EveryWeeks{every} | every < 1 → fail "every_weeks needs every to be at least 1"
+      schedule → pure schedule
 
 -- | Whether a todo on this schedule is to be created on the given day.
 isToCreate ∷ Day → Schedule → Bool
@@ -35,6 +48,7 @@ isToCreate day = \case
   -- 'fromGregorian' clips an out-of-range day, so @Monthly 31@ falls on the
   -- 28th or 29th in February rather than never coming up at all.
   Monthly wanted → day == fromGregorian year month wanted
+  EveryWeeks{every, start} → diffDays day start `mod` (7 * toInteger every) == 0
  where
   (year, month, _) = toGregorian day
 
@@ -51,6 +65,7 @@ periodName ∷ Schedule → Text
 periodName = \case
   Weekly _ → "diese Woche"
   Monthly _ → "diesen Monat"
+  EveryWeeks{every} → "diese " <> show every <> " Wochen"
 
 -- | Counts the periods this day falls into. Increases by exactly one from one
 -- creation day to the next, and unlike an ISO week number it does not restart at
@@ -59,5 +74,6 @@ periodIndex ∷ Schedule → Day → Int
 periodIndex schedule day = case schedule of
   Weekly _ → fromInteger (toModifiedJulianDay day `div` 7)
   Monthly _ → fromInteger year * 12 + month
+  EveryWeeks{every, start} → fromInteger (diffDays day start `div` (7 * toInteger every))
  where
   (year, month, _) = toGregorian day
