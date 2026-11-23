@@ -290,10 +290,10 @@ completeMode = \case
   _ → Working
 
 -- | All queues of the scope in processing order. In 'Urgent' they are, for the current work mode: the
---   unread pass of every mail queue, then the read pass of those a Habitica daily names right now, then the Vikunja
---   inbox and the unsortiert Vikunja tasks while a Habitica daily names them, then the GitHub
---   review requests while a Habitica daily names them, then the GitHub issues assigned for discussion while the work mode is
---   Working. A daily names a queue as 'habiticaQueue' says; when Habitica cannot be read, every
+--   unread pass of every mail queue, then the read pass of those a Habitica daily names right now,
+--   then the Vikunja inbox, the unsortiert Vikunja tasks and the GitHub review requests while a
+--   Habitica daily names them, then the GitHub issues assigned for discussion while the work mode
+--   is Working. A daily names a queue as 'habiticaQueue' says; when Habitica cannot be read, every
 --   queue counts as named. A queue whose data is still loading is listed without items.
 --
 --   In 'Full' every read pass, the Vikunja queues and the review requests are listed regardless of the dailies, and
