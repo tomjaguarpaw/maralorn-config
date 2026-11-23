@@ -2,7 +2,7 @@
 
 module Main (main) where
 
-import Bluefin.Dialog (Dialog, effectIO)
+import Bluefin.Dialog (Dialog, Visible (..), effectIO)
 import Bluefin.Dialog.Html (runHtmlDialog, runHtmlWindow)
 import Bluefin.Dialog.Term (runTermDialog)
 import Bluefin.Eff (runEff)
@@ -43,7 +43,7 @@ import Inbox.Source (Source (..), source, sourceWith)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsortedItems)
 import Inbox.Worker (withWorker)
 import Network.Wreq (Options)
-import Reflex (Reflex)
+import Reflex (Dynamic, Reflex, constDyn)
 import Relude
 import StatusScript.Matrix
   ( ChecklistRef (..)
@@ -75,15 +75,15 @@ main =
     [] → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runTermDialog io (inboxApp io worker (store io (pure True) config Listed opts) (loadingMenu opts))
+        runTermDialog io (inboxApp io worker (store io (constDyn Visible) config Listed opts) (loadingMenu opts))
     ["--window"] → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runHtmlWindow io "inbox" (inboxApp io worker (store io (pure True) config Listed opts) (loadingMenu opts))
+        runHtmlWindow io "inbox" (inboxApp io worker (store io (constDyn Visible) config Listed opts) (loadingMenu opts))
     [arg] | Just port ← readMaybe arg → do
       (opts, config) ← setup
       withWorker \worker → runEff \io →
-        runHtmlDialog io port \watched → inboxApp io worker (store io watched config Clickable opts) (loadingMenu opts)
+        runHtmlDialog io port \visible → inboxApp io worker (store io visible config Clickable opts) (loadingMenu opts)
     _ → die "usage: inbox [PORT | --window]"
  where
   setup = (,) <$> defaultOptions <*> readMatrixConfig
@@ -228,19 +228,19 @@ mailQueues =
 pollSeconds ∷ Int
 pollSeconds = 60
 
--- | Every source loads in the background while the transaction gives 'True'; the queues and the menu
+-- | Every source loads in the background while the dialog is 'Visible'; the queues and the menu
 --   follow what has loaded.
-store ∷ Reflex t ⇒ IOE e → STM Bool → MatrixConfig → Links → Options → Dialog e t () (Store t)
-store io watched config linkMode opts = proc () → do
-  mode ← source io watched pollSeconds (fromMaybe Available <$> workModeNow) ⤙ ()
-  named ← source io watched pollSeconds (namedQueues config) ⤙ ()
-  mail ← sourceWith io watched Nothing keepListed (listMail mailQueues) ⤙ ()
+store ∷ Reflex t ⇒ IOE e → Dynamic t Visible → MatrixConfig → Links → Options → Dialog e t () (Store t)
+store io visible config linkMode opts = proc () → do
+  mode ← source io visible pollSeconds (fromMaybe Available <$> workModeNow) ⤙ ()
+  named ← source io visible pollSeconds (namedQueues config) ⤙ ()
+  mail ← sourceWith io visible Nothing keepListed (listMail mailQueues) ⤙ ()
   effectIO io (watchMail mailQueues) ⤙ mail.reload
-  inbox ← source io watched pollSeconds (vikunjaInboxItems opts) ⤙ ()
-  unsorted ← source io watched pollSeconds (vikunjaUnsortedItems opts) ⤙ ()
-  reviews ← source io watched pollSeconds (reviewRequests =<< getToken) ⤙ ()
-  discuss ← source io watched pollSeconds (discussRequests =<< getToken) ⤙ ()
-  matrix ← source io watched pollSeconds (menu config opts) ⤙ ()
+  inbox ← source io visible pollSeconds (vikunjaInboxItems opts) ⤙ ()
+  unsorted ← source io visible pollSeconds (vikunjaUnsortedItems opts) ⤙ ()
+  reviews ← source io visible pollSeconds (reviewRequests =<< getToken) ⤙ ()
+  discuss ← source io visible pollSeconds (discussRequests =<< getToken) ⤙ ()
+  matrix ← source io visible pollSeconds (menu config opts) ⤙ ()
   returnA
     ⤙
       MkStore

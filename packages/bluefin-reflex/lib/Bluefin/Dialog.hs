@@ -46,6 +46,7 @@ module Bluefin.Dialog
   ( -- * Programs
     Dialog
   , App
+  , Visible (..)
 
     -- * Asking questions
   , Prompt (..)

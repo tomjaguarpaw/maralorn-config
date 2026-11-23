@@ -11,6 +11,7 @@ module Bluefin.Dialog.Definition
   ( -- * Programs
     Dialog
   , App
+  , Visible (..)
 
     -- * Instructions
   , Cmd (..)
@@ -54,6 +55,10 @@ type Dialog e t = Program (Cmd e t)
 -- for its questions and effects. This is what the backends
 -- ('Bluefin.Dialog.Term.runTermDialog', …) consume.
 type App e t = Dialog e t () ()
+
+-- | Whether a page shows the dialog now.
+data Visible = Visible | Hidden
+  deriving stock (Eq, Show)
 
 -- | A single question put to the user: a typst 'msg' rendered above the widget
 -- that collects the answer.

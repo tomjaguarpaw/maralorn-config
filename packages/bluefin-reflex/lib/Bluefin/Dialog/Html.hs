@@ -86,14 +86,14 @@ import Typst (typstPlain, typstSVG)
 
 -- | Serve the dialog as HTML pages on 127.0.0.1 at the given port. Every browser
 -- sees and answers the same, single running dialog; open pages follow prompt
--- updates live. The dialog is given whether any page is open and follows it now.
+-- updates live. The dialog is given whether a page shows it.
 -- Returns when the dialog ends.
 runHtmlDialog
   ∷ ∀ es
    . IOE es
   → Int
   -- ^ Port.
-  → (∀ t. Reflex.Reflex t ⇒ STM Bool → App es t)
+  → (∀ t. Reflex.Reflex t ⇒ Dynamic t Visible → App es t)
   → Eff es ()
 runHtmlDialog io = \port →
   serveDialog io \web running →
@@ -127,19 +127,29 @@ serveDialog
   ∷ ∀ es
    . IOE es
   → (Application → IO () → IO ())
-  → (∀ t. Reflex.Reflex t ⇒ STM Bool → App es t)
+  → (∀ t. Reflex.Reflex t ⇒ Dynamic t Visible → App es t)
   → Eff es ()
 serveDialog io = \host app → effIO io do
   boot ← (\t → show (round (t * 1_000_000) ∷ Integer)) <$> getPOSIXTime
   screen ← newTVarIO (MkScreen 0 Nothing Nothing 0 Nothing)
   pending ← newTVarIO Nothing
-  watchers ← newTVarIO (0 ∷ Int)
-  host (application boot screen watchers) $
+  opened ← newEmptyTMVarIO
+  host (application boot screen opened) $
     race_ (renderLoop screen pending) $
       -- TODO: Get rid of this unsafeUnEff
       Internal.unsafeUnEff $ runReflexHeadless \r →
-        let MkReflexAction act = runWidget' (runApp io screen pending (app ((> 0) <$> readTVar watchers)))
+        let MkReflexAction act = pagesShown io opened >>= runWidget' . runApp io screen pending . app
          in runEffReader r act
+
+-- | Whether a page shows the dialog; puts the trigger counting open pages into the 'TMVar'.
+pagesShown ∷ Handle (h t) ⇒ IOE e → TMVar (Int → IO ()) → ReflexAction h t e (Dynamic t Visible)
+pagesShown io opened = MkReflexAction $ effReader \r → withReflex r do
+  (changes, count) ← reflex r newTriggerEvent
+  shown ← reflex r do
+    open ← foldDyn (+) (0 ∷ Int) changes
+    holdUniqDyn (bool Hidden Visible . (> 0) <$> open)
+  effIO io (atomically (putTMVar opened count))
+  pure shown
 
 -- | What every browser is shown.
 data Screen = MkScreen
@@ -406,9 +416,9 @@ awaitPage screen = do
         expired ← readTVar timeout
         if expired then pure (Left s.version) else retry
 
--- | The 'TVar' 'Int' counts the open @/events@ streams.
-application ∷ Text → TVar Screen → TVar Int → Application
-application boot screen watchers = \req respond → case (requestMethod req, pathInfo req) of
+-- | The 'TMVar' gets the trigger that counts @/events@ streams opening (1) and closing (-1).
+application ∷ Text → TVar Screen → TMVar (Int → IO ()) → Application
+application boot screen opened = \req respond → case (requestMethod req, pathInfo req) of
   ("GET", []) → do
     shown ← awaitPage screen
     case shown of
@@ -434,7 +444,8 @@ application boot screen watchers = \req respond → case (requestMethod req, pat
             case changed of
               Just v → write (fromString ("data: " <> toString (wireId boot v) <> "\n\n")) *> flush *> loop v
               Nothing → write ": \n\n" *> flush *> loop seen
-       in bracket_ (atomically (modifyTVar' watchers (+ 1))) (atomically (modifyTVar' watchers (subtract 1))) (loop (-1))
+       in let count n = atomically (readTMVar opened) >>= ($ n)
+           in bracket_ (count 1) (count (-1)) (loop (-1))
   ("POST", []) → do
     body ← strictRequestBody req
     let fields = [(decodeUtf8 k, decodeUtf8 v) | (k, v) ← parseSimpleQuery (toStrict body)]
