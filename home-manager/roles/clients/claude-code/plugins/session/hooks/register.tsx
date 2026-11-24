@@ -136,6 +136,21 @@ const neededIds = async ($: EngineInterface): Promise<Set<string>> => {
   return needed
 }
 
+export const mergeDetails = (
+  held: Record<string, TaskDetail>,
+  fresh: Record<string, TaskDetail>,
+  needed: Set<string>,
+): Record<string, TaskDetail> =>
+  Object.fromEntries(
+    [...needed].flatMap(id => {
+      const old = held[id]
+      const got = fresh[id]
+      const kept =
+        old && got && old.updatedAt > got.updatedAt ? old : (got ?? old)
+      return kept ? [[id, kept]] : []
+    }),
+  )
+
 const syncDetails = async (
   $: EngineInterface,
   refresh?: string,
@@ -156,11 +171,7 @@ const syncDetails = async (
     }
   }
   const needed = await neededIds($)
-  await update($, details, all =>
-    Object.fromEntries(
-      Object.entries({ ...all, ...fresh }).filter(([id]) => needed.has(id)),
-    ),
-  )
+  await update($, details, all => mergeDetails(all, fresh, needed))
 }
 
 let current: {
@@ -195,7 +206,7 @@ const startWatch = ($: EngineInterface, sid: string): void => {
   })
   current = { sid, stream }
   stream.result.catch(() => undefined)
-  void old?.stream.return({ code: null, signal: null })
+  void old?.stream.return({ code: null, signal: null }).catch(() => undefined)
   void (async () => {
     await update($, watch, () => 'running')
     try {
@@ -210,6 +221,7 @@ const startWatch = ($: EngineInterface, sid: string): void => {
           const next = (list.tasks ?? []).map(task =>
             toRow(task as Record<string, unknown>),
           )
+          if (current?.stream !== stream) break
           await update($, rows, () => next)
           await syncDetails($)
         }
@@ -331,7 +343,7 @@ export const register: Register = on => {
 
   on('turn.start', async ($, e, next) => {
     const id = e.agentId
-    if (id !== undefined && !((await read($, agents))[id])) {
+    if (id !== undefined && !(await read($, agents))[id]) {
       const info = (await $.agent.list()).find(one => one.id === id)
       const parsed = info && agentLabel(info.description, info.type)
       if (info && parsed)
@@ -375,9 +387,10 @@ export const register: Register = on => {
       const last = mine[mine.length - 1]
       return last ? `, ${last.type} done` : ''
     }
-    const line = (row: TaskRow): string => {
+    const head = (row: TaskRow): string => `${short(row.id)} ${row.title}`
+    const detail = (row: TaskRow): string => {
       const blocked = known[row.id]?.blockedOn ?? []
-      return `${short(row.id)} (${row.title}): ${statusWord(row.status)}${
+      return `  ${statusWord(row.status)}${
         blocked.length > 0 ? `, blocked on ${blocked.map(short).join(', ')}` : ''
       }${work(row)}`
     }
@@ -398,12 +411,15 @@ export const register: Register = on => {
               <Box flexDirection="column">
                 <Text>
                   {clip(
-                    askedRow
-                      ? `${short(asked.taskId)} (${askedRow.title}): ${statusWord(askedRow.status)}`
-                      : short(asked.taskId),
+                    askedRow ? head(askedRow) : short(asked.taskId),
                     columns,
                   )}
                 </Text>
+                {askedRow && (
+                  <Text>
+                    {clip(`  ${statusWord(askedRow.status)}`, columns)}
+                  </Text>
+                )}
                 {known[asked.taskId]?.notes ? (
                   <Markdown text={known[asked.taskId]?.notes ?? ''} />
                 ) : (
@@ -412,12 +428,15 @@ export const register: Register = on => {
               </Box>
             )}
             {others.map(row => (
-              <Text>
-                {clip(
-                  `${short(row.id)} (${row.title}): ${statusWord(row.status)}, waiting ${waited(Date.parse(row.updatedAt), at)}`,
-                  columns,
-                )}
-              </Text>
+              <Box flexDirection="column">
+                <Text>{clip(head(row), columns)}</Text>
+                <Text>
+                  {clip(
+                    `  ${statusWord(row.status)}, waiting ${waited(Date.parse(row.updatedAt), at)}`,
+                    columns,
+                  )}
+                </Text>
+              </Box>
             ))}
           </Box>
         )}
@@ -433,7 +452,10 @@ export const register: Register = on => {
               <Text dimColor>No tasks assigned to this session</Text>
             )}
             {rest.map(row => (
-              <Text>{clip(line(row), columns)}</Text>
+              <Box flexDirection="column">
+                <Text>{clip(head(row), columns)}</Text>
+                <Text>{clip(detail(row), columns)}</Text>
+              </Box>
             ))}
           </Box>
         )}

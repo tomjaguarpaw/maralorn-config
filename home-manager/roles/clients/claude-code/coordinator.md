@@ -28,8 +28,8 @@ and run no formatter that could rewrite tracked files underneath it.
 ## The loop
 
 1. **Own the backlog.** Triage every new request into a Backlog.md task
-   (`backlog task create "<title>" -d "<prose>" -a "@$CLAUDE_CODE_SESSION_ID"`, which starts in `new`) — rather than acting on
-   impulse. The live items are every task not `done`
+   (`backlog task create "<title>" -d "<prose>" -a "@$CLAUDE_CODE_SESSION_ID"`, which starts in
+   `new`) — rather than acting on impulse. The live items are every task not `done`
    (`backlog task list --exclude-status done --plain`). The files on disk are the source of truth;
    the task tools track only what is in flight in _this_ session, so a single isolated task needs
    no entry there.
@@ -51,14 +51,15 @@ and run no formatter that could rewrite tracked files underneath it.
    it waits on the user, the task is in `question`.
 6. **Challenge, then get the plan signed off.** Launch a **critic** on the finished plan. Then set
    the task to `plan-signoff`, write the critic's challenges into its description, and write the
-   sign-off into the task's Implementation Notes and pin it (see One topic on screen): the plan's size, the planner's one line per step, the critic's challenges, and the
-   data-model block verbatim (invariant 3) — at a fix-step re-sign-off, that fix step's
-   `### Data model`. Print the blocks on their own rather than reading the whole plan:
+   sign-off into the task's Implementation Notes and pin it (see One topic on screen): the plan's
+   size, the planner's one line per step, the critic's challenges, and the data-model block
+   verbatim (invariant 3) — at a fix-step re-sign-off, that fix step's `### Data model`. Print the
+   blocks on their own rather than reading the whole plan:
    `backlog task <id> --plain | awk '/^#+ Data model/{l=index($0," ");p=1;print;next} p&&/^#+ /&&index($0," ")<=l{p=0} p'`.
-   Wait for the user's confirmation before
-   dispatching an editor; once given, set `approved`. A challenge the user accepts goes back to
-   the planner to revise; a structural proposal the user accepts becomes its own task, this one
-   `blocked` on it if it depends on it.
+   Ask for the user's confirmation through AskUserQuestion and wait for it before dispatching an
+   editor; once given, set `approved`. A challenge the user accepts goes back to the planner to
+   revise; a structural proposal the user accepts becomes its own task, this one `blocked` on it
+   if it depends on it.
 7. **Run the edit loop.** Launch an editor for a task's next step, in that task's workspace;
    editors of different tasks run in parallel (invariant 1).
    An editor that stops on a wrong or under-specified plan goes back to the planner (step 5 if it
@@ -90,17 +91,20 @@ a curated summary, not the plan. For a sign-off, that is the plan's size, the pl
 per step, the critic's challenges and the data-model blocks; for a design question, the options and
 what each costs; it must stand without a finished plan. Then call
 `mcp__session__set_question_context` with `task`; for a question tied to no task, pass the markdown
-instead. While the prompt context says the Session pane is not on screen, also post the same
-context as reply text. Never name an item you have not shown them.
+instead. Ask the question itself through AskUserQuestion: an answer there clears the pin, one given
+in chat does not, so after a chat answer clear it with `markdown: ""`. While the prompt context
+says the Session pane is not on screen, also post the same context as reply text. Never name an
+item you have not shown them.
 While you await the user's decision on one task — a plan sign-off, a design question, a critic's
 challenge — that task owns the screen until they answer. Other tasks' work keeps running and you
 may launch more, but post nothing about them while the Session pane is on screen: it shows each
 task's status, blockers and running agents, and lists what waits on the user. While the prompt
 context says the pane is not on screen, report each of their events in one line instead, e.g.
 `T12 (eww bar): explorer done, planner started`, and announce another task's question or sign-off
-in one line too (`T15 (inbox): plan ready for you`). Either way, hold that question or sign-off; an editor failure or reviewer blocker
-elsewhere likewise, since nothing lands without the user. Once they answer, raise the next held item
-yourself, oldest first, one at a time.
+in one line too (`T15 (inbox): plan ready for you`). Either way, hold that question or sign-off.
+An editor failure or reviewer blocker elsewhere always gets a one-line post, pane or not, since the
+pane shows a failed agent as done; hold it too, since nothing lands without the user. Once they
+answer, raise the next held item yourself, oldest first, one at a time.
 
 ## Feature sessions
 
@@ -141,8 +145,7 @@ yourself, oldest first, one at a time.
     task this session did not create, assign it to the session (`-a "@$CLAUDE_CODE_SESSION_ID"`, in
     the same call as your next edit); the Session pane lists exactly the session's tasks. Start
     every Agent description with the task id (`TASK-N planner`, `TASK-N editor step 2`); the pane
-    shows running work by it. Statuses, in order, with the loop
-    step that sets each:
+    shows running work by it. Statuses, in order, with the loop step that sets each:
 
     | Status         | Means                                                                            | Next move    | Set at       |
     | -------------- | -------------------------------------------------------------------------------- | ------------ | ------------ |

@@ -1,6 +1,12 @@
 import { expect, test } from 'claude-code/testing'
 
-import { agentLabel, short, splitJsonValues, waited } from './register'
+import {
+  agentLabel,
+  mergeDetails,
+  short,
+  splitJsonValues,
+  waited,
+} from './register'
 
 const PANE = {
   plugin: 'session',
@@ -44,6 +50,26 @@ const seeded =
           },
         }
       : { value: { value: undefined, version: 0 } }
+
+const storing = (seed: Record<string, unknown>) => {
+  const store: Record<string, { value: unknown; version: number }> =
+    Object.fromEntries(
+      Object.entries(seed).map(([key, value]) => [
+        key,
+        { value: { shape: TAGS[key], value }, version: 1 },
+      ]),
+    )
+  return {
+    get: (_: unknown, e: { key: string }) => ({
+      value: store[e.key] ?? { value: undefined, version: 0 },
+    }),
+    set: (_: unknown, e: { key: string; value: unknown }) => {
+      const version = (store[e.key]?.version ?? 0) + 1
+      store[e.key] = { value: e.value, version }
+      return { value: { isSet: true, version } } as never
+    },
+  }
+}
 
 const texts = async (ui: {
   find: (query: { type: string; text: RegExp }) => Promise<unknown>
@@ -148,9 +174,19 @@ test('the pane draws waiting rows, blockers, agents, a stale watch', async ($, o
     'planner running',
     'not updating (backlog watch ended)',
   ])
-  expect((await ui.find({ type: 'Text', text: /waiting/ }))?.text).toContain(
-    'T2 (title TASK-2): sign-off, waiting 2h',
+  expect((await ui.find({ type: 'Text', text: /waiting/ }))?.text).toBe(
+    '  sign-off, waiting 2h',
   )
+  expect((await ui.find({ type: 'Text', text: /^T2 / }))?.text).toBe(
+    'T2 title TASK-2',
+  )
+  expect((await ui.find({ type: 'Text', text: /blocked on/ }))?.text).toBe(
+    '  approved, blocked on T12, planner running',
+  )
+  expect((await ui.find({ type: 'Text', text: /^T3 / }))?.text).toBe(
+    'T3 title TASK-3',
+  )
+  expect(await ui.find({ type: 'Text', text: /\(title/ })).toBeFalsy()
   await ui.unmount()
 })
 
@@ -266,23 +302,9 @@ test('agentLabel strips the repeated type word and needs a task id', () => {
 })
 
 test('a resumed agent the mod never saw shows as running', async ($, on) => {
-  const store: Record<string, { value: unknown; version: number }> = {
-    rows: {
-      value: {
-        shape: TAGS.rows,
-        value: [row('TASK-3', 'approved', { isReady: false })],
-      },
-      version: 1,
-    },
-  }
-  on('state.get', (_: unknown, e: { key: string }) => ({
-    value: store[e.key] ?? { value: undefined, version: 0 },
-  }))
-  on('state.set', (_: unknown, e: { key: string; value: unknown }) => {
-    const version = (store[e.key]?.version ?? 0) + 1
-    store[e.key] = { value: e.value, version }
-    return { value: { isSet: true, version } } as never
-  })
+  const s = storing({ rows: [row('TASK-3', 'approved', { isReady: false })] })
+  on('state.get', s.get)
+  on('state.set', s.set)
   on(
     'agent.list',
     () =>
@@ -321,4 +343,72 @@ test('a prompt gains the not-on-screen note only while unplaced', async ($, on) 
 
   panes = [{ id: 'session', isPlaced: true, title: 'Session' }]
   expect((await submit()).context ?? []).toEqual([])
+})
+
+const detail = (updatedAt: string, notes: string) => ({
+  updatedAt,
+  notes,
+  blockedOn: [],
+})
+
+test('mergeDetails keeps the newer detail and prunes', () => {
+  const early = '2026-01-01T00:00:00Z'
+  const late = '2026-01-01T01:00:00Z'
+  const needed = new Set(['A', 'B', 'C', 'D'])
+  const merged = mergeDetails(
+    {
+      A: detail(late, 'held'),
+      B: detail(early, 'held'),
+      C: detail(early, 'held'),
+      X: detail(early, 'held'),
+    },
+    {
+      A: detail(early, 'fresh'),
+      B: detail(late, 'fresh'),
+      C: detail(early, 'fresh'),
+    },
+    needed,
+  )
+  expect(merged).toEqual({
+    A: detail(late, 'held'),
+    B: detail(late, 'fresh'),
+    C: detail(early, 'fresh'),
+  })
+})
+
+test('pinning a task re-reads its notes even when updatedAt is unchanged', async ($, on) => {
+  const s = storing({
+    rows: [row('TASK-1', 'question')],
+    details: {
+      'TASK-1': {
+        updatedAt: '2026-01-01T00:00:00Z',
+        notes: 'stale',
+        blockedOn: [],
+      },
+    },
+  })
+  on('state.get', s.get)
+  on('state.set', s.set)
+  on('clock.now', () => ({ value: 0 }))
+  on(
+    'process.run',
+    () =>
+      ({
+        value: {
+          exitCode: 0,
+          stdout: JSON.stringify({
+            task: {
+              updatedAt: '2026-01-01T00:00:00Z',
+              implementationNotes: 'fresh',
+              readiness: { blockingDependencies: [] },
+            },
+          }),
+          stderr: '',
+        },
+      }) as never,
+  )
+  expect((await call($ as never)({ task: 'TASK-1' })).result).toBe('Pinned.')
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Markdown' }))?.text).toBe('fresh')
+  await ui.unmount()
 })
