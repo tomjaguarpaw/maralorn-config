@@ -4,6 +4,15 @@
   config,
   ...
 }:
+let
+  selectPushRemote = ''
+    remote="origin"
+    maralorn_remote=$(git remote -v | grep 'github\.com[:/]maralorn/' | head -n1 | awk '{print $1}' || true)
+    if [[ "$maralorn_remote" != "" && "$maralorn_remote" != "origin" ]]; then
+      remote="$maralorn_remote"
+    fi
+  '';
+in
 {
   home.packages = builtins.attrValues {
     inherit (pkgs)
@@ -31,11 +40,7 @@
 
       has_forgejo_remote=$(git remote -v | grep -q 'code\.maralorn\.de' && echo true || echo false)
 
-      remote="origin"
-      maralorn_remote=$(git remote -v | grep 'github\.com[:/]maralorn/' | head -n1 | awk '{print $1}' || true)
-      if [[ "$maralorn_remote" != "" && "$maralorn_remote" != "origin" ]]; then
-        remote="$maralorn_remote"
-      fi
+      ${selectPushRemote}
 
       branch=$(jj log -T 'self.bookmarks()' -r "$rev" --no-graph | sd "\*" "")
 
@@ -118,6 +123,21 @@
       if [[ "$rev" == "@" ]]; then
         jj new
       fi
+    '';
+    jprune = pkgs.writeShellScriptBin "jprune" ''
+      set -e -o pipefail
+      ${selectPushRemote}
+      jj git fetch --all-remotes
+      merged=$(jj log --no-graph -r "remote_bookmarks(remote=exact:\"$remote\") & ::(trunk() | trunks())" \
+        -T "remote_bookmarks.filter(|b| b.remote() == \"$remote\" && b.tracked() && (b.name().starts_with(\"maralorn/\") || b.name().starts_with(\"mott/\"))).map(|b| b.name() ++ \"\n\").join(\"\")")
+      if [[ -z "$merged" ]]; then
+        echo "No merged bookmarks on $remote."
+        exit 0
+      fi
+      mapfile -t names <<< "$merged"
+      jj bookmark delete "''${names[@]/#/exact:}"
+      jj git push --remote "$remote" "''${names[@]/#/--bookmark=exact:}"
+      printf 'Removed %s\n' "''${names[@]}"
     '';
   };
   xdg.configFile."jjui/config.toml".source =
