@@ -171,7 +171,11 @@ in
         serviceConfig.LimitNOFILE = 4096;
       });
   services = {
-    synapse-auto-compressor.enable = true;
+    synapse-auto-compressor = {
+      enable = true;
+      startAt = "01:00"; # done before synapse-cleanup at 02:00
+      settings.chunks_to_compress = 300;
+    };
     nginx.virtualHosts = {
       ${server_name}.locations = {
         "/.well-known/matrix/server".extraConfig =
