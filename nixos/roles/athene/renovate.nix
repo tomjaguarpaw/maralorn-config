@@ -22,6 +22,14 @@
       autodiscover = true;
       gitAuthor = "Renovate Bot <marabot@maralorn.de>";
       onboardingConfig.extends = [ "local>maralorn/renovate-presets" ];
+      gitUrl = "ssh";
+      hostRules = [
+        {
+          hostType = "gitea";
+          matchHost = "https://code.maralorn.de";
+          allowInternal = true;
+        }
+      ];
 
       # recommendations from https://github.com/NuschtOS/nixos-modules/blob/main/modules/renovate.nix
       cachePrivatePackages = true;
