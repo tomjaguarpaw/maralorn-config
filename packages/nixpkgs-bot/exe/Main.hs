@@ -595,9 +595,12 @@ joinInvites = do
       Right _ → do
         delete
         let roomId = Matrix.RoomID inviteRoom
-        members ← unwrapMatrixError $ Matrix.getRoomMembers session roomId
-        let isQuery = Map.size members <= 2
-        when isQuery $ sendMessage roomId =<< helpMessage
+        void $ catchAll do
+          members ← Map.size <$> unwrapMatrixError (Matrix.getRoomMembers session roomId)
+          ifM
+            (isUnwanted roomId members)
+            (unwrapMatrixError $ Matrix.leaveRoomById session roomId)
+            (when (members <= 2) $ sendMessage roomId =<< helpMessage)
       -- less than roughly a day
       Left _ | inviteTries < num_retries → do
         putTextLn $ "Failed to join room " <> inviteRoom <> " retrying in " <> show retry_in <> " seconds."
