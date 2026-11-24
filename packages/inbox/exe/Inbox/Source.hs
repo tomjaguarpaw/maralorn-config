@@ -12,8 +12,8 @@ import Inbox (Loaded, attempt)
 import Reflex (Dynamic, Event, Reflex, current, sample, updated)
 import Relude
 
--- | Data loaded in the background whenever a reload is requested and, if polled, at the start and
---   every few seconds.
+-- | Data loaded in the background at the start, whenever a reload is requested and, if polled, every
+--   few seconds.
 data Source t a = MkSource
   { latest ∷ Dynamic t (Loaded a)
   -- ^ A failed load replaces only a failure, so data once loaded stays until a later load succeeds.
@@ -21,10 +21,9 @@ data Source t a = MkSource
   -- ^ What the most recent load gave, a failure included, not combined with the data held.
   }
 
--- | Load in the background every given number of seconds and at each request, but only while the
---   dialog is 'Visible': a load falling due meanwhile waits for it; requests during a load lead to
---   one more load. An exception that 'attempt' does not describe
---   ends the program.
+-- | Load in the background at the start, every given number of seconds and at each request, but only
+--   while the dialog is 'Visible': a load falling due meanwhile waits for it; requests during a load
+--   lead to one more load. An exception that 'attempt' does not describe ends the program.
 source ∷ Reflex t ⇒ IOE e → Dynamic t Visible → Int → IO a → Dialog e t (Event t ()) (Source t a)
 source io visible seconds = sourceWith io visible (Just seconds) const
 
@@ -41,8 +40,7 @@ requested io = effect \(reloads, wake) → MkReflexAction $ effReader \r → wit
   void (performEffEvent r (effIO io (void (atomically (tryPutTMVar wake ()))) <$ reloads))
 
 -- | Like 'source', combining a successful load with the data held, e.g. to keep the good parts of
---   the last load; with 'Nothing' instead of the seconds it loads only on request, the first time
---   included.
+--   the last load; with 'Nothing' instead of the seconds it loads only at the start and on request.
 sourceWith
   ∷ Reflex t ⇒ IOE e → Dynamic t Visible → Maybe Int → (a → a → a) → IO a → Dialog e t (Event t ()) (Source t a)
 sourceWith io visible seconds merge load = proc reloads → do
@@ -63,7 +61,7 @@ sourceWith io visible seconds merge load = proc reloads → do
     (Right n, Right o) → Right (merge n o)
     _ → new
   startLoading shown loader = do
-    wake ← if isJust seconds then newTMVarIO () else newEmptyTMVarIO
+    wake ← newTMVarIO ()
     thread ← async $ forever do
       delay ← traverse (registerDelay . (* 1_000_000)) seconds
       atomically (maybe empty (readTVar >=> check) delay <|> takeTMVar wake)

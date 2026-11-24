@@ -190,9 +190,8 @@ listMail queues =
   Map.fromList
     <$> mapConcurrently (\folder → (folder.path,) <$> attempt (listFolder folder)) (concatMap (.folders) queues)
 
--- | An event at every change in the queues' folders, and one once the watches are set up, until the
---   program ends. A folder that cannot be watched is logged and left unwatched; its listing shows
---   why it cannot be read.
+-- | An event at every change in the queues' folders, until the program ends. A folder that cannot be
+--   watched is logged and left unwatched; its listing shows why it cannot be read.
 mailChanges ∷ IOE e → [MailQueue] → Dialog e t () (Event t ())
 mailChanges io queues = signal >>> effectIO io (\(changes, changed) → changes <$ watch changed)
  where
@@ -201,7 +200,6 @@ mailChanges io queues = signal >>> effectIO io (\(changes, changed) → changes 
     for_ (concatMap (.folders) queues) \folder →
       for_ ["new", "cur"] \sub →
         void (attempt (Notify.watchDir manager (maildir </> folder.path </> sub) (const True) (const changed)))
-    changed
 
 -- | A folder's threads, ordered by their oldest mail.
 listFolder ∷ Folder → IO [Thread]
