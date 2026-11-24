@@ -238,7 +238,7 @@ let
   );
   # Every claude session starts as the coordinator, with its compaction settings; claude-simple is
   # the plain one. Claude's subcommands accept the flags and ignore them.
-  coordinator = "${claudeCode} --append-system-prompt-file ${./claude-code/coordinator.md} --settings ${coordinatorSettings}";
+  coordinator = "${claudeCode} --append-system-prompt-file ${./claude-code/coordinator.md} --settings ${coordinatorSettings} --plugin-dir ${./claude-code/plugins/session}";
 
   vim-ai = pkgs.writeShellApplication {
     name = "vim-ai-inner";
