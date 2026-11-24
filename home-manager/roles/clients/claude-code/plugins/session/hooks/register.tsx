@@ -1,0 +1,383 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, Register } from 'claude-code'
+
+import type {
+  ActiveQuestion,
+  AgentRun,
+  QuestionContextInput,
+  TaskDetail,
+  TaskRow,
+} from '../types'
+
+const PANE = 'session'
+const NOT_ON_SCREEN =
+  'The Session pane is not on screen. Until it is, post the context of each question in chat before asking, and report each subagent event and held question in one line, e.g. `T12 (eww bar): explorer done, planner started`.'
+
+const question = atom({ plugin: 'session', key: 'question' } as const, null as ActiveQuestion | null, {
+  shape: 'question-1',
+})
+const agents = atom({ plugin: 'session', key: 'agents' } as const, {} as Record<string, AgentRun>, {
+  shape: 'agents-1',
+})
+const rows = atom({ plugin: 'session', key: 'rows' } as const, null as TaskRow[] | null, { shape: 'rows-2' })
+const details = atom({ plugin: 'session', key: 'details' } as const, {} as Record<string, TaskDetail>, {
+  shape: 'details-1',
+})
+const now = atom({ plugin: 'session', key: 'now' } as const, 0, { shape: 'now-1' })
+const watch = atom({ plugin: 'session', key: 'watch' } as const, 'running' as 'running' | 'ended', {
+  shape: 'watch-1',
+})
+
+export const splitJsonValues = (
+  buffer: string,
+): { values: unknown[]; rest: string } => {
+  const values: unknown[] = []
+  let depth = 0
+  let isInString = false
+  let isEscaped = false
+  let start = 0
+  for (let i = 0; i < buffer.length; i++) {
+    const c = buffer[i]
+    if (isInString) {
+      if (isEscaped) isEscaped = false
+      else if (c === '\\') isEscaped = true
+      else if (c === '"') isInString = false
+    } else if (c === '"') isInString = true
+    else if (c === '{') {
+      if (depth === 0) start = i
+      depth++
+    } else if (c === '}' && depth > 0) {
+      depth--
+      if (depth === 0) {
+        values.push(JSON.parse(buffer.slice(start, i + 1)))
+      }
+    }
+  }
+  return { values, rest: depth > 0 ? buffer.slice(start) : '' }
+}
+
+export const waited = (fromMs: number, nowMs: number): string => {
+  const minutes = Math.floor(Math.max(0, nowMs - fromMs) / 60_000)
+  if (minutes < 1) return '<1m'
+  if (minutes < 60) return `${minutes}m`
+  const hours = Math.floor(minutes / 60)
+  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`
+}
+
+export const short = (id: string): string => id.replace(/^TASK-/i, 'T')
+
+const clip = (text: string, columns: number): string =>
+  text.length <= columns ? text : `${text.slice(0, Math.max(0, columns - 1))}…`
+
+const statusWord = (status: string): string =>
+  status === 'plan-signoff' ? 'sign-off' : status.replaceAll('-', ' ')
+
+const isWaiting = (row: TaskRow): boolean =>
+  row.status === 'question' || row.status === 'plan-signoff'
+
+const paneOnScreen = async ($: EngineInterface): Promise<boolean> =>
+  (await $.ui.panes()).some(pane => pane.id === PANE && pane.isPlaced)
+
+const readDetail = async (
+  $: EngineInterface,
+  id: string,
+): Promise<TaskDetail | null> => {
+  const run = await $.process.run(['backlog', 'task', 'view', id, '--json'])
+  if (run.exitCode !== 0) return null
+  const { task } = JSON.parse(run.stdout) as {
+    task: {
+      updatedAt: string
+      implementationNotes: string | null
+      readiness?: { blockingDependencies?: string[] }
+    }
+  }
+  return {
+    updatedAt: task.updatedAt,
+    notes: task.implementationNotes,
+    blockedOn: task.readiness?.blockingDependencies ?? [],
+  }
+}
+
+const syncDetails = async ($: EngineInterface): Promise<void> => {
+  const list = (await read($, rows)) ?? []
+  const asked = await read($, question)
+  const known = await read($, details)
+  const needed = new Set(
+    list.filter(row => isWaiting(row) || !row.isReady).map(row => row.id),
+  )
+  if (asked?.kind === 'task') needed.add(asked.taskId)
+  const fresh: Record<string, TaskDetail> = {}
+  for (const id of needed) {
+    const row = list.find(one => one.id === id)
+    const held = known[id]
+    if (held && (!row || held.updatedAt === row.updatedAt)) fresh[id] = held
+    else {
+      const detail = await readDetail($, id)
+      if (detail) fresh[id] = detail
+    }
+  }
+  await update($, details, () => fresh)
+}
+
+let current: { sid: string; stream: AsyncGenerator<unknown> } | null = null
+
+const toRow = (task: Record<string, unknown>): TaskRow => ({
+  id: String(task.id),
+  title: String(task.title),
+  status: String(task.status),
+  isReady: task.isReady !== false,
+  updatedAt: String(task.updatedAt),
+})
+
+const startWatch = async ($: EngineInterface, sid: string) => {
+  if (current?.sid === sid) return
+  await current?.stream.return(undefined)
+  await update($, watch, () => 'running')
+  void (async () => {
+    const stream = $.process.spawn({
+      argv: [
+        'backlog',
+        'task',
+        'list',
+        '-a',
+        `@${sid}`,
+        '--exclude-status',
+        'done,blocked',
+        '--json',
+        '--watch',
+      ],
+    })
+    current = { sid, stream }
+    try {
+      let buffer = ''
+      for await (const piece of stream) {
+        if (!('text' in piece) || piece.stream !== 'stdout') continue
+        const split = splitJsonValues(buffer + piece.text)
+        buffer = split.rest
+        for (const value of split.values) {
+          const list = value as { kind?: string; tasks?: unknown[] }
+          if (list.kind !== 'task-list') continue
+          const next = (list.tasks ?? []).map(task =>
+            toRow(task as Record<string, unknown>),
+          )
+          await update($, rows, () => next)
+          await syncDetails($)
+        }
+      }
+    } finally {
+      if (current?.stream === stream) await update($, watch, () => 'ended')
+    }
+  })()
+}
+
+const setRunning = async (
+  $: EngineInterface,
+  agentId: string | undefined,
+  isRunning: boolean,
+) => {
+  if (agentId === undefined) return
+  await update($, agents, all => {
+    const run = all[agentId]
+    return run ? { ...all, [agentId]: { ...run, isRunning } } : all
+  })
+}
+
+export const register: Register = on => {
+  on('session.start', async ($, e, next) => {
+    const started = await next(e)
+    const sid = await $.session.id()
+    await $.tool.register({
+      name: 'set_question_context',
+      description:
+        "Pin the question you are about to ask at the top of the Session pane. For a question about a task, first write its curated summary into the task's Implementation Notes (`backlog task edit <id> --notes`), then pass `task`. Otherwise pass `markdown`. It clears when the user answers; `markdown: \"\"` clears it earlier.",
+      inputSchema: {
+        type: 'object',
+        properties: { task: { type: 'string' }, markdown: { type: 'string' } },
+      },
+      isDeferred: false,
+    })
+    await $.command.register({
+      name: 'session-pane',
+      description: 'Open the Session pane',
+    })
+    void $.ui.open({ id: PANE, title: 'Session' })
+    $.clock.every(60_000, () => {
+      void (async () => {
+        const at = await $.clock.now()
+        await update($, now, () => at)
+      })()
+    })
+    await update($, now, () => Date.now())
+    await startWatch($, sid)
+    return started
+  })
+
+  on('command.run', { command: 'session-pane' }, async $ => {
+    await $.ui.open({ id: PANE, title: 'Session' })
+    return { text: 'Session pane opened.' }
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    if (await paneOnScreen($)) return next(e)
+    return next({ ...e, context: [...(e.context ?? []), NOT_ON_SCREEN] })
+  })
+
+  on(
+    'tool.call',
+    { tool: 'mcp__session__set_question_context' },
+    async ($, e) => {
+      const { task, markdown } = e as unknown as QuestionContextInput
+      if ((task === undefined) === (markdown === undefined))
+        return { deny: 'Give exactly one of task or markdown.' }
+      const askedAt = Date.now()
+      if (markdown === '') {
+        await update($, question, () => null)
+        return { result: 'Pinned.' }
+      }
+      const asked: ActiveQuestion =
+        task === undefined
+          ? { kind: 'text', markdown: markdown ?? '', askedAt }
+          : { kind: 'task', taskId: task.toUpperCase(), askedAt }
+      await update($, question, () => asked)
+      await syncDetails($)
+      const detail =
+        asked.kind === 'task' ? (await read($, details))[asked.taskId] : null
+      return {
+        result:
+          asked.kind === 'task' && detail?.notes == null
+            ? 'Pinned. The task has no Implementation Notes yet.'
+            : 'Pinned.',
+      }
+    },
+  )
+
+  on('tool.call', { tool: 'AskUserQuestion' }, async ($, e, next) => {
+    const r = await next(e)
+    if (r.deny !== undefined || r.isError) return r
+    const out = r.result
+    const isAnswered =
+      !out.afkTimeoutMs &&
+      !out.followUp &&
+      (Object.keys(out.answers).length > 0 || !!out.response)
+    if (isAnswered) await update($, question, () => null)
+    return r
+  })
+
+  on('agent.spawn', async ($, e, next) => {
+    const r = await next(e)
+    const match = /^\s*(TASK-\d+)\b[:\s-]*(.*)$/i.exec(e.description)
+    if (r.agentId && match) {
+      const agentId = r.agentId
+      await update($, agents, all => ({
+        ...all,
+        [agentId]: {
+          taskId: (match[1] ?? '').toUpperCase(),
+          type: e.subagentType,
+          label: match[2] ?? '',
+          isRunning: true,
+        },
+      }))
+    }
+    return r
+  })
+
+  on('turn.start', async ($, e, next) => {
+    await setRunning($, e.agentId, true)
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    const done = await next(e)
+    await setRunning($, e.agentId, false)
+    return done
+  })
+
+  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
+    const { Box, Text, Markdown } = $.ui.resolve(e)
+    const columns = e.props.bodyColumns
+    const asked = await read($, question)
+    const list = await read($, rows)
+    const known = await read($, details)
+    const runs = await read($, agents)
+    const at = await read($, now)
+    const state = await read($, watch)
+
+    const waiting = (list ?? []).filter(isWaiting)
+    const heldTask = asked?.kind === 'task' ? asked.taskId : null
+    const others = waiting.filter(row => row.id !== heldTask)
+    const askedRow = list?.find(row => row.id === heldTask)
+
+    const work = (row: TaskRow): string => {
+      const mine = Object.values(runs).filter(run => run.taskId === row.id)
+      const running = mine.filter(run => run.isRunning)
+      if (running.length > 0)
+        return running
+          .map(run => `, ${run.type}${run.label ? ` ${run.label}` : ''} running`)
+          .join('')
+      const last = mine[mine.length - 1]
+      return last ? `, ${last.type} done` : ''
+    }
+    const line = (row: TaskRow): string => {
+      const blocked = known[row.id]?.blockedOn ?? []
+      return `${short(row.id)} (${row.title}): ${statusWord(row.status)}${
+        blocked.length > 0 ? `, blocked on ${blocked.map(short).join(', ')}` : ''
+      }${work(row)}`
+    }
+    const rest = (list ?? []).filter(row => !waiting.includes(row))
+
+    return (
+      <Box flexDirection="column">
+        {(asked || waiting.length > 0) && (
+          <Box flexDirection="column">
+            <Text bold>Needs you</Text>
+            {asked && (
+              <Text bold>
+                {clip(`Question · ${waited(asked.askedAt, at)}`, columns)}
+              </Text>
+            )}
+            {asked?.kind === 'text' && <Markdown text={asked.markdown} />}
+            {asked?.kind === 'task' && (
+              <Box flexDirection="column">
+                <Text>
+                  {clip(
+                    `${short(asked.taskId)} (${askedRow?.title ?? ''}): ${statusWord(askedRow?.status ?? '')}`,
+                    columns,
+                  )}
+                </Text>
+                {known[asked.taskId]?.notes ? (
+                  <Markdown text={known[asked.taskId]?.notes ?? ''} />
+                ) : (
+                  <Text dimColor>No notes yet</Text>
+                )}
+              </Box>
+            )}
+            {others.map(row => (
+              <Text>
+                {clip(
+                  `${short(row.id)} (${row.title}): ${statusWord(row.status)}, waiting ${waited(Date.parse(row.updatedAt), at)}`,
+                  columns,
+                )}
+              </Text>
+            ))}
+          </Box>
+        )}
+        {(list !== null || state === 'ended') && (
+          <Box flexDirection="column">
+            <Box flexDirection="row">
+              <Text bold>Tasks</Text>
+              {state === 'ended' && (
+                <Text dimColor> · not updating (backlog watch ended)</Text>
+              )}
+            </Box>
+            {list?.length === 0 && (
+              <Text dimColor>No tasks assigned to this session</Text>
+            )}
+            {rest.map(row => (
+              <Text>{clip(line(row), columns)}</Text>
+            ))}
+          </Box>
+        )}
+      </Box>
+    )
+  })
+}

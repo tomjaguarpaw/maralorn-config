@@ -1,0 +1,6 @@
+{
+  "name": "session",
+  "description": "Session pane: what needs you and the tasks this session works on",
+  "version": "0.1.0",
+  "types": "./types/index.d.ts"
+}
