@@ -439,7 +439,7 @@ maintenance = do
   dropUnsubscribedPRs
   dropOldBranches
   deleteUnusedQueries
-  leaveEmptyRooms
+  leaveUnwantedRooms
 
 dropOldBranches ∷ App ()
 dropOldBranches = do
@@ -491,14 +491,34 @@ deleteUnusedQueries = SQL.delete do
           sub ← SQL.from $ SQL.table @AuthorSubscription
           pure (sub ^. AuthorSubscriptionUser)
 
-leaveEmptyRooms ∷ App ()
-leaveEmptyRooms = do
+canonicalAlias ∷ Matrix.RoomID → App (Maybe Text)
+canonicalAlias room = do
+  session ← getEnv matrixSession
+  events ← unwrapMatrixError $ Matrix.getRoomState session room
+  pure $
+    listToMaybe
+      [ alias
+      | Matrix.StateEvent
+          { Matrix.seEventType = Matrix.EventType "m.room.canonical_alias"
+          , Matrix.seContent = Matrix.StRoomCanonicalAlias (Matrix.MRCanonicalAlias alias)
+          } ←
+          events
+      ]
+
+-- | We stay in direct chats and in group rooms with a nixos.org alias, which only the NixOS moderation team hands out.
+isUnwanted ∷ Matrix.RoomID → Int → App Bool
+isUnwanted room members
+  | members == 1 = pure True
+  | members > 2 = not . any (":nixos.org" `Text.isSuffixOf`) <$> canonicalAlias room
+  | otherwise = pure False
+
+leaveUnwantedRooms ∷ App ()
+leaveUnwantedRooms = do
   session ← getEnv matrixSession
   rooms ← unwrapMatrixError (Matrix.getJoinedRooms session)
-  forM_ rooms \room →
-    whenM ((== 1) . length <$> unwrapMatrixError (Matrix.getRoomMembers session room)) $
-      unwrapMatrixError $
-        Matrix.leaveRoomById session room
+  forM_ rooms \room → void $ catchAll do
+    members ← Map.size <$> unwrapMatrixError (Matrix.getRoomMembers session room)
+    whenM (isUnwanted room members) $ unwrapMatrixError $ Matrix.leaveRoomById session room
 
 sendMessage ∷ Matrix.RoomID → MessageText → App ()
 sendMessage roomId@(Matrix.RoomID roomIdText) message = do
