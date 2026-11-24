@@ -181,7 +181,7 @@ in
         "statistics_group.conf".text = ''
           symbols {
             "BAYES_SPAM" {
-              weight = 6.1;
+              weight = 7.0;
             }
           }
         '';
