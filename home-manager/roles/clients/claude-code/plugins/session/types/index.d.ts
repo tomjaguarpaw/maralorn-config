@@ -4,7 +4,7 @@ export type AgentRun = {
   taskId: string
   /** subagentType, e.g. "planner", "editor". */
   type: string
-  /** The Agent description with the leading task id stripped, e.g. "step 2". */
+  /** The Agent description without the leading task id and, if it repeats it, the type word: "TASK-7 editor step 2" gives "step 2". */
   label: string
   isRunning: boolean
 }

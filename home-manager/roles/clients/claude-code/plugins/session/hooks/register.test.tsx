@@ -1,6 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
-import { short, splitJsonValues, waited } from './register'
+import { agentLabel, short, splitJsonValues, waited } from './register'
 
 const PANE = {
   plugin: 'session',
@@ -34,19 +34,20 @@ const TAGS: Record<string, string> = {
   watch: 'watch-1',
 }
 
-const seeded = (values: Record<string, unknown>) => (_: unknown, e: { key: string }) =>
-  e.key in values
-    ? {
-        value: {
-          value: { shape: TAGS[e.key], value: values[e.key] },
-          version: 1,
-        },
-      }
-    : { value: { value: undefined, version: 0 } }
+const seeded =
+  (values: Record<string, unknown>) => (_: unknown, e: { key: string }) =>
+    e.key in values
+      ? {
+          value: {
+            value: { shape: TAGS[e.key], value: values[e.key] },
+            version: 1,
+          },
+        }
+      : { value: { value: undefined, version: 0 } }
 
-const texts = async (
-  ui: { find: (query: { type: string; text: RegExp }) => Promise<unknown> },
-) => {
+const texts = async (ui: {
+  find: (query: { type: string; text: RegExp }) => Promise<unknown>
+}) => {
   const found: string[] = []
   for (const text of [
     'Needs you',
@@ -57,7 +58,8 @@ const texts = async (
     'not updating (backlog watch ended)',
     'No notes yet',
   ]) {
-    if (await ui.find({ type: 'Text', text: new RegExp(text.replace(/[()]/g, '\\$&')) })) found.push(text)
+    const pattern = new RegExp(text.replace(/[()]/g, '\\$&'))
+    if (await ui.find({ type: 'Text', text: pattern })) found.push(text)
   }
   return found
 }
@@ -95,7 +97,7 @@ test('the pane draws a text question', async ($, on) => {
   await ui.unmount()
 })
 
-test('the pane draws a task question with its notes, or says there are none', async ($, on) => {
+test('the pane draws a task question with its notes', async ($, on) => {
   const question = { kind: 'task', taskId: 'TASK-1', askedAt: 0 }
   on(
     'state.get',
@@ -116,7 +118,7 @@ test('the pane draws a task question with its notes, or says there are none', as
   await ui.unmount()
 })
 
-test('the pane draws waiting rows, blockers, running agents and a stale watch', async ($, on) => {
+test('the pane draws waiting rows, blockers, agents, a stale watch', async ($, on) => {
   on(
     'state.get',
     seeded({
@@ -156,22 +158,58 @@ test('a running watch with no tasks says so', async ($, on) => {
   on('state.get', seeded({ rows: [], watch: 'running' }))
   const live = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await texts(live)).toEqual([])
-  expect(await live.find({ type: 'Text', text: /No tasks assigned/ })).toBeTruthy()
+  expect(
+    await live.find({ type: 'Text', text: /No tasks assigned/ }),
+  ).toBeTruthy()
   await live.unmount()
 })
 
-let asked: unknown = { questions: [], answers: { q: 'a' } }
+test('a task question without notes says so', async ($, on) => {
+  on(
+    'state.get',
+    seeded({
+      question: { kind: 'task', taskId: 'TASK-1', askedAt: 0 },
+      rows: [row('TASK-1', 'question')],
+      details: {
+        'TASK-1': {
+          updatedAt: '2026-01-01T00:00:00Z',
+          notes: null,
+          blockedOn: [],
+        },
+      },
+    }),
+  )
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await texts(ui)).toContain('No notes yet')
+  expect(await ui.find({ type: 'Markdown' })).toBeFalsy()
+  await ui.unmount()
+})
+
+type ToolCaller = {
+  tool: { call: (input: never) => Promise<{ deny?: string; result?: unknown }> }
+}
+
+const call =
+  ($: ToolCaller) =>
+  (input: Record<string, unknown>) =>
+    $.tool.call({
+      tool: 'mcp__session__set_question_context',
+      ...input,
+    } as never)
 
 test('the tool wants exactly one field, and an answered question clears the pin', async ($, on) => {
-  on('tool.call', () => ({ result: asked }) as never)
-  const call = (input: Record<string, unknown>) =>
-    $.tool.call({ tool: 'mcp__session__set_question_context', ...input } as never)
+  on('clock.now', () => ({ value: 0 }))
+  on(
+    'tool.call',
+    () => ({ result: { questions: [], answers: { q: 'a' } } }) as never,
+  )
+  const pin = call($ as never)
 
-  expect((await call({})).deny).toBe('Give exactly one of task or markdown.')
-  expect((await call({ task: 'TASK-1', markdown: 'x' })).deny).toBe(
+  expect((await pin({})).deny).toBe('Give exactly one of task or markdown.')
+  expect((await pin({ task: 'TASK-1', markdown: 'x' })).deny).toBe(
     'Give exactly one of task or markdown.',
   )
-  expect((await call({ markdown: 'pinned text' })).deny).toBeUndefined()
+  expect((await pin({ markdown: 'pinned text' })).deny).toBeUndefined()
 
   const pinned = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect((await pinned.find({ type: 'Markdown' }))?.text).toBe('pinned text')
@@ -181,24 +219,98 @@ test('the tool wants exactly one field, and an answered question clears the pin'
   const cleared = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await cleared.find({ type: 'Markdown' })).toBeFalsy()
   await cleared.unmount()
+  expect((await pin({ markdown: '' })).result).toBe('Cleared.')
 })
 
 test('a dismissed question keeps the pin', async ($, on) => {
-  on('tool.call', () => ({ result: asked }) as never)
-  asked = { questions: [], answers: {} }
-  await $.tool.call({
-    tool: 'mcp__session__set_question_context',
-    markdown: 'pinned text',
-  } as never)
+  on('clock.now', () => ({ value: 0 }))
+  on('tool.call', () => ({ result: { questions: [], answers: {} } }) as never)
+  await call($ as never)({ markdown: 'pinned text' })
   await $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect((await ui.find({ type: 'Markdown' }))?.text).toBe('pinned text')
   await ui.unmount()
 })
 
-test('a prompt gains the not-on-screen note only while the pane is unplaced', async ($, on) => {
+test('an errored question keeps the pin', async ($, on) => {
+  on('clock.now', () => ({ value: 0 }))
+  on(
+    'tool.call',
+    () =>
+      ({
+        isError: true,
+        result: { questions: [], answers: { q: 'a' } },
+      }) as never,
+  )
+  await call($ as never)({ markdown: 'pinned text' })
+  await $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Markdown' }))?.text).toBe('pinned text')
+  await ui.unmount()
+})
+
+test('agentLabel strips the repeated type word and needs a task id', () => {
+  expect(agentLabel('TASK-7 editor step 2', 'editor')).toEqual({
+    taskId: 'TASK-7',
+    label: 'step 2',
+  })
+  expect(agentLabel('task-7 Planner', 'planner')).toEqual({
+    taskId: 'TASK-7',
+    label: '',
+  })
+  expect(agentLabel('TASK-7 step 2', 'editor')).toEqual({
+    taskId: 'TASK-7',
+    label: 'step 2',
+  })
+  expect(agentLabel('no id here', 'editor')).toBeNull()
+})
+
+test('a resumed agent the mod never saw shows as running', async ($, on) => {
+  const store: Record<string, { value: unknown; version: number }> = {
+    rows: {
+      value: {
+        shape: TAGS.rows,
+        value: [row('TASK-3', 'approved', { isReady: false })],
+      },
+      version: 1,
+    },
+  }
+  on('state.get', (_: unknown, e: { key: string }) => ({
+    value: store[e.key] ?? { value: undefined, version: 0 },
+  }))
+  on('state.set', (_: unknown, e: { key: string; value: unknown }) => {
+    const version = (store[e.key]?.version ?? 0) + 1
+    store[e.key] = { value: e.value, version }
+    return { value: { isSet: true, version } } as never
+  })
+  on(
+    'agent.list',
+    () =>
+      ({
+        value: [
+          {
+            id: 'a9',
+            description: 'TASK-3 planner',
+            type: 'planner',
+            status: 'running',
+          },
+        ],
+      }) as never,
+  )
+  on('turn.start', (_, e) => ({ turnId: e.turnId }))
+  await $.turn.start({ agentId: 'a9', turnId: 't1', text: '' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await texts(ui)).toContain('planner running')
+  await ui.unmount()
+})
+
+test('a prompt gains the not-on-screen note only while unplaced', async ($, on) => {
   let panes: unknown[] = []
   on('ui.panes', () => ({ value: panes }) as never)
+  on('session.id', () => ({ value: 'sid' }))
+  on('process.spawn', async function* () {
+    return { value: { code: 0, signal: null } } as never
+  })
   on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
   const submit = () =>
     $.prompt.submit({ text: 'hi' } as never) as Promise<{

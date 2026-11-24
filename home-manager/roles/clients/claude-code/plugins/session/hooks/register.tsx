@@ -1,5 +1,5 @@
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, Timer } from 'claude-code'
 
 import type {
   ActiveQuestion,
@@ -13,20 +13,34 @@ const PANE = 'session'
 const NOT_ON_SCREEN =
   'The Session pane is not on screen. Until it is, post the context of each question in chat before asking, and report each subagent event and held question in one line, e.g. `T12 (eww bar): explorer done, planner started`.'
 
-const question = atom({ plugin: 'session', key: 'question' } as const, null as ActiveQuestion | null, {
-  shape: 'question-1',
+const question = atom(
+  { plugin: 'session', key: 'question' } as const,
+  null as ActiveQuestion | null,
+  { shape: 'question-1' },
+)
+const agents = atom(
+  { plugin: 'session', key: 'agents' } as const,
+  {} as Record<string, AgentRun>,
+  { shape: 'agents-1' },
+)
+const rows = atom(
+  { plugin: 'session', key: 'rows' } as const,
+  null as TaskRow[] | null,
+  { shape: 'rows-2' },
+)
+const details = atom(
+  { plugin: 'session', key: 'details' } as const,
+  {} as Record<string, TaskDetail>,
+  { shape: 'details-1' },
+)
+const now = atom({ plugin: 'session', key: 'now' } as const, 0, {
+  shape: 'now-1',
 })
-const agents = atom({ plugin: 'session', key: 'agents' } as const, {} as Record<string, AgentRun>, {
-  shape: 'agents-1',
-})
-const rows = atom({ plugin: 'session', key: 'rows' } as const, null as TaskRow[] | null, { shape: 'rows-2' })
-const details = atom({ plugin: 'session', key: 'details' } as const, {} as Record<string, TaskDetail>, {
-  shape: 'details-1',
-})
-const now = atom({ plugin: 'session', key: 'now' } as const, 0, { shape: 'now-1' })
-const watch = atom({ plugin: 'session', key: 'watch' } as const, 'running' as 'running' | 'ended', {
-  shape: 'watch-1',
-})
+const watch = atom(
+  { plugin: 'session', key: 'watch' } as const,
+  'running' as 'running' | 'ended',
+  { shape: 'watch-1' },
+)
 
 export const splitJsonValues = (
   buffer: string,
@@ -66,6 +80,20 @@ export const waited = (fromMs: number, nowMs: number): string => {
 
 export const short = (id: string): string => id.replace(/^TASK-/i, 'T')
 
+export const agentLabel = (
+  description: string,
+  type: string,
+): { taskId: string; label: string } | null => {
+  const match = /^\s*(TASK-\d+)\b[:\s-]*(.*)$/i.exec(description)
+  if (!match) return null
+  const rest = (match[2] ?? '').trim()
+  const [first = '', ...more] = rest.split(/\s+/)
+  return {
+    taskId: (match[1] ?? '').toUpperCase(),
+    label: first.toLowerCase() === type.toLowerCase() ? more.join(' ') : rest,
+  }
+}
+
 const clip = (text: string, columns: number): string =>
   text.length <= columns ? text : `${text.slice(0, Math.max(0, columns - 1))}…`
 
@@ -98,28 +126,48 @@ const readDetail = async (
   }
 }
 
-const syncDetails = async ($: EngineInterface): Promise<void> => {
+const neededIds = async ($: EngineInterface): Promise<Set<string>> => {
   const list = (await read($, rows)) ?? []
   const asked = await read($, question)
-  const known = await read($, details)
   const needed = new Set(
     list.filter(row => isWaiting(row) || !row.isReady).map(row => row.id),
   )
   if (asked?.kind === 'task') needed.add(asked.taskId)
+  return needed
+}
+
+const syncDetails = async (
+  $: EngineInterface,
+  refresh?: string,
+): Promise<void> => {
+  const list = (await read($, rows)) ?? []
+  const known = await read($, details)
   const fresh: Record<string, TaskDetail> = {}
-  for (const id of needed) {
+  for (const id of await neededIds($)) {
     const row = list.find(one => one.id === id)
     const held = known[id]
-    if (held && (!row || held.updatedAt === row.updatedAt)) fresh[id] = held
-    else {
+    if (
+      id === refresh ||
+      !held ||
+      (row && held.updatedAt !== row.updatedAt)
+    ) {
       const detail = await readDetail($, id)
       if (detail) fresh[id] = detail
     }
   }
-  await update($, details, () => fresh)
+  const needed = await neededIds($)
+  await update($, details, all =>
+    Object.fromEntries(
+      Object.entries({ ...all, ...fresh }).filter(([id]) => needed.has(id)),
+    ),
+  )
 }
 
-let current: { sid: string; stream: AsyncGenerator<unknown> } | null = null
+let current: {
+  sid: string
+  stream: ReturnType<EngineInterface['process']['spawn']>
+} | null = null
+let tick: Timer | null = null
 
 const toRow = (task: Record<string, unknown>): TaskRow => ({
   id: String(task.id),
@@ -129,25 +177,27 @@ const toRow = (task: Record<string, unknown>): TaskRow => ({
   updatedAt: String(task.updatedAt),
 })
 
-const startWatch = async ($: EngineInterface, sid: string) => {
+const startWatch = ($: EngineInterface, sid: string): void => {
   if (current?.sid === sid) return
-  await current?.stream.return(undefined)
-  await update($, watch, () => 'running')
+  const old = current
+  const stream = $.process.spawn({
+    argv: [
+      'backlog',
+      'task',
+      'list',
+      '-a',
+      `@${sid}`,
+      '--exclude-status',
+      'done,blocked',
+      '--json',
+      '--watch',
+    ],
+  })
+  current = { sid, stream }
+  stream.result.catch(() => undefined)
+  void old?.stream.return({ code: null, signal: null })
   void (async () => {
-    const stream = $.process.spawn({
-      argv: [
-        'backlog',
-        'task',
-        'list',
-        '-a',
-        `@${sid}`,
-        '--exclude-status',
-        'done,blocked',
-        '--json',
-        '--watch',
-      ],
-    })
-    current = { sid, stream }
+    await update($, watch, () => 'running')
     try {
       let buffer = ''
       for await (const piece of stream) {
@@ -200,15 +250,17 @@ export const register: Register = on => {
       name: 'session-pane',
       description: 'Open the Session pane',
     })
-    void $.ui.open({ id: PANE, title: 'Session' })
-    $.clock.every(60_000, () => {
+    if (!(await $.ui.panes()).some(pane => pane.id === PANE))
+      void $.ui.open({ id: PANE, title: 'Session' })
+    tick ??= $.clock.every(60_000, () => {
       void (async () => {
         const at = await $.clock.now()
         await update($, now, () => at)
       })()
     })
-    await update($, now, () => Date.now())
-    await startWatch($, sid)
+    const at = await $.clock.now()
+    await update($, now, () => at)
+    startWatch($, sid)
     return started
   })
 
@@ -218,6 +270,7 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e, next) => {
+    startWatch($, await $.session.id())
     if (await paneOnScreen($)) return next(e)
     return next({ ...e, context: [...(e.context ?? []), NOT_ON_SCREEN] })
   })
@@ -229,17 +282,17 @@ export const register: Register = on => {
       const { task, markdown } = e as unknown as QuestionContextInput
       if ((task === undefined) === (markdown === undefined))
         return { deny: 'Give exactly one of task or markdown.' }
-      const askedAt = Date.now()
+      const askedAt = await $.clock.now()
       if (markdown === '') {
         await update($, question, () => null)
-        return { result: 'Pinned.' }
+        return { result: 'Cleared.' }
       }
       const asked: ActiveQuestion =
         task === undefined
           ? { kind: 'text', markdown: markdown ?? '', askedAt }
           : { kind: 'task', taskId: task.toUpperCase(), askedAt }
       await update($, question, () => asked)
-      await syncDetails($)
+      await syncDetails($, asked.kind === 'task' ? asked.taskId : undefined)
       const detail =
         asked.kind === 'task' ? (await read($, details))[asked.taskId] : null
       return {
@@ -265,23 +318,28 @@ export const register: Register = on => {
 
   on('agent.spawn', async ($, e, next) => {
     const r = await next(e)
-    const match = /^\s*(TASK-\d+)\b[:\s-]*(.*)$/i.exec(e.description)
-    if (r.agentId && match) {
+    const parsed = agentLabel(e.description, e.subagentType)
+    if (r.agentId && parsed) {
       const agentId = r.agentId
       await update($, agents, all => ({
         ...all,
-        [agentId]: {
-          taskId: (match[1] ?? '').toUpperCase(),
-          type: e.subagentType,
-          label: match[2] ?? '',
-          isRunning: true,
-        },
+        [agentId]: { ...parsed, type: e.subagentType, isRunning: true },
       }))
     }
     return r
   })
 
   on('turn.start', async ($, e, next) => {
+    const id = e.agentId
+    if (id !== undefined && !((await read($, agents))[id])) {
+      const info = (await $.agent.list()).find(one => one.id === id)
+      const parsed = info && agentLabel(info.description, info.type)
+      if (info && parsed)
+        await update($, agents, all => ({
+          ...all,
+          [id]: { ...parsed, type: info.type, isRunning: true },
+        }))
+    }
     await setRunning($, e.agentId, true)
     return next(e)
   })
@@ -340,7 +398,9 @@ export const register: Register = on => {
               <Box flexDirection="column">
                 <Text>
                   {clip(
-                    `${short(asked.taskId)} (${askedRow?.title ?? ''}): ${statusWord(askedRow?.status ?? '')}`,
+                    askedRow
+                      ? `${short(asked.taskId)} (${askedRow.title}): ${statusWord(askedRow.status)}`
+                      : short(asked.taskId),
                     columns,
                   )}
                 </Text>
