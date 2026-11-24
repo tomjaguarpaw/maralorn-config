@@ -24,7 +24,6 @@ import Inbox
   , Scope (..)
   , Store (..)
   , inboxApp
-  , signal
   , typstText
   )
 import Inbox.Issues (discussQueue, reviewQueue)
@@ -44,7 +43,7 @@ import Inbox.Source (Source (..), source, sourceWith)
 import Inbox.Vikunja (newTodo, vikunjaInboxItems, vikunjaKey, vikunjaUnsortedItems)
 import Inbox.Worker (withWorker)
 import Network.Wreq (Options)
-import Reflex (Dynamic, Reflex, constDyn, leftmost)
+import Reflex (Dynamic, Event, Reflex, constDyn, leftmost)
 import Relude
 import StatusScript.Matrix
   ( ChecklistRef (..)
@@ -229,11 +228,10 @@ mailQueues =
 pollSeconds ∷ Int
 pollSeconds = 60
 
--- | Every source loads in the background while the dialog is 'Visible'; the queues and the menu
---   follow what has loaded.
-store ∷ Reflex t ⇒ IOE e → Dynamic t Visible → MatrixConfig → Links → Options → Dialog e t () (Store t)
-store io visible config linkMode opts = proc () → do
-  (reloads, reload) ← signal ⤙ ()
+-- | Every source loads in the background while the dialog is 'Visible', and again at each request;
+--   the queues and the menu follow what has loaded.
+store ∷ Reflex t ⇒ IOE e → Dynamic t Visible → MatrixConfig → Links → Options → Dialog e t (Event t ()) (Store t)
+store io visible config linkMode opts = proc reloads → do
   mode ← source io visible pollSeconds (fromMaybe Available <$> workModeNow) ⤙ reloads
   named ← source io visible pollSeconds (namedQueues config) ⤙ reloads
   changed ← mailChanges io mailQueues ⤙ ()
@@ -263,7 +261,6 @@ store io visible config linkMode opts = proc () → do
               <*> reviews.newest
               <*> discuss.newest
         , menu = matrix.latest
-        , reload
         }
 
 -- | The names of the queues a Habitica daily names right now.

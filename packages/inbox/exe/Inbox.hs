@@ -211,13 +211,14 @@ data Focus = MkFocus
 --   next are opened ahead.
 --   The given menu is shown until the loaded one arrives, and in its place if loading fails.
 --   The loaded menu leaves out the titles hidden with 'Hide' or finished with 'Finish' or by a focus run.
-inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → Dialog e t () (Store t) → Menu → App e t
+inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → Dialog e t (Event t ()) (Store t) → Menu → App e t
 inboxApp io worker sources placeholder = proc () → do
-  store ← sources ⤙ ()
+  (reloads, reload) ← signal ⤙ ()
+  store ← sources ⤙ reloads
   l ← live io worker ⤙ store
   untilLeftState (step io placeholder)
     ⤙
-      (l, MkState{handled = emptyHandled, running = mempty, pinned = Nothing, mode = InMenu})
+      ((l, reload), MkState{handled = emptyHandled, running = mempty, pinned = Nothing, mode = InMenu})
 
 -- | A handled set that remembers nothing.
 emptyHandled ∷ Handled
@@ -225,9 +226,10 @@ emptyHandled = MkHandled mempty mempty mempty mempty mempty
 
 -- | One screen of the session, menu or walk; the session afterwards. The screen shows at once
 --   from what has loaded and changes as sources deliver, also from an item to the menu or to the
---   next focus's items. Failures of earlier effects are shown first.
-step ∷ Reflex.Reflex t ⇒ IOE e → Menu → Dialog e t (Live t, State) (Either () State)
-step io placeholder = proc (l, previous) → do
+--   next focus's items. Failures of earlier effects are shown first. The action given beside the
+--   live data loads every source again.
+step ∷ Reflex.Reflex t ⇒ IOE e → Menu → Dialog e t ((Live t, IO ()), State) (Either () State)
+step io placeholder = proc ((l, reload), previous) → do
   turn ← turnStart ⤙ (l, previous)
   session ← tidy io ⤙ (l, turn)
   effectIO io (\(l', s) → l'.ahead (scopeOf s.mode) (focusOf s.mode) s.handled) ⤙ (l, session)
@@ -293,7 +295,7 @@ step io placeholder = proc (l, previous) → do
                         settled.running
                   }
     Picked Refresh → do
-      effectIO io (.store.reload) ⤙ l
+      effectIO io id ⤙ reload
       returnA ⤙ Right settled
     Picked (Entry (Hide key)) → returnA ⤙ Right settled{handled = h{hidden = Set.insert key h.hidden}}
     Picked (Entry (WorkThrough scope)) → returnA ⤙ Right clear{mode = Walking scope Nothing}
@@ -319,11 +321,11 @@ step io placeholder = proc (l, previous) → do
       outcome ← runAction io ⤙ action
       case outcome of
         StillOpen → returnA ⤙ Right settled
-        Finishing act → background ⤙ (l, settled, act)
-        Editing _ act → background ⤙ (l, settled, act)
+        Finishing act → background ⤙ (l, reload, settled, act)
+        Editing _ act → background ⤙ (l, reload, settled, act)
  where
-  background = proc (l, session, act) → do
-    n ← effectIO io (\(l', a) → l'.start (a *> l'.store.reload)) ⤙ (l, act)
+  background = proc (l, reload, session, act) → do
+    n ← effectIO io (\(l', r, a) → l'.start (a *> r)) ⤙ (l, reload, act)
     returnA ⤙ Right session{running = Map.insert n id session.running}
 
 -- | The queues' focus of a mode: the one a walk is restricted to.
@@ -386,8 +388,6 @@ data Store t = MkStore
   --   its source's most recent load gave it: loading or failed rather than older data.
   , menu ∷ Dynamic t (Loaded (Set Text → [Text] → Menu))
   -- ^ The start screen, given the titles to leave out and the names of the queues listed now.
-  , reload ∷ IO ()
-  -- ^ Load every source again now.
   }
 
 -- | The item a walk takes next.
