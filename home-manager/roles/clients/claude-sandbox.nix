@@ -372,6 +372,7 @@ let
       inherit (pkgs)
         coreutils
         git
+        jq
         jujutsu
         ;
     };
@@ -396,6 +397,30 @@ let
       fi
 
       export BACKLOG_CWD="$store"
+      # Backlog.md can append to a plan or notes but not to a description, so the wrapper adds that flag.
+      if [ $# -ge 3 ] && [ "$1" = task ] && [ "$2" = edit ]; then
+        id=$3
+        shift 3
+        rest=()
+        appends=()
+        while [ $# -gt 0 ]; do
+          if [ "$1" = --append-description ] && [ $# -ge 2 ]; then
+            appends+=("$2")
+            shift 2
+          else
+            rest+=("$1")
+            shift
+          fi
+        done
+        if [ ''${#appends[@]} -gt 0 ]; then
+          description=$(${lib.getExe pkgs.backlog-md} task view "$id" --json | jq -r '.task.description // ""')
+          for text in "''${appends[@]}"; do
+            description=''${description:+$description$'\n\n'}$text
+          done
+          rest=(-d "$description" "''${rest[@]}")
+        fi
+        set -- task edit "$id" "''${rest[@]}"
+      fi
       exec ${lib.getExe pkgs.backlog-md} "$@"
     '';
   };

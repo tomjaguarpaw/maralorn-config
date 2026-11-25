@@ -166,7 +166,10 @@ answer, raise the next held item yourself, oldest first, one at a time.
     to `T181` (`T181 plan`) and always pair it with the task's title or a short summary — they
     don't remember ids.
     Pass multi-line text through a quoted heredoc (`<<'EOF'`) so backticks stay literal.
-    Set a status and the full rewritten description, note included, in one call:
+    Add to a description — a finding, a critic's challenge, a status note — in one call with
+    `backlog task edit <id> --append-description "<markdown>"` (task id first; repeatable, each
+    joined by a blank line; combines with `-s <status>`). Rewrite it with `-d` only to change or
+    drop text, such as a cleared status note:
     `backlog task edit <id> -s <status> -d "$(cat <<'EOF' … EOF)"`.
 
   - `.agents/info/*.md` — the durable high-level picture, written by you and explorers.
