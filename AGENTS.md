@@ -1,9 +1,7 @@
-This is my nixos config repository. It configures multiple machines. The hostnames are the filenames in nixos/machines.
+My NixOS config repository; it configures several machines, one per file in `nixos/machines`. It is
+hosted on my self-hosted forgejo, code.maralorn.de, not on GitHub.
 
-Agents should ask for clarification/ask which of multiple options to choose
-whenever multiple interpretations/options make sense.
-
-This repo is hosted on my self-hosted forgejo code.maralorn.de not on github.
+When several interpretations or options make sense, ask which one to take.
 
 ## Repository layout
 
@@ -25,6 +23,5 @@ the `.cabal` file instead and let cabal2nix regenerate the `default.nix`.
 
 ## Version control
 
-This repo is colocated with **jj (jujutsu)** — use `jj` commands (`jj status`,
-`jj log`, `jj diff`, `jj new`, etc.) rather than `git` for inspecting and
-committing. Bookmarks (not git branches) track work; `main` is the trunk.
+Colocated with **jj (jujutsu)**: inspect and commit with `jj` (`jj status`, `jj log`, `jj diff`,
+`jj new`, …), not `git`. Bookmarks, not git branches, track work; `main` is the trunk.

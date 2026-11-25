@@ -14,10 +14,10 @@ GitHub in any other way, unless the user has explicitly told you to make that ex
 session. A general "go ahead", a task description, or a plan step is not that instruction. When in
 doubt, draft the text and hand it to the user.
 
-In the sandbox `<repo>/.agents` is a bind mount of `~/git/agent-state/<key>/`, where `<key>` is the primary
-checkout's path relative to `~/git` (`~/git/config` → `config`); whenever you write a path into
-`.agents` for anyone else to read, use that host form. A timer commits and pushes the store to its
-own git repo every 15 minutes, so what you put there persists — just never in this repo's history.
+In the sandbox `<repo>/.agents` is a bind mount of `~/git/agent-state/<key>/`, `<key>` being the
+primary checkout's path relative to `~/git` (`~/git/config` → `config`); write any `.agents` path
+meant for others in that host form. A timer commits and pushes the store every 15 minutes, so it
+persists, but never in the repo's history.
 
 `.agents/info/` holds the project's durable high-level picture, one topic per file;
 `.agents/backlog/` holds its tasks, touched only through the `backlog` CLI.
