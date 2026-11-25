@@ -267,11 +267,10 @@ let
     '';
   };
 
-  # Takes a realpath'ed workspace root and prints two lines: the repo dir its workspaces share
-  # (.jj/repo or the git common dir), then the agent-state store for that repo, creating the
-  # store and its Backlog.md config if needed. Shared by claude-sandbox and the backlog wrapper.
-  claude-agents-store = pkgs.writeShellApplication {
-    name = "claude-agents-store";
+  # Takes a realpath'ed workspace root and prints the primary checkout of its repo, which for a
+  # .workspaces/<name> workspace is the repo it lives in.
+  claude-primary-checkout = pkgs.writeShellApplication {
+    name = "claude-primary-checkout";
     runtimeInputs = builtins.attrValues {
       inherit (pkgs)
         coreutils
@@ -280,24 +279,41 @@ let
     };
     text = ''
       if [ $# -ne 1 ]; then
+        echo "usage: claude-primary-checkout ROOT" >&2
+        exit 2
+      fi
+      root="$1"
+
+      # .jj/repo is a directory in the primary workspace but a file holding a .jj-relative path in
+      # a secondary one.
+      repo_dir="$root/.jj/repo"
+      if [ -d "$repo_dir" ]; then
+        repo_dir=$(realpath "$repo_dir")
+      elif [ -f "$repo_dir" ]; then
+        repo_dir=$(realpath "$root/.jj/$(cat "$repo_dir")")
+      else
+        repo_dir=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)
+      fi
+      primary=''${repo_dir%/.jj/repo}
+      primary=''${primary%/.git}
+      printf '%s\n' "$primary"
+    '';
+  };
+
+  # Prints the agent-state store for the repo of a realpath'ed workspace root, creating it and its
+  # Backlog.md config if needed. Shared by claude-sandbox and the backlog wrapper.
+  claude-agents-store = pkgs.writeShellApplication {
+    name = "claude-agents-store";
+    runtimeInputs = builtins.attrValues { inherit (pkgs) coreutils; };
+    text = ''
+      if [ $# -ne 1 ]; then
         echo "usage: claude-agents-store ROOT" >&2
         exit 2
       fi
       root="$1"
 
       # Key on the repo, not the workspace, so every workspace shares one agent-state store.
-      # .jj/repo is a directory in the primary workspace but a file holding a .jj-relative path in
-      # a secondary one.
-      agents_repo="$root/.jj/repo"
-      if [ -d "$agents_repo" ]; then
-        agents_repo=$(realpath "$agents_repo")
-      elif [ -f "$agents_repo" ]; then
-        agents_repo=$(realpath "$root/.jj/$(cat "$agents_repo")")
-      else
-        agents_repo=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)
-      fi
-      agents_primary=''${agents_repo%/.jj/repo}
-      agents_primary=''${agents_primary%/.git}
+      agents_primary=$(${lib.getExe claude-primary-checkout} "$root")
 
       # ~/git/config -> ~/git/agent-state/config; the ?* keeps a repo at ~/git itself out.
       case "$agents_primary" in
@@ -322,7 +338,7 @@ let
       ${backlogConfig}
       EOF
 
-      printf '%s\n%s\n' "$agents_repo" "$agents"
+      printf '%s\n' "$agents"
     '';
   };
 
@@ -347,7 +363,9 @@ let
   # Backlog.md needs a project root with its own backlog/config.yml below it (claude-agents-store
   # writes it into the store; no root-level backlog.config.yml is ever written, so nothing touches
   # a tracked file); pointing BACKLOG_CWD at the agent-state store makes that store the root,
-  # shared by every jj workspace of the repo the way the queue used to be.
+  # shared by every jj workspace of the repo the way the queue used to be. Inside the sandbox
+  # ~/git/agent-state is absent and each repo's store is bound at its primary checkout's .agents,
+  # so the cwd's repo picks the store there and CLAUDE_SANDBOX only serves outside any repo.
   backlog = pkgs.writeShellApplication {
     name = "backlog";
     runtimeInputs = builtins.attrValues {
@@ -358,16 +376,23 @@ let
         ;
     };
     text = ''
-      if [ -n "''${CLAUDE_SANDBOX-}" ]; then
+      ws_root=$(jj workspace root 2>/dev/null || git rev-parse --show-toplevel 2>/dev/null || true)
+      if [ -n "$ws_root" ]; then
+        primary=$(${lib.getExe claude-primary-checkout} "$(realpath "$ws_root")")
+        if [ -n "''${CLAUDE_SANDBOX-}" ]; then
+          store="$primary/.agents"
+        else
+          store=$(${lib.getExe claude-agents-store} "$primary")
+        fi
+      elif [ -n "''${CLAUDE_SANDBOX-}" ]; then
         store="$CLAUDE_SANDBOX/.agents"
       else
-        ws_root=$(jj workspace root 2>/dev/null || git rev-parse --show-toplevel 2>/dev/null || true)
-        if [ -z "$ws_root" ]; then
-          echo "backlog: not inside a jj or git workspace" >&2
-          exit 1
-        fi
-        store=$(${lib.getExe claude-agents-store} "$(realpath "$ws_root")")
-        store=''${store#*$'\n'}
+        echo "backlog: not inside a jj or git workspace" >&2
+        exit 1
+      fi
+      if [ -n "''${CLAUDE_SANDBOX-}" ] && [ ! -e "$store/backlog/config.yml" ]; then
+        echo "backlog: no agent store at $store; only the sandbox's repos have one" >&2
+        exit 1
       fi
 
       export BACKLOG_CWD="$store"
@@ -515,11 +540,10 @@ let
         for repo in ${lib.escapeShellArgs hubRepos}; do
           dir="$HOME/git/$repo"
           [ -d "$dir" ] || continue
-          store_paths=$(${lib.getExe claude-agents-store} "$dir") || {
+          agents=$(${lib.getExe claude-agents-store} "$dir") || {
             echo "claude-sandbox: leaving out $dir, whose agent store cannot be resolved" >&2
             continue
           }
-          agents=''${store_paths#*$'\n'}
           # bwrap would create the mountpoint, but $dir is a real bind so it would land on disk
           # and look like an empty store from outside.
           mkdir -p "$dir/.agents"
