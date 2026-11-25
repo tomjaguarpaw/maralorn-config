@@ -7,7 +7,7 @@
 let
   selectPushRemote = ''
     remote="origin"
-    maralorn_remote=$(git remote -v | grep 'github\.com[:/]maralorn/' | head -n1 | awk '{print $1}' || true)
+    maralorn_remote=$(jj --ignore-working-copy git remote list | grep 'github\.com[:/]maralorn/' | head -n1 | awk '{print $1}' || true)
     if [[ "$maralorn_remote" != "" && "$maralorn_remote" != "origin" ]]; then
       remote="$maralorn_remote"
     fi
@@ -126,17 +126,36 @@ in
     '';
     jprune = pkgs.writeShellScriptBin "jprune" ''
       set -e -o pipefail
+      jj=(jj)
+      background=false
+      if [[ "$1" == "--background" ]]; then
+        background=true
+        jj=(jj --ignore-working-copy --quiet)
+      fi
       ${selectPushRemote}
-      jj git fetch --all-remotes
-      merged=$(jj log --no-graph -r "remote_bookmarks(remote=exact:\"$remote\") & ::(trunk() | trunks())" \
-        -T "remote_bookmarks.filter(|b| b.remote() == \"$remote\" && b.tracked() && (b.name().starts_with(\"maralorn/\") || b.name().starts_with(\"mott/\"))).map(|b| b.name() ++ \"\n\").join(\"\")")
+      if [[ "$background" == "false" ]]; then
+        jj git fetch --all-remotes
+      fi
+      merged=$("''${jj[@]}" log --no-graph -r "remote_bookmarks(remote=exact:\"$remote\") & ::(trunk() | trunks())" \
+        -T "remote_bookmarks.filter(|b| b.remote() == \"$remote\" && b.tracked() && (b.name().starts_with(\"maralorn/\") || b.name().starts_with(\"mott/\")) && (b.synced() || !b.tracking_present())).map(|b| if(b.tracking_present(), \"local \", \"remote \") ++ b.name() ++ \"\n\").join(\"\")")
       if [[ -z "$merged" ]]; then
-        echo "No merged bookmarks on $remote."
+        if [[ "$background" == "false" ]]; then
+          echo "No merged bookmarks on $remote."
+        fi
         exit 0
       fi
-      mapfile -t names <<< "$merged"
-      jj bookmark delete "''${names[@]/#/exact:}"
-      jj git push --remote "$remote" "''${names[@]/#/--bookmark=exact:}"
+      names=()
+      local_names=()
+      while read -r where name; do
+        names+=("$name")
+        if [[ "$where" == "local" ]]; then
+          local_names+=("$name")
+        fi
+      done <<< "$merged"
+      if (( ''${#local_names[@]} > 0 )); then
+        "''${jj[@]}" bookmark delete "''${local_names[@]/#/exact:}"
+      fi
+      "''${jj[@]}" git push --remote "$remote" "''${names[@]/#/--bookmark=exact:}"
       printf 'Removed %s\n' "''${names[@]}"
     '';
   };
