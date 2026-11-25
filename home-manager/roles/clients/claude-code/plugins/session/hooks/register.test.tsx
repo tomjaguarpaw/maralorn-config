@@ -3,6 +3,7 @@ import { expect, test } from 'claude-code/testing'
 import {
   agentLabel,
   mergeDetails,
+  pagePaths,
   short,
   splitJsonValues,
   waited,
@@ -22,6 +23,19 @@ const PANE = {
   },
 } as const
 
+const BAND = {
+  plugin: 'session',
+  component: 'AbovePrompt',
+  props: {
+    hasSurvey: false,
+    isWorking: false,
+    maxRows: 10,
+    bodyColumns: 80,
+    scroll: { offset: 0, bodyRows: 10 },
+    view: {},
+  },
+} as const
+
 const row = (id: string, status: string, extra = {}) => ({
   id,
   title: `title ${id}`,
@@ -35,7 +49,7 @@ const TAGS: Record<string, string> = {
   question: 'question-1',
   agents: 'agents-1',
   rows: 'rows-2',
-  details: 'details-1',
+  details: 'details-2',
   now: 'now-1',
   watch: 'watch-1',
 }
@@ -82,7 +96,6 @@ const texts = async (ui: {
     'blocked on T12',
     'planner running',
     'not updating (backlog watch ended)',
-    'No notes yet',
   ]) {
     const pattern = new RegExp(text.replace(/[()]/g, '\\$&'))
     if (await ui.find({ type: 'Text', text: pattern })) found.push(text)
@@ -123,7 +136,7 @@ test('the pane draws a text question', async ($, on) => {
   await ui.unmount()
 })
 
-test('the pane draws a task question with its notes', async ($, on) => {
+test('the pane draws a task question with its head', async ($, on) => {
   const question = { kind: 'task', taskId: 'TASK-1', askedAt: 0 }
   on(
     'state.get',
@@ -133,14 +146,14 @@ test('the pane draws a task question with its notes', async ($, on) => {
       details: {
         'TASK-1': {
           updatedAt: '2026-01-01T00:00:00Z',
-          notes: 'curated',
           blockedOn: [],
         },
       },
     }),
   )
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Markdown' }))?.text).toBe('curated')
+  expect(await ui.find({ type: 'Text', text: /^T1 /i })).toBeTruthy()
+  expect(await ui.find({ type: 'Markdown' })).toBeFalsy()
   await ui.unmount()
 })
 
@@ -155,7 +168,6 @@ test('the pane draws waiting rows, blockers, agents, a stale watch', async ($, o
       details: {
         'TASK-3': {
           updatedAt: '2026-01-01T00:00:00Z',
-          notes: null,
           blockedOn: ['TASK-12'],
         },
       },
@@ -200,38 +212,15 @@ test('a running watch with no tasks says so', async ($, on) => {
   await live.unmount()
 })
 
-test('a task question without notes says so', async ($, on) => {
-  on(
-    'state.get',
-    seeded({
-      question: { kind: 'task', taskId: 'TASK-1', askedAt: 0 },
-      rows: [row('TASK-1', 'question')],
-      details: {
-        'TASK-1': {
-          updatedAt: '2026-01-01T00:00:00Z',
-          notes: null,
-          blockedOn: [],
-        },
-      },
-    }),
-  )
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect(await texts(ui)).toContain('No notes yet')
-  expect(await ui.find({ type: 'Markdown' })).toBeFalsy()
-  await ui.unmount()
-})
-
 type ToolCaller = {
   tool: { call: (input: never) => Promise<{ deny?: string; result?: unknown }> }
 }
 
-const call =
-  ($: ToolCaller) =>
-  (input: Record<string, unknown>) =>
-    $.tool.call({
-      tool: 'mcp__session__set_question_context',
-      ...input,
-    } as never)
+const call = ($: ToolCaller) => (input: Record<string, unknown>) =>
+  $.tool.call({
+    tool: 'mcp__session__set_question_context',
+    ...input,
+  } as never)
 
 test('the tool wants exactly one field, and an answered question clears the pin', async ($, on) => {
   on('clock.now', () => ({ value: 0 }))
@@ -255,7 +244,7 @@ test('the tool wants exactly one field, and an answered question clears the pin'
   const cleared = await $.ui.mount({ ...PANE, surface: 'terminal' })
   expect(await cleared.find({ type: 'Markdown' })).toBeFalsy()
   await cleared.unmount()
-  expect((await pin({ markdown: '' })).result).toBe('Cleared.')
+  expect((await pin({ markdown: '' })).result).toMatch(/^Cleared\./)
 })
 
 test('a dismissed question keeps the pin', async ($, on) => {
@@ -345,10 +334,9 @@ test('a prompt gains the not-on-screen note only while unplaced', async ($, on) 
   expect((await submit()).context ?? []).toEqual([])
 })
 
-const detail = (updatedAt: string, notes: string) => ({
+const detail = (updatedAt: string, blocker: string) => ({
   updatedAt,
-  notes,
-  blockedOn: [],
+  blockedOn: [blocker],
 })
 
 test('mergeDetails keeps the newer detail and prunes', () => {
@@ -376,39 +364,186 @@ test('mergeDetails keeps the newer detail and prunes', () => {
   })
 })
 
-test('pinning a task re-reads its notes even when updatedAt is unchanged', async ($, on) => {
+test('pagePaths maps the sandbox repo to the host store', () => {
+  expect(pagePaths('/home/u', '/home/u/git/config', 's1')).toEqual({
+    dir: '/home/u/git/config/.agents/session-pages',
+    file: '/home/u/git/config/.agents/session-pages/s1.html',
+    url: 'file:///home/u/git/agent-state/config/session-pages/s1.html',
+  })
+  expect(pagePaths('/home/u', '/srv/config', 's1')).toBeNull()
+})
+
+type Pandoc = { argv: readonly string[]; stdin: string | undefined }
+
+const pinning = async (
+  $: never,
+  on: (name: string, handler: (...args: never[]) => unknown) => void,
+  options: {
+    notes?: string | null
+    pandocExit?: number
+    seed?: Record<string, unknown>
+    answered?: boolean
+  } = {},
+) => {
+  const pandoc: Pandoc[] = []
+  const writes: { path: string; text: string }[] = []
   const s = storing({
     rows: [row('TASK-1', 'question')],
-    details: {
-      'TASK-1': {
-        updatedAt: '2026-01-01T00:00:00Z',
-        notes: 'stale',
-        blockedOn: [],
-      },
-    },
+    now: 0,
+    ...options.seed,
   })
-  on('state.get', s.get)
-  on('state.set', s.set)
-  on('clock.now', () => ({ value: 0 }))
-  on(
-    'process.run',
-    () =>
-      ({
+  on('state.get', s.get as never)
+  on('state.set', s.set as never)
+  on('clock.now', (() => ({ value: 0 })) as never)
+  on('session.id', (() => ({ value: 's1' })) as never)
+  on('process.spawn', async function* () {
+    return { value: { code: 0, signal: null } } as never
+  } as never)
+  on('env.get', ((_: unknown, e: { name: string }) => ({
+    value: e.name === 'HOME' ? '/home/u' : '/home/u/git/config',
+  })) as never)
+  on('fs.write', ((_: unknown, e: { path: string; text: string }) => {
+    writes.push(e)
+    return { value: undefined }
+  }) as never)
+  on('process.run', ((
+    _: unknown,
+    e: { argv: readonly string[]; init?: { stdin?: string } },
+  ) => {
+    if (e.argv[0] === 'pandoc') {
+      pandoc.push({ argv: e.argv, stdin: e.init?.stdin })
+      return {
         value: {
-          exitCode: 0,
-          stdout: JSON.stringify({
-            task: {
-              updatedAt: '2026-01-01T00:00:00Z',
-              implementationNotes: 'fresh',
-              readiness: { blockingDependencies: [] },
-            },
-          }),
-          stderr: '',
+          exitCode: options.pandocExit ?? 0,
+          stdout: '<html>',
+          stderr: 'boom',
         },
-      }) as never,
-  )
+      }
+    }
+    return {
+      value: {
+        exitCode: 0,
+        stdout: JSON.stringify({
+          task: {
+            updatedAt: '2026-01-01T00:00:00Z',
+            implementationNotes:
+              options.notes === undefined ? 'fresh' : options.notes,
+          },
+        }),
+        stderr: '',
+      },
+    }
+  }) as never)
+  on('command.register', (() => ({ value: undefined })) as never)
+  on('tool.register', (() => ({ value: undefined })) as never)
+  on('tool.call', (() => ({
+    result: { questions: [], answers: { q: 'a' } },
+  })) as never)
+  on('session.start', (() => ({ cwd: '/' })) as never)
+  await (
+    $ as { session: { start: (e: never) => Promise<unknown> } }
+  ).session.start({ cwd: '/' } as never)
+  return { pandoc, writes }
+}
+
+test('pinning a task renders its notes', async ($, on) => {
+  const { pandoc, writes } = await pinning($ as never, on as never)
   expect((await call($ as never)({ task: 'TASK-1' })).result).toBe('Pinned.')
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Markdown' }))?.text).toBe('fresh')
+  expect(pandoc).toHaveLength(1)
+  expect(pandoc[0]?.stdin).toBe('fresh')
+  expect(pandoc[0]?.argv).toContain('title=T1 title TASK-1')
+  expect(pandoc[0]?.argv).toContain(
+    'header-includes=<meta http-equiv="refresh" content="3">',
+  )
+  expect(writes).toEqual([
+    {
+      path: '/home/u/git/config/.agents/session-pages/.gitignore',
+      text: '*\n',
+    },
+    {
+      path: '/home/u/git/config/.agents/session-pages/s1.html',
+      text: '<html>',
+    },
+  ])
+})
+
+test('pinning text renders it under the title Question', async ($, on) => {
+  const { pandoc } = await pinning($ as never, on as never)
+  expect((await call($ as never)({ markdown: 'plan body' })).result).toBe(
+    'Pinned.',
+  )
+  expect(pandoc[0]?.stdin).toBe('plan body')
+  expect(pandoc[0]?.argv).toContain('title=Question')
+})
+
+test('pinning a task without notes renders a placeholder', async ($, on) => {
+  const { pandoc } = await pinning($ as never, on as never, { notes: null })
+  expect((await call($ as never)({ task: 'TASK-1' })).result).toBe(
+    'Pinned. The task has no Implementation Notes yet.',
+  )
+  expect(pandoc[0]?.stdin).toBe('*No Implementation Notes yet.*')
+})
+
+test('a failed render is reported in the result', async ($, on) => {
+  await pinning($ as never, on as never, { pandocExit: 1 })
+  expect((await call($ as never)({ markdown: 'x' })).result).toBe(
+    'Pinned. The page did not render: boom',
+  )
+})
+
+test('clearing renders the empty page', async ($, on) => {
+  const { pandoc, writes } = await pinning($ as never, on as never)
+  await call($ as never)({ markdown: 'x' })
+  expect((await call($ as never)({ markdown: '' })).result).toBe('Cleared.')
+  await $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
+  const cleared = pandoc.slice(1)
+  expect(cleared).toHaveLength(2)
+  for (const run of cleared) {
+    expect(run.stdin).toBe('')
+    expect(run.argv).toContain('title=No open question')
+  }
+  expect(writes.filter(w => w.path.endsWith('.html'))).toHaveLength(3)
+})
+
+test('the band yields with nothing pinned and with a survey', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  await pinning($ as never, on as never)
+  const idle = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await idle.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+  await idle.unmount()
+
+  await call($ as never)({ markdown: 'x' })
+  const survey = await $.ui.mount({
+    ...BAND,
+    props: { ...BAND.props, hasSurvey: true },
+    surface: 'terminal',
+  })
+  expect(await survey.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+  await survey.unmount()
+})
+
+test('the band links the page of a pinned question', async ($, on) => {
+  await pinning($ as never, on as never)
+  await call($ as never)({ task: 'TASK-1' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await ui.find({ type: 'Link' }))?.props).toMatchObject({
+    href: 'file:///home/u/git/agent-state/config/session-pages/s1.html',
+  })
+  expect(
+    await ui.find({ type: 'Text', text: /T1 title TASK-1, question/ }),
+  ).toBeTruthy()
+  await ui.unmount()
+})
+
+test('the band says no page outside a claude-sandbox session', async ($, on) => {
+  on(
+    'state.get',
+    seeded({ question: { kind: 'text', markdown: 'x', askedAt: 0 }, now: 0 }),
+  )
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /no page/ })).toBeTruthy()
   await ui.unmount()
 })

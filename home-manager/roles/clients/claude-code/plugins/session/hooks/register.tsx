@@ -4,11 +4,14 @@ import type { EngineInterface, Register, Timer } from 'claude-code'
 import type {
   ActiveQuestion,
   AgentRun,
+  PagePaths,
   QuestionContextInput,
   TaskDetail,
   TaskRow,
 } from '../types'
 
+const PAGES = 'session-pages'
+const REFRESH = '<meta http-equiv="refresh" content="3">'
 const PANE = 'session'
 const NOT_ON_SCREEN =
   'The Session pane is not on screen. Until it is, post the context of each question in chat before asking, and report each subagent event and held question in one line, e.g. `T12 (eww bar): explorer done, planner started`.'
@@ -31,7 +34,7 @@ const rows = atom(
 const details = atom(
   { plugin: 'session', key: 'details' } as const,
   {} as Record<string, TaskDetail>,
-  { shape: 'details-1' },
+  { shape: 'details-2' },
 )
 const now = atom({ plugin: 'session', key: 'now' } as const, 0, {
   shape: 'now-1',
@@ -109,7 +112,7 @@ const paneOnScreen = async ($: EngineInterface): Promise<boolean> =>
 const readDetail = async (
   $: EngineInterface,
   id: string,
-): Promise<TaskDetail | null> => {
+): Promise<{ detail: TaskDetail; notes: string | null } | null> => {
   const run = await $.process.run(['backlog', 'task', 'view', id, '--json'])
   if (run.exitCode !== 0) return null
   const { task } = JSON.parse(run.stdout) as {
@@ -120,20 +123,19 @@ const readDetail = async (
     }
   }
   return {
-    updatedAt: task.updatedAt,
+    detail: {
+      updatedAt: task.updatedAt,
+      blockedOn: task.readiness?.blockingDependencies ?? [],
+    },
     notes: task.implementationNotes,
-    blockedOn: task.readiness?.blockingDependencies ?? [],
   }
 }
 
 const neededIds = async ($: EngineInterface): Promise<Set<string>> => {
   const list = (await read($, rows)) ?? []
-  const asked = await read($, question)
-  const needed = new Set(
+  return new Set(
     list.filter(row => isWaiting(row) || !row.isReady).map(row => row.id),
   )
-  if (asked?.kind === 'task') needed.add(asked.taskId)
-  return needed
 }
 
 export const mergeDetails = (
@@ -151,29 +153,38 @@ export const mergeDetails = (
     }),
   )
 
-const syncDetails = async (
-  $: EngineInterface,
-  refresh?: string,
-): Promise<void> => {
+const syncDetails = async ($: EngineInterface): Promise<void> => {
   const list = (await read($, rows)) ?? []
   const known = await read($, details)
   const fresh: Record<string, TaskDetail> = {}
   for (const id of await neededIds($)) {
     const row = list.find(one => one.id === id)
     const held = known[id]
-    if (
-      id === refresh ||
-      !held ||
-      (row && held.updatedAt !== row.updatedAt)
-    ) {
-      const detail = await readDetail($, id)
-      if (detail) fresh[id] = detail
+    if (!held || (row && held.updatedAt !== row.updatedAt)) {
+      const got = await readDetail($, id)
+      if (got) fresh[id] = got.detail
     }
   }
   const needed = await neededIds($)
   await update($, details, all => mergeDetails(all, fresh, needed))
 }
 
+export const pagePaths = (
+  home: string,
+  repo: string,
+  sid: string,
+): PagePaths | null => {
+  const prefix = `${home}/git/`
+  if (!repo.startsWith(prefix)) return null
+  const dir = `${repo}/.agents/${PAGES}`
+  return {
+    dir,
+    file: `${dir}/${sid}.html`,
+    url: `file://${prefix}agent-state/${repo.slice(prefix.length)}/${PAGES}/${sid}.html`,
+  }
+}
+
+let page: PagePaths | null = null
 let current: {
   sid: string
   stream: ReturnType<EngineInterface['process']['spawn']>
@@ -232,6 +243,33 @@ const startWatch = ($: EngineInterface, sid: string): void => {
   })()
 }
 
+const renderPage = async (
+  $: EngineInterface,
+  title: string,
+  markdown: string,
+): Promise<string | null> => {
+  if (page === null) return 'not in a claude-sandbox session'
+  const run = await $.process.run(
+    [
+      'pandoc',
+      '--from=gfm',
+      '--to=html',
+      '--standalone',
+      '-M',
+      `title=${title}`,
+      '-V',
+      `header-includes=${REFRESH}`,
+    ],
+    { stdin: markdown },
+  )
+  if (run.exitCode !== 0) return run.stderr.trim()
+  await $.fs.write(`${page.dir}/.gitignore`, '*\n')
+  await $.fs.write(page.file, run.stdout)
+  return null
+}
+
+const clearPage = ($: EngineInterface) => renderPage($, 'No open question', '')
+
 const setRunning = async (
   $: EngineInterface,
   agentId: string | undefined,
@@ -248,6 +286,9 @@ export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     const sid = await $.session.id()
+    const home = await $.env.get('HOME')
+    const repo = await $.env.get('CLAUDE_SANDBOX')
+    page = home && repo ? pagePaths(home, repo, sid) : null
     await $.tool.register({
       name: 'set_question_context',
       description:
@@ -297,21 +338,36 @@ export const register: Register = on => {
       const askedAt = await $.clock.now()
       if (markdown === '') {
         await update($, question, () => null)
-        return { result: 'Cleared.' }
+        const failed = await clearPage($)
+        return {
+          result: `Cleared.${failed === null ? '' : ` The page did not render: ${failed}`}`,
+        }
       }
       const asked: ActiveQuestion =
         task === undefined
           ? { kind: 'text', markdown: markdown ?? '', askedAt }
           : { kind: 'task', taskId: task.toUpperCase(), askedAt }
       await update($, question, () => asked)
-      await syncDetails($, asked.kind === 'task' ? asked.taskId : undefined)
-      const detail =
-        asked.kind === 'task' ? (await read($, details))[asked.taskId] : null
+      let title = 'Question'
+      let body = asked.kind === 'text' ? asked.markdown : ''
+      let hasNotes = true
+      if (asked.kind === 'task') {
+        const got = await readDetail($, asked.taskId)
+        const notes = got?.notes ?? null
+        const askedRow = ((await read($, rows)) ?? []).find(
+          one => one.id === asked.taskId,
+        )
+        title = askedRow
+          ? `${short(asked.taskId)} ${askedRow.title}`
+          : short(asked.taskId)
+        hasNotes = notes !== null
+        body = notes ?? '*No Implementation Notes yet.*'
+      }
+      const failed = await renderPage($, title, body)
       return {
-        result:
-          asked.kind === 'task' && detail?.notes == null
-            ? 'Pinned. The task has no Implementation Notes yet.'
-            : 'Pinned.',
+        result: `${hasNotes ? 'Pinned.' : 'Pinned. The task has no Implementation Notes yet.'}${
+          failed === null ? '' : ` The page did not render: ${failed}`
+        }`,
       }
     },
   )
@@ -324,7 +380,10 @@ export const register: Register = on => {
       !out.afkTimeoutMs &&
       !out.followUp &&
       (Object.keys(out.answers).length > 0 || !!out.response)
-    if (isAnswered) await update($, question, () => null)
+    if (isAnswered) {
+      await update($, question, () => null)
+      await clearPage($)
+    }
     return r
   })
 
@@ -382,7 +441,9 @@ export const register: Register = on => {
       const running = mine.filter(run => run.isRunning)
       if (running.length > 0)
         return running
-          .map(run => `, ${run.type}${run.label ? ` ${run.label}` : ''} running`)
+          .map(
+            run => `, ${run.type}${run.label ? ` ${run.label}` : ''} running`,
+          )
           .join('')
       const last = mine[mine.length - 1]
       return last ? `, ${last.type} done` : ''
@@ -391,7 +452,9 @@ export const register: Register = on => {
     const detail = (row: TaskRow): string => {
       const blocked = known[row.id]?.blockedOn ?? []
       return `  ${statusWord(row.status)}${
-        blocked.length > 0 ? `, blocked on ${blocked.map(short).join(', ')}` : ''
+        blocked.length > 0
+          ? `, blocked on ${blocked.map(short).join(', ')}`
+          : ''
       }${work(row)}`
     }
     const rest = (list ?? []).filter(row => !waiting.includes(row))
@@ -419,11 +482,6 @@ export const register: Register = on => {
                   <Text>
                     {clip(`  ${statusWord(askedRow.status)}`, columns)}
                   </Text>
-                )}
-                {known[asked.taskId]?.notes ? (
-                  <Markdown text={known[asked.taskId]?.notes ?? ''} />
-                ) : (
-                  <Text dimColor>No notes yet</Text>
                 )}
               </Box>
             )}
@@ -458,6 +516,42 @@ export const register: Register = on => {
               </Box>
             ))}
           </Box>
+        )}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const asked = await read($, question)
+    if (e.props.hasSurvey || asked === null) return next(e)
+    const { Box, Text, Link } = $.ui.resolve(e)
+    const columns = e.props.bodyColumns
+    const list = await read($, rows)
+    const at = await read($, now)
+    const askedRow =
+      asked.kind === 'task'
+        ? list?.find(one => one.id === asked.taskId)
+        : undefined
+
+    return (
+      <Box flexDirection="column">
+        <Text bold>
+          Question · {waited(asked.askedAt, at)} ·{' '}
+          {page === null ? (
+            <Text dimColor>no page</Text>
+          ) : (
+            <Link href={page.url} label="open in browser" />
+          )}
+        </Text>
+        {asked.kind === 'task' && (
+          <Text>
+            {clip(
+              askedRow
+                ? `${short(askedRow.id)} ${askedRow.title}, ${statusWord(askedRow.status)}`
+                : short(asked.taskId),
+              columns,
+            )}
+          </Text>
         )}
       </Box>
     )

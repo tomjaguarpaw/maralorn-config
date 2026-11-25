@@ -11,7 +11,7 @@ export type AgentRun = {
 
 /** Input of the mcp__session__set_question_context tool; give exactly one field. */
 export type QuestionContextInput = {
-  /** The task the question is about, e.g. "TASK-299"; the pane shows its Implementation Notes. */
+  /** The task the question is about, e.g. "TASK-299"; its Implementation Notes become the question's page. */
   task?: string
   /** Context of a question tied to no task; "" clears the active question. */
   markdown?: string
@@ -21,6 +21,16 @@ export type QuestionContextInput = {
 export type ActiveQuestion =
   | { kind: 'task'; taskId: string; askedAt: number }
   | { kind: 'text'; markdown: string; askedAt: number }
+
+/** Where this session's question page is written, as the sandbox sees it, and the URL the host browser opens. */
+export type PagePaths = {
+  /** `<repo>/.agents/session-pages`; holds the pages and their `.gitignore`. */
+  dir: string
+  /** `<dir>/<session id>.html`. */
+  file: string
+  /** `file://<home>/git/agent-state/<repo below ~/git>/session-pages/<session id>.html`. */
+  url: string
+}
 
 /** One task of `backlog task list --json`, reduced to what the pane shows. */
 export type TaskRow = {
@@ -37,8 +47,6 @@ export type TaskRow = {
 export type TaskDetail = {
   /** The TaskRow.updatedAt this was read at. */
   updatedAt: string
-  /** implementationNotes: the coordinator's curated summary for the question about this task. */
-  notes: string | null
   /** readiness.blockingDependencies. */
   blockedOn: string[]
 }
@@ -52,7 +60,7 @@ declare module 'claude-code' {
       agents: Shaped<Record<string, AgentRun>>
       /** Latest list from the watch, in the CLI's order; null until the first list or when backlog is unavailable. */
       rows: Shaped<TaskRow[] | null>
-      /** Details keyed by task id, for rows that wait on the user or are not ready, and for the question's task. */
+      /** Details keyed by task id, for rows that wait on the user or are not ready. */
       details: Shaped<Record<string, TaskDetail>>
       /** Epoch ms, advanced once a minute, so the waiting times redraw. */
       now: Shaped<number>
