@@ -204,9 +204,8 @@ let
     cat ${./claude-code/compact-instructions.md}
   '';
   coordinatorBacklogQueue = pkgs.writeShellScript "coordinator-backlog-queue" ''
-    ${lib.getExe backlog} task list --status approved --plain || true
-    ${lib.getExe backlog} task list --status in-review --plain || true
-    ${lib.getExe backlog} task list --exclude-status approved,in-review,done --plain || true
+    session=$(${lib.getExe pkgs.jq} -r .session_id)
+    ${lib.getExe backlog} task list -a "@$session" --exclude-status done --plain || true
   '';
   coordinatorSettings = pkgs.writeText "coordinator-settings.json" (
     builtins.toJSON {
