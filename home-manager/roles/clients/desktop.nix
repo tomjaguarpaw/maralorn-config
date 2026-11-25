@@ -9,8 +9,9 @@
     configFile."mimeapps.list".force = true;
     configFile."inlyne/inlyne.toml".source = (pkgs.formats.toml { }).generate "inlyne.toml" {
       theme = "Light";
+      scale = 1.15;
       font-options = {
-        regular-font = "Libertinus Serif Semibold";
+        regular-font = "Libertinus Serif";
         monospace-font = "Inconsolata";
       };
       light-theme = lib.mapAttrs (_: lib.fromHexString) {
