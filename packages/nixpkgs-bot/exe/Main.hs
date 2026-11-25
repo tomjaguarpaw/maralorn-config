@@ -12,6 +12,7 @@ import Data.GraphQL (get)
 import Data.GraphQL qualified as GraphQL
 import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict qualified as Map
+import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time qualified as Time
 import Data.Yaml (FromJSON)
@@ -136,6 +137,25 @@ gitShow reference = do
   raw_commits ← Process.readProcessStdout_ $ git conf $ "show" : "-s" : "--format=format:%H %s" : reference
   pure $ uncurry Commit . second (Text.drop 1) . Text.breakOn " " <$> lines (decodeUtf8 raw_commits)
 
+getBranches ∷ App (Map Text [Text])
+getBranches = getEnv (branches . config)
+
+remoteBranches ∷ App (Set Text)
+remoteBranches = do
+  conf ← getEnv config
+  raw_refs ← Process.readProcessStdout_ $ git conf ["ls-remote", "--branches", "origin"]
+  pure $
+    Set.fromList $
+      mapMaybe (Text.stripPrefix "refs/heads/" <=< viaNonEmpty last . words) $
+        lines $
+          decodeUtf8 raw_refs
+
+fetchedBranches ∷ App (Set Text)
+fetchedBranches = do
+  conf ← getEnv config
+  raw_refs ← Process.readProcessStdout_ $ git conf ["for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin"]
+  pure $ Set.fromList $ lines $ decodeUtf8 raw_refs
+
 originBranch ∷ Text → String
 originBranch = ("origin/" <>) . toString
 
@@ -204,7 +224,7 @@ reachedBranches pr = hasArrived (pullRequestBase pr)
   hasArrived ∷ Text → App [(Bool, Text)]
   hasArrived branch = do
     arrived ← isJust <$> Persist.get (ArrivalKey (PullRequestKey (pullRequestNumber pr)) (BranchKey branch))
-    nextBranches ← fromMaybe [] <$> getEnv (Map.lookup branch . branches . config)
+    nextBranches ← fromMaybe [] . Map.lookup branch <$> getBranches
     ((arrived, branch) :) . join <$> mapM hasArrived nextBranches
 
 discoverReachedBranches ∷ PullRequest → Merge → App ()
@@ -215,8 +235,9 @@ discoverReachedBranches pr merge = do
   set_arrived branch = void $ Persist.insertUnique_ (Arrival (PullRequestKey (pullRequestNumber pr)) (BranchKey branch))
   check_arrived_in_next ∷ Text → App ()
   check_arrived_in_next branch = do
-    next_branches ← fromMaybe [] <$> getEnv (Map.lookup branch . branches . config)
-    forM_ next_branches check_arrived
+    next_branches ← fromMaybe [] . Map.lookup branch <$> getBranches
+    fetched ← fetchedBranches
+    forM_ (filter (`Set.member` fetched) next_branches) check_arrived
   check_arrived ∷ Text → App ()
   check_arrived branch = do
     commits_without ← gitShow [toString (mergeCommit merge), "--not", originBranch branch, "-1"]
@@ -388,17 +409,21 @@ notifySubscribers branch =
 watchRepo ∷ App ()
 watchRepo = do
   conf ← getEnv config
-  Process.runProcess_ (git conf $ "fetch" : "-q" : "origin" : fmap toString (Map.keys $ branches conf))
+  existing ← remoteBranches
+  present ← (`Map.restrictKeys` existing) <$> getBranches
+  Process.runProcess_ (git conf $ "fetch" : "-q" : "origin" : fmap toString (Map.keys present))
   messages ←
     catMaybes <$> do
-      forM (Map.toList $ branches conf) \(branch, next) → do
+      forM (Map.toList present) \(branch, next) → do
         [new_commit] ← gitShow [originBranch branch]
         let key = BranchKey branch
         old_branch_state ∷ Maybe Branch ← Persist.get key
         Persist.repsert key $ Branch branch (commitId new_commit)
         case old_branch_state of
           Just (Branch{branchCommit = old_commit}) → do
-            let diffQuery = [toString $ old_commit <> "..." <> commitId new_commit, "--not"] <> fmap originBranch next
+            let diffQuery =
+                  [toString $ old_commit <> "..." <> commitId new_commit, "--not"]
+                    <> fmap originBranch (filter (`Set.member` existing) next)
             -- This is number of new commits the github UI will show and the user will expect to see.
             changes ← gitShow diffQuery
             -- These are the commits, that are actually direct successors of
@@ -443,7 +468,7 @@ maintenance = do
 
 dropOldBranches ∷ App ()
 dropOldBranches = do
-  branches ← getEnv (Map.keys . branches . config)
+  branches ← Map.keys <$> getBranches
   SQL.delete do
     branch ← SQL.from $ SQL.table @Branch
     SQL.where_ (branch ^. BranchName `notIn` SQL.valList branches)
@@ -755,7 +780,7 @@ resultHandler syncResult@Matrix.SyncResult{Matrix.srNextBatch, Matrix.srRooms} =
 
 helpMessage ∷ App MessageText
 helpMessage = do
-  branchList ← join $ getEnv (fmap (intercalateMsgPlain ", ") . mapM branchHTML . Map.keys . branches . config)
+  branchList ← intercalateMsgPlain ", " <$> (mapM branchHTML . Map.keys =<< getBranches)
   repo_link ← repoLink "" "nixpkgs git repository on github"
   pure $
     unlinesMsg
