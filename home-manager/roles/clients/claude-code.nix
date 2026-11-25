@@ -168,14 +168,37 @@ in
         "update-config" = "user-invocable-only";
         "keybindings-help" = "user-invocable-only";
         "fewer-permission-prompts" = "user-invocable-only";
+        "anthropic-skills:docs" = "user-invocable-only";
+        "anthropic-skills:docx" = "user-invocable-only";
+        "anthropic-skills:google-workspace" = "user-invocable-only";
+        "anthropic-skills:import-memory" = "user-invocable-only";
+        "anthropic-skills:morning" = "user-invocable-only";
+        "anthropic-skills:pdf" = "user-invocable-only";
+        "anthropic-skills:pptx" = "user-invocable-only";
+        "anthropic-skills:skill-creator" = "user-invocable-only";
+        "anthropic-skills:xlsx" = "user-invocable-only";
+        "claude-api" = "user-invocable-only";
+        run = "user-invocable-only";
+        "plugin-authoring" = "user-invocable-only";
+        "artifact-design" = "user-invocable-only";
+        "artifact-diagramming" = "user-invocable-only";
+        "artifact-capabilities" = "user-invocable-only";
       };
+      enableArtifact = false;
+      enableWorkflows = false;
       disableClaudeAiConnectors = true;
       skipWebFetchPreflight = true;
-      permissions.allow = [
-        "mcp__ide__getDiagnostics"
-        "WebSearch"
-      ];
-      permissions.defaultMode = "auto";
+      permissions = {
+        allow = [
+          "mcp__ide__getDiagnostics"
+          "WebSearch"
+        ];
+        deny = [
+          "ShareOnboardingGuide"
+          "ReportFindings"
+        ];
+        defaultMode = "auto";
+      };
       hooks =
         let
           agentStatus = matcher: [
