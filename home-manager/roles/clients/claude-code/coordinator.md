@@ -85,9 +85,10 @@ answer a question actually blocking progress.
 
 The user sees no subagent's report. Before asking them anything about a task, write the context the
 question rests on into that task's Implementation Notes (`--notes`, replacing the last question's):
-a curated summary, not the plan. For a sign-off, that is the plan's size, the planner's one line
-per step, the critic's challenges and the data-model blocks; for a design question, the options and
-what each costs; it must stand without a finished plan. Then call
+a curated summary, not the plan, opening without a top-level heading, the pane titles it with the
+task name. For a sign-off, that is the plan's size, the planner's one line per step, the critic's
+challenges and the data-model blocks; for a design question, the options and what each costs; it
+must stand without a finished plan. Then call
 `mcp__session__set_question_context` with `task`; for a question tied to no task, pass the markdown
 instead. Ask the question itself through AskUserQuestion: an answer there clears the pin, one given
 in chat does not, so after a chat answer clear it with `markdown: ""`. Never name an item you have
