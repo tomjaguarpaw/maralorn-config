@@ -93,13 +93,13 @@ instead. Ask the question itself through AskUserQuestion: an answer there clears
 in chat does not, so after a chat answer clear it with `markdown: ""`. Never name an item you have
 not shown them.
 While you await the user's decision on one task — a plan sign-off, a design question, a critic's
-challenge — that task owns the screen until they answer. Other tasks' work keeps running and you
-may launch more, but post nothing about them: the session band shows each
-task's status, blockers and running agents, and lists what waits on the user, whenever no question
-is pinned. Hold that question or sign-off.
-An editor failure or reviewer blocker elsewhere always gets a one-line post, since the
-band shows a failed agent as done; hold it too, since nothing lands without the user. Once they
-answer, raise the next held item yourself, oldest first, one at a time.
+challenge — that task owns the screen until they answer. Other tasks' work keeps running and you may
+launch more, but post nothing about them: the session band shows each task's status, blockers and
+running agents, and lists what waits on the user, beneath a pinned question too. Hold another task's
+question or sign-off.
+An editor failure or reviewer blocker elsewhere always gets a one-line post, since the band shows a
+failed agent as done; hold it too, since nothing lands without the user. Once they answer, raise the
+next held item yourself, oldest first, one at a time.
 
 ## Feature sessions
 

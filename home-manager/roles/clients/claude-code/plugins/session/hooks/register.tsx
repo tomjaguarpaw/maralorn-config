@@ -412,40 +412,19 @@ export const register: Register = on => {
     const asked = await read($, question)
     const list = await read($, rows)
     const at = await read($, now)
-
-    if (asked !== null) {
-      const lines = questionLines(asked, list, at)
-      return (
-        <Box flexDirection="column">
-          <Text bold>
-            {lines.head}
-            {page === null ? (
-              <Text dimColor>no page</Text>
-            ) : (
-              <Link href={page.url} label="open in inlyne" />
-            )}
-          </Text>
-          {lines.task !== null && <Text>{clip(lines.task, columns)}</Text>}
-        </Box>
-      )
-    }
-
     const known = await read($, details)
     const runs = await read($, agents)
     const state = await read($, watch)
+    if (asked === null && list === null && state !== 'ended') return next(e)
+
     const waiting = (list ?? []).filter(isWaiting)
-    if (waiting.length === 0 && list === null && state !== 'ended')
-      return next(e)
-
-
+    const lines = asked === null ? null : questionLines(asked, list, at)
     const work = (row: TaskRow): string => {
       const mine = Object.values(runs).filter(run => run.taskId === row.id)
       const running = mine.filter(run => run.isRunning)
       if (running.length > 0)
         return running
-          .map(
-            run => `, ${run.type}${run.label ? ` ${run.label}` : ''} running`,
-          )
+          .map(run => `, ${run.type}${run.label ? ` ${run.label}` : ''} running`)
           .join('')
       const last = mine[mine.length - 1]
       return last ? `, ${last.type} done` : ''
@@ -454,15 +433,26 @@ export const register: Register = on => {
     const detail = (row: TaskRow): string => {
       const blocked = known[row.id]?.blockedOn ?? []
       return `  ${statusWord(row.status)}${
-        blocked.length > 0
-          ? `, blocked on ${blocked.map(short).join(', ')}`
-          : ''
+        blocked.length > 0 ? `, blocked on ${blocked.map(short).join(', ')}` : ''
       }${work(row)}`
     }
     const rest = (list ?? []).filter(row => !waiting.includes(row))
 
     return (
       <Box flexDirection="column">
+        {lines !== null && (
+          <Box flexDirection="column">
+            <Text bold>
+              {lines.head}
+              {page === null ? (
+                <Text dimColor>no page</Text>
+              ) : (
+                <Link href={page.url} label="open in inlyne" />
+              )}
+            </Text>
+            {lines.task !== null && <Text>{clip(lines.task, columns)}</Text>}
+          </Box>
+        )}
         {waiting.length > 0 && (
           <Box flexDirection="column">
             <Text bold>Needs you</Text>

@@ -210,11 +210,13 @@ type ToolCaller = {
   tool: { call: (input: never) => Promise<{ deny?: string; result?: unknown }> }
 }
 
-const call = ($: ToolCaller) => (input: Record<string, unknown>) =>
-  $.tool.call({
-    tool: 'mcp__session__set_question_context',
-    ...input,
-  } as never)
+const call =
+  ($: ToolCaller) =>
+  (input: Record<string, unknown>) =>
+    $.tool.call({
+      tool: 'mcp__session__set_question_context',
+      ...input,
+    } as never)
 
 test('the tool wants exactly one field, and an answered question clears the pin', async ($, on) => {
   on('ui.render', ($, e) => {
@@ -396,7 +398,6 @@ const pinning = async (
       },
     }
   }) as never)
-  on('command.register', (() => ({ value: undefined })) as never)
   on('tool.register', (() => ({ value: undefined })) as never)
   on('tool.call', (() => ({
     result: { questions: [], answers: { q: 'a' } },
@@ -405,11 +406,11 @@ const pinning = async (
   await (
     $ as { session: { start: (e: never) => Promise<unknown> } }
   ).session.start({ cwd: '/' } as never)
-  return { writes }
+  return { writes, store: s }
 }
 
-test('pinning a task renders its notes', async ($, on) => {
-  const { writes } = await pinning($ as never, on as never)
+test('pinning a task writes its notes', async ($, on) => {
+  const { writes, store } = await pinning($ as never, on as never)
   expect((await call($ as never)({ task: 'TASK-1' })).result).toBe('Pinned.')
   expect(writes).toEqual([
     {
@@ -421,9 +422,10 @@ test('pinning a task renders its notes', async ($, on) => {
       text: '# T1 title TASK-1\n\nfresh',
     },
   ])
+  expect(store.get(undefined, { key: 'details' }).value.version).toBe(0)
 })
 
-test('pinning text renders it under the title Question', async ($, on) => {
+test('pinning text writes it under the title Question', async ($, on) => {
   const { writes } = await pinning($ as never, on as never)
   expect((await call($ as never)({ markdown: 'plan body' })).result).toBe(
     'Pinned.',
@@ -431,7 +433,7 @@ test('pinning text renders it under the title Question', async ($, on) => {
   expect(writes.at(-1)?.text).toBe('# Question\n\nplan body')
 })
 
-test('pinning a task without notes renders a placeholder', async ($, on) => {
+test('pinning a task without notes writes a placeholder', async ($, on) => {
   const { writes } = await pinning($ as never, on as never, { notes: null })
   expect((await call($ as never)({ task: 'TASK-1' })).result).toBe(
     'Pinned. The task has no Implementation Notes yet.',
@@ -441,7 +443,7 @@ test('pinning a task without notes renders a placeholder', async ($, on) => {
   )
 })
 
-test('clearing renders the empty page', async ($, on) => {
+test('clearing writes the empty page', async ($, on) => {
   const { writes } = await pinning($ as never, on as never)
   await call($ as never)({ markdown: 'x' })
   expect((await call($ as never)({ markdown: '' })).result).toBe('Cleared.')
@@ -492,6 +494,16 @@ test('the band links the page of a pinned question', async ($, on) => {
   await ui.unmount()
 })
 
+test('the band links the page of a pinned text question', async ($, on) => {
+  await pinning($ as never, on as never)
+  await call($ as never)({ markdown: 'plan body' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await ui.find({ type: 'Link' }))?.props).toMatchObject({
+    href: 'file:///home/u/git/agent-state/config/session-pages/s1.md',
+  })
+  await ui.unmount()
+})
+
 test('the band says no page outside a claude-sandbox session', async ($, on) => {
   on(
     'state.get',
@@ -533,22 +545,31 @@ test('the dialog is framed by the question line and its link', async ($, on) => 
   expect(
     await ui.find({ type: 'Text', text: /T1 title TASK-1, question/ }),
   ).toBeTruthy()
-  expect(await ui.find({ type: 'engine' })).toBeTruthy()
+  expect((await ui.find({ type: 'Box' }))?.children.at(-1)).toMatchObject({
+    type: 'engine',
+  })
   await ui.unmount()
 })
 
-test('a pinned question hides Needs you and Tasks', async ($, on) => {
+test('a pinned question comes before Needs you and Tasks', async ($, on) => {
   await pinning($ as never, on as never, {
     seed: {
-      rows: [row('TASK-1', 'question'), row('TASK-2', 'plan-signoff'), row('TASK-3', 'approved')],
+      rows: [
+        row('TASK-1', 'question'),
+        row('TASK-2', 'plan-signoff'),
+        row('TASK-3', 'approved'),
+      ],
     },
   })
   await call($ as never)({ task: 'TASK-1' })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect(await ui.find({ type: 'Link' })).toBeTruthy()
-  expect(await ui.find({ type: 'Text', text: /Needs you/ })).toBeFalsy()
-  expect(await ui.find({ type: 'Text', text: /Tasks/ })).toBeFalsy()
-  expect(await ui.find({ type: 'Text', text: /T2/ })).toBeFalsy()
-  expect(await ui.find({ type: 'Text', text: /T3/ })).toBeFalsy()
+  const shown = (await ui.findAll({ type: 'Text' })).map(one => one.text)
+  const question = shown.findIndex(text => /^Question · /.test(text))
+  const needs = shown.indexOf('Needs you')
+  const tasks = shown.indexOf('Tasks')
+  expect(question).toBe(0)
+  expect(needs).toBeGreaterThan(question)
+  expect(tasks).toBeGreaterThan(needs)
+  expect(shown).toContain('T3 title TASK-3')
   await ui.unmount()
 })

@@ -32,7 +32,7 @@ export type PagePaths = {
   url: string
 }
 
-/** One task of `backlog task list --json`, reduced to what the pane shows. */
+/** One task of `backlog task list --json`, reduced to what the band shows. */
 export type TaskRow = {
   id: string
   title: string
