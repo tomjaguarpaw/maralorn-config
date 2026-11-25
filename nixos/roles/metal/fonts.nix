@@ -29,6 +29,7 @@
     packages = builtins.attrValues {
       inherit (pkgs)
         libertinus # nice text font
+        inconsolata # code font paired with libertinus
         material-icons # icons in my app
         spleen # Great if you need 8 px font, also nice on 12px.
         b612 # sans font, very good for displays

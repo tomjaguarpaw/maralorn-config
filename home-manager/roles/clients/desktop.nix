@@ -10,8 +10,8 @@
     configFile."inlyne/inlyne.toml".source = (pkgs.formats.toml { }).generate "inlyne.toml" {
       theme = "Light";
       font-options = {
-        regular-font = "Libertinus Serif";
-        monospace-font = "Libertinus Mono";
+        regular-font = "Libertinus Serif Semibold";
+        monospace-font = "Inconsolata";
       };
       light-theme = lib.mapAttrs (_: lib.fromHexString) {
         text-color = "0b1422";
