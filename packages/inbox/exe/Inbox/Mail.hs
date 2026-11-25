@@ -49,10 +49,10 @@ import Reflex (Event)
 import Relude
 import StatusScript.MailKind (MailKind, MailThread (..), classifyMail, shownIn, showsFolder)
 import StatusScript.Mode (WorkMode)
-import System.Directory (removeFile)
+import System.Directory (listDirectory, removeFile)
 import System.Exit (ExitCode (..))
 import System.FSNotify qualified as Notify
-import System.FilePath (takeFileName, (</>))
+import System.FilePath (takeDirectory, takeFileName, (</>))
 import System.Process.Typed
   ( byteStringInput
   , nullStream
@@ -526,21 +526,34 @@ fromMarkdown options markdown = do
 mailActions ∷ Options → Folder → NonEmpty FilePath → Maybe Text → Seq (Text, Action)
 mailActions opts folder files unsubscribeUrl =
   fromList $
-    [ ("Archivieren", Act archive)
-    , ("Später lesen", Act (move readLater))
+    [ ("Archivieren", resolved archive)
+    , ("Später lesen", resolved (move readLater))
     ,
       ( "Aufgabe"
       , Ask "Notiz zur Aufgabe (leer: keine)" "" \note →
-          Right (Act (mailTask (last files) >>= createTask opts . withNote note >> archive))
+          Right (resolved \now → mailTask (last now) >>= createTask opts . withNote note >> archive now)
       )
     ]
-      <> [("Abbestellen", Act (unsubscribe url >> archive)) | url ← toList unsubscribeUrl]
-      <> [ ("Spam", Act (move folder.spam))
-         , ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", Act (traverse_ removeFile (toList files)))))
+      <> [("Abbestellen", resolved \now → unsubscribe url >> archive now) | url ← toList unsubscribeUrl]
+      <> [ ("Spam", resolved (move folder.spam))
+         , ("Löschen", Choose "Wirklich löschen?" (one ("Löschen", resolved (traverse_ removeFile))))
          ]
  where
-  move target = refile target (toList files)
+  resolved act = Act (traverse currentFile files >>= act)
+  move target = refile target . toList
   archive = move folder.archive
+
+-- | Where a listed mail's file is now. Its name up to the first @:@ stays when mbsync or another
+--   client changes its flags or moves it from @new@ to @cur@; a mail that has left its folder fails.
+currentFile ∷ FilePath → IO FilePath
+currentFile file = do
+  let folder = takeDirectory (takeDirectory file)
+      unique = takeWhile (/= ':') (takeFileName file)
+  found ← forM ["cur", "new"] \sub →
+    fmap ((folder </> sub) </>) . filter ((== unique) . takeWhile (/= ':')) <$> listDirectory (folder </> sub)
+  case concat found of
+    now : _ → pure now
+    [] → fail (file <> ": nicht mehr vorhanden")
 
 -- | Mark mails seen and move them into another folder.
 refile ∷ FilePath → [FilePath] → IO ()
