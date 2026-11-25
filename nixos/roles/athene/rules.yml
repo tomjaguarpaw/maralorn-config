@@ -69,6 +69,15 @@ groups:
         annotations:
           description: "btrfs device {{ $labels.device }} on {{ $labels.name }} has {{ $value }} {{ $labels.type }} errors."
 
+      # kernel memory
+      - alert: slab_unreclaimable_high
+        expr: node_memory_SUnreclaim_bytes{name="athene"} > 1.25 * 2^30
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          description: "{{ $labels.name }} holds {{ $value | humanize1024 }}B of unreclaimable kernel slab; run slabtop -o -s c while it grows."
+
       # postfix (mail queue)
       - alert: mailq
         expr: postfix_showq_message_age_seconds_sum{name!~"postfix on bach.ved"} > 1800
