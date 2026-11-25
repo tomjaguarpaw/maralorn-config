@@ -156,7 +156,7 @@ in
         User = "matrix-synapse";
         Type = "oneshot";
       };
-      startAt = "02:00"; # an hour ahead of borgmatic, so the backup still sees the cleaned state
+      startAt = "01:00"; # an hour ahead of the synapse-auto-compressor
     };
   }
   //
@@ -173,7 +173,7 @@ in
   services = {
     synapse-auto-compressor = {
       enable = true;
-      startAt = "01:00"; # done before synapse-cleanup at 02:00
+      startAt = "02:00"; # an hour ahead of the backup
       settings.chunks_to_compress = 300;
     };
     nginx.virtualHosts = {
