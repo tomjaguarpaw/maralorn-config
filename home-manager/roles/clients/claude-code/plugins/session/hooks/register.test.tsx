@@ -10,20 +10,6 @@ import {
   waited,
 } from './register'
 
-const PANE = {
-  plugin: 'session',
-  component: 'Pane',
-  requestId: 'session',
-  props: {
-    title: 'Session',
-    isFocused: false,
-    bodyColumns: 80,
-    placement: 'dock',
-    scroll: { offset: 0, bodyRows: 20 },
-    view: {},
-  },
-} as const
-
 const BAND = {
   plugin: 'session',
   component: 'AbovePrompt',
@@ -131,7 +117,7 @@ test('waited and short', () => {
   expect(short('TASK-300')).toBe('T300')
 })
 
-test('the pane draws a text question', async ($, on) => {
+test('the band draws a text question without a task line', async ($, on) => {
   on(
     'state.get',
     seeded({
@@ -139,13 +125,13 @@ test('the pane draws a text question', async ($, on) => {
       now: 120_000,
     }),
   )
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect(await texts(ui)).toEqual(['Needs you', 'Question'])
-  expect((await ui.find({ type: 'Markdown' }))?.text).toBe('plan body')
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await texts(ui)).toEqual(['Question'])
+  expect(await ui.find({ type: 'Markdown' })).toBeFalsy()
   await ui.unmount()
 })
 
-test('the pane draws a task question with its head', async ($, on) => {
+test('the band draws a task question with its head', async ($, on) => {
   const question = { kind: 'task', taskId: 'TASK-1', askedAt: 0 }
   on(
     'state.get',
@@ -160,13 +146,12 @@ test('the pane draws a task question with its head', async ($, on) => {
       },
     }),
   )
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /^T1 /i })).toBeTruthy()
-  expect(await ui.find({ type: 'Markdown' })).toBeFalsy()
   await ui.unmount()
 })
 
-test('the pane draws waiting rows, blockers, agents, a stale watch', async ($, on) => {
+test('the band draws waiting rows, blockers, agents, a stale watch', async ($, on) => {
   on(
     'state.get',
     seeded({
@@ -187,7 +172,7 @@ test('the pane draws waiting rows, blockers, agents, a stale watch', async ($, o
       watch: 'ended',
     }),
   )
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await texts(ui)).toEqual([
     'Needs you',
     'waiting',
@@ -213,7 +198,7 @@ test('the pane draws waiting rows, blockers, agents, a stale watch', async ($, o
 
 test('a running watch with no tasks says so', async ($, on) => {
   on('state.get', seeded({ rows: [], watch: 'running' }))
-  const live = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const live = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await texts(live)).toEqual([])
   expect(
     await live.find({ type: 'Text', text: /No tasks assigned/ }),
@@ -232,6 +217,10 @@ const call = ($: ToolCaller) => (input: Record<string, unknown>) =>
   } as never)
 
 test('the tool wants exactly one field, and an answered question clears the pin', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
   on('clock.now', () => ({ value: 0 }))
   on(
     'tool.call',
@@ -245,13 +234,13 @@ test('the tool wants exactly one field, and an answered question clears the pin'
   )
   expect((await pin({ markdown: 'pinned text' })).deny).toBeUndefined()
 
-  const pinned = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await pinned.find({ type: 'Markdown' }))?.text).toBe('pinned text')
+  const pinned = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await pinned.find({ type: 'Text', text: /Question/ })).toBeTruthy()
   await pinned.unmount()
 
   await $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
-  const cleared = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect(await cleared.find({ type: 'Markdown' })).toBeFalsy()
+  const cleared = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await cleared.find({ type: 'Text', text: /Question/ })).toBeFalsy()
   await cleared.unmount()
   expect((await pin({ markdown: '' })).result).toMatch(/^Cleared\./)
 })
@@ -261,8 +250,8 @@ test('a dismissed question keeps the pin', async ($, on) => {
   on('tool.call', () => ({ result: { questions: [], answers: {} } }) as never)
   await call($ as never)({ markdown: 'pinned text' })
   await $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Markdown' }))?.text).toBe('pinned text')
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /Question/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -278,8 +267,8 @@ test('an errored question keeps the pin', async ($, on) => {
   )
   await call($ as never)({ markdown: 'pinned text' })
   await $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Markdown' }))?.text).toBe('pinned text')
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: /Question/ })).toBeTruthy()
   await ui.unmount()
 })
 
@@ -319,28 +308,9 @@ test('a resumed agent the mod never saw shows as running', async ($, on) => {
   )
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   await $.turn.start({ agentId: 'a9', turnId: 't1', text: '' })
-  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await texts(ui)).toContain('planner running')
   await ui.unmount()
-})
-
-test('a prompt gains the not-on-screen note only while unplaced', async ($, on) => {
-  let panes: unknown[] = []
-  on('ui.panes', () => ({ value: panes }) as never)
-  on('session.id', () => ({ value: 'sid' }))
-  on('process.spawn', async function* () {
-    return { value: { code: 0, signal: null } } as never
-  })
-  on('prompt.submit', (_, e) => ({ text: e.text, context: e.context }))
-  const submit = () =>
-    $.prompt.submit({ text: 'hi' } as never) as Promise<{
-      context?: readonly string[]
-    }>
-
-  expect((await submit()).context?.join('')).toContain('not on screen')
-
-  panes = [{ id: 'session', isPlaced: true, title: 'Session' }]
-  expect((await submit()).context ?? []).toEqual([])
 })
 
 const detail = (updatedAt: string, blocker: string) => ({
@@ -482,16 +452,23 @@ test('clearing renders the empty page', async ($, on) => {
     expect(page.text).toBe('# No open question\n\n')
 })
 
-test('the band yields with nothing pinned and with a survey', async ($, on) => {
+test('the band yields with nothing to show', async ($, on) => {
+  on('ui.render', ($, e) => {
+    const { Text } = $.ui.resolve(e)
+    return <Text>engine</Text>
+  })
+  on('state.get', seeded({ now: 0 }))
+  const idle = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await idle.find({ type: 'Text', text: /engine/ })).toBeTruthy()
+  await idle.unmount()
+})
+
+test('the band yields to a survey', async ($, on) => {
   on('ui.render', ($, e) => {
     const { Text } = $.ui.resolve(e)
     return <Text>engine</Text>
   })
   await pinning($ as never, on as never)
-  const idle = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect(await idle.find({ type: 'Text', text: /engine/ })).toBeTruthy()
-  await idle.unmount()
-
   await call($ as never)({ markdown: 'x' })
   const survey = await $.ui.mount({
     ...BAND,
@@ -557,5 +534,21 @@ test('the dialog is framed by the question line and its link', async ($, on) => 
     await ui.find({ type: 'Text', text: /T1 title TASK-1, question/ }),
   ).toBeTruthy()
   expect(await ui.find({ type: 'engine' })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('a pinned question hides Needs you and Tasks', async ($, on) => {
+  await pinning($ as never, on as never, {
+    seed: {
+      rows: [row('TASK-1', 'question'), row('TASK-2', 'plan-signoff'), row('TASK-3', 'approved')],
+    },
+  })
+  await call($ as never)({ task: 'TASK-1' })
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Link' })).toBeTruthy()
+  expect(await ui.find({ type: 'Text', text: /Needs you/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /Tasks/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /T2/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /T3/ })).toBeFalsy()
   await ui.unmount()
 })

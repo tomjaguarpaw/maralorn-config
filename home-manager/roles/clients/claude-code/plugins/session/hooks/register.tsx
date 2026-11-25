@@ -11,9 +11,6 @@ import type {
 } from '../types'
 
 const PAGES = 'session-pages'
-const PANE = 'session'
-const NOT_ON_SCREEN =
-  'The Session pane is not on screen. Until it is, post the context of each question in chat before asking, and report each subagent event and held question in one line, e.g. `T12 (eww bar): explorer done, planner started`.'
 
 const question = atom(
   { plugin: 'session', key: 'question' } as const,
@@ -124,9 +121,6 @@ export const questionLines = (
 
 const isWaiting = (row: TaskRow): boolean =>
   row.status === 'question' || row.status === 'plan-signoff'
-
-const paneOnScreen = async ($: EngineInterface): Promise<boolean> =>
-  (await $.ui.panes()).some(pane => pane.id === PANE && pane.isPlaced)
 
 const readDetail = async (
   $: EngineInterface,
@@ -296,19 +290,13 @@ export const register: Register = on => {
     await $.tool.register({
       name: 'set_question_context',
       description:
-        "Pin the question you are about to ask at the top of the Session pane. For a question about a task, first write its curated summary into the task's Implementation Notes (`backlog task edit <id> --notes`), then pass `task`. Otherwise pass `markdown`. It clears when the user answers; `markdown: \"\"` clears it earlier.",
+        "Pin the question you are about to ask in the session band above the prompt, with a link that opens it in inlyne. For a question about a task, first write its curated summary into the task's Implementation Notes (`backlog task edit <id> --notes`), then pass `task`. Otherwise pass `markdown`. It clears when the user answers; `markdown: \"\"` clears it earlier.",
       inputSchema: {
         type: 'object',
         properties: { task: { type: 'string' }, markdown: { type: 'string' } },
       },
       isDeferred: false,
     })
-    await $.command.register({
-      name: 'session-pane',
-      description: 'Open the Session pane',
-    })
-    if (!(await $.ui.panes()).some(pane => pane.id === PANE))
-      void $.ui.open({ id: PANE, title: 'Session' })
     tick ??= $.clock.every(60_000, () => {
       void (async () => {
         const at = await $.clock.now()
@@ -321,15 +309,9 @@ export const register: Register = on => {
     return started
   })
 
-  on('command.run', { command: 'session-pane' }, async $ => {
-    await $.ui.open({ id: PANE, title: 'Session' })
-    return { text: 'Session pane opened.' }
-  })
-
   on('prompt.submit', async ($, e, next) => {
     startWatch($, await $.session.id())
-    if (await paneOnScreen($)) return next(e)
-    return next({ ...e, context: [...(e.context ?? []), NOT_ON_SCREEN] })
+    return next(e)
   })
 
   on(
@@ -423,20 +405,38 @@ export const register: Register = on => {
     return done
   })
 
-  on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Markdown } = $.ui.resolve(e)
+  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    if (e.props.hasSurvey) return next(e)
+    const { Box, Text, Link } = $.ui.resolve(e)
     const columns = e.props.bodyColumns
     const asked = await read($, question)
     const list = await read($, rows)
+    const at = await read($, now)
+
+    if (asked !== null) {
+      const lines = questionLines(asked, list, at)
+      return (
+        <Box flexDirection="column">
+          <Text bold>
+            {lines.head}
+            {page === null ? (
+              <Text dimColor>no page</Text>
+            ) : (
+              <Link href={page.url} label="open in inlyne" />
+            )}
+          </Text>
+          {lines.task !== null && <Text>{clip(lines.task, columns)}</Text>}
+        </Box>
+      )
+    }
+
     const known = await read($, details)
     const runs = await read($, agents)
-    const at = await read($, now)
     const state = await read($, watch)
-
     const waiting = (list ?? []).filter(isWaiting)
-    const heldTask = asked?.kind === 'task' ? asked.taskId : null
-    const others = waiting.filter(row => row.id !== heldTask)
-    const askedRow = list?.find(row => row.id === heldTask)
+    if (waiting.length === 0 && list === null && state !== 'ended')
+      return next(e)
+
 
     const work = (row: TaskRow): string => {
       const mine = Object.values(runs).filter(run => run.taskId === row.id)
@@ -463,31 +463,10 @@ export const register: Register = on => {
 
     return (
       <Box flexDirection="column">
-        {(asked || waiting.length > 0) && (
+        {waiting.length > 0 && (
           <Box flexDirection="column">
             <Text bold>Needs you</Text>
-            {asked && (
-              <Text bold>
-                {clip(`Question · ${waited(asked.askedAt, at)}`, columns)}
-              </Text>
-            )}
-            {asked?.kind === 'text' && <Markdown text={asked.markdown} />}
-            {asked?.kind === 'task' && (
-              <Box flexDirection="column">
-                <Text>
-                  {clip(
-                    askedRow ? head(askedRow) : short(asked.taskId),
-                    columns,
-                  )}
-                </Text>
-                {askedRow && (
-                  <Text>
-                    {clip(`  ${statusWord(askedRow.status)}`, columns)}
-                  </Text>
-                )}
-              </Box>
-            )}
-            {others.map(row => (
+            {waiting.map(row => (
               <Box flexDirection="column">
                 <Text>{clip(head(row), columns)}</Text>
                 <Text>
@@ -519,29 +498,6 @@ export const register: Register = on => {
             ))}
           </Box>
         )}
-      </Box>
-    )
-  })
-
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    const asked = await read($, question)
-    if (e.props.hasSurvey || asked === null) return next(e)
-    const { Box, Text, Link } = $.ui.resolve(e)
-    const columns = e.props.bodyColumns
-    const list = await read($, rows)
-    const lines = questionLines(asked, list, await read($, now))
-
-    return (
-      <Box flexDirection="column">
-        <Text bold>
-          {lines.head}
-          {page === null ? (
-            <Text dimColor>no page</Text>
-          ) : (
-            <Link href={page.url} label="open in inlyne" />
-          )}
-        </Text>
-        {lines.task !== null && <Text>{clip(lines.task, columns)}</Text>}
       </Box>
     )
   })

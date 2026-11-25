@@ -90,18 +90,15 @@ per step, the critic's challenges and the data-model blocks; for a design questi
 what each costs; it must stand without a finished plan. Then call
 `mcp__session__set_question_context` with `task`; for a question tied to no task, pass the markdown
 instead. Ask the question itself through AskUserQuestion: an answer there clears the pin, one given
-in chat does not, so after a chat answer clear it with `markdown: ""`. While the prompt context
-says the Session pane is not on screen, also post the same context as reply text. Never name an
-item you have not shown them.
+in chat does not, so after a chat answer clear it with `markdown: ""`. Never name an item you have
+not shown them.
 While you await the user's decision on one task — a plan sign-off, a design question, a critic's
 challenge — that task owns the screen until they answer. Other tasks' work keeps running and you
-may launch more, but post nothing about them while the Session pane is on screen: it shows each
-task's status, blockers and running agents, and lists what waits on the user. While the prompt
-context says the pane is not on screen, report each of their events in one line instead, e.g.
-`T12 (eww bar): explorer done, planner started`, and announce another task's question or sign-off
-in one line too (`T15 (inbox): plan ready for you`). Either way, hold that question or sign-off.
-An editor failure or reviewer blocker elsewhere always gets a one-line post, pane or not, since the
-pane shows a failed agent as done; hold it too, since nothing lands without the user. Once they
+may launch more, but post nothing about them: the session band shows each
+task's status, blockers and running agents, and lists what waits on the user, whenever no question
+is pinned. Hold that question or sign-off.
+An editor failure or reviewer blocker elsewhere always gets a one-line post, since the
+band shows a failed agent as done; hold it too, since nothing lands without the user. Once they
 answer, raise the next held item yourself, oldest first, one at a time.
 
 ## Feature sessions
@@ -141,8 +138,8 @@ answer, raise the next held item yourself, oldest first, one at a time.
     (`backlog task edit <id> --notes "<markdown>"`); the planner owns only its Implementation Plan;
     editors and reviewers are read-only (`backlog task <id> --plain`). Before you first act on a
     task this session did not create, assign it to the session (`-a "@$CLAUDE_CODE_SESSION_ID"`, in
-    the same call as your next edit); the Session pane lists exactly the session's tasks. Start
-    every Agent description with the task id (`TASK-N planner`, `TASK-N editor step 2`); the pane
+    the same call as your next edit); the session band lists exactly the session's tasks. Start
+    every Agent description with the task id (`TASK-N planner`, `TASK-N editor step 2`); the band
     shows running work by it. Statuses, in order, with the loop step that sets each:
 
     | Status         | Means                                                                            | Next move    | Set at       |
