@@ -44,6 +44,7 @@ data Config = MkConfig
   , database ∷ Text
   , repo ∷ Repo
   , branches ∷ Map Text [Text]
+  , releaseBranches ∷ Map Text [Text]
   }
   deriving stock Generic
   deriving anyclass FromJSON
@@ -138,7 +139,10 @@ gitShow reference = do
   pure $ uncurry Commit . second (Text.drop 1) . Text.breakOn " " <$> lines (decodeUtf8 raw_commits)
 
 getBranches ∷ App (Map Text [Text])
-getBranches = getEnv (branches . config)
+getBranches = do
+  conf ← getEnv config
+  today ← Time.utctDay <$> liftIO Time.getCurrentTime
+  pure $ watchedBranches today conf
 
 remoteBranches ∷ App (Set Text)
 remoteBranches = do
@@ -155,6 +159,24 @@ fetchedBranches = do
   conf ← getEnv config
   raw_refs ← Process.readProcessStdout_ $ git conf ["for-each-ref", "--format=%(refname:lstrip=3)", "refs/remotes/origin"]
   pure $ Set.fromList $ lines $ decodeUtf8 raw_refs
+
+supportedReleases ∷ Time.Day → [Text]
+supportedReleases today =
+  [ Text.justifyRight 2 '0' (show (year `mod` 100)) <> "." <> Text.justifyRight 2 '0' (show month)
+  | year ← [current_year - 1, current_year]
+  , month ← [5, 11]
+  , let start = Time.fromGregorian year month 1
+  , start <= today
+  , today < Time.addGregorianMonthsClip 8 start
+  ]
+ where
+  (current_year, _, _) = Time.toGregorian today
+
+watchedBranches ∷ Time.Day → Config → Map Text [Text]
+watchedBranches today conf = Map.unions $ branches conf : fmap instantiate (supportedReleases today)
+ where
+  instantiate release = Map.mapKeys (substitute release) $ fmap (substitute release) <$> releaseBranches conf
+  substitute release = Text.replace "{release}" release
 
 originBranch ∷ Text → String
 originBranch = ("origin/" <>) . toString

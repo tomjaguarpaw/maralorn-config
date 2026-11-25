@@ -8,10 +8,6 @@
 let
   restartSec = 15;
   stateDirectory = "/var/lib/nixpkgs-bot";
-  releases = [
-    "26.05"
-    "26.11"
-  ];
   configFile = {
     server = "https://matrix.maralorn.de";
     database = "${stateDirectory}/state.sqlite";
@@ -20,29 +16,25 @@ let
       owner = "NixOS";
       name = "nixpkgs";
     };
-    branches = builtins.zipAttrsWith (_: lib.flatten) (
-      [
-        {
-          "staging" = [ "staging-next" ];
-          "staging-next" = [ "master" ];
-          "haskell-updates" = [ "master" ];
-          "master" = [
-            "nixos-unstable-small"
-            "nixpkgs-unstable"
-          ];
-          "nixpkgs-unstable" = [ ];
-          "nixos-unstable-small" = [ "nixos-unstable" ];
-          "nixos-unstable" = [ ];
-        }
-      ]
-      ++ map (release: {
-        "staging-${release}" = [ "staging-next-${release}" ];
-        "staging-next-${release}" = [ "release-${release}" ];
-        "release-${release}" = [ "nixos-${release}-small" ];
-        "nixos-${release}-small" = [ "nixos-${release}" ];
-        "nixos-${release}" = [ ];
-      }) releases
-    );
+    branches = {
+      "staging" = [ "staging-next" ];
+      "staging-next" = [ "master" ];
+      "haskell-updates" = [ "master" ];
+      "master" = [
+        "nixos-unstable-small"
+        "nixpkgs-unstable"
+      ];
+      "nixpkgs-unstable" = [ ];
+      "nixos-unstable-small" = [ "nixos-unstable" ];
+      "nixos-unstable" = [ ];
+    };
+    releaseBranches = {
+      "staging-{release}" = [ "staging-next-{release}" ];
+      "staging-next-{release}" = [ "release-{release}" ];
+      "release-{release}" = [ "nixos-{release}-small" ];
+      "nixos-{release}-small" = [ "nixos-{release}" ];
+      "nixos-{release}" = [ ];
+    };
   };
 in
 {
