@@ -11,7 +11,6 @@ import type {
 } from '../types'
 
 const PAGES = 'session-pages'
-const REFRESH = '<meta http-equiv="refresh" content="3">'
 const PANE = 'session'
 const NOT_ON_SCREEN =
   'The Session pane is not on screen. Until it is, post the context of each question in chat before asking, and report each subagent event and held question in one line, e.g. `T12 (eww bar): explorer done, planner started`.'
@@ -199,8 +198,8 @@ export const pagePaths = (
   const dir = `${repo}/.agents/${PAGES}`
   return {
     dir,
-    file: `${dir}/${sid}.html`,
-    url: `file://${prefix}agent-state/${repo.slice(prefix.length)}/${PAGES}/${sid}.html`,
+    file: `${dir}/${sid}.md`,
+    url: `file://${prefix}agent-state/${repo.slice(prefix.length)}/${PAGES}/${sid}.md`,
   }
 }
 
@@ -263,32 +262,17 @@ const startWatch = ($: EngineInterface, sid: string): void => {
   })()
 }
 
-const renderPage = async (
+const writePage = async (
   $: EngineInterface,
   title: string,
   markdown: string,
-): Promise<string | null> => {
-  if (page === null) return 'not in a claude-sandbox session'
-  const run = await $.process.run(
-    [
-      'pandoc',
-      '--from=gfm',
-      '--to=html',
-      '--standalone',
-      '-M',
-      `title=${title}`,
-      '-V',
-      `header-includes=${REFRESH}`,
-    ],
-    { stdin: markdown },
-  )
-  if (run.exitCode !== 0) return run.stderr.trim()
+) => {
+  if (page === null) return
   await $.fs.write(`${page.dir}/.gitignore`, '*\n')
-  await $.fs.write(page.file, run.stdout)
-  return null
+  await $.fs.write(page.file, `# ${title}\n\n${markdown}`)
 }
 
-const clearPage = ($: EngineInterface) => renderPage($, 'No open question', '')
+const clearPage = ($: EngineInterface) => writePage($, 'No open question', '')
 
 const setRunning = async (
   $: EngineInterface,
@@ -358,10 +342,8 @@ export const register: Register = on => {
       const askedAt = await $.clock.now()
       if (markdown === '') {
         await update($, question, () => null)
-        const failed = await clearPage($)
-        return {
-          result: `Cleared.${failed === null ? '' : ` The page did not render: ${failed}`}`,
-        }
+        await clearPage($)
+        return { result: 'Cleared.' }
       }
       const asked: ActiveQuestion =
         task === undefined
@@ -383,11 +365,11 @@ export const register: Register = on => {
         hasNotes = notes !== null
         body = notes ?? '*No Implementation Notes yet.*'
       }
-      const failed = await renderPage($, title, body)
+      await writePage($, title, body)
       return {
-        result: `${hasNotes ? 'Pinned.' : 'Pinned. The task has no Implementation Notes yet.'}${
-          failed === null ? '' : ` The page did not render: ${failed}`
-        }`,
+        result: hasNotes
+          ? 'Pinned.'
+          : 'Pinned. The task has no Implementation Notes yet.',
       }
     },
   )
@@ -556,7 +538,7 @@ export const register: Register = on => {
           {page === null ? (
             <Text dimColor>no page</Text>
           ) : (
-            <Link href={page.url} label="open in browser" />
+            <Link href={page.url} label="open in inlyne" />
           )}
         </Text>
         {lines.task !== null && <Text>{clip(lines.task, columns)}</Text>}
@@ -577,7 +559,7 @@ export const register: Register = on => {
           {page === null ? (
             <Text dimColor>no page</Text>
           ) : (
-            <Link href={page.url} label="open in browser" />
+            <Link href={page.url} label="open in inlyne" />
           )}
         </Text>
         {lines.task !== null && <Text>{lines.task}</Text>}

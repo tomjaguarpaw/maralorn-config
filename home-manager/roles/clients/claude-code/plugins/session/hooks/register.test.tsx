@@ -376,25 +376,21 @@ test('mergeDetails keeps the newer detail and prunes', () => {
 test('pagePaths maps the sandbox repo to the host store', () => {
   expect(pagePaths('/home/u', '/home/u/git/config', 's1')).toEqual({
     dir: '/home/u/git/config/.agents/session-pages',
-    file: '/home/u/git/config/.agents/session-pages/s1.html',
-    url: 'file:///home/u/git/agent-state/config/session-pages/s1.html',
+    file: '/home/u/git/config/.agents/session-pages/s1.md',
+    url: 'file:///home/u/git/agent-state/config/session-pages/s1.md',
   })
   expect(pagePaths('/home/u', '/srv/config', 's1')).toBeNull()
 })
-
-type Pandoc = { argv: readonly string[]; stdin: string | undefined }
 
 const pinning = async (
   $: never,
   on: (name: string, handler: (...args: never[]) => unknown) => void,
   options: {
     notes?: string | null
-    pandocExit?: number
     seed?: Record<string, unknown>
     answered?: boolean
   } = {},
 ) => {
-  const pandoc: Pandoc[] = []
   const writes: { path: string; text: string }[] = []
   const s = storing({
     rows: [row('TASK-1', 'question')],
@@ -415,20 +411,7 @@ const pinning = async (
     writes.push(e)
     return { value: undefined }
   }) as never)
-  on('process.run', ((
-    _: unknown,
-    e: { argv: readonly string[]; init?: { stdin?: string } },
-  ) => {
-    if (e.argv[0] === 'pandoc') {
-      pandoc.push({ argv: e.argv, stdin: e.init?.stdin })
-      return {
-        value: {
-          exitCode: options.pandocExit ?? 0,
-          stdout: '<html>',
-          stderr: 'boom',
-        },
-      }
-    }
+  on('process.run', (() => {
     return {
       value: {
         exitCode: 0,
@@ -452,66 +435,51 @@ const pinning = async (
   await (
     $ as { session: { start: (e: never) => Promise<unknown> } }
   ).session.start({ cwd: '/' } as never)
-  return { pandoc, writes }
+  return { writes }
 }
 
 test('pinning a task renders its notes', async ($, on) => {
-  const { pandoc, writes } = await pinning($ as never, on as never)
+  const { writes } = await pinning($ as never, on as never)
   expect((await call($ as never)({ task: 'TASK-1' })).result).toBe('Pinned.')
-  expect(pandoc).toHaveLength(1)
-  expect(pandoc[0]?.stdin).toBe('fresh')
-  expect(pandoc[0]?.argv).toContain('title=T1 title TASK-1')
-  expect(pandoc[0]?.argv).toContain(
-    'header-includes=<meta http-equiv="refresh" content="3">',
-  )
   expect(writes).toEqual([
     {
       path: '/home/u/git/config/.agents/session-pages/.gitignore',
       text: '*\n',
     },
     {
-      path: '/home/u/git/config/.agents/session-pages/s1.html',
-      text: '<html>',
+      path: '/home/u/git/config/.agents/session-pages/s1.md',
+      text: '# T1 title TASK-1\n\nfresh',
     },
   ])
 })
 
 test('pinning text renders it under the title Question', async ($, on) => {
-  const { pandoc } = await pinning($ as never, on as never)
+  const { writes } = await pinning($ as never, on as never)
   expect((await call($ as never)({ markdown: 'plan body' })).result).toBe(
     'Pinned.',
   )
-  expect(pandoc[0]?.stdin).toBe('plan body')
-  expect(pandoc[0]?.argv).toContain('title=Question')
+  expect(writes.at(-1)?.text).toBe('# Question\n\nplan body')
 })
 
 test('pinning a task without notes renders a placeholder', async ($, on) => {
-  const { pandoc } = await pinning($ as never, on as never, { notes: null })
+  const { writes } = await pinning($ as never, on as never, { notes: null })
   expect((await call($ as never)({ task: 'TASK-1' })).result).toBe(
     'Pinned. The task has no Implementation Notes yet.',
   )
-  expect(pandoc[0]?.stdin).toBe('*No Implementation Notes yet.*')
-})
-
-test('a failed render is reported in the result', async ($, on) => {
-  await pinning($ as never, on as never, { pandocExit: 1 })
-  expect((await call($ as never)({ markdown: 'x' })).result).toBe(
-    'Pinned. The page did not render: boom',
+  expect(writes.at(-1)?.text).toBe(
+    '# T1 title TASK-1\n\n*No Implementation Notes yet.*',
   )
 })
 
 test('clearing renders the empty page', async ($, on) => {
-  const { pandoc, writes } = await pinning($ as never, on as never)
+  const { writes } = await pinning($ as never, on as never)
   await call($ as never)({ markdown: 'x' })
   expect((await call($ as never)({ markdown: '' })).result).toBe('Cleared.')
   await $.tool.call({ tool: 'AskUserQuestion', questions: [] } as never)
-  const cleared = pandoc.slice(1)
-  expect(cleared).toHaveLength(2)
-  for (const run of cleared) {
-    expect(run.stdin).toBe('')
-    expect(run.argv).toContain('title=No open question')
-  }
-  expect(writes.filter(w => w.path.endsWith('.html'))).toHaveLength(3)
+  const pages = writes.filter(w => w.path.endsWith('.md'))
+  expect(pages).toHaveLength(3)
+  for (const page of pages.slice(1))
+    expect(page.text).toBe('# No open question\n\n')
 })
 
 test('the band yields with nothing pinned and with a survey', async ($, on) => {
@@ -539,7 +507,7 @@ test('the band links the page of a pinned question', async ($, on) => {
   await call($ as never)({ task: 'TASK-1' })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect((await ui.find({ type: 'Link' }))?.props).toMatchObject({
-    href: 'file:///home/u/git/agent-state/config/session-pages/s1.html',
+    href: 'file:///home/u/git/agent-state/config/session-pages/s1.md',
   })
   expect(
     await ui.find({ type: 'Text', text: /T1 title TASK-1, question/ }),
@@ -583,7 +551,7 @@ test('the dialog is framed by the question line and its link', async ($, on) => 
   await call($ as never)({ task: 'TASK-1' })
   const ui = await $.ui.mount({ ...DIALOG, surface: 'terminal' })
   expect((await ui.find({ type: 'Link' }))?.props).toMatchObject({
-    href: 'file:///home/u/git/agent-state/config/session-pages/s1.html',
+    href: 'file:///home/u/git/agent-state/config/session-pages/s1.md',
   })
   expect(
     await ui.find({ type: 'Text', text: /T1 title TASK-1, question/ }),

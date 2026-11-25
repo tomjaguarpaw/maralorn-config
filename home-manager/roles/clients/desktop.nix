@@ -7,6 +7,19 @@
 {
   xdg = {
     configFile."mimeapps.list".force = true;
+    configFile."inlyne/inlyne.toml".source = (pkgs.formats.toml { }).generate "inlyne.toml" {
+      theme = "Light";
+      font-options.regular-font = "Libertinus Serif";
+      light-theme = lib.mapAttrs (_: lib.fromHexString) {
+        text-color = "0b1422";
+        background-color = "dce5ff";
+        link-color = "1830c0";
+        code-color = "465569";
+        quote-block-color = "e8edf3";
+        select-color = "9fb4ff";
+        checkbox-color = "6f8cff";
+      };
+    };
     enable = true;
     mime.enable = true;
     desktopEntries.neomutt =
@@ -30,6 +43,7 @@
       defaultApplications = {
         "x-scheme-handler/mailto" = [ "neomutt.desktop" ];
         "application/pdf" = [ "org.gnome.Papers.desktop" ];
+        "text/markdown" = [ "inlyne.desktop" ];
         "x-scheme-handler/http" = [ "firefox.desktop" ];
         "x-scheme-handler/https" = [ "firefox.desktop" ];
         "x-scheme-handler/chrome" = [ "firefox.desktop" ];
@@ -73,6 +87,7 @@
 
       inherit (pkgs)
         dialog-window
+        inlyne
 
         # web
         mumble

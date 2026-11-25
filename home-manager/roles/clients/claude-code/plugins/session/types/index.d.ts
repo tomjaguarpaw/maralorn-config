@@ -22,13 +22,13 @@ export type ActiveQuestion =
   | { kind: 'task'; taskId: string; askedAt: number }
   | { kind: 'text'; markdown: string; askedAt: number }
 
-/** Where this session's question page is written, as the sandbox sees it, and the URL the host browser opens. */
+/** Where this session's question page is written, as the sandbox sees it, and the URL that opens it in inlyne, the host's Markdown viewer. */
 export type PagePaths = {
   /** `<repo>/.agents/session-pages`; holds the pages and their `.gitignore`. */
   dir: string
-  /** `<dir>/<session id>.html`. */
+  /** `<dir>/<session id>.md`. */
   file: string
-  /** `file://<home>/git/agent-state/<repo below ~/git>/session-pages/<session id>.html`. */
+  /** `file://<home>/git/agent-state/<repo below ~/git>/session-pages/<session id>.md`. */
   url: string
 }
 
