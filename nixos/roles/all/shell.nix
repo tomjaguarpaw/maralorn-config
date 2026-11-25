@@ -120,7 +120,7 @@
           fi
 
           if [[ "$should_fetch" == "true" ]]; then
-            jj git fetch --all-remotes --ignore-working-copy --color=always 2>&1 | sd -A '^Fetching from Git remotes: .*\n|Nothing changed\.\n' "" > "$fetched_file" &!
+            { jj git fetch --all-remotes --ignore-working-copy --color=always && if (( $+commands[jprune] )); then jprune --background; fi } 2>&1 | sd -A '^Fetching from Git remotes: .*\n|Nothing changed\.\n' "" > "$fetched_file" &!
           fi
         }
 
