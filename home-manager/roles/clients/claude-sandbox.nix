@@ -397,6 +397,21 @@ let
       fi
 
       export BACKLOG_CWD="$store"
+      # Prints the named sections of a task's Implementation Plan.
+      if [ $# -eq 5 ] && [ "$1" = task ] && [ "$2" = view ] && [ "$4" = --plan-section ]; then
+        ${lib.getExe pkgs.backlog-md} task view "$3" --json | jq -r '.task.implementationPlan // ""' |
+          awk -v heading="$5" '
+            /^```/ { fence = !fence }
+            !fence && /^#+ / {
+              level = index($0, " ")
+              if (printing && level <= start) printing = 0
+              if (substr($0, level + 1) == heading) { printing = 1; start = level; found = 1 }
+            }
+            printing
+            END { exit !found }
+          '
+        exit
+      fi
       # A Claude session's new task is assigned to it unless the call names assignees (`-a ""` leaves it unassigned).
       if [ $# -ge 2 ] && [ "$1" = task ] && [ "$2" = create ] && [ -n "''${CLAUDE_CODE_SESSION_ID-}" ]; then
         assigned=""

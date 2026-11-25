@@ -53,7 +53,7 @@ tracked files.
    size, the planner's one line per step, the critic's challenges, and the data-model block
    verbatim (invariant 3) — at a fix-step re-sign-off, that fix step's `### Data model`. Print the
    blocks on their own rather than reading the whole plan:
-   `backlog task <id> --plain | awk '/^#+ Data model/{l=index($0," ");p=1;print;next} p&&/^#+ /&&index($0," ")<=l{p=0} p'`.
+   `backlog task view <id> --plan-section "Data model"`.
    Ask for the user's confirmation through AskUserQuestion and wait for it before dispatching an
    editor; once given, set `approved`. A challenge the user accepts goes back to the planner to
    revise; a structural proposal the user accepts becomes its own task, this one `blocked` on it
