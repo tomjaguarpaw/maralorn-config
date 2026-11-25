@@ -15,7 +15,7 @@
         monospace-font = "Inconsolata";
       };
       light-theme = lib.mapAttrs (_: lib.fromHexString) {
-        text-color = "0b1422";
+        text-color = "000000";
         background-color = "ffffff";
         link-color = "1830c0";
         code-color = "465569";
