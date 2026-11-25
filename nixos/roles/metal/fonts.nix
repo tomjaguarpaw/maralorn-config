@@ -44,40 +44,6 @@
           "Saira"
         ];
       };
-      libertinus-serif-semibold =
-        pkgs.runCommand "libertinus-serif-semibold"
-          { nativeBuildInputs = [ (pkgs.python3.withPackages (ps: [ ps.fonttools ])) ]; }
-          ''
-            mkdir -p $out/share/fonts/opentype
-            python3 - ${pkgs.libertinus}/share/fonts/opentype $out/share/fonts/opentype <<'EOF'
-            import sys
-            from fontTools.ttLib import TTFont
-
-            src, out = sys.argv[1:]
-            family = "Libertinus Serif Semibold"
-            for source, style in (
-                ("Semibold", "Regular"),
-                ("SemiboldItalic", "Italic"),
-                ("Bold", "Bold"),
-                ("BoldItalic", "Bold Italic"),
-            ):
-                font = TTFont(f"{src}/LibertinusSerif-{source}.otf")
-                names = font["name"]
-                names.removeNames(nameID=16)
-                names.removeNames(nameID=17)
-                names.setName(family, 1, 3, 1, 0x409)
-                names.setName(style, 2, 3, 1, 0x409)
-                names.setName(family if style == "Regular" else f"{family} {style}", 4, 3, 1, 0x409)
-                postscript = style.replace(" ", "")
-                names.setName(f"LibertinusSerifSemibold-{postscript}", 6, 3, 1, 0x409)
-                if source.startswith("Semibold"):
-                    font["OS/2"].usWeightClass = 400
-                if style == "Italic":
-                    font["OS/2"].fsSelection = font["OS/2"].fsSelection & ~(1 << 6) | 1
-                    font["head"].macStyle |= 1 << 1
-                font.save(f"{out}/LibertinusSerifSemibold-{postscript}.otf")
-            EOF
-          '';
     };
   };
 }
