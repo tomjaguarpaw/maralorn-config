@@ -251,21 +251,26 @@ reachedBranches pr = hasArrived (pullRequestBase pr)
 
 discoverReachedBranches ∷ PullRequest → Merge → App ()
 discoverReachedBranches pr merge = do
+  graph ← getBranches
+  fetched ← fetchedBranches
   set_arrived (pullRequestBase pr)
-  check_arrived_in_next (pullRequestBase pr)
+  check_arrived_in_next graph fetched (pullRequestBase pr)
  where
   set_arrived branch = void $ Persist.insertUnique_ (Arrival (PullRequestKey (pullRequestNumber pr)) (BranchKey branch))
-  check_arrived_in_next ∷ Text → App ()
-  check_arrived_in_next branch = do
-    next_branches ← fromMaybe [] . Map.lookup branch <$> getBranches
-    fetched ← fetchedBranches
-    forM_ (filter (`Set.member` fetched) next_branches) check_arrived
-  check_arrived ∷ Text → App ()
-  check_arrived branch = do
+  check_arrived_in_next ∷ Map Text [Text] → Set Text → Text → App ()
+  check_arrived_in_next graph fetched branch =
+    forM_ (filter (`Set.member` fetched) (fromMaybe [] (Map.lookup branch graph))) (check_arrived graph fetched)
+  check_arrived ∷ Map Text [Text] → Set Text → Text → App ()
+  check_arrived graph fetched branch = do
     commits_without ← gitShow [toString (mergeCommit merge), "--not", originBranch branch, "-1"]
     when (null commits_without) do
       set_arrived branch
-      check_arrived_in_next branch
+      check_arrived_in_next graph fetched branch
+
+discoverAllReachedBranches ∷ App ()
+discoverAllReachedBranches = do
+  merges ← fmap Persist.entityVal <$> SQL.select (SQL.from $ SQL.table @Merge)
+  forM_ merges \merge → whenJustM (Persist.get (mergeNumber merge)) (`discoverReachedBranches` merge)
 
 queryGraphQL ∷ GraphQL.GraphQLQuery a ⇒ a → App (GraphQL.Object (GraphQL.ResultSchema a))
 queryGraphQL query = do
@@ -433,6 +438,7 @@ watchRepo = do
   conf ← getEnv config
   existing ← remoteBranches
   present ← (`Map.restrictKeys` existing) <$> getBranches
+  known ← Set.fromList . fmap (branchName . Persist.entityVal) <$> SQL.select (SQL.from $ SQL.table @Branch)
   Process.runProcess_ (git conf $ "fetch" : "-q" : "origin" : fmap toString (Map.keys present))
   messages ←
     catMaybes <$> do
@@ -468,6 +474,7 @@ watchRepo = do
           Nothing → do
             putTextLn . (("Initiated database for branch " <> branch <> " at ") <>) . fst =<< commitHTML new_commit
             pure Nothing
+  unless (Map.keysSet present `Set.isSubsetOf` known) discoverAllReachedBranches
   forM_ messages $ \(msg, subscriptions) → forM_ (NonEmpty.groupAllWith subscriptionUser subscriptions) \subscriptionsByUser → do
     let author = subscriptionUser $ head subscriptionsByUser
         prs = toList $ subscriptionPullRequest <$> subscriptionsByUser
