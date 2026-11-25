@@ -7,6 +7,8 @@
       "ctrl+plus" = "change_font_size all +0.25";
       "ctrl+minus" = "change_font_size all -0.25";
       "ctrl+shift+e" = "kitten hints --hints-background-color blue --hints-foreground-color #ffffff";
+      "ctrl+shift+a" =
+        "kitten hints --type hyperlink --hints-background-color blue --hints-foreground-color #ffffff";
     };
     themeFile = "Catppuccin-Latte";
     extraConfig = ''
