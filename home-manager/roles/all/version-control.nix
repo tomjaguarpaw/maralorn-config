@@ -12,6 +12,40 @@ let
       remote="$maralorn_remote"
     fi
   '';
+  jprune = pkgs.writeShellScriptBin "jprune" ''
+    set -e -o pipefail
+    jj=(jj)
+    background=false
+    if [[ "$1" == "--background" ]]; then
+      background=true
+      jj=(jj --ignore-working-copy --quiet)
+    fi
+    ${selectPushRemote}
+    if [[ "$background" == "false" ]]; then
+      jj git fetch --all-remotes
+    fi
+    merged=$("''${jj[@]}" log --no-graph -r "remote_bookmarks(remote=exact:\"$remote\") & ::(trunk() | trunks())" \
+      -T "remote_bookmarks.filter(|b| b.remote() == \"$remote\" && b.tracked() && (b.name().starts_with(\"maralorn/\") || b.name().starts_with(\"mott/\")) && (b.synced() || !b.tracking_present())).map(|b| if(b.tracking_present(), \"local \", \"remote \") ++ b.name() ++ \"\n\").join(\"\")")
+    if [[ -z "$merged" ]]; then
+      if [[ "$background" == "false" ]]; then
+        echo "No merged bookmarks on $remote."
+      fi
+      exit 0
+    fi
+    names=()
+    local_names=()
+    while read -r where name; do
+      names+=("$name")
+      if [[ "$where" == "local" ]]; then
+        local_names+=("$name")
+      fi
+    done <<< "$merged"
+    if (( ''${#local_names[@]} > 0 )); then
+      "''${jj[@]}" bookmark delete "''${local_names[@]/#/exact:}"
+    fi
+    "''${jj[@]}" git push --remote "$remote" "''${names[@]/#/--bookmark=exact:}"
+    printf 'Removed %s\n' "''${names[@]}"
+  '';
 in
 {
   home.packages = builtins.attrValues {
@@ -19,6 +53,7 @@ in
       jjui
       jj-pre-push
       ;
+    inherit jprune;
     jpr = pkgs.writeShellScriptBin "jpr" ''
       set -ex -o pipefail
       shopt -s extglob
@@ -123,40 +158,6 @@ in
       if [[ "$rev" == "@" ]]; then
         jj new
       fi
-    '';
-    jprune = pkgs.writeShellScriptBin "jprune" ''
-      set -e -o pipefail
-      jj=(jj)
-      background=false
-      if [[ "$1" == "--background" ]]; then
-        background=true
-        jj=(jj --ignore-working-copy --quiet)
-      fi
-      ${selectPushRemote}
-      if [[ "$background" == "false" ]]; then
-        jj git fetch --all-remotes
-      fi
-      merged=$("''${jj[@]}" log --no-graph -r "remote_bookmarks(remote=exact:\"$remote\") & ::(trunk() | trunks())" \
-        -T "remote_bookmarks.filter(|b| b.remote() == \"$remote\" && b.tracked() && (b.name().starts_with(\"maralorn/\") || b.name().starts_with(\"mott/\")) && (b.synced() || !b.tracking_present())).map(|b| if(b.tracking_present(), \"local \", \"remote \") ++ b.name() ++ \"\n\").join(\"\")")
-      if [[ -z "$merged" ]]; then
-        if [[ "$background" == "false" ]]; then
-          echo "No merged bookmarks on $remote."
-        fi
-        exit 0
-      fi
-      names=()
-      local_names=()
-      while read -r where name; do
-        names+=("$name")
-        if [[ "$where" == "local" ]]; then
-          local_names+=("$name")
-        fi
-      done <<< "$merged"
-      if (( ''${#local_names[@]} > 0 )); then
-        "''${jj[@]}" bookmark delete "''${local_names[@]/#/exact:}"
-      fi
-      "''${jj[@]}" git push --remote "$remote" "''${names[@]/#/--bookmark=exact:}"
-      printf 'Removed %s\n' "''${names[@]}"
     '';
   };
   xdg.configFile."jjui/config.toml".source =
@@ -277,6 +278,56 @@ in
       bindings = map (c: c.binding) commands;
     };
   programs = {
+    zsh.initContent = ''
+      autoload -Uz add-zsh-hook
+        # Auto-fetch jj repos before prompt
+        function jj_auto_fetch() {
+          local jj_root=$(jj root 2>/dev/null)
+          if [[ -z "$jj_root" ]]; then
+            return
+          fi
+
+          local fetched_file="$jj_root/.jj/fetched"
+          local current_time=$(date +%s)
+          local fetch_threshold=300  # 5 minutes in seconds
+          local should_fetch=false
+          if [[ ! -f "$fetched_file" ]]; then
+            should_fetch=true
+          else
+            local file_time=$(stat -c %Y "$fetched_file" 2>/dev/null || echo 0)
+            local time_diff=$((current_time - file_time))
+            if [[ $time_diff -ge $fetch_threshold ]]; then
+              should_fetch=true
+            fi
+            if [[ -s "$fetched_file" ]]; then
+              if [[ $time_diff -gt 60 ]]; then
+                local age_display=""
+                if [[ $time_diff -ge 86400 ]]; then
+                  local days=$((time_diff / 86400))
+                  age_display="''${days}d"
+                elif [[ $time_diff -ge 3600 ]]; then
+                  local hours=$((time_diff / 3600))
+                  age_display="''${hours}h"
+                else
+                  local minutes=$((time_diff / 60))
+                  age_display="''${minutes}m"
+                fi
+                echo "Background fetch results (''${age_display} ago):"
+              else
+                echo "Background fetch results:"
+              fi
+              cat "$fetched_file"
+              : > "$fetched_file"  # Clear the file
+            fi
+          fi
+
+          if [[ "$should_fetch" == "true" ]]; then
+            { jj git fetch --all-remotes --ignore-working-copy --color=always && ${lib.getExe jprune} --background; } 2>&1 | sd -A '^Fetching from Git remotes: .*\n|Nothing changed\.\n' "" > "$fetched_file" &!
+          fi
+        }
+
+        add-zsh-hook precmd jj_auto_fetch
+    '';
     jujutsu = {
       enable = true;
       settings = {

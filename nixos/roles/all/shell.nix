@@ -78,54 +78,6 @@
         # which would otherwise break the hardcoded ~/.chpwd-recent-dirs readers below.
         zstyle ':chpwd:*' recent-dirs-file "$HOME/.chpwd-recent-dirs"
 
-        # Auto-fetch jj repos before prompt
-        function jj_auto_fetch() {
-          local jj_root=$(jj root 2>/dev/null)
-          if [[ -z "$jj_root" ]]; then
-            return
-          fi
-
-          local fetched_file="$jj_root/.jj/fetched"
-          local current_time=$(date +%s)
-          local fetch_threshold=300  # 5 minutes in seconds
-          local should_fetch=false
-          if [[ ! -f "$fetched_file" ]]; then
-            should_fetch=true
-          else
-            local file_time=$(stat -c %Y "$fetched_file" 2>/dev/null || echo 0)
-            local time_diff=$((current_time - file_time))
-            if [[ $time_diff -ge $fetch_threshold ]]; then
-              should_fetch=true
-            fi
-            if [[ -s "$fetched_file" ]]; then
-              if [[ $time_diff -gt 60 ]]; then
-                local age_display=""
-                if [[ $time_diff -ge 86400 ]]; then
-                  local days=$((time_diff / 86400))
-                  age_display="''${days}d"
-                elif [[ $time_diff -ge 3600 ]]; then
-                  local hours=$((time_diff / 3600))
-                  age_display="''${hours}h"
-                else
-                  local minutes=$((time_diff / 60))
-                  age_display="''${minutes}m"
-                fi
-                echo "Background fetch results (''${age_display} ago):"
-              else
-                echo "Background fetch results:"
-              fi
-              cat "$fetched_file"
-              : > "$fetched_file"  # Clear the file
-            fi
-          fi
-
-          if [[ "$should_fetch" == "true" ]]; then
-            { jj git fetch --all-remotes --ignore-working-copy --color=always && if (( $+commands[jprune] )); then jprune --background; fi } 2>&1 | sd -A '^Fetching from Git remotes: .*\n|Nothing changed\.\n' "" > "$fetched_file" &!
-          fi
-        }
-
-        add-zsh-hook precmd jj_auto_fetch
-
         if [[ $PWD == "$HOME" && -e ~/.chpwd-recent-dirs ]] {
         	cd "$(head -n1 ~/.chpwd-recent-dirs | sed s/\\$// | sed s/\'//g)"
         }
