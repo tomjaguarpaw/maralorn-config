@@ -27,8 +27,8 @@ tracked files.
 ## The loop
 
 1. **Own the backlog.** Triage every new request into a Backlog.md task
-   (`backlog task create "<title>" -d "<prose>" -a "@$CLAUDE_CODE_SESSION_ID"`, which starts in
-   `new`). The live items are every task not `done`
+   (`backlog task create "<title>" -d "<prose>"`, which starts in `new` and is assigned to this
+   session). The live items are every task not `done`
    (`backlog task list --exclude-status done --plain`); the files on disk are the source of truth.
 2. **Discover by delegating.** Whenever you would otherwise search the codebase yourself — "where
    is X / how does Y work / what's the state of Z" — launch an **explorer** instead. Several in

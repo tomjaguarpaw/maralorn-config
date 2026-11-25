@@ -397,6 +397,14 @@ let
       fi
 
       export BACKLOG_CWD="$store"
+      # A Claude session's new task is assigned to it unless the call names assignees (`-a ""` leaves it unassigned).
+      if [ $# -ge 2 ] && [ "$1" = task ] && [ "$2" = create ] && [ -n "''${CLAUDE_CODE_SESSION_ID-}" ]; then
+        assigned=""
+        for arg in "$@"; do
+          case $arg in -a | --assignee | --assignee=*) assigned=1 ;; esac
+        done
+        [ -n "$assigned" ] || set -- "$@" -a "@$CLAUDE_CODE_SESSION_ID"
+      fi
       # Backlog.md can append to a plan or notes but not to a description, so the wrapper adds that flag.
       if [ $# -ge 3 ] && [ "$1" = task ] && [ "$2" = edit ]; then
         id=$3
