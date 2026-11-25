@@ -10,7 +10,7 @@ let
   stateDirectory = "/var/lib/nixpkgs-bot";
   releases = [
     "26.05"
-    "25.11"
+    "26.11"
   ];
   configFile = {
     server = "https://matrix.maralorn.de";
