@@ -4,6 +4,7 @@ import {
   agentLabel,
   mergeDetails,
   pagePaths,
+  questionLines,
   short,
   splitJsonValues,
   waited,
@@ -35,6 +36,14 @@ const BAND = {
     view: {},
   },
 } as const
+
+const DIALOG = {
+  plugin: 'session',
+  component: 'AskUserQuestion',
+  props: { tool: 'AskUserQuestion', questions: [] as unknown[] },
+} as const
+
+const ENGINE = { type: 'engine', ref: 0 }
 
 const row = (id: string, status: string, extra = {}) => ({
   id,
@@ -545,5 +554,40 @@ test('the band says no page outside a claude-sandbox session', async ($, on) => 
   )
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await ui.find({ type: 'Text', text: /no page/ })).toBeTruthy()
+  await ui.unmount()
+})
+
+test('questionLines words the pin for the band and the dialog', () => {
+  expect(
+    questionLines({ kind: 'text', markdown: 'x', askedAt: 0 }, null, 0),
+  ).toMatchObject({ head: expect.stringMatching(/^Question · /), task: null })
+  const asked = { kind: 'task', taskId: 'TASK-1', askedAt: 0 } as const
+  expect(
+    questionLines(asked, [row('TASK-1', 'question')] as never, 0).task,
+  ).toBe('T1 title TASK-1, question')
+  expect(questionLines(asked, [], 0).task).toBe('T1')
+})
+
+test('the dialog stays plain with nothing pinned', async ($, on) => {
+  on('ui.render', () => ENGINE as never)
+  await pinning($ as never, on as never)
+  const ui = await $.ui.mount({ ...DIALOG, surface: 'terminal' })
+  expect(await ui.find({ type: 'engine' })).toBeTruthy()
+  expect(await ui.find({ type: 'Link' })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('the dialog is framed by the question line and its link', async ($, on) => {
+  on('ui.render', () => ENGINE as never)
+  await pinning($ as never, on as never)
+  await call($ as never)({ task: 'TASK-1' })
+  const ui = await $.ui.mount({ ...DIALOG, surface: 'terminal' })
+  expect((await ui.find({ type: 'Link' }))?.props).toMatchObject({
+    href: 'file:///home/u/git/agent-state/config/session-pages/s1.html',
+  })
+  expect(
+    await ui.find({ type: 'Text', text: /T1 title TASK-1, question/ }),
+  ).toBeTruthy()
+  expect(await ui.find({ type: 'engine' })).toBeTruthy()
   await ui.unmount()
 })

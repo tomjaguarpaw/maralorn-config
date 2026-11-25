@@ -103,6 +103,26 @@ const clip = (text: string, columns: number): string =>
 const statusWord = (status: string): string =>
   status === 'plan-signoff' ? 'sign-off' : status.replaceAll('-', ' ')
 
+export const questionLines = (
+  asked: ActiveQuestion,
+  list: TaskRow[] | null,
+  at: number,
+): { head: string; task: string | null } => {
+  const row =
+    asked.kind === 'task'
+      ? list?.find(one => one.id === asked.taskId)
+      : undefined
+  return {
+    head: `Question · ${waited(asked.askedAt, at)} · `,
+    task:
+      asked.kind !== 'task'
+        ? null
+        : row
+          ? `${short(row.id)} ${row.title}, ${statusWord(row.status)}`
+          : short(asked.taskId),
+  }
+}
+
 const isWaiting = (row: TaskRow): boolean =>
   row.status === 'question' || row.status === 'plan-signoff'
 
@@ -527,32 +547,41 @@ export const register: Register = on => {
     const { Box, Text, Link } = $.ui.resolve(e)
     const columns = e.props.bodyColumns
     const list = await read($, rows)
-    const at = await read($, now)
-    const askedRow =
-      asked.kind === 'task'
-        ? list?.find(one => one.id === asked.taskId)
-        : undefined
+    const lines = questionLines(asked, list, await read($, now))
 
     return (
       <Box flexDirection="column">
         <Text bold>
-          Question · {waited(asked.askedAt, at)} ·{' '}
+          {lines.head}
           {page === null ? (
             <Text dimColor>no page</Text>
           ) : (
             <Link href={page.url} label="open in browser" />
           )}
         </Text>
-        {asked.kind === 'task' && (
-          <Text>
-            {clip(
-              askedRow
-                ? `${short(askedRow.id)} ${askedRow.title}, ${statusWord(askedRow.status)}`
-                : short(asked.taskId),
-              columns,
-            )}
-          </Text>
-        )}
+        {lines.task !== null && <Text>{clip(lines.task, columns)}</Text>}
+      </Box>
+    )
+  })
+
+  on('ui.render', { component: 'AskUserQuestion' }, async ($, e, next) => {
+    const dialog = await next(e)
+    const asked = await read($, question)
+    if (asked === null) return dialog
+    const { Box, Text, Link } = $.ui.resolve(e)
+    const lines = questionLines(asked, await read($, rows), await read($, now))
+    return (
+      <Box flexDirection="column">
+        <Text bold>
+          {lines.head}
+          {page === null ? (
+            <Text dimColor>no page</Text>
+          ) : (
+            <Link href={page.url} label="open in browser" />
+          )}
+        </Text>
+        {lines.task !== null && <Text>{lines.task}</Text>}
+        {dialog}
       </Box>
     )
   })
