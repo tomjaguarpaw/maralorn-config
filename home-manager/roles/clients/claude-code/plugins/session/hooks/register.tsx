@@ -263,7 +263,7 @@ const writePage = async (
 ) => {
   if (page === null) return
   await $.fs.write(`${page.dir}/.gitignore`, '*\n')
-  await $.fs.write(page.file, `# ${title}\n\n${markdown}`)
+  await $.fs.write(page.file, `## ${title}\n\n${markdown}`)
 }
 
 const clearPage = ($: EngineInterface) => writePage($, 'No open question', '')

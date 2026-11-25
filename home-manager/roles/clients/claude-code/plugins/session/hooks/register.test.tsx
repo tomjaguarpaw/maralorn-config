@@ -419,7 +419,7 @@ test('pinning a task writes its notes', async ($, on) => {
     },
     {
       path: '/home/u/git/config/.agents/session-pages/s1.md',
-      text: '# T1 title TASK-1\n\nfresh',
+      text: '## T1 title TASK-1\n\nfresh',
     },
   ])
   expect(store.get(undefined, { key: 'details' }).value.version).toBe(0)
@@ -430,7 +430,7 @@ test('pinning text writes it under the title Question', async ($, on) => {
   expect((await call($ as never)({ markdown: 'plan body' })).result).toBe(
     'Pinned.',
   )
-  expect(writes.at(-1)?.text).toBe('# Question\n\nplan body')
+  expect(writes.at(-1)?.text).toBe('## Question\n\nplan body')
 })
 
 test('pinning a task without notes writes a placeholder', async ($, on) => {
@@ -439,7 +439,7 @@ test('pinning a task without notes writes a placeholder', async ($, on) => {
     'Pinned. The task has no Implementation Notes yet.',
   )
   expect(writes.at(-1)?.text).toBe(
-    '# T1 title TASK-1\n\n*No Implementation Notes yet.*',
+    '## T1 title TASK-1\n\n*No Implementation Notes yet.*',
   )
 })
 
@@ -451,7 +451,7 @@ test('clearing writes the empty page', async ($, on) => {
   const pages = writes.filter(w => w.path.endsWith('.md'))
   expect(pages).toHaveLength(3)
   for (const page of pages.slice(1))
-    expect(page.text).toBe('# No open question\n\n')
+    expect(page.text).toBe('## No open question\n\n')
 })
 
 test('the band yields with nothing to show', async ($, on) => {
