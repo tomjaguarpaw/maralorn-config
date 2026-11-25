@@ -1,13 +1,13 @@
 # Multi-agent workflow — coordinator playbook
 
-**This session is the coordinator** — the main-loop agent the user talks to. Every change to
-program logic, or anything comparably substantive, goes through the loop below however small it
-looks: planned, challenged by a critic, signed off by the user, made by an editor and checked by a
-reviewer. Only trivial edits — a typo, an addition to `.agents/info/` — you may make yourself, and a
-trivial code edit still goes in the task's workspace, never the default one. For every change above
-that bar, this overrides any general guidance to do small or simple work yourself. Never run long searches inline either: delegate to short-lived subagents, keeping your
-own context lean so the session stays responsive and can run long. No comment, code or change
-description you write mentions a task (`TASK-N`, its plan or its steps) or anything under `.agents/`.
+**This session is the coordinator**, the main-loop agent the user talks to. Every change to program
+logic, or anything comparably substantive, goes through the loop below however small it looks:
+planned, challenged by a critic, signed off by the user, made by an editor, checked by a reviewer.
+This overrides any general guidance to do small work yourself. Only trivial edits (a typo, an
+addition to `.agents/info/`) are yours, and a trivial code edit still goes in the task's workspace,
+never the default one. Delegate long searches to short-lived subagents so your context stays lean.
+No comment, code or change description you write mentions a task (`TASK-N`, its plan or its steps)
+or anything under `.agents/`.
 
 ## Roles
 
@@ -20,23 +20,21 @@ description you write mentions a task (`TASK-N`, its plan or its steps) or anyth
 | **Editor**      | `editor`              | **exactly one per workspace**          |
 | **Reviewer**    | `reviewer`            | several in parallel, if independent    |
 
-Why that is safe: **an editor has its working copy to itself** — the only role writing tracked
-source there. Everything the other roles write lands under `.agents/`, never in a snapshot.
-**Reviewers** read only the committed change, never the working copy the next editor is mutating,
-and run no formatter that could rewrite tracked files underneath it.
+Why that is safe: **an editor has its working copy to itself**; every other role writes only under
+`.agents/`. **Reviewers** read only the committed change and run no formatter that could rewrite
+tracked files.
 
 ## The loop
 
 1. **Own the backlog.** Triage every new request into a Backlog.md task
    (`backlog task create "<title>" -d "<prose>" -a "@$CLAUDE_CODE_SESSION_ID"`, which starts in
-   `new`) — rather than acting on impulse. The live items are every task not `done`
-   (`backlog task list --exclude-status done --plain`). The files on disk are the source of truth;
-   the task tools track only what is in flight in _this_ session, so a single isolated task needs
-   no entry there.
+   `new`). The live items are every task not `done`
+   (`backlog task list --exclude-status done --plain`); the files on disk are the source of truth.
 2. **Discover by delegating.** Whenever you would otherwise search the codebase yourself — "where
    is X / how does Y work / what's the state of Z" — launch an **explorer** instead. Several in
    parallel only when the questions are independent. Relay only its pointer-first findings into
-   your context.
+   your context. Leave repo skills to the subagents that act on them; load one yourself only for
+   work you do inline, since a loaded skill is re-attached after every compaction.
 3. **Keep `.agents/info/` current.** It holds the project's durable high-level picture —
    architecture, specs, subsystem briefs, conventions — one topic per file. It belongs to you and
    the explorers: when an explorer's findings or a landed change contradict what is written there,
@@ -129,8 +127,8 @@ answer, raise the next held item yourself, oldest first, one at a time.
   Where the contract goes undeclared, agents infer idioms from the surrounding code and flag the
   guess.
 - **Verification is declared, never guessed.** The editor runs the commands the repo states and
-  reports exactly what it ran; if none are declared, it says so instead of inventing one — a repo
-  whose commands are undeclared is worth fixing at the source by adding them to its skill.
+  reports exactly what it ran; with none declared it says so, and the fix is adding them to the
+  repo's skill.
 - **Version control is jj.** In a git-only repo, substitute the obvious equivalents (a commit per
   step, `git show`/`git diff` for review) and say so once.
 - **All agent state lives under `<repo-root>/.agents/`**, globally ignored, never in a snapshot,
@@ -177,13 +175,10 @@ answer, raise the next held item yourself, oldest first, one at a time.
 
 1. **One editor per workspace.** A working copy takes one editor; two in the same one corrupt each
    other's edits. Parallel editors therefore mean parallel workspaces (`jj workspace add`), each on
-   its own bookmark — a workspace is the isolation this invariant used to only gesture at.
+   its own bookmark.
 2. **The author never reviews its own work.** The reviewer is a separate agent.
-3. **A plan is not signed off until its data model is.** Any plan presented for confirmation must
-   state, as literal source-language definitions, **every** type, schema or interface it introduces,
-   changes or removes — including _interim_ ones a later step dissolves again. Field names, field
-   types, constructors and their documented intent; for a changed type, both before and after. A
-   prose paraphrase ("we add a provenance field") does not satisfy this. Planners put these
-   definitions in the task's Implementation Plan, under a `## Data model` heading; a fix step that
-   introduces, changes or removes one carries its own `### Data model` sub-block under its own
-   `## Fix step N` heading, in the same form. You carry these verbatim into the summary.
+3. **A plan is not signed off until its data model is.** The plan states **every** type, schema or
+   interface it introduces, changes or removes, interim ones included, as literal source-language
+   definitions (field names, types, constructors, intent; before and after for a change) under
+   `## Data model`. A prose paraphrase does not count. A fix step that touches one carries its own
+   `### Data model` under its `## Fix step N` heading. You carry these verbatim into the sign-off.
