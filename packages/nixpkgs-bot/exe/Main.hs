@@ -520,10 +520,19 @@ dropUnsubscribedPRs = do
 
 unsubscribeFromFinishedPRs ∷ App ()
 unsubscribeFromFinishedPRs = do
+  watched ← getBranches
   prs ← SQL.select $ SQL.from $ SQL.table @PullRequest
   forM_ prs $ \pr → do
-    all_reached ← all fst <$> reachedBranches (SQL.entityVal pr)
-    when all_reached do
+    let base = pullRequestBase (SQL.entityVal pr)
+    ending ←
+      if Map.member base watched
+        then do
+          all_reached ← all fst <$> reachedBranches (SQL.entityVal pr)
+          pure $ if all_reached then Just (m " has ended, because it reached all relevant branches.") else Nothing
+        else do
+          branch_html ← branchHTML base
+          pure $ Just (m " has ended, because branch " <> branch_html <> m " is no longer tracked.")
+    whenJust ending \reason → do
       subs ← SQL.select do
         sub ← SQL.from $ SQL.table @Subscription
         SQL.where_ (sub ^. SubscriptionPullRequest ==. SQL.val (SQL.entityKey pr))
@@ -531,9 +540,7 @@ unsubscribeFromFinishedPRs = do
       forM_ subs \sub → do
         pr_html ← prHTML (SQL.entityVal pr, [])
         sendMessageToUser (subscriptionUser (Persist.entityVal sub)) $
-          m "Your subscription of pr "
-            <> pr_html
-            <> m " has ended, because it reached all relevant branches."
+          m "Your subscription of pr " <> pr_html <> reason
       SQL.delete do
         pr_ ← SQL.from $ SQL.table @PullRequest
         SQL.where_ (pr_ ^. PullRequestId ==. SQL.val (SQL.entityKey pr))
