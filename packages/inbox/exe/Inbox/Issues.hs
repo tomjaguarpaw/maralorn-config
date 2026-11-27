@@ -5,7 +5,16 @@ import Data.Text qualified as Text
 import Data.Time (ZonedTime, getZonedTime, utcToZonedTime, zonedTimeZone)
 import GitHub (Issue (..), SimpleUser (..), getUrl, untagId, untagName)
 import Inbox (Action (..), Item (..), Loaded, Queue (..), headerTypst, plainTypst, shortDate)
-import Inbox.GitHub (Ref, ReviewRequest (..), fetchReviewRequest, reviewRows, reviewTypst, statusRows, urlRef)
+import Inbox.GitHub
+  ( Ref
+  , ReviewRequest (..)
+  , authorRow
+  , fetchReviewRequest
+  , reviewRows
+  , reviewTypst
+  , statusRows
+  , urlRef
+  )
 import Inbox.Mail (Links (..), openUrl)
 import Relude
 
@@ -27,14 +36,17 @@ issueQueue name item mailed issues =
             filter (\issue → maybe True (`notElem` mailed) (urlRef . getUrl =<< issue.issueHtmlUrl)) found
     }
 
--- | The item header: the issue's title, author and creation date, then the given rows.
-issueHeader ∷ ZonedTime → Issue → [(Text, Text)] → Text
-issueHeader now issue =
+-- | The item header: the issue's title and creation date, then the given rows, then the given
+--   'statusRows' with the issue's author after their link row.
+issueHeader ∷ ZonedTime → Issue → [(Text, Text)] → [(Text, Text)] → Text
+issueHeader now issue before status =
   headerTypst
     [ ("Subject", issue.issueTitle)
-    , ("From", untagName issue.issueUser.simpleUserLogin)
     , ("Date", shortDate now (utcToZonedTime (zonedTimeZone now) issue.issueCreatedAt))
     ]
+    (before <> link <> [authorRow (untagName issue.issueUser.simpleUserLogin)] <> details)
+ where
+  (link, details) = splitAt 1 status
 
 -- | „Auf GitHub öffnen“, unless the item is shown with clickable links.
 openOnGitHub ∷ Links → Issue → Seq (Text, Action)
@@ -55,7 +67,7 @@ discussItem linkMode issue =
         now ← getZonedTime
         pure
           ( Text.intercalate "\n\n" $
-              issueHeader now issue (foldMap (`statusRows` Nothing) (urlRef . getUrl =<< issue.issueHtmlUrl))
+              issueHeader now issue [] (foldMap (`statusRows` Nothing) (urlRef . getUrl =<< issue.issueHtmlUrl))
                 : [plainTypst body | Just body ← [issue.issueBody], not (Text.null (Text.strip body))]
           , openOnGitHub linkMode issue
           )
@@ -69,7 +81,7 @@ reviewItem linkMode issue =
     , open = do
         now ← getZonedTime
         request ← join <$> traverse fetchReviewRequest ref
-        let header = issueHeader now issue (foldMap (reviewRows now) request <> foldMap (\r → statusRows r ((.status) <$> request)) ref)
+        let header = issueHeader now issue (foldMap (reviewRows now) request) (foldMap (\r → statusRows r ((.status) <$> request)) ref)
         pure
           ( Text.intercalate "\n\n" (header : foldMap (fmap snd . reviewTypst now mempty) request)
           , openOnGitHub linkMode issue
