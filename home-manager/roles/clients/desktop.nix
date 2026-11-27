@@ -13,7 +13,7 @@ let
   wrapper = pkgs.writeText "markdown-view.typ" ''
     #import "@preview/cmarker:${cmarker.version}"
     ${pageSetup}
-    #set par(leading: 0.91em, spacing: 1.57em)
+    #set par(leading: 0.91em, spacing: 1.57em, justify: true)
     #show heading: set text(font: "Libertinus Sans")
     #show heading: set par(leading: 0.4em)
     #show heading: set block(above: 1.6em, below: 1.3em)
