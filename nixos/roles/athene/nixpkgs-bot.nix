@@ -19,7 +19,9 @@ let
     branches = {
       "staging" = [ "staging-next" ];
       "staging-next" = [ "master" ];
+      "staging-nixos" = [ "master" ];
       "haskell-updates" = [ "master" ];
+      "python-updates" = [ "staging" ];
       "master" = [
         "nixos-unstable-small"
         "nixpkgs-unstable"
