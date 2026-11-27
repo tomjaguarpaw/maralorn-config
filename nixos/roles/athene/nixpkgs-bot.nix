@@ -33,6 +33,7 @@ let
     releaseBranches = {
       "staging-{release}" = [ "staging-next-{release}" ];
       "staging-next-{release}" = [ "release-{release}" ];
+      "staging-nixos-{release}" = [ "release-{release}" ];
       "release-{release}" = [ "nixos-{release}-small" ];
       "nixos-{release}-small" = [ "nixos-{release}" ];
       "nixos-{release}" = [ ];
