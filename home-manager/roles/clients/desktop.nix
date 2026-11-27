@@ -4,28 +4,57 @@
   pkgs,
   ...
 }:
+let
+  cmarker = pkgs.unstable.typstPackages.cmarker;
+  pageSetup = "#set page(width: 15cm, height: auto, margin: 1cm)";
+  placeholder = pkgs.runCommand "markdown-view-placeholder.pdf" { } ''
+    ${lib.getExe pkgs.typst} compile ${pkgs.writeText "markdown-view-placeholder.typ" pageSetup} $out
+  '';
+  wrapper = pkgs.writeText "markdown-view.typ" ''
+    #import "@preview/cmarker:${cmarker.version}"
+    ${pageSetup}
+    #set par(leading: 0.91em, spacing: 1.57em)
+    #show heading: set text(font: "Libertinus Sans")
+    #show raw: set text(font: "Inconsolata")
+    #show link: set text(fill: rgb("#1830c0"))
+    #cmarker.render(
+      read(sys.inputs.md),
+      scope: (image: (source, ..args) => image(sys.inputs.dir + "/" + source, ..args)),
+    )
+  '';
+  markdown-view = pkgs.writeShellApplication {
+    name = "markdown-view";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.inotify-tools
+      (pkgs.typst.withPackages (_: [ cmarker ]))
+      config.programs.zathura.package
+    ];
+    text = ''
+      md=$(realpath "$1")
+      tmp=$(mktemp -d)
+      pdf="$tmp/$(basename "$md" .md).pdf"
+      install -m 644 ${placeholder} "$pdf"
+      {
+        inotifywait -qq -e open "$pdf"
+        exec typst watch --root / --input "md=$md" --input "dir=$(dirname "$md")" ${wrapper} "$pdf"
+      } &>/dev/null &
+      watcher=$!
+      trap 'kill "$watcher" 2>/dev/null || true; rm -rf "$tmp"' EXIT
+      zathura "$pdf"
+    '';
+  };
+in
 {
   xdg = {
     configFile."mimeapps.list".force = true;
-    configFile."inlyne/inlyne.toml".source = (pkgs.formats.toml { }).generate "inlyne.toml" {
-      theme = "Light";
-      scale = 1.15;
-      font-options = {
-        regular-font = "Libertinus Serif";
-        monospace-font = "Inconsolata";
-      };
-      light-theme = lib.mapAttrs (_: lib.fromHexString) {
-        text-color = "000000";
-        background-color = "ffffff";
-        link-color = "1830c0";
-        code-color = "465569";
-        quote-block-color = "e8edf3";
-        select-color = "9fb4ff";
-        checkbox-color = "6f8cff";
-      };
-    };
     enable = true;
     mime.enable = true;
+    desktopEntries.markdown-view = {
+      name = "Markdown viewer";
+      exec = "${lib.getExe markdown-view} %f";
+      mimeType = [ "text/markdown" ];
+    };
     desktopEntries.neomutt =
       let
         handler = pkgs.writeShellScript "mailto-handler" ''
@@ -47,7 +76,7 @@
       defaultApplications = {
         "x-scheme-handler/mailto" = [ "neomutt.desktop" ];
         "application/pdf" = [ "org.gnome.Papers.desktop" ];
-        "text/markdown" = [ "inlyne.desktop" ];
+        "text/markdown" = [ "markdown-view.desktop" ];
         "x-scheme-handler/http" = [ "firefox.desktop" ];
         "x-scheme-handler/https" = [ "firefox.desktop" ];
         "x-scheme-handler/chrome" = [ "firefox.desktop" ];
@@ -76,6 +105,10 @@
     # Claude in Chrome, which Claude Code reaches through Anthropic's relay
     extensions = [ "fcoeoabgfenejglbffodgkkbkcdhcgfn" ];
   };
+  programs.zathura = {
+    enable = true;
+    options.adjust-open = "width";
+  };
   home = {
     sessionVariables.NIXOS_OZONE_WL = "1";
     packages = builtins.attrValues {
@@ -89,9 +122,10 @@
         echo "Continuing …"
       '';
 
+      inherit markdown-view;
+
       inherit (pkgs)
         dialog-window
-        inlyne
 
         # web
         mumble

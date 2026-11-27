@@ -22,7 +22,7 @@ export type ActiveQuestion =
   | { kind: 'task'; taskId: string; askedAt: number }
   | { kind: 'text'; markdown: string; askedAt: number }
 
-/** Where this session's question page is written, as the sandbox sees it, and the URL that opens it in inlyne, the host's Markdown viewer. */
+/** Where this session's question page is written, as the sandbox sees it, and the URL that opens it in the host's Markdown viewer. */
 export type PagePaths = {
   /** `<repo>/.agents/session-pages`; holds the pages and their `.gitignore`. */
   dir: string
