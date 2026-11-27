@@ -26,6 +26,7 @@ let
     name = "markdown-view";
     runtimeInputs = [
       pkgs.coreutils
+      pkgs.inotify-tools
       (pkgs.typst.withPackages (_: [ cmarker ]))
       config.programs.zathura.package
     ];
@@ -34,9 +35,12 @@ let
       tmp=$(mktemp -d)
       pdf="$tmp/$(basename "$md" .md).pdf"
       install -m 644 ${placeholder} "$pdf"
-      typst watch --root / --input "md=$md" --input "dir=$(dirname "$md")" ${wrapper} "$pdf" &>/dev/null &
+      {
+        inotifywait -qq -e open "$pdf"
+        exec typst watch --root / --input "md=$md" --input "dir=$(dirname "$md")" ${wrapper} "$pdf"
+      } &>/dev/null &
       watcher=$!
-      trap 'kill "$watcher"; rm -rf "$tmp"' EXIT
+      trap 'kill "$watcher" 2>/dev/null || true; rm -rf "$tmp"' EXIT
       zathura "$pdf"
     '';
   };
