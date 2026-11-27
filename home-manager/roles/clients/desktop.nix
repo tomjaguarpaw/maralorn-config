@@ -6,7 +6,7 @@
 }:
 let
   cmarker = pkgs.unstable.typstPackages.cmarker;
-  pageSetup = "#set page(width: 15cm, height: auto, margin: 1cm)";
+  pageSetup = "#set page(width: 17cm, height: auto, margin: 1cm)";
   placeholder = pkgs.runCommand "markdown-view-placeholder.pdf" { } ''
     ${lib.getExe pkgs.typst} compile ${pkgs.writeText "markdown-view-placeholder.typ" pageSetup} $out
   '';
@@ -15,6 +15,8 @@ let
     ${pageSetup}
     #set par(leading: 0.91em, spacing: 1.57em)
     #show heading: set text(font: "Libertinus Sans")
+    #show heading: set par(leading: 0.4em)
+    #show heading: set block(above: 1.6em, below: 1em)
     #show raw: set text(font: "Inconsolata")
     #show link: set text(fill: rgb("#1830c0"))
     #cmarker.render(
