@@ -290,7 +290,7 @@ export const register: Register = on => {
     await $.tool.register({
       name: 'set_question_context',
       description:
-        "Pin the question you are about to ask in the session band above the prompt, with a link that opens it in inlyne. For a question about a task, first write its curated summary into the task's Implementation Notes (`backlog task edit <id> --notes`), then pass `task`. Otherwise pass `markdown`. It clears when the user answers; `markdown: \"\"` clears it earlier.",
+        "Pin the request you are making of the user in the session band above the prompt, with a link that opens it in inlyne. For a request about a task, first write its curated summary into the task's Implementation Notes (`backlog task edit <id> --notes`), then pass `task`. Otherwise pass `markdown`. A new pin replaces the current one. An answered AskUserQuestion clears it; after an answer in chat, clear it with `markdown: \"\"`.",
       inputSchema: {
         type: 'object',
         properties: { task: { type: 'string' }, markdown: { type: 'string' } },
