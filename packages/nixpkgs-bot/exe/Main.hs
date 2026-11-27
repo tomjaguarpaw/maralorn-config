@@ -240,6 +240,12 @@ type App = ReaderT Persist.Sqlite.SqlBackend (MonadLogger.NoLoggingT (ResourceT.
 
 type PRInfo = (PullRequest, [(Bool, Text)])
 
+recordArrival ∷ Persist.Key PullRequest → Text → App ()
+recordArrival pr branch =
+  whenM (isJust <$> Persist.get (BranchKey branch)) $
+    void $
+      Persist.insertUnique_ (Arrival pr (BranchKey branch))
+
 reachedBranches ∷ PullRequest → App [(Bool, Text)]
 reachedBranches pr = hasArrived (pullRequestBase pr)
  where
@@ -256,7 +262,7 @@ discoverReachedBranches pr merge = do
   set_arrived (pullRequestBase pr)
   check_arrived_in_next graph fetched (pullRequestBase pr)
  where
-  set_arrived branch = void $ Persist.insertUnique_ (Arrival (PullRequestKey (pullRequestNumber pr)) (BranchKey branch))
+  set_arrived = recordArrival (PullRequestKey (pullRequestNumber pr))
   check_arrived_in_next ∷ Map Text [Text] → Set Text → Text → App ()
   check_arrived_in_next graph fetched branch =
     forM_ (filter (`Set.member` fetched) (fromMaybe [] (Map.lookup branch graph))) (check_arrived graph fetched)
@@ -430,7 +436,7 @@ notifySubscribers branch =
         sub ← SQL.from $ SQL.table @Subscription
         SQL.where_ (sub ^. SubscriptionPullRequest ==. SQL.val pr)
         pure sub
-    unless (null subscriptions) $ void $ Persist.insertUnique_ (Arrival pr (BranchKey branch))
+    unless (null subscriptions) $ recordArrival pr branch
     pure subscriptions
 
 watchRepo ∷ App ()
