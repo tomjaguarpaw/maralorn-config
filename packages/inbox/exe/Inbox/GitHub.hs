@@ -10,6 +10,7 @@ module Inbox.GitHub
   , refUrl
   , fetchState
   , fetchReviewRequest
+  , authorRow
   , statusRows
   , reviewRows
   , reviewTypst
@@ -48,6 +49,8 @@ data Ref = MkRef
 data Status = MkStatus
   { title ∷ Text
   -- ^ The title of the issue or pull request.
+  , author ∷ Text
+  -- ^ The GitHub login of whoever opened it; @ghost@ for a deleted account.
   , state ∷ Text
   -- ^ @OPEN@, @CLOSED@ or @MERGED@.
   , reason ∷ Maybe Text
@@ -180,12 +183,13 @@ askGitHub query ref parse = do
 
 -- | The selections on an issue that make up its 'Status'.
 issueFields ∷ Text
-issueFields = "title state stateReason assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } }"
+issueFields =
+  "title author { login } state stateReason assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } }"
 
 -- | The selections on a pull request that make up its 'Status'.
 pullRequestFields ∷ Text
 pullRequestFields =
-  "title state isDraft reviewDecision assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }"
+  "title author { login } state isDraft reviewDecision assignees(first: 10) { nodes { login } } labels(first: 20) { nodes { name } } commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }"
 
 statusQuery ∷ Text
 statusQuery =
@@ -226,6 +230,7 @@ answer key parse = withObject "response" \response → do
 statusOf ∷ Object → Parser Status
 statusOf item = do
   title ← item .: "title"
+  author ← maybe (pure "ghost") (.: "login") =<< item .:? "author"
   itemState ← item .: "state"
   reason ← item .:? "stateReason"
   draft ← fromMaybe False <$> item .:? "isDraft"
@@ -243,7 +248,7 @@ statusOf item = do
           commit ← node .: "commit"
           rollup ← commit .:? "statusCheckRollup"
           traverse (.: "state") rollup
-  pure MkStatus{title, state = itemState, reason, draft, review, checks, assignees, labels}
+  pure MkStatus{title, author, state = itemState, reason, draft, review, checks, assignees, labels}
 
 -- | Read a comment or review; 'Nothing' for a pending review. Inline comments in the threads
 --   whose first comment is in the set are dropped.
@@ -306,6 +311,10 @@ reviewRequestOf ref item = do
       discussion = sortOn (.at) (filter substantial comments)
   pure
     MkReviewRequest{status, requested, description, requestedAt, myReview, outdated, discussion, messageId = mailId ref ""}
+
+-- | The header-table row (label, typst code) naming the given GitHub login as the author.
+authorRow ∷ Text → (Text, Text)
+authorRow login = ("Autor", typstLiteral login)
 
 -- | Header-table rows for the issue or pull request: its name linked to its page, then its state
 --   when known. Values are typst code.

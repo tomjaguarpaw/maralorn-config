@@ -43,7 +43,17 @@ import Inbox
   , urlAt
   , withNote
   )
-import Inbox.GitHub (Ref, fetchState, githubRef, refUrl, reviewRows, reviewTypst, statusRows)
+import Inbox.GitHub
+  ( Ref
+  , Status (author)
+  , authorRow
+  , fetchState
+  , githubRef
+  , refUrl
+  , reviewRows
+  , reviewTypst
+  , statusRows
+  )
 import Network.Wreq (FormParam ((:=)), Options, post)
 import Reflex (Event)
 import Relude
@@ -256,7 +266,8 @@ mailItem opts linkMode folder MkThread{files, ref, messageIds} =
         unsubscribeUrl ← asum <$> traverse unsubscribeUrlOf (reverse (toList files))
         let short = shortenThread mails
         (status, request) ← maybe (pure (Nothing, Nothing)) fetchState ref
-        let rows = foldMap (reviewRows now) request <> maybe [] (`statusRows` status) ref
+        let (link, details) = splitAt 1 (maybe [] (`statusRows` status) ref)
+            rows = foldMap (reviewRows now) request <> link <> [authorRow s.author | Just s ← [status]] <> details
             reviews = foldMap (reviewTypst now messageIds) request
         body ←
           threadTypst
