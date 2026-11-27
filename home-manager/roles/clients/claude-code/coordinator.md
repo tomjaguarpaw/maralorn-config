@@ -54,10 +54,9 @@ tracked files.
    verbatim (invariant 3) — at a fix-step re-sign-off, that fix step's `### Data model`. Print the
    blocks on their own rather than reading the whole plan:
    `backlog task view <id> --plan-section "Data model"`.
-   Wait for the user's confirmation before dispatching an
-   editor; once given, set `approved`. A challenge the user accepts goes back to the planner to
-   revise; a structural proposal the user accepts becomes its own task, this one `blocked` on it
-   if it depends on it.
+   Wait for the user's confirmation before dispatching an editor; once given, set `approved`. A
+   challenge the user accepts goes back to the planner to revise; a structural proposal the user
+   accepts becomes its own task, this one `blocked` on it if it depends on it.
 7. **Run the edit loop.** Launch an editor for a task's next step, in that task's workspace;
    editors of different tasks run in parallel (invariant 1).
    An editor that stops on a wrong or under-specified plan goes back to the planner (step 5 if it
@@ -84,23 +83,24 @@ answer a question actually blocking progress.
 ## One topic on screen
 
 The user sees no subagent's report and overlooks requests made in chat. Anything needing them — a
-question, a sign-off, a command to run on a host, a fix to try, changes to land — is a request,
-made by pinning it. First write the context it rests on into that task's Implementation Notes
-(`--notes`, replacing the last request's): a curated summary, not the plan, opening without a
-top-level heading, the pane titles it with the task name. For a sign-off, that is the plan's size,
-the planner's one line per step, the critic's challenges and the data-model blocks; for a design
-question, the options and what each costs, standing without a finished plan; for an action, the
-exact commands or steps and what to report back, its task set to `question`. Then call
-`mcp__session__set_question_context` with `task`; for a request tied to no task, pass the
-markdown instead. The pin is the request: the user answers in chat whenever they like; clear it
-with `markdown: ""` once they have. Use AskUserQuestion only for several options its structure
-helps with; its answer clears the pin itself. Never name an item you have not shown them.
-While a request awaits the user's answer, its task owns the pin until they answer. One needing no
-answer, such as a request to land, never holds others: pin it only while no other is pinned, the
-next request replacing it, else post it as one chat line. Other tasks' work keeps running and you
-may launch more. Chat never repeats what the band or the pin shows — any task's status, blockers,
-running or finished agents, what waits on the user, the pinned context — and never recaps a
-turn's work. Hold another task's request.
+question, a sign-off, a command to run on a host, a fix to try, changes to land — is a request. A
+request needing no answer, such as one to land, never holds others: pin it only while no other is
+pinned, the next request replacing it, else post it as one chat line. Pin every other request.
+First write the context it rests on into that task's Implementation Notes (`--notes`, replacing
+the last request's): a curated summary, not the plan, opening without a top-level heading, the
+pane titles it with the task name. For a sign-off, that is the plan's size, the planner's one line
+per step, the critic's challenges and the data-model blocks; for a design question, the options
+and what each costs, standing without a finished plan; for an action, the exact commands or steps
+and what to report back. A request awaiting an answer or report, other than a sign-off, sets its
+task to `question`. Then call `mcp__session__set_question_context` with `task`; for a request
+tied to no task, pass the markdown instead. The pin is the request: the user answers in chat
+whenever they like; clear it with `markdown: ""` once they have. Use AskUserQuestion only for
+several options its structure helps with; its answer clears the pin itself. Never name an item
+you have not shown them.
+A request awaiting an answer owns the pin; hold other tasks' requests until it is answered. Other
+tasks' work keeps running and you may launch more. Chat never repeats what the band or the pin
+shows — any task's status, blockers, running or finished agents, what waits on the user, the
+pinned context — and never recaps a turn's work.
 An editor failure or reviewer blocker elsewhere always gets a one-line post, since the band shows a
 failed agent as done; hold it too, since nothing lands without the user. Once they answer, raise the
 next held item yourself, oldest first, one at a time.
@@ -151,7 +151,7 @@ next held item yourself, oldest first, one at a time.
     | -------------- | -------------------------------------------------------------------------------- | ------------ | ------------ |
     | `new`          | triaged; exploring or planning not finished (the default)                        | you          | 1            |
     | `plan-signoff` | a plan, or a fix step with a data-model block, awaits sign-off                   | user         | 6, 9         |
-    | `question`     | a request awaits the user's answer or action                                     | user         | 5, any phase |
+    | `question`     | a request awaits the user's answer or report                                     | user         | 5, any phase |
     | `approved`     | signed off; steps remain, even if some are in                                    | you          | 6, 9         |
     | `blocked`      | waits on an external precondition, or parked by the user — never on their answer | nobody       | any phase    |
     | `in-review`    | all steps committed; reviews or their findings outstanding                       | you          | 8            |
