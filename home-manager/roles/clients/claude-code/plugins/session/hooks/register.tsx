@@ -290,7 +290,7 @@ export const register: Register = on => {
     await $.tool.register({
       name: 'set_question_context',
       description:
-        "Pin the request you are making of the user in the session band above the prompt, with a link that opens it in inlyne. For a request about a task, first write its curated summary into the task's Implementation Notes (`backlog task edit <id> --notes`), then pass `task`. Otherwise pass `markdown`. A new pin replaces the current one. An answered AskUserQuestion clears it; after an answer in chat, clear it with `markdown: \"\"`.",
+        "Pin the request you are making of the user in the session band above the prompt, with a link that opens it in the Markdown viewer. For a request about a task, first write its curated summary into the task's Implementation Notes (`backlog task edit <id> --notes`), then pass `task`. Otherwise pass `markdown`. A new pin replaces the current one. An answered AskUserQuestion clears it; after an answer in chat, clear it with `markdown: \"\"`.",
       inputSchema: {
         type: 'object',
         properties: { task: { type: 'string' }, markdown: { type: 'string' } },
@@ -447,7 +447,7 @@ export const register: Register = on => {
               {page === null ? (
                 <Text dimColor>no page</Text>
               ) : (
-                <Link href={page.url} label="open in inlyne" />
+                <Link href={page.url} label="open page" />
               )}
             </Text>
             {lines.task !== null && <Text>{clip(lines.task, columns)}</Text>}
@@ -505,7 +505,7 @@ export const register: Register = on => {
           {page === null ? (
             <Text dimColor>no page</Text>
           ) : (
-            <Link href={page.url} label="open in inlyne" />
+            <Link href={page.url} label="open page" />
           )}
         </Text>
         {lines.task !== null && <Text>{lines.task}</Text>}
