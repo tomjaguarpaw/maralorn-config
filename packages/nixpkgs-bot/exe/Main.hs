@@ -585,14 +585,24 @@ leaveUnwantedRooms ∷ App ()
 leaveUnwantedRooms = do
   session ← getEnv matrixSession
   rooms ← unwrapMatrixError (Matrix.getJoinedRooms session)
-  forM_ rooms \room → void $ catchAll do
-    members ← Map.size <$> unwrapMatrixError (Matrix.getRoomMembers session room)
-    whenM (isUnwanted room members) $ leaveRoom room
+  forM_ rooms \room → void $ catchAll $ leaveIfUnwanted room
+
+leaveIfUnwanted ∷ Matrix.RoomID → App (Maybe Int)
+leaveIfUnwanted room@(Matrix.RoomID roomId) = do
+  session ← getEnv matrixSession
+  members ← Map.size <$> unwrapMatrixError (Matrix.getRoomMembers session room)
+  ifM
+    (isUnwanted room members)
+    do
+      putTextLn $ "Leaving room " <> roomId <> " with " <> show members <> " members."
+      Nothing <$ leaveRoom room
+    (pure (Just members))
 
 leaveRoom ∷ Matrix.RoomID → App ()
-leaveRoom room = do
+leaveRoom room@(Matrix.RoomID roomId) = do
   session ← getEnv matrixSession
   unwrapMatrixError $ Matrix.leaveRoomById session room
+  putTextLn $ "Left room " <> roomId <> "."
   void $ catchAll $ unwrapMatrixError $ Matrix.forgetRoom session room
 
 sendMessage ∷ Matrix.RoomID → MessageText → App ()
@@ -671,11 +681,8 @@ joinInvites = do
         delete
         let roomId = Matrix.RoomID inviteRoom
         void $ catchAll do
-          members ← Map.size <$> unwrapMatrixError (Matrix.getRoomMembers session roomId)
-          ifM
-            (isUnwanted roomId members)
-            (leaveRoom roomId)
-            (when (members <= 2) $ sendMessage roomId =<< helpMessage)
+          stayed ← leaveIfUnwanted roomId
+          whenJust stayed \members → when (members <= 2) $ sendMessage roomId =<< helpMessage
       -- less than roughly a day
       Left _ | inviteTries < num_retries → do
         putTextLn $ "Failed to join room " <> inviteRoom <> " retrying in " <> show retry_in <> " seconds."
