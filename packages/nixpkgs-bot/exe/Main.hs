@@ -268,8 +268,10 @@ discoverReachedBranches pr merge = do
     forM_ (filter (`Set.member` fetched) (fromMaybe [] (Map.lookup branch graph))) (check_arrived graph fetched)
   check_arrived ∷ Map Text [Text] → Set Text → Text → App ()
   check_arrived graph fetched branch = do
-    commits_without ← gitShow [toString (mergeCommit merge), "--not", originBranch branch, "-1"]
-    when (null commits_without) do
+    conf ← getEnv config
+    reached ←
+      Process.runProcess $ git conf ["merge-base", "--is-ancestor", toString (mergeCommit merge), originBranch branch]
+    when (reached == Process.ExitSuccess) do
       set_arrived branch
       check_arrived_in_next graph fetched branch
 
