@@ -585,7 +585,11 @@ leaveUnwantedRooms ∷ App ()
 leaveUnwantedRooms = do
   session ← getEnv matrixSession
   rooms ← unwrapMatrixError (Matrix.getJoinedRooms session)
-  forM_ rooms \room → void $ catchAll $ leaveIfUnwanted room
+  putTextLn $ "Checking " <> show (length rooms) <> " joined rooms for rooms to leave."
+  forM_ rooms \room@(Matrix.RoomID roomId) →
+    MonadCatch.handleAll (\e → putTextLn $ "### ERROR ###: in room " <> roomId <> ": " <> toText (displayException e)) $
+      void $
+        leaveIfUnwanted room
 
 leaveIfUnwanted ∷ Matrix.RoomID → App (Maybe Int)
 leaveIfUnwanted room@(Matrix.RoomID roomId) = do
