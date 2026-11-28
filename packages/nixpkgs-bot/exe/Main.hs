@@ -496,10 +496,12 @@ watchRepo = do
 
 maintenance ∷ App ()
 maintenance = do
+  putTextLn "Starting daily maintenance."
   dropUnsubscribedPRs
   dropOldBranches
   deleteUnusedQueries
   leaveUnwantedRooms
+  putTextLn "Finished daily maintenance."
 
 dropOldBranches ∷ App ()
 dropOldBranches = do
