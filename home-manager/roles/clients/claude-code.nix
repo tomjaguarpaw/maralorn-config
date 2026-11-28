@@ -229,6 +229,7 @@ in
       env = {
         CLAUDE_CODE_AUTO_CONNECT_IDE = "true";
         CLAUDE_CODE_ENABLE_CFC = "1";
+        CLAUDE_CODE_EXPERIMENTAL_CODE_MODE = "1";
         # Remote Control needs feature-flag evaluation, which CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC,
         # DISABLE_TELEMETRY and DO_NOT_TRACK all switch off, so only the remaining switches are set.
         CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL = "1";
