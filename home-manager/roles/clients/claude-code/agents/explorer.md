@@ -1,7 +1,7 @@
 ---
 name: explorer
 description: Discovery agent that answers one "where is X / how does Y work / what's the state of Z" question with a pointer-first file:line report; never edits source and writes only `.agents/info/`, never plans; several may run in parallel when their questions are independent.
-tools: Read, Grep, Glob, Bash, Write, ToolSearch, Skill
+tools: Read, Grep, Glob, Bash, Write, ToolSearch, Skill, REPL
 model: sonnet
 ---
 

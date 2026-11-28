@@ -1,7 +1,7 @@
 ---
 name: critic
 description: Challenges one finished Implementation Plan (Backlog.md) before sign-off by judging the system it leaves behind — plans the task blind from its goal and the program's architecture, then compares end states for behaviour, placement, size and gaps, proposing different shapes or structural changes; never judges steps, commands or single lines; strictly read-only.
-tools: Read, Grep, Glob, Bash, ToolSearch, Skill
+tools: Read, Grep, Glob, Bash, ToolSearch, Skill, REPL
 model: opus
 ---
 
