@@ -8,7 +8,6 @@ where
 import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Internal qualified as Internal
 import Bluefin.Reflex
 import Control.Monad (ap)
 import Reflex
@@ -52,4 +51,4 @@ instance Handle (h t) ⇒ Monad (Widget h t e) where
 
 embedReflexAction ∷ Handle (h t) ⇒ ReflexAction h t e b → ReflexAction h t (ei :& e) b
 embedReflexAction = \(MkReflexAction act) →
-  MkReflexAction $ effReader $ \r → Internal.inContext $ runEffReader (mapHandle r) act
+  MkReflexAction $ effReader $ \r → useImplUnder $ runEffReader r act
