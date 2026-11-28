@@ -129,7 +129,7 @@ serveDialog
   → (Application → IO () → IO ())
   → (∀ t. Reflex.Reflex t ⇒ Dynamic t Visible → App es t)
   → Eff es ()
-serveDialog io = \host app → effIO io do
+serveDialog io = \host app → Internal.UnsafeMkEff \env → do
   boot ← (\t → show (round (t * 1_000_000) ∷ Integer)) <$> getPOSIXTime
   screen ← newTVarIO (MkScreen 0 Nothing Nothing 0 Nothing)
   pending ← newTVarIO Nothing
@@ -137,7 +137,7 @@ serveDialog io = \host app → effIO io do
   host (application boot screen opened) $
     race_ (renderLoop screen pending) $
       -- TODO: Get rid of this unsafeUnEff
-      Internal.unsafeUnEff $ runReflexHeadless \r →
+      flip Internal.unsafeUnEff env $ runReflexHeadless \r →
         let MkReflexAction act = pagesShown io opened >>= runWidget' . runApp io screen pending . app
          in runEffReader r act
 

@@ -25,11 +25,12 @@ runReflexHeadless
   ∷ (∀ t er. Reflex.Reflex t ⇒ Reflex Headless t er → Eff (er :& es) (Event t a))
   → Eff es a
 runReflexHeadless network =
-  Internal.UnsafeMkEff $ runHeadlessApp $ inHeadlessApp network
+  Internal.UnsafeMkEff $ \env → runHeadlessApp $ inHeadlessApp env network
 
 inHeadlessApp
   ∷ HasSpiderTimeline x
-  ⇒ (∀ er. Reflex Headless (SpiderTimeline x) er → Eff (er :& es) b)
+  ⇒ Internal.Env
+  → (∀ er. Reflex Headless (SpiderTimeline x) er → Eff (er :& es) b)
   → TriggerEventT
       (SpiderTimeline x)
       ( PostBuildT
@@ -37,12 +38,12 @@ inHeadlessApp
           (PerformEventT (SpiderTimeline x) (SpiderHost x))
       )
       b
-inHeadlessApp network = do
+inHeadlessApp env network = do
   triggerChan ← TriggerEventT ask
   postBuild ← getPostBuild
   initialRequesterState ← lift . lift . PerformEventT . RequesterT $ MTL.get
   requesterSelector ← lift . lift . PerformEventT . RequesterT . lift $ ask
-  (ret, finalState) ← liftIO . Internal.unsafeUnEff $ runModify initialRequesterState \requesterStateHandle → do
+  (ret, finalState) ← liftIO . flip Internal.unsafeUnEff env $ runModify initialRequesterState \requesterStateHandle → do
     let spiderData =
           MkSpiderData
             { triggerChan
@@ -50,13 +51,13 @@ inHeadlessApp network = do
             , requesterStateHandle
             , requesterSelector
             }
-    let actionInHeadless = \(MkReflexAction a) → inHeadlessApp (flip runEffReader a)
+    let actionInHeadless = \e (MkReflexAction a) → inHeadlessApp e (flip runEffReader a)
     let r =
           ReflexHandle
             { spiderData
             , payload = Headless
             , runWithReplaceImpl = \initial ev → reflexRunSpiderData spiderData do
-                runWithReplace (actionInHeadless initial) (actionInHeadless <$> ev)
+                runWithReplace (actionInHeadless env initial) (actionInHeadless env <$> ev)
             }
     network r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState

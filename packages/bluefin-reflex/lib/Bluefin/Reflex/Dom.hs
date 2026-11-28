@@ -51,7 +51,9 @@ runReflexDom
   → BFWidget es ()
   → IOE ei
   → Eff es ()
-runReflexDom = \runner html_head body io → effIO io . runner $ mainWidgetWithHead (inWidget html_head) (inWidget body)
+runReflexDom = \runner html_head body io → do
+  effEnv ← Internal.UnsafeMkEff pure
+  effIO io . runner $ mainWidgetWithHead (inWidget effEnv html_head) (inWidget effEnv body)
 
 withDom
   ∷ e :> es
@@ -59,7 +61,9 @@ withDom
   → (∀ m r. (DomBuilder t m, MonadReflex t m) ⇒ m r → m r)
   → BFPartWidget t es a
   → Eff es a
-withDom = \r@ReflexHandle{payload = DomHandle{}} runner inner → runWithDomData r (runner (inWidget inner))
+withDom = \r@ReflexHandle{payload = DomHandle{}} runner inner → do
+  effEnv ← Internal.UnsafeMkEff pure
+  runWithDomData r (runner (inWidget effEnv inner))
 
 elAttr ∷ e :> es ⇒ Reflex Dom t e → Text → Map Text Text → BFPartWidget t es a → Eff es a
 elAttr r t attr = withDom r (Dom.elAttr t attr)
@@ -75,9 +79,10 @@ el r t inner = elAttr r t mempty inner
 
 inWidget
   ∷ ∀ es a
-   . BFWidgetIntern es a
+   . Internal.Env
+  → BFWidgetIntern es a
   → (∀ x. Widget x a)
-inWidget = \act → do
+inWidget = \effEnv act → do
   env ← unsafeHydrationDomBuilderT ask
   jsmRequesterPre ← unsafeHydrationDomBuilderT . lift . RequesterT $ MTL.get
   jsContext ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . lift . lift . WithJSContextSingleton $ ask
@@ -99,8 +104,8 @@ inWidget = \act → do
   domRequesterSelector ← unsafeHydrationDomBuilderT . lift . RequesterT . lift $ ask
   triggerChan ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . TriggerEventT $ ask
   postBuild ← getPostBuild
-  let actionInWidget = \(MkReflexAction a) → inWidget (`runEffReader` a)
-  ((a, jsmRequesterPost), requesterPost) ← liftIO $ Internal.unsafeUnEff @es do
+  let actionInWidget = \e (MkReflexAction a) → inWidget e (`runEffReader` a)
+  ((a, jsmRequesterPost), requesterPost) ← liftIO $ flip (Internal.unsafeUnEff @es) effEnv do
     runModify requesterPre \requesterStateHandle → runModify jsmRequesterPre \jsmRequesterState →
       let
         r =
@@ -122,7 +127,7 @@ inWidget = \act → do
                     , requesterSelector = domRequesterSelector
                     }
             , runWithReplaceImpl = \initial ev → runWithDomData r do
-                runWithReplace (actionInWidget initial) (actionInWidget <$> ev)
+                runWithReplace (actionInWidget effEnv initial) (actionInWidget effEnv <$> ev)
             }
        in
         useImplIn act r
@@ -172,7 +177,7 @@ runWithDomData
 runWithDomData ReflexHandle{spiderData, payload = d@(DomHandle env con _ _)} act = do
   modifyM @es d.jsmRequesterState \jsmPreState →
     modifyM @es (spiderData.requesterStateHandle) \preState →
-      Internal.UnsafeMkEff $
+      Internal.UnsafeMkEff . const $
         runWidget
           act
           spiderData.requesterSelector

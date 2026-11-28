@@ -47,10 +47,10 @@ runTermDialog
    . IOE es
   → (∀ t. Reflex.Reflex t ⇒ App es t)
   → Eff es ()
-runTermDialog io = \app → effIO io do
+runTermDialog io = \app → Internal.UnsafeMkEff \env → do
   prompts ← newTChanIO
   -- TODO: Get rid of this unsafeUnEff
-  race_ (supervisePrompts prompts) $ Internal.unsafeUnEff $ runReflexHeadless \r →
+  race_ (supervisePrompts prompts) $ flip Internal.unsafeUnEff env $ runReflexHeadless \r →
     let MkReflexAction act = runWidget' (runApp io prompts app)
      in runEffReader r act
 

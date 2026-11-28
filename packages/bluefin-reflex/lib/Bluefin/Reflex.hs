@@ -162,7 +162,9 @@ type MonadReflex t m =
   )
 
 performEffEvent ∷ er :> es ⇒ Reflex s t er → Event t (Eff es a) → Eff es (Event t a)
-performEffEvent r ev = reflexRunSpiderData r.spiderData $ performEvent (liftIO . Internal.unsafeUnEff <$> ev)
+performEffEvent r ev = do
+  env ← Internal.UnsafeMkEff pure
+  reflexRunSpiderData r.spiderData $ performEvent (liftIO . flip Internal.unsafeUnEff env <$> ev)
 
 reflex
   ∷ ∀ a t e es r
@@ -199,6 +201,7 @@ reflexRunSpiderData d@MkSpiderData{} act = do
   preState ← get d.requesterStateHandle
   (ret, postState) ←
     Internal.UnsafeMkEff
+      . const
       . runPerformEventT d.requesterSelector preState
       . flip runPostBuildT d.postBuild
       . flip runTriggerEventT d.triggerChan

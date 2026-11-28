@@ -37,24 +37,10 @@ let
   haskellPackagesOverlay =
     final: prev:
     {
-      bluefin = final.callHackageDirect {
-        pkg = "bluefin";
-        ver = "0.6.0.0";
-        sha256 = "sha256-qRi8+HodM7MmpVRGW0ocR98pRywE0392vnWWAcPUobc=";
-      } { };
-      bluefin-internal = final.callHackageDirect {
-        pkg = "bluefin-internal";
-        ver = "0.6.0.0";
-        sha256 = "sha256-Eon7vMQ7YiuoRqRga7V7mKb/LXZI9HmykTOvISVIkN0=";
-      } { };
-      github =
-        unstable-pkgs.haskell.lib.compose.appendPatch
-
-          (unstable-pkgs.fetchpatch {
-            url = "https://github.com/haskell-github/github/commit/2179a701d0372bac687f9dd3fd52a0429082b55d.patch";
-            hash = "sha256-yq4Y8hwtLWYXwjfPzJgOyV+mM+v4DdWhNpYWl0A3/AA=";
-          })
-          prev.github;
+      github = unstable-pkgs.haskell.lib.compose.appendPatch (unstable-pkgs.fetchpatch {
+        url = "https://github.com/haskell-github/github/commit/2179a701d0372bac687f9dd3fd52a0429082b55d.patch";
+        hash = "sha256-yq4Y8hwtLWYXwjfPzJgOyV+mM+v4DdWhNpYWl0A3/AA=";
+      }) prev.github;
       # The test suite pulls in mysql-simple -> pcre-light, broken since nixpkgs dropped pcre1 (NixOS/nixpkgs#578893).
       esqueleto = dontCheck prev.esqueleto;
     }
