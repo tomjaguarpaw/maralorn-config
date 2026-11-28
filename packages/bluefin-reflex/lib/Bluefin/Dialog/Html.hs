@@ -144,11 +144,11 @@ serveDialog io = \host app → Internal.UnsafeMkEff \env → do
 -- | Whether a page shows the dialog; puts the trigger counting open pages into the 'TMVar'.
 pagesShown ∷ Handle (h t) ⇒ IOE e → TMVar (Int → IO ()) → ReflexAction h t e (Dynamic t Visible)
 pagesShown io opened = MkReflexAction $ effReader \r → withReflex r do
-  (changes, count) ← reflex r newTriggerEvent
+  (changes, cnt) ← reflex r newTriggerEvent
   shown ← reflex r do
     pages ← foldDyn (+) (0 ∷ Int) changes
     holdUniqDyn (bool Hidden Visible . (> 0) <$> pages)
-  effIO io (atomically (putTMVar opened count))
+  effIO io (atomically (putTMVar opened cnt))
   pure shown
 
 -- | What every browser is shown.
