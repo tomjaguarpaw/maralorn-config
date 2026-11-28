@@ -6,7 +6,6 @@ import Bluefin.Dialog.Definition (Input (..))
 import Bluefin.Dialog.Keys (assignKeys)
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Internal qualified as Internal
 import Bluefin.Reflex (ReflexAction (MkReflexAction), performEffEvent, reflex, withReflex)
 import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
@@ -47,10 +46,9 @@ runTermDialog
    . IOE es
   → (∀ t. Reflex.Reflex t ⇒ App es t)
   → Eff es ()
-runTermDialog io = \app → Internal.UnsafeMkEff \env → do
+runTermDialog io = \app → withEffToIO_ io \runInIO → do
   prompts ← newTChanIO
-  -- TODO: Get rid of this unsafeUnEff
-  race_ (supervisePrompts prompts) $ flip Internal.unsafeUnEff env $ runReflexHeadless \r →
+  race_ (supervisePrompts prompts) $ runInIO $ runReflexHeadless \r →
     let MkReflexAction act = runWidget' (runApp io prompts app)
      in runEffReader r act
 
