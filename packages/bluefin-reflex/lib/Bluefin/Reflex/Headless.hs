@@ -6,8 +6,7 @@ module Bluefin.Reflex.Headless (runReflexHeadless) where
 import Bluefin.Capability.Modify (runModify)
 import Bluefin.Compound
 import Bluefin.Eff
-import Bluefin.IO (runEffReader)
-import Bluefin.Internal qualified as Internal
+import Bluefin.IO (IOE, runEffReader, withEffToIO_)
 import Bluefin.Reflex
 import Control.Concurrent.Chan (newChan, readChan)
 import Control.Monad.Ref (readRef)
@@ -22,14 +21,17 @@ import Relude.Monad.Reexport qualified as MTL
 
 -- | Reflex Handler
 runReflexHeadless
-  ∷ (∀ t er. Reflex.Reflex t ⇒ Reflex Headless t er → Eff (er :& es) (Event t a))
+  ∷ eio :> es
+  ⇒ IOE eio
+  → (∀ t er. Reflex.Reflex t ⇒ Reflex Headless t er → Eff (er :& es) (Event t a))
   → Eff es a
-runReflexHeadless network =
-  Internal.UnsafeMkEff $ \env → runHeadlessApp $ inHeadlessApp env network
+runReflexHeadless io network =
+  withEffToIO_ io \runInIO → runHeadlessApp $ inHeadlessApp io runInIO network
 
 inHeadlessApp
-  ∷ HasSpiderTimeline x
-  ⇒ Internal.Env
+  ∷ (HasSpiderTimeline x, eio <: es)
+  ⇒ IOE eio
+  → (∀ r. Eff es r → IO r)
   → (∀ er. Reflex Headless (SpiderTimeline x) er → Eff (er :& es) b)
   → TriggerEventT
       (SpiderTimeline x)
@@ -38,30 +40,49 @@ inHeadlessApp
           (PerformEventT (SpiderTimeline x) (SpiderHost x))
       )
       b
-inHeadlessApp env network = do
+inHeadlessApp io runInIO network = do
   triggerChan ← TriggerEventT ask
   postBuild ← getPostBuild
   initialRequesterState ← lift . lift . PerformEventT . RequesterT $ MTL.get
   requesterSelector ← lift . lift . PerformEventT . RequesterT . lift $ ask
-  (ret, finalState) ← liftIO . flip Internal.unsafeUnEff env $ runModify initialRequesterState \requesterStateHandle → do
+  (ret, finalState) ← liftIO . runInIO $ runModify initialRequesterState \requesterStateHandle → do
+    let io' = mapHandle io
     let spiderData =
           MkSpiderData
             { triggerChan
             , postBuild
-            , requesterStateHandle
+            , requesterStateHandle = mapHandle requesterStateHandle
             , requesterSelector
+            , io = io'
             }
-    let actionInHeadless = \e (MkReflexAction a) → inHeadlessApp e (flip runEffReader a)
     let r =
           ReflexHandle
             { spiderData
             , payload = Headless
-            , runWithReplaceImpl = \initial ev → reflexRunSpiderData spiderData do
-                runWithReplace (actionInHeadless env initial) (actionInHeadless env <$> ev)
+            , runWithReplaceImpl =
+                \initial ev → withEffToIO_ io' \runInIO' → runInIO' $ reflexRunSpiderData spiderData do
+                  runWithReplace
+                    (actionInHeadless io' runInIO' initial)
+                    (actionInHeadless io' runInIO' <$> ev)
             }
-    network r
+    useImplIn network r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState
   pure ret
+
+actionInHeadless
+  ∷ (HasSpiderTimeline x, eio <: es, e <: es)
+  ⇒ IOE eio
+  → (∀ r. Eff es r → IO r)
+  → ReflexAction Headless (SpiderTimeline x) e b
+  → TriggerEventT
+      (SpiderTimeline x)
+      ( PostBuildT
+          (SpiderTimeline x)
+          (PerformEventT (SpiderTimeline x) (SpiderHost x))
+      )
+      b
+actionInHeadless io runInIO (MkReflexAction act) =
+  inHeadlessApp io runInIO \r → useImplUnder $ runEffReader r act
 
 data Headless t es = Headless
   deriving stock Generic

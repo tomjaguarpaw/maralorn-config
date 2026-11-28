@@ -64,7 +64,6 @@ library
     base,
     base64-bytestring,
     bluefin,
-    bluefin-internal,
     bytestring,
     containers,
     dependent-sum,

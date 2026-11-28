@@ -26,7 +26,6 @@ import Bluefin.Capability.Modify (Modify, get, put)
 import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Internal qualified as Internal
 import Control.Concurrent (Chan)
 import Control.Monad (ap)
 import Control.Monad.Fix (MonadFix)
@@ -108,18 +107,21 @@ data SpiderData t (es ∷ Effects) where
       , postBuild ∷ Event (SpiderTimeline x) ()
       , requesterStateHandle ∷ Modify (RequesterState (SpiderTimeline x) (SpiderHostFrame x)) es
       , requesterSelector ∷ EventSelectorInt (SpiderTimeline x) GHC.Any
+      , io ∷ IOE es
       }
     → SpiderData (SpiderTimeline x) es
   deriving Handle via OneWayCoercibleHandle (SpiderData t)
 
 instance e <: es ⇒ OneWayCoercible (SpiderData t e) (SpiderData t es) where
-  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkSpiderData{triggerChan = t, postBuild = p, requesterStateHandle = rsh, requesterSelector = rs} →
-    MkSpiderData
-      { triggerChan = t
-      , postBuild = p
-      , requesterStateHandle = mapHandle rsh
-      , requesterSelector = rs
-      }
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $
+    \MkSpiderData{triggerChan, postBuild, requesterStateHandle, requesterSelector, io} →
+      MkSpiderData
+        { triggerChan
+        , postBuild
+        , requesterStateHandle = mapHandle requesterStateHandle
+        , requesterSelector
+        , io = mapHandle io
+        }
 
 withReflex ∷ Reflex h t es → (Reflex.Reflex t ⇒ a) → a
 withReflex = \ReflexHandle{spiderData = MkSpiderData{}} x → x
@@ -162,9 +164,10 @@ type MonadReflex t m =
   )
 
 performEffEvent ∷ er :> es ⇒ Reflex s t er → Event t (Eff es a) → Eff es (Event t a)
-performEffEvent r ev = do
-  env ← Internal.UnsafeMkEff pure
-  reflexRunSpiderData r.spiderData $ performEvent (liftIO . flip Internal.unsafeUnEff env <$> ev)
+performEffEvent = \r ev → do
+  let MkSpiderData{io} = r.spiderData
+  withEffToIO_ io \runInIO →
+    runInIO $ reflexRunSpiderData r.spiderData $ performEvent (liftIO . runInIO <$> ev)
 
 reflex
   ∷ ∀ a t e es r
@@ -197,11 +200,10 @@ reflexRunSpiderData
           r
     )
   → Eff es r
-reflexRunSpiderData d@MkSpiderData{} act = do
+reflexRunSpiderData d@MkSpiderData{io} act = do
   preState ← get d.requesterStateHandle
   (ret, postState) ←
-    Internal.UnsafeMkEff
-      . const
+    effIO io
       . runPerformEventT d.requesterSelector preState
       . flip runPostBuildT d.postBuild
       . flip runTriggerEventT d.triggerChan

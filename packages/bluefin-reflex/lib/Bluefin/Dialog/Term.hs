@@ -48,7 +48,7 @@ runTermDialog
   → Eff es ()
 runTermDialog io = \app → withEffToIO_ io \runInIO → do
   prompts ← newTChanIO
-  race_ (supervisePrompts prompts) $ runInIO $ runReflexHeadless \r →
+  race_ (supervisePrompts prompts) $ runInIO $ runReflexHeadless io \r →
     let MkReflexAction act = runWidget' (runApp io prompts app)
      in runEffReader r act
 

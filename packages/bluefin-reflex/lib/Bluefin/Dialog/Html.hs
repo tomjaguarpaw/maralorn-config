@@ -7,7 +7,6 @@ import Bluefin.Dialog.Keys (assignKeys)
 import Bluefin.Dialog.ReflexDom.TH (createCss)
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Internal qualified as Internal
 import Bluefin.Reflex (ReflexAction (MkReflexAction), performEffEvent, reflex, withReflex)
 import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
@@ -136,7 +135,7 @@ serveDialog io = \host app → withEffToIO_ io \runInIO → do
   opened ← newEmptyTMVarIO
   host (application boot screen opened) $
     race_ (renderLoop screen pending) $
-      runInIO $ runReflexHeadless \r →
+      runInIO $ runReflexHeadless io \r →
         let MkReflexAction act = pagesShown io opened >>= runWidget' . runApp io screen pending . app
          in runEffReader r act
 
@@ -433,7 +432,7 @@ application boot screen opened = \req respond → case (requestMethod req, pathI
   ("GET", ["events"]) → do
     Warp.pauseTimeout req
     respond $ responseStream status200 [(hContentType, "text/event-stream"), (hCacheControl, "no-store")] \write flush →
-      let count n = atomically (readTMVar opened) >>= ($ n)
+      let cnt n = atomically (readTMVar opened) >>= ($ n)
           loop seen = do
             timeout ← registerDelay 20_000_000
             changed ← atomically do
@@ -444,7 +443,7 @@ application boot screen opened = \req respond → case (requestMethod req, pathI
             case changed of
               Just v → write (fromString ("data: " <> toString (wireId boot v) <> "\n\n")) *> flush *> loop v
               Nothing → write ": \n\n" *> flush *> loop seen
-       in bracket_ (count 1) (count (-1)) (loop (-1))
+       in bracket_ (cnt 1) (cnt (-1)) (loop (-1))
   ("POST", []) → do
     body ← strictRequestBody req
     let fields = [(decodeUtf8 k, decodeUtf8 v) | (k, v) ← parseSimpleQuery (toStrict body)]

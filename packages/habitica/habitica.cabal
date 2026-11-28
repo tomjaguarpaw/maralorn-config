@@ -35,7 +35,6 @@ common common-config
     aeson-optics,
     base,
     bluefin,
-    bluefin-internal,
     optics,
     relude,
     string-interpolate,

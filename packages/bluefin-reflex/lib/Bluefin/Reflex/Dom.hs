@@ -4,7 +4,6 @@ import Bluefin.Capability.Modify (Modify, get, put, runModify)
 import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Internal qualified as Internal
 import Bluefin.Reflex
 import Control.Concurrent (Chan)
 import Data.Dependent.Sum (DSum)
@@ -51,9 +50,9 @@ runReflexDom
   → BFWidget es ()
   → IOE ei
   → Eff es ()
-runReflexDom = \runner html_head body io → do
-  effEnv ← Internal.UnsafeMkEff pure
-  effIO io . runner $ mainWidgetWithHead (inWidget effEnv html_head) (inWidget effEnv body)
+runReflexDom = \runner html_head body io → withEffToIO_ io \runInIO →
+  runner $
+    mainWidgetWithHead (inWidget io runInIO html_head) (inWidget io runInIO body)
 
 withDom
   ∷ e :> es
@@ -61,9 +60,8 @@ withDom
   → (∀ m r. (DomBuilder t m, MonadReflex t m) ⇒ m r → m r)
   → BFPartWidget t es a
   → Eff es a
-withDom = \r@ReflexHandle{payload = DomHandle{}} runner inner → do
-  effEnv ← Internal.UnsafeMkEff pure
-  runWithDomData r (runner (inWidget effEnv inner))
+withDom = \r@ReflexHandle{payload = DomHandle{}, spiderData = MkSpiderData{io}} runner inner → do
+  withEffToIO_ io \runInIO → runInIO $ runWithDomData r (runner (inWidget io runInIO inner))
 
 elAttr ∷ e :> es ⇒ Reflex Dom t e → Text → Map Text Text → BFPartWidget t es a → Eff es a
 elAttr r t attr = withDom r (Dom.elAttr t attr)
@@ -78,11 +76,13 @@ el ∷ e :> es ⇒ Reflex Dom t e → Text → BFWidget es a → Eff es a
 el r t inner = elAttr r t mempty inner
 
 inWidget
-  ∷ ∀ es a
-   . Internal.Env
+  ∷ ∀ es a eio
+   . eio <: es
+  ⇒ IOE eio
+  → (∀ r. Eff es r → IO r)
   → BFWidgetIntern es a
   → (∀ x. Widget x a)
-inWidget = \effEnv act → do
+inWidget = \io runInIO act → do
   env ← unsafeHydrationDomBuilderT ask
   jsmRequesterPre ← unsafeHydrationDomBuilderT . lift . RequesterT $ MTL.get
   jsContext ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . lift . lift . WithJSContextSingleton $ ask
@@ -104,20 +104,20 @@ inWidget = \effEnv act → do
   domRequesterSelector ← unsafeHydrationDomBuilderT . lift . RequesterT . lift $ ask
   triggerChan ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . TriggerEventT $ ask
   postBuild ← getPostBuild
-  let actionInWidget = \e (MkReflexAction a) → inWidget e (`runEffReader` a)
-  ((a, jsmRequesterPost), requesterPost) ← liftIO $ flip (Internal.unsafeUnEff @es) effEnv do
+  ((a, jsmRequesterPost), requesterPost) ← liftIO $ runInIO do
     runModify requesterPre \requesterStateHandle → runModify jsmRequesterPre \jsmRequesterState →
       let
+        io' = mapHandle io
         r =
           ReflexHandle
             { spiderData =
-                mapHandle $
-                  MkSpiderData
-                    { postBuild
-                    , requesterStateHandle = requesterStateHandle
-                    , triggerChan
-                    , requesterSelector = reflexRequesterSelector
-                    }
+                MkSpiderData
+                  { postBuild
+                  , requesterStateHandle = mapHandle requesterStateHandle
+                  , triggerChan
+                  , requesterSelector = reflexRequesterSelector
+                  , io = io'
+                  }
             , payload =
                 mapHandle $
                   DomHandle
@@ -126,8 +126,8 @@ inWidget = \effEnv act → do
                     , jsContext
                     , requesterSelector = domRequesterSelector
                     }
-            , runWithReplaceImpl = \initial ev → runWithDomData r do
-                runWithReplace (actionInWidget effEnv initial) (actionInWidget effEnv <$> ev)
+            , runWithReplaceImpl = \initial ev → withEffToIO_ io' \runInIO' → runInIO' $ runWithDomData r do
+                runWithReplace (actionInWidget io' runInIO' initial) (actionInWidget io' runInIO' <$> ev)
             }
        in
         useImplIn act r
@@ -144,6 +144,10 @@ inWidget = \effEnv act → do
     . RequesterT
     $ MTL.put requesterPost
   pure a
+
+actionInWidget
+  ∷ (eio <: e, es <: e) ⇒ IOE eio → (∀ r. Eff e r → IO r) → ReflexAction Dom (SpiderTimeline Global) es a → Widget x a
+actionInWidget = \io runInIO (MkReflexAction a) → inWidget io runInIO (\r → useImplUnder $ runEffReader r a)
 
 -- runReflexDomGUI
 --   :: ei :> es
@@ -177,7 +181,7 @@ runWithDomData
 runWithDomData ReflexHandle{spiderData, payload = d@(DomHandle env con _ _)} act = do
   modifyM @es d.jsmRequesterState \jsmPreState →
     modifyM @es (spiderData.requesterStateHandle) \preState →
-      Internal.UnsafeMkEff . const $
+      effIO spiderData.io $
         runWidget
           act
           spiderData.requesterSelector

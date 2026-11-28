@@ -1,7 +1,6 @@
-{ mkDerivation, aeson, aeson-optics, base, bluefin
-, bluefin-internal, containers, http-client, http-types, lib
-, matrix-client, optics, random, relude, string-interpolate, text
-, time, wai, warp, wreq
+{ mkDerivation, aeson, aeson-optics, base, bluefin, containers
+, http-client, http-types, lib, matrix-client, optics, random
+, relude, string-interpolate, text, time, wai, warp, wreq
 }:
 mkDerivation {
   pname = "habitica";
@@ -10,13 +9,12 @@ mkDerivation {
   isLibrary = true;
   isExecutable = true;
   libraryHaskellDepends = [
-    aeson aeson-optics base bluefin bluefin-internal http-client
-    matrix-client optics random relude string-interpolate text time
-    wreq
+    aeson aeson-optics base bluefin http-client matrix-client optics
+    random relude string-interpolate text time wreq
   ];
   executableHaskellDepends = [
-    aeson aeson-optics base bluefin bluefin-internal containers
-    http-types optics relude string-interpolate text time wai warp wreq
+    aeson aeson-optics base bluefin containers http-types optics relude
+    string-interpolate text time wai warp wreq
   ];
   license = "unknown";
 }

@@ -41,7 +41,6 @@ executable sink-picker
     aeson,
     base,
     bluefin,
-    bluefin-internal,
     bluefin-reflex,
     bytestring,
     containers,

@@ -1,6 +1,5 @@
-{ mkDerivation, aeson, base, bluefin, bluefin-internal
-, bluefin-reflex, bytestring, containers, lib, reflex, relude, shh
-, string-interpolate, text
+{ mkDerivation, aeson, base, bluefin, bluefin-reflex, bytestring
+, containers, lib, reflex, relude, shh, string-interpolate, text
 }:
 mkDerivation {
   pname = "sink-picker";
@@ -9,8 +8,8 @@ mkDerivation {
   isLibrary = false;
   isExecutable = true;
   executableHaskellDepends = [
-    aeson base bluefin bluefin-internal bluefin-reflex bytestring
-    containers reflex relude shh string-interpolate text
+    aeson base bluefin bluefin-reflex bytestring containers reflex
+    relude shh string-interpolate text
   ];
   license = "unknown";
   mainProgram = "sink-picker";
