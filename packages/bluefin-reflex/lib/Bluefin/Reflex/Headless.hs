@@ -8,6 +8,7 @@ import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO (IOE, runEffReader, withEffToIO_)
 import Bluefin.Reflex
+import Bluefin.Reflex.Internal
 import Control.Concurrent.Chan (newChan, readChan)
 import Control.Monad.Ref (readRef)
 import Data.Dependent.Sum (DSum (..), (==>))

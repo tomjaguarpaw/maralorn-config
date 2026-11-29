@@ -5,6 +5,7 @@ import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex
+import Bluefin.Reflex.Internal
 import Control.Concurrent (Chan)
 import Data.Dependent.Sum (DSum)
 import Data.String.Interpolate (i)
@@ -229,7 +230,7 @@ runWidget act reflexEventSelector domEventSelector con postBuild triggerChan dom
     . runJSContext con
     . flip runPostBuildT postBuild
     . flip runTriggerEventT triggerChan
-    . Bluefin.Reflex.runRequesterT domEventSelector jsmPreState
+    . Bluefin.Reflex.Internal.runRequesterT domEventSelector jsmPreState
     . flip runReaderT domBuilderEnv
     . unsafeUnHydrationDomBuilderT
     $ act

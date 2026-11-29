@@ -56,7 +56,10 @@ library
     Term.Size
     Typst
 
-  other-modules: Bluefin.Dialog.Keys
+  other-modules:
+    Bluefin.Dialog.Keys
+    Bluefin.Reflex.Internal
+
   build-depends:
     aeson,
     ansi-terminal,
