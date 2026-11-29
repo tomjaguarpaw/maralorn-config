@@ -137,11 +137,11 @@ serveDialog io = \host app → withEffToIO_ io \runInIO → do
     race_ (renderLoop screen pending) $
       runInIO $ runReflexHeadless io \r →
         let MkBuildAction act = pagesShown io opened >>= runWidget' . runApp io screen pending . app
-         in runEffReader r act
+         in act r
 
 -- | Whether a page shows the dialog; puts the trigger counting open pages into the 'TMVar'.
 pagesShown ∷ Handle (h t) ⇒ IOE e → TMVar (Int → IO ()) → BuildAction h t e (Dynamic t Visible)
-pagesShown io opened = MkBuildAction $ effReader \r → withReflex r do
+pagesShown io opened = MkBuildAction \r → withReflex r do
   (changes, cnt) ← build r newTriggerEvent
   shown ← build r do
     pages ← foldDyn (+) (0 ∷ Int) changes
@@ -212,7 +212,7 @@ runApp io screen pending = \app → runKleisliProgram interpret app ()
   interpret ∷ Cmd e t i o → i → Widget h t e o
   interpret = \case
     Run f → \i' → MkWidget $ Left <$> f i'
-    Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkBuildAction $ effReader $ \r → withReflex r do
+    Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkBuildAction \r → withReflex r do
       (ev, fire) ← build r newTriggerEvent
       initial ← build r $ sample (current prompt)
       n ← effIO io $ atomically $ open screen pending \n → renderPage n input fire initial

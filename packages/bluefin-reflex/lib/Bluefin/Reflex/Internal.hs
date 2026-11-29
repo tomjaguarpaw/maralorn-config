@@ -49,22 +49,22 @@ instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Build a t root e) (Build a
       , runWithReplaceImpl = \initial ev → useImpl (runWithReplaceImpl initial ev)
       }
 
-newtype BuildAction h t root a = MkBuildAction (∀ ei. EffReader (Build h t root ei) (ei :& root) a)
+newtype BuildAction h t root a = MkBuildAction (∀ ei. Build h t root ei → Eff (ei :& root) a)
 
 instance Functor (BuildAction h t root) where
-  fmap f (MkBuildAction act) = MkBuildAction $ fmap f act
+  fmap f (MkBuildAction act) = MkBuildAction $ fmap f . act
 
 instance Applicative (BuildAction h t root) where
-  pure x = MkBuildAction $ pure x
+  pure x = MkBuildAction \_ → pure x
   (<*>) = ap
 
 instance Monad (BuildAction h t root) where
-  MkBuildAction act >>= f = MkBuildAction $ do
-    MkBuildAction a ← f <$> act
-    a
+  MkBuildAction act >>= f = MkBuildAction \r → do
+    a ← act r
+    runAction (f a) r
 
 runAction ∷ BuildAction h t root a → Build h t root e → Eff (e :& root) a
-runAction = \(MkBuildAction act) r → runEffReader r act
+runAction = \(MkBuildAction act) → act
 
 data SpiderData t (es ∷ Effects) where
   MkSpiderData

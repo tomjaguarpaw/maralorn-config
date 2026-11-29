@@ -50,7 +50,7 @@ runTermDialog io = \app → withEffToIO_ io \runInIO → do
   prompts ← newTChanIO
   race_ (supervisePrompts prompts) $ runInIO $ runReflexHeadless io \r →
     let MkBuildAction act = runWidget' (runApp io prompts app)
-     in runEffReader r act
+     in act r
 
 -- | Run queued prompts on a dedicated thread, off the reflex host thread, so a
 -- blocking prompt never stalls the reflex runtime. Prompts are run in the order
@@ -66,7 +66,7 @@ runApp io prompts = \app → runKleisliProgram interpret app ()
   interpret ∷ Cmd e t i o → i → Widget h t e o
   interpret = \case
     Run f → \i' → MkWidget $ Left <$> f i'
-    Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkBuildAction $ effReader $ \r → withReflex r do
+    Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkBuildAction \r → withReflex r do
       (ev, fire) ← build r newTriggerEvent
       initial ← build r $ sample (current prompt)
       updates ← effIO io newTChanIO

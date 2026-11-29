@@ -25,7 +25,7 @@ import Reflex qualified
 import Relude hiding (Handle, State)
 
 liftEff ∷ Eff e a → BuildAction h t e a
-liftEff = \act → MkBuildAction $ effReader $ const $ useImpl act
+liftEff = \act → MkBuildAction \_ → useImpl act
 
 runWithReplaceEff
   ∷ e :> es

@@ -6,7 +6,7 @@ module Bluefin.Reflex.Headless (runReflexHeadless) where
 import Bluefin.Capability.Modify (runModify)
 import Bluefin.Compound
 import Bluefin.Eff
-import Bluefin.IO (IOE, effReader, withEffToIO_)
+import Bluefin.IO (IOE, withEffToIO_)
 import Bluefin.Reflex
 import Bluefin.Reflex.Internal
 import Control.Concurrent.Chan (newChan, readChan)
@@ -31,7 +31,7 @@ runReflexHeadless io network =
     runHeadlessApp $
       inHeadlessApp
         (\act → runInIO $ act (mapHandle io))
-        (MkBuildAction (effReader network))
+        (MkBuildAction network)
 
 inHeadlessApp
   ∷ HasSpiderTimeline x

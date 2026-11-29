@@ -48,7 +48,7 @@ import Bluefin.Dialog
   , untilLeftState
   , validatedText
   )
-import Bluefin.IO (IOE, effIO, effReader)
+import Bluefin.IO (IOE, effIO)
 import Bluefin.Reflex (BuildAction (MkBuildAction), build, performEffEvent, withReflex)
 import Control.Arrow (returnA)
 import Control.Concurrent (forkIO)
@@ -458,13 +458,13 @@ data OpenedChange
 
 -- | An event and the action firing it, for effects outside the network to make requests of it.
 signal ∷ Dialog e t () (Event t (), IO ())
-signal = effect \() → MkBuildAction $ effReader \r → withReflex r do
+signal = effect \() → MkBuildAction \r → withReflex r do
   (ev, fire) ← build r newTriggerEvent
   pure (ev, fire ())
 
 -- | Build the network of outside data once: effect results, openings and the open-ahead.
 live ∷ Reflex.Reflex t ⇒ IOE e → Worker → Dialog e t (Store t) (Live t)
-live io worker = effect \store → MkBuildAction $ effReader \r → withReflex r do
+live io worker = effect \store → MkBuildAction \r → withReflex r do
   (settled, settleResult) ← build r newTriggerEvent
   results ← build r (foldDyn (uncurry Map.insert) mempty settled)
   (counter, inFlight) ← effIO io ((,) <$> newIORef (0 ∷ Int) <*> newIORef (Set.empty ∷ Set (Text, Text)))
@@ -608,7 +608,7 @@ readyOf focus h queues = case pending focus h queues of
 pin
   ∷ Reflex.Reflex t
   ⇒ IOE e → Dialog e t (Live t, Dynamic t (Maybe Found)) (Dynamic t (Maybe Found))
-pin io = effect \(l, d) → MkBuildAction $ effReader \r → withReflex r do
+pin io = effect \(l, d) → MkBuildAction \r → withReflex r do
   initial ← build r (sample (current d))
   known ← build r (sample (current l.opened))
   case initial of
@@ -626,7 +626,7 @@ pin io = effect \(l, d) → MkBuildAction $ effReader \r → withReflex r do
 -- | The walk's position as it changes. A walk that reaches the menu keeps that menu: a menu
 --   reached because nothing was left stays on screen when a later load brings a new item.
 latchMenu ∷ Reflex.Reflex t ⇒ Dialog e t (Dynamic t (Mode, [Focus])) (Dynamic t (Mode, [Focus]))
-latchMenu = effect \d → MkBuildAction $ effReader \r → withReflex r do
+latchMenu = effect \d → MkBuildAction \r → withReflex r do
   initial ← build r (sample (current d))
   case fst initial of
     InMenu → pure d
@@ -643,7 +643,7 @@ latchMenu = effect \d → MkBuildAction $ effReader \r → withReflex r do
 distinct
   ∷ Reflex.Reflex t
   ⇒ Dialog e t (Dynamic t (Prompt (Seq (Text, a)))) (Dynamic t (Prompt (Seq (Text, a))))
-distinct = effect \d → MkBuildAction $ effReader \r → withReflex r do
+distinct = effect \d → MkBuildAction \r → withReflex r do
   build r (holdUniqDynBy (\a b → a.msg == b.msg && fmap fst a.opts == fmap fst b.opts) d)
 
 -- | The menu with what has loaded so far.
