@@ -7,6 +7,7 @@ module Bluefin.Reflex
   , performEffEvent
   , withReflex
   , BuildAction (..)
+  , buildAction
   , runWithReplaceEff
   , dynEffEv
   , dynEff
@@ -25,6 +26,9 @@ import Relude hiding (Handle, State)
 
 liftEff ∷ Eff e a → BuildAction h t e a
 liftEff = \act → MkBuildAction \_ → useImpl act
+
+buildAction ∷ (∀ ei. Reflex t ⇒ Build h t root ei → Eff (ei :& root) a) → BuildAction h t root a
+buildAction = \f → MkBuildAction \r → withReflex r (f r)
 
 runWithReplaceEff
   ∷ e :> es
