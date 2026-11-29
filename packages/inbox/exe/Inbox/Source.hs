@@ -2,14 +2,14 @@
 
 module Inbox.Source (Source (..), source, sourceWith) where
 
-import Bluefin.Dialog (Dialog, Loader (..), Visible (..), effect, effectIO, effectIOLoader)
+import Bluefin.Dialog (Dialog, Visible (..), effect, effectIO)
 import Bluefin.IO (IOE, effIO)
 import Bluefin.Reflex (build, buildAction, performEffEvent)
 import Control.Arrow (returnA)
 import Control.Concurrent.Async (async, link)
 import Control.Concurrent.STM (check, registerDelay)
 import Inbox (Loaded, attempt)
-import Reflex (Dynamic, Event, Reflex, current, sample, updated)
+import Reflex (Dynamic, Event, Reflex, current, foldDyn, newTriggerEvent, sample, updated)
 import Relude
 
 -- | Data loaded in the background at the start, whenever a reload is requested and, if polled, every
@@ -26,6 +26,13 @@ data Source t a = MkSource
 --   lead to one more load. An exception that 'attempt' does not describe ends the program.
 source ∷ Reflex t ⇒ IOE e → Dynamic t Visible → Int → IO a → Dialog e t (Event t ()) (Source t a)
 source io visible seconds = sourceWith io visible (Just seconds) const
+
+-- | The results a thread delivers, each combined with the one held, and the action delivering one.
+collected ∷ Reflex t ⇒ (o → o → o) → Dialog e t () (Dynamic t (Maybe o), o → IO ())
+collected combine = effect \() → buildAction \r → do
+  (finished, deliver) ← build r newTriggerEvent
+  held ← build r (foldDyn (\new old → Just (maybe new (combine new) old)) Nothing finished)
+  pure (held, deliver)
 
 -- | The visibility as it changes, for a thread to wait on.
 mirror ∷ Reflex t ⇒ IOE e → Dynamic t Visible → Dialog e t () (TVar Visible)
@@ -44,15 +51,15 @@ requested io = effect \(reloads, wake) → buildAction \r → do
 sourceWith
   ∷ Reflex t ⇒ IOE e → Dynamic t Visible → Maybe Int → (a → a → a) → IO a → Dialog e t (Event t ()) (Source t a)
 sourceWith io visible seconds merge load = proc reloads → do
-  loader ← effectIOLoader io keep (\loaded → pure (loaded, loaded)) ⤙ ()
+  (held, deliver) ← collected keep ⤙ ()
   shown ← mirror io visible ⤙ ()
-  wake ← effectIO io (uncurry startLoading) ⤙ (shown, loader)
+  wake ← effectIO io (uncurry startLoading) ⤙ (shown, deliver)
   requested io ⤙ (reloads, wake)
   returnA
     ⤙
       MkSource
-        { latest = fmap fst <$> loader.latest
-        , newest = fmap snd <$> loader.latest
+        { latest = fmap fst <$> held
+        , newest = fmap snd <$> held
         }
  where
   keep (new, loaded) (old, _) = (keepGood new old, loaded)
@@ -60,13 +67,13 @@ sourceWith io visible seconds merge load = proc reloads → do
     (Left _, Right _) → old
     (Right n, Right o) → Right (merge n o)
     _ → new
-  startLoading shown loader = do
+  startLoading shown deliver = do
     wake ← newTMVarIO ()
     thread ← async $ forever do
       delay ← traverse (registerDelay . (* 1_000_000)) seconds
       atomically (maybe empty (readTVar >=> check) delay <|> takeTMVar wake)
       atomically (readTVar shown >>= check . (== Visible))
       loaded ← attempt load
-      void (atomically =<< loader.reload loaded)
+      deliver (loaded, loaded)
     link thread
     pure wake
