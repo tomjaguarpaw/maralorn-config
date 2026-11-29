@@ -5,7 +5,6 @@ module Bluefin.Reflex
   , MonadReflex
   , MonadReflexIO
   , performEffEvent
-  , withReflex
   , BuildAction (..)
   , buildAction
   , runWithReplaceEff
@@ -28,7 +27,7 @@ liftEff ∷ Eff e a → BuildAction h t e a
 liftEff = \act → MkBuildAction \_ → useImpl act
 
 buildAction ∷ (∀ ei. Reflex t ⇒ Build h t root ei → Eff (ei :& root) a) → BuildAction h t root a
-buildAction = \f → MkBuildAction \r → withReflex r (f r)
+buildAction = \f → MkBuildAction \r@MkBuild{spiderData = MkSpiderData{}} → f r
 
 runWithReplaceEff
   ∷ e :> es
@@ -52,9 +51,6 @@ dynEffEv ∷ e :> es ⇒ Build h t root e → Dynamic t (BuildAction h t root (E
 dynEffEv = \r dyn' → do
   ev ← dynEff r dyn'
   build r $ switchHold never ev
-
-withReflex ∷ Build h t root es → (Reflex t ⇒ a) → a
-withReflex = \MkBuild{spiderData = MkSpiderData{}} x → x
 
 -- Uncommented: Other available type classes which I don’t want to expose.
 type MonadReflexIO t m =
