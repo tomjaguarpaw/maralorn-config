@@ -38,13 +38,13 @@ runApp io = \app → runKleisliProgram interpret app ()
 -- inner widget is torn down and rebuilt from the fresh 'Prompt' (via 'dynEffEv'),
 -- and the answer event follows the current build.
 renderQuery ∷ e :> es ⇒ IOE e → Input opts res → Dynamic t (Prompt opts) → BuildAction Dom t es (Event t res)
-renderQuery io = \input prompt → MkBuildAction \r →
-  withReflex r $ dynEffEv r $ ffor prompt (renderPrompt io input)
+renderQuery io = \input prompt → buildAction \r →
+  dynEffEv r $ ffor prompt (renderPrompt io input)
 
 -- | Render one snapshot of the prompt: the typst 'msg' as SVG above the input
 -- widget that collects the answer. The typst source is recompiled on every rebuild.
 renderPrompt ∷ e :> es ⇒ IOE e → Input opts res → Prompt opts → BuildAction Dom t es (Event t res)
-renderPrompt io = \input MkPrompt{msg, opts} → MkBuildAction \r → withReflex r $ do
+renderPrompt io = \input MkPrompt{msg, opts} → buildAction \r → do
   rendered ← effIO io $ concurrently (typstSVG 480 msg) (typstSVG 1000 msg)
   case rendered of
     (Right narrow, Right wide) → dom r $ do

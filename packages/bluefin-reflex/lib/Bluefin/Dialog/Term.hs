@@ -6,7 +6,7 @@ import Bluefin.Dialog.Definition (Input (..))
 import Bluefin.Dialog.Keys (assignKeys)
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Reflex (BuildAction (MkBuildAction), build, performEffEvent, withReflex)
+import Bluefin.Reflex (BuildAction (MkBuildAction), build, buildAction, performEffEvent)
 import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
@@ -66,7 +66,7 @@ runApp io prompts = \app → runKleisliProgram interpret app ()
   interpret ∷ Cmd e t i o → i → Widget h t e o
   interpret = \case
     Run f → \i' → MkWidget $ Left <$> f i'
-    Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkBuildAction \r → withReflex r do
+    Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ buildAction \r → do
       (ev, fire) ← build r newTriggerEvent
       initial ← build r $ sample (current prompt)
       updates ← effIO io newTChanIO

@@ -91,7 +91,7 @@ import Bluefin.Compound (Handle)
 import Bluefin.Dialog.Definition
 import Bluefin.Eff (Eff)
 import Bluefin.IO (IOE, effIO)
-import Bluefin.Reflex (BuildAction (MkBuildAction), build, liftEff, withReflex)
+import Bluefin.Reflex (BuildAction, build, buildAction, liftEff)
 import Control.Arrow (returnA)
 import Control.Arrow.Loop
 import Control.Arrow.Operational (op)
@@ -181,7 +181,7 @@ effectIO io f = effectEff (effIO io . f)
 -- question in once the data arrives. If the action throws, the exception goes to stderr and the
 -- result stays 'Nothing', so catch what it may fail with.
 effectIOAsync ∷ IOE e → (i → IO o) → Dialog e t i (Dynamic t (Maybe o))
-effectIOAsync io f = effect \i' → MkBuildAction \r → withReflex r do
+effectIOAsync io f = effect \i' → buildAction \r → do
   (finished, deliver) ← build r newTriggerEvent
   result ← build r (holdDyn Nothing (Just <$> finished))
   _ ← effIO io (forkIO (f i' >>= deliver))
@@ -203,7 +203,7 @@ data Loader t i o = MkLoader
 -- function combines a newly loaded result with the one held, e.g. to keep the last good part
 -- when a load fails; pass 'const' to replace it.
 effectIOLoader ∷ IOE e → (o → o → o) → (i → IO o) → Dialog e t () (Loader t i o)
-effectIOLoader io combine f = effect \() → MkBuildAction \r → withReflex r do
+effectIOLoader io combine f = effect \() → buildAction \r → do
   (finished, deliver) ← build r newTriggerEvent
   latest ← build r (foldDyn (\new old → Just (maybe new (combine new) old)) Nothing finished)
   (started, delivered) ← effIO io ((,) <$> newIORef (0 ∷ Int) <*> newMVar 0)
@@ -222,4 +222,4 @@ effectIOLoader io combine f = effect \() → MkBuildAction \r → withReflex r d
 
 -- | Sample a reflex 'Dynamic' to its current value when the arrow runs.
 sampleDyn ∷ Dialog e t (Dynamic t a) a
-sampleDyn = effect \dyn → MkBuildAction \r → withReflex r $ build r (sample (current dyn))
+sampleDyn = effect \dyn → buildAction \r → build r (sample (current dyn))
