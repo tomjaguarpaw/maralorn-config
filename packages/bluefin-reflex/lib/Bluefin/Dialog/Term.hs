@@ -6,7 +6,7 @@ import Bluefin.Dialog.Definition (Input (..))
 import Bluefin.Dialog.Keys (assignKeys)
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Reflex (ReflexAction (MkReflexAction), performEffEvent, reflex, withReflex)
+import Bluefin.Reflex (BuildAction (MkBuildAction), performEffEvent, reflex, withReflex)
 import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
@@ -49,7 +49,7 @@ runTermDialog
 runTermDialog io = \app → withEffToIO_ io \runInIO → do
   prompts ← newTChanIO
   race_ (supervisePrompts prompts) $ runInIO $ runReflexHeadless io \r →
-    let MkReflexAction act = runWidget' (runApp io prompts app)
+    let MkBuildAction act = runWidget' (runApp io prompts app)
      in runEffReader r act
 
 -- | Run queued prompts on a dedicated thread, off the reflex host thread, so a
@@ -66,7 +66,7 @@ runApp io prompts = \app → runKleisliProgram interpret app ()
   interpret ∷ Cmd e t i o → i → Widget h t e o
   interpret = \case
     Run f → \i' → MkWidget $ Left <$> f i'
-    Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkReflexAction $ effReader $ \r → withReflex r do
+    Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkBuildAction $ effReader $ \r → withReflex r do
       (ev, fire) ← reflex r newTriggerEvent
       initial ← reflex r $ sample (current prompt)
       updates ← effIO io newTChanIO

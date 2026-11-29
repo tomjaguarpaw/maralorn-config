@@ -4,7 +4,7 @@ module Inbox.Source (Source (..), source, sourceWith) where
 
 import Bluefin.Dialog (Dialog, Loader (..), Visible (..), effect, effectIO, effectIOLoader)
 import Bluefin.IO (IOE, effIO, effReader)
-import Bluefin.Reflex (ReflexAction (MkReflexAction), performEffEvent, reflex, withReflex)
+import Bluefin.Reflex (BuildAction (MkBuildAction), performEffEvent, reflex, withReflex)
 import Control.Arrow (returnA)
 import Control.Concurrent.Async (async, link)
 import Control.Concurrent.STM (check, registerDelay)
@@ -29,14 +29,14 @@ source io visible seconds = sourceWith io visible (Just seconds) const
 
 -- | The visibility as it changes, for a thread to wait on.
 mirror ∷ Reflex t ⇒ IOE e → Dynamic t Visible → Dialog e t () (TVar Visible)
-mirror io visible = effect \() → MkReflexAction $ effReader \r → withReflex r do
+mirror io visible = effect \() → MkBuildAction $ effReader \r → withReflex r do
   shown ← effIO io . newTVarIO =<< reflex r (sample (current visible))
   _ ← performEffEvent r (effIO io . atomically . writeTVar shown <$> updated visible)
   pure shown
 
 -- | Wake the loading thread at each request.
 requested ∷ Reflex t ⇒ IOE e → Dialog e t (Event t (), TMVar ()) ()
-requested io = effect \(reloads, wake) → MkReflexAction $ effReader \r → withReflex r do
+requested io = effect \(reloads, wake) → MkBuildAction $ effReader \r → withReflex r do
   void (performEffEvent r (effIO io (void (atomically (tryPutTMVar wake ()))) <$ reloads))
 
 -- | Like 'source', combining a successful load with the data held, e.g. to keep the good parts of

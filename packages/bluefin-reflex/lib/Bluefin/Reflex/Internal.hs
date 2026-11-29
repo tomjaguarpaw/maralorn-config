@@ -1,6 +1,6 @@
 module Bluefin.Reflex.Internal
-  ( Reflex (..)
-  , ReflexAction (..)
+  ( Build (..)
+  , BuildAction (..)
   , runAction
   , SpiderData (..)
   , reflexRunSpiderData
@@ -22,49 +22,49 @@ import Reflex.Requester.Base.Internal (RequesterState)
 import Reflex.Spider.Internal (HasSpiderTimeline, SpiderHostFrame, runSpiderHostFrame, unEventM)
 import Relude hiding (Handle, State, get, put)
 
--- | Reflex effect handle. @root@ is the row the runner was started in: 'Bluefin.Reflex.performEffEvent'
+-- | Handle for building into a reflex network. @root@ is the row the runner was started in: 'Bluefin.Reflex.performEffEvent'
 -- payloads and 'Bluefin.Reflex.runWithReplaceEff' replacements run in it on the host thread, under
 -- 'Bluefin.Reflex.Dom.runReflexDomServer' possibly concurrently from several networks against the
 -- same @root@ handles.
-data Reflex a t (root ∷ Effects) (es ∷ Effects) where
-  ReflexHandle
+data Build a t (root ∷ Effects) (es ∷ Effects) where
+  MkBuild
     ∷ { spiderData ∷ SpiderData t es
       , payload ∷ a t es
       , runInRoot ∷ ∀ r. (IOE root → Eff root r) → IO r
       , runWithReplaceImpl
           ∷ ∀ r b
-           . ReflexAction a t root r
-          → Event t (ReflexAction a t root b)
+           . BuildAction a t root r
+          → Event t (BuildAction a t root b)
           → Eff es (r, Event t b)
       }
-    → Reflex a t root es
-  deriving Handle via OneWayCoercibleHandle (Reflex a t root)
+    → Build a t root es
+  deriving Handle via OneWayCoercibleHandle (Build a t root)
 
-instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Reflex a t root e) (Reflex a t root es) where
-  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \ReflexHandle{spiderData, payload, runInRoot, runWithReplaceImpl} →
-    ReflexHandle
+instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Build a t root e) (Build a t root es) where
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkBuild{spiderData, payload, runInRoot, runWithReplaceImpl} →
+    MkBuild
       { spiderData = mapHandle spiderData
       , payload = mapHandle payload
       , runInRoot
       , runWithReplaceImpl = \initial ev → useImpl (runWithReplaceImpl initial ev)
       }
 
-newtype ReflexAction h t root a = MkReflexAction (∀ ei. EffReader (Reflex h t root ei) (ei :& root) a)
+newtype BuildAction h t root a = MkBuildAction (∀ ei. EffReader (Build h t root ei) (ei :& root) a)
 
-instance Functor (ReflexAction h t root) where
-  fmap f (MkReflexAction act) = MkReflexAction $ fmap f act
+instance Functor (BuildAction h t root) where
+  fmap f (MkBuildAction act) = MkBuildAction $ fmap f act
 
-instance Applicative (ReflexAction h t root) where
-  pure x = MkReflexAction $ pure x
+instance Applicative (BuildAction h t root) where
+  pure x = MkBuildAction $ pure x
   (<*>) = ap
 
-instance Monad (ReflexAction h t root) where
-  MkReflexAction act >>= f = MkReflexAction $ do
-    MkReflexAction a ← f <$> act
+instance Monad (BuildAction h t root) where
+  MkBuildAction act >>= f = MkBuildAction $ do
+    MkBuildAction a ← f <$> act
     a
 
-runAction ∷ ReflexAction h t root a → Reflex h t root e → Eff (e :& root) a
-runAction = \(MkReflexAction act) r → runEffReader r act
+runAction ∷ BuildAction h t root a → Build h t root e → Eff (e :& root) a
+runAction = \(MkBuildAction act) r → runEffReader r act
 
 data SpiderData t (es ∷ Effects) where
   MkSpiderData

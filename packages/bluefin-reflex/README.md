@@ -101,7 +101,7 @@ Prefer this to sampling once and building a static prompt.
   returns a transaction that waits for its result, and whose `latest` Dynamic keeps the newest
   result, combining each result with the held one (`const` replaces it), for prompts that show the
   last known data while it reloads.
-- `effect`: the general form, with access to the reflex handle. Use it only when you have to build
+- `effect`: the general form, with access to the `Build` handle. Use it only when you have to build
   reflex machinery. Its function must work for any backend (the `∀ h` in its type). An app
   typically needs it in one place: the step that builds its reactive network. (`sampleDyn` also
   needs it and is provided by `Bluefin.Dialog`.)

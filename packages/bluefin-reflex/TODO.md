@@ -1,4 +1,4 @@
-- EffReader (Reflex) mit allen MonadReflex instanzen versehen.
+- EffReader (Build) mit allen MonadReflex instanzen versehen.
 - liftEff für EffReader
 - Alle uses von Unsafe entfernen
 - Alle uses von Internal entfernen

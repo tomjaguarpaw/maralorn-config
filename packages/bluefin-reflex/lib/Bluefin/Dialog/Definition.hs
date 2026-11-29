@@ -37,7 +37,7 @@ data Cmd e t i o where
   -- | Run an arbitrary reflex effect, turning the input @i@ into an output @o@.
   --   Used for side effects that are not questions (printing a summary, writing a
   --   file, …). See 'Bluefin.Dialog.effect' and friends for convenient wrappers.
-  Run ∷ (∀ h. Handle (h t) ⇒ i → ReflexAction h t e o) → Cmd e t i o
+  Run ∷ (∀ h. Handle (h t) ⇒ i → BuildAction h t e o) → Cmd e t i o
   -- | Ask the user the question described by the 'Prompt' and return their
   --   answer. See 'Bluefin.Dialog.query'.
   Query ∷ Input opts res → Cmd e t (Dynamic t (Prompt opts)) res

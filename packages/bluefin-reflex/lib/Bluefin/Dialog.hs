@@ -91,7 +91,7 @@ import Bluefin.Compound (Handle)
 import Bluefin.Dialog.Definition
 import Bluefin.Eff (Eff)
 import Bluefin.IO (IOE, effIO, effReader)
-import Bluefin.Reflex (ReflexAction (MkReflexAction), liftEff, reflex, withReflex)
+import Bluefin.Reflex (BuildAction (MkBuildAction), liftEff, reflex, withReflex)
 import Control.Arrow (returnA)
 import Control.Arrow.Loop
 import Control.Arrow.Operational (op)
@@ -165,7 +165,7 @@ validatedText = proc (question, validate, prefill) → untilLeftState step ⤙ (
 -- | Splice an arbitrary reflex effect into the dialog. The most general effect
 -- combinator; 'effectEff' and 'effectIO' are usually more convenient. The supplied
 -- function must work for /any/ handle @h@.
-effect ∷ (∀ h. Handle (h t) ⇒ i → ReflexAction h t e o) → Dialog e t i o
+effect ∷ (∀ h. Handle (h t) ⇒ i → BuildAction h t e o) → Dialog e t i o
 effect f = op (Run f)
 
 -- | Splice a plain bluefin 'Eff' action into the dialog.
@@ -181,7 +181,7 @@ effectIO io f = effectEff (effIO io . f)
 -- question in once the data arrives. If the action throws, the exception goes to stderr and the
 -- result stays 'Nothing', so catch what it may fail with.
 effectIOAsync ∷ IOE e → (i → IO o) → Dialog e t i (Dynamic t (Maybe o))
-effectIOAsync io f = effect \i' → MkReflexAction $ effReader \r → withReflex r do
+effectIOAsync io f = effect \i' → MkBuildAction $ effReader \r → withReflex r do
   (finished, deliver) ← reflex r newTriggerEvent
   result ← reflex r (holdDyn Nothing (Just <$> finished))
   _ ← effIO io (forkIO (f i' >>= deliver))
@@ -203,7 +203,7 @@ data Loader t i o = MkLoader
 -- function combines a newly loaded result with the one held, e.g. to keep the last good part
 -- when a load fails; pass 'const' to replace it.
 effectIOLoader ∷ IOE e → (o → o → o) → (i → IO o) → Dialog e t () (Loader t i o)
-effectIOLoader io combine f = effect \() → MkReflexAction $ effReader \r → withReflex r do
+effectIOLoader io combine f = effect \() → MkBuildAction $ effReader \r → withReflex r do
   (finished, deliver) ← reflex r newTriggerEvent
   latest ← reflex r (foldDyn (\new old → Just (maybe new (combine new) old)) Nothing finished)
   (started, delivered) ← effIO io ((,) <$> newIORef (0 ∷ Int) <*> newMVar 0)
@@ -222,4 +222,4 @@ effectIOLoader io combine f = effect \() → MkReflexAction $ effReader \r → w
 
 -- | Sample a reflex 'Dynamic' to its current value when the arrow runs.
 sampleDyn ∷ Dialog e t (Dynamic t a) a
-sampleDyn = effect \dyn → MkReflexAction $ effReader \r → withReflex r $ reflex r (sample (current dyn))
+sampleDyn = effect \dyn → MkBuildAction $ effReader \r → withReflex r $ reflex r (sample (current dyn))

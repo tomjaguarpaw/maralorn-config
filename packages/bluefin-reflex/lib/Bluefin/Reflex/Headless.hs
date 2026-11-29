@@ -24,19 +24,19 @@ import Relude.Monad.Reexport qualified as MTL
 runReflexHeadless
   ∷ eio :> root
   ⇒ IOE eio
-  → (∀ t er. Reflex.Reflex t ⇒ Reflex Headless t root er → Eff (er :& root) (Event t a))
+  → (∀ t er. Reflex.Reflex t ⇒ Build Headless t root er → Eff (er :& root) (Event t a))
   → Eff root a
 runReflexHeadless io network =
   withEffToIO_ io \runInIO →
     runHeadlessApp $
       inHeadlessApp
         (\act → runInIO $ act (mapHandle io))
-        (MkReflexAction (effReader network))
+        (MkBuildAction (effReader network))
 
 inHeadlessApp
   ∷ HasSpiderTimeline x
   ⇒ (∀ r. (IOE root → Eff root r) → IO r)
-  → ReflexAction Headless (SpiderTimeline x) root b
+  → BuildAction Headless (SpiderTimeline x) root b
   → TriggerEventT
       (SpiderTimeline x)
       ( PostBuildT
@@ -59,7 +59,7 @@ inHeadlessApp runInRoot network = do
             , io = mapHandle io
             }
     let r =
-          ReflexHandle
+          MkBuild
             { spiderData
             , payload = Headless
             , runInRoot

@@ -5,7 +5,7 @@ import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex
-import Bluefin.Reflex.Internal (Reflex (..), SpiderData (..), runAction, runPerformEventT)
+import Bluefin.Reflex.Internal (Build (..), SpiderData (..), runAction, runPerformEventT)
 import Bluefin.Reflex.Internal qualified
 import Control.Concurrent (Chan)
 import Data.Dependent.Sum (DSum)
@@ -39,11 +39,11 @@ instance e <: es ⇒ OneWayCoercible (Dom t e) (Dom t es) where
   oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \DomHandle{env, jsContext, jsmRequesterState, requesterSelector} →
     DomHandle{env, jsContext, jsmRequesterState = mapHandle jsmRequesterState, requesterSelector}
 
-type BFWidget root es a = ∀ t e. Reflex.Reflex t ⇒ Reflex Dom t root e → Eff (e :& es) a
+type BFWidget root es a = ∀ t e. Reflex.Reflex t ⇒ Build Dom t root e → Eff (e :& es) a
 
-type BFPartWidget t root es a = ∀ e. Reflex.Reflex t ⇒ Reflex Dom t root e → Eff (e :& es) a
+type BFPartWidget t root es a = ∀ e. Reflex.Reflex t ⇒ Build Dom t root e → Eff (e :& es) a
 
-type BFWidgetIntern root es a = ∀ e. Reflex Dom (SpiderTimeline Global) root e → Eff (e :& es) a
+type BFWidgetIntern root es a = ∀ e. Build Dom (SpiderTimeline Global) root e → Eff (e :& es) a
 
 runReflexDom
   ∷ ∀ ei es
@@ -62,27 +62,27 @@ runReflexDom = \runner html_head body io → withEffToIO_ io \runInIO → do
 
 withDom
   ∷ e :> es
-  ⇒ Reflex Dom t root e
+  ⇒ Build Dom t root e
   → (∀ m r. (DomBuilder t m, MonadReflex t m) ⇒ m r → m r)
   → BFPartWidget t root es a
   → Eff es a
-withDom = \r@ReflexHandle{payload = DomHandle{}, spiderData = MkSpiderData{io}, runInRoot} runner inner → do
+withDom = \r@MkBuild{payload = DomHandle{}, spiderData = MkSpiderData{io}, runInRoot} runner inner → do
   withEffToIO_ io \runInIO →
     runInIO $
       runWithDomData
         r
         (runner (inWidget runInRoot (\act → runInIO $ act (mapHandle io)) inner))
 
-elAttr ∷ e :> es ⇒ Reflex Dom t root e → Text → Map Text Text → BFPartWidget t root es a → Eff es a
+elAttr ∷ e :> es ⇒ Build Dom t root e → Text → Map Text Text → BFPartWidget t root es a → Eff es a
 elAttr r t attr = withDom r (Dom.elAttr t attr)
 
-elClass ∷ e :> es ⇒ Reflex Dom t root e → Text → Text → BFPartWidget t root es a → Eff es a
+elClass ∷ e :> es ⇒ Build Dom t root e → Text → Text → BFPartWidget t root es a → Eff es a
 elClass r t cls inner = elAttr r t ("class" =: cls) inner
 
-elClss ∷ e :> es ⇒ Reflex Dom t root e → Text → [Text] → BFPartWidget t root es a → Eff es a
+elClss ∷ e :> es ⇒ Build Dom t root e → Text → [Text] → BFPartWidget t root es a → Eff es a
 elClss r tg clss = elClass r tg (Text.unwords clss)
 
-el ∷ e :> es ⇒ Reflex Dom t root e → Text → BFWidget root es a → Eff es a
+el ∷ e :> es ⇒ Build Dom t root e → Text → BFWidget root es a → Eff es a
 el r t inner = elAttr r t mempty inner
 
 inWidget
@@ -117,7 +117,7 @@ inWidget = \runInRoot runInLocalContext act → do
     runModify requesterPre \requesterStateHandle → runModify jsmRequesterPre \jsmRequesterState →
       let
         r =
-          ReflexHandle
+          MkBuild
             { spiderData =
                 MkSpiderData
                   { postBuild
@@ -158,7 +158,7 @@ inWidget = \runInRoot runInLocalContext act → do
   pure a
 
 actionInWidget
-  ∷ (∀ r. (IOE root → Eff root r) → IO r) → ReflexAction Dom (SpiderTimeline Global) root a → Widget x a
+  ∷ (∀ r. (IOE root → Eff root r) → IO r) → BuildAction Dom (SpiderTimeline Global) root a → Widget x a
 actionInWidget = \runInRoot act → inWidget runInRoot runInRoot (runAction act)
 
 -- runReflexDomGUI
@@ -189,8 +189,8 @@ unsafeHydrationDomBuilderT
 unsafeHydrationDomBuilderT = unsafeCoerce
 
 runWithDomData
-  ∷ ∀ t root e es r. e :> es ⇒ Reflex Dom t root e → (∀ x. Widget x r) → Eff es r
-runWithDomData ReflexHandle{spiderData, payload = d@(DomHandle env con _ _)} act = do
+  ∷ ∀ t root e es r. e :> es ⇒ Build Dom t root e → (∀ x. Widget x r) → Eff es r
+runWithDomData MkBuild{spiderData, payload = d@(DomHandle env con _ _)} act = do
   modifyM @es d.jsmRequesterState \jsmPreState →
     modifyM @es (spiderData.requesterStateHandle) \preState →
       effIO spiderData.io $
@@ -208,10 +208,10 @@ runWithDomData ReflexHandle{spiderData, payload = d@(DomHandle env con _ _)} act
 dom
   ∷ ∀ t root e es r
    . e :> es
-  ⇒ Reflex Dom t root e
+  ⇒ Build Dom t root e
   → (∀ m. (MonadWidget t m, MonadReflex t m) ⇒ m r)
   → Eff es r
-dom rd@ReflexHandle{payload = DomHandle{}} act = runWithDomData rd act
+dom rd@MkBuild{payload = DomHandle{}} act = runWithDomData rd act
 
 modifyM ∷ ∀ ein st e s r. (st :> e, ein :> e) ⇒ Modify s st → (s → Eff ein (r, s)) → Eff e r
 modifyM st act = do

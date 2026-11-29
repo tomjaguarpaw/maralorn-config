@@ -38,14 +38,14 @@ runApp io = \app → runKleisliProgram interpret app ()
 -- | Render a question that tracks the prompt 'Dynamic': on every update the
 -- inner widget is torn down and rebuilt from the fresh 'Prompt' (via 'dynEffEv'),
 -- and the answer event follows the current build.
-renderQuery ∷ e :> es ⇒ IOE e → Input opts res → Dynamic t (Prompt opts) → ReflexAction Dom t es (Event t res)
-renderQuery io = \input prompt → MkReflexAction $ effReader $ \r →
+renderQuery ∷ e :> es ⇒ IOE e → Input opts res → Dynamic t (Prompt opts) → BuildAction Dom t es (Event t res)
+renderQuery io = \input prompt → MkBuildAction $ effReader $ \r →
   withReflex r $ dynEffEv r $ ffor prompt (renderPrompt io input)
 
 -- | Render one snapshot of the prompt: the typst 'msg' as SVG above the input
 -- widget that collects the answer. The typst source is recompiled on every rebuild.
-renderPrompt ∷ e :> es ⇒ IOE e → Input opts res → Prompt opts → ReflexAction Dom t es (Event t res)
-renderPrompt io = \input MkPrompt{msg, opts} → MkReflexAction $ effReader $ \r → withReflex r $ do
+renderPrompt ∷ e :> es ⇒ IOE e → Input opts res → Prompt opts → BuildAction Dom t es (Event t res)
+renderPrompt io = \input MkPrompt{msg, opts} → MkBuildAction $ effReader $ \r → withReflex r $ do
   rendered ← effIO io $ concurrently (typstSVG 480 msg) (typstSVG 1000 msg)
   case rendered of
     (Right narrow, Right wide) → dom r $ do
@@ -194,7 +194,7 @@ runDomDialog = \io engine app →
 runDomDialogHead
   ∷ ∀ root er es t
    . (Reflex.Reflex t, er :> es)
-  ⇒ Reflex Dom t root er
+  ⇒ Build Dom t root er
   → Eff es ()
 runDomDialogHead = \r → do
   el r "style" $ \r' →
@@ -209,10 +209,10 @@ css = $$(bindCode createCss liftTyped)
 runDomDialogBody
   ∷ ∀ t e es er
    . (Reflex.Reflex t, e <: es, er <: es)
-  ⇒ Reflex Dom t e er
+  ⇒ Build Dom t e er
   → IOE e
   → App e t
   → Eff es ()
 runDomDialogBody = \r io app → do
-  let MkWidget (MkReflexAction body) = runApp io app
+  let MkWidget (MkBuildAction body) = runApp io app
   makeOp $ useImplUnder $ runEffReader (mapHandle r) (void body)

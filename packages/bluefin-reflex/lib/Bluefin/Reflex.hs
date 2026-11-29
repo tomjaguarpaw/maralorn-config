@@ -1,12 +1,12 @@
 module Bluefin.Reflex
-  ( Reflex
+  ( Build
   , reflex
   , reflexIO
   , MonadReflex
   , MonadReflexIO
   , performEffEvent
   , withReflex
-  , ReflexAction (..)
+  , BuildAction (..)
   , runWithReplaceEff
   , dynEffEv
   , dynEff
@@ -24,34 +24,34 @@ import Reflex hiding (Reflex)
 import Reflex qualified
 import Relude hiding (Handle, State)
 
-liftEff ∷ Eff e a → ReflexAction h t e a
-liftEff = \act → MkReflexAction $ effReader $ const $ useImpl act
+liftEff ∷ Eff e a → BuildAction h t e a
+liftEff = \act → MkBuildAction $ effReader $ const $ useImpl act
 
 runWithReplaceEff
   ∷ e :> es
-  ⇒ Reflex h t root e
-  → ReflexAction h t root r
-  → Event t (ReflexAction h t root b)
+  ⇒ Build h t root e
+  → BuildAction h t root r
+  → Event t (BuildAction h t root b)
   → Eff es (r, Event t b)
-runWithReplaceEff = \ReflexHandle{runWithReplaceImpl} initial ev → useImpl (runWithReplaceImpl initial ev)
+runWithReplaceEff = \MkBuild{runWithReplaceImpl} initial ev → useImpl (runWithReplaceImpl initial ev)
 
-dynEff ∷ e :> es ⇒ Reflex h t root e → Dynamic t (ReflexAction h t root a) → Eff es (Event t a)
+dynEff ∷ e :> es ⇒ Build h t root e → Dynamic t (BuildAction h t root a) → Eff es (Event t a)
 dynEff = \r dyn' → do
   in_ev ← dynToEv r dyn'
   snd <$> runWithReplaceEff r pass in_ev
 
-dynToEv ∷ e :> es ⇒ Reflex h t root e → Dynamic t a → Eff es (Event t a)
+dynToEv ∷ e :> es ⇒ Build h t root e → Dynamic t a → Eff es (Event t a)
 dynToEv = \r dyn' → reflex r $ do
   pb ← getPostBuild
   pure $ leftmost [updated dyn', current dyn' <@ pb]
 
-dynEffEv ∷ e :> es ⇒ Reflex h t root e → Dynamic t (ReflexAction h t root (Event t b)) → Eff es (Event t b)
+dynEffEv ∷ e :> es ⇒ Build h t root e → Dynamic t (BuildAction h t root (Event t b)) → Eff es (Event t b)
 dynEffEv = \r dyn' → do
   ev ← dynEff r dyn'
   reflex r $ switchHold never ev
 
-withReflex ∷ Reflex h t root es → (Reflex.Reflex t ⇒ a) → a
-withReflex = \ReflexHandle{spiderData = MkSpiderData{}} x → x
+withReflex ∷ Build h t root es → (Reflex.Reflex t ⇒ a) → a
+withReflex = \MkBuild{spiderData = MkSpiderData{}} x → x
 
 -- Uncommented: Other available type classes which I don’t want to expose.
 type MonadReflexIO t m =
@@ -90,14 +90,14 @@ type MonadReflex t m =
   , PostBuild t m
   )
 
-performEffEvent ∷ er :> es ⇒ Reflex s t root er → Event t (Eff root a) → Eff es (Event t a)
-performEffEvent = \ReflexHandle{runInRoot, spiderData} ev →
+performEffEvent ∷ er :> es ⇒ Build s t root er → Event t (Eff root a) → Eff es (Event t a)
+performEffEvent = \MkBuild{runInRoot, spiderData} ev →
   reflexRunSpiderData spiderData $ performEvent $ liftIO . runInRoot . const <$> ev
 
 reflex
   ∷ ∀ a t root e es r
    . e :> es
-  ⇒ Reflex a t root e
+  ⇒ Build a t root e
   → (∀ m. MonadReflex t m ⇒ m r)
   → Eff es r
 reflex r a = reflexRunSpiderData r.spiderData a
@@ -105,7 +105,7 @@ reflex r a = reflexRunSpiderData r.spiderData a
 reflexIO
   ∷ (er :> es, eio :> es)
   ⇒ IOE eio
-  → Reflex a t root er
+  → Build a t root er
   → (∀ m. MonadReflexIO t m ⇒ m r)
   → Eff es r
 reflexIO _ r a = reflexRunSpiderData r.spiderData a
