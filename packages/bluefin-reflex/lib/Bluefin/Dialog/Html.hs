@@ -92,7 +92,7 @@ runHtmlDialog
    . IOE es
   → Int
   -- ^ Port.
-  → (∀ t. Reflex.Reflex t ⇒ Dynamic t Visible → App es t)
+  → (∀ t. Reflex t ⇒ Dynamic t Visible → App es t)
   → Eff es ()
 runHtmlDialog io = \port →
   serveDialog io \web running →
@@ -107,7 +107,7 @@ runHtmlWindow
    . IOE es
   → Text
   -- ^ Wayland app id.
-  → (∀ t. Reflex.Reflex t ⇒ App es t)
+  → (∀ t. Reflex t ⇒ App es t)
   → Eff es ()
 runHtmlWindow io = \appId app →
   serveDialog
@@ -126,7 +126,7 @@ serveDialog
   ∷ ∀ es
    . IOE es
   → (Application → IO () → IO ())
-  → (∀ t. Reflex.Reflex t ⇒ Dynamic t Visible → App es t)
+  → (∀ t. Reflex t ⇒ Dynamic t Visible → App es t)
   → Eff es ()
 serveDialog io = \host app → withEffToIO_ io \runInIO → do
   boot ← (\t → show (round (t * 1_000_000) ∷ Integer)) <$> getPOSIXTime

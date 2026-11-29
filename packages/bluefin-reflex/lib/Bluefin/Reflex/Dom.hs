@@ -14,9 +14,8 @@ import Data.Text qualified as Text
 import GHC.Base qualified as GHC
 import Language.Javascript.JSaddle (JSM)
 import Language.Javascript.JSaddle.Warp qualified as Warp
-import Reflex hiding (Reflex)
-import Reflex qualified
-import Reflex.Dom.Core hiding (Reflex, el, elAttr, elClass)
+import Reflex
+import Reflex.Dom.Core hiding (el, elAttr, elClass)
 import Reflex.Dom.Core qualified as Dom
 import Reflex.Requester.Base.Internal (RequesterState)
 import Reflex.Spider.Internal (SpiderHostFrame)
@@ -39,9 +38,9 @@ instance e <: es ⇒ OneWayCoercible (Dom t e) (Dom t es) where
   oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \DomHandle{env, jsContext, jsmRequesterState, requesterSelector} →
     DomHandle{env, jsContext, jsmRequesterState = mapHandle jsmRequesterState, requesterSelector}
 
-type BFWidget root es a = ∀ t e. Reflex.Reflex t ⇒ Build Dom t root e → Eff (e :& es) a
+type BFWidget root es a = ∀ t e. Reflex t ⇒ Build Dom t root e → Eff (e :& es) a
 
-type BFPartWidget t root es a = ∀ e. Reflex.Reflex t ⇒ Build Dom t root e → Eff (e :& es) a
+type BFPartWidget t root es a = ∀ e. Reflex t ⇒ Build Dom t root e → Eff (e :& es) a
 
 type BFWidgetIntern root es a = ∀ e. Build Dom (SpiderTimeline Global) root e → Eff (e :& es) a
 

@@ -20,8 +20,7 @@ import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex.Internal
 import Control.Monad.Fix (MonadFix)
-import Reflex hiding (Reflex)
-import Reflex qualified
+import Reflex
 import Relude hiding (Handle, State)
 
 liftEff ∷ Eff e a → BuildAction h t e a
@@ -50,7 +49,7 @@ dynEffEv = \r dyn' → do
   ev ← dynEff r dyn'
   build r $ switchHold never ev
 
-withReflex ∷ Build h t root es → (Reflex.Reflex t ⇒ a) → a
+withReflex ∷ Build h t root es → (Reflex t ⇒ a) → a
 withReflex = \MkBuild{spiderData = MkSpiderData{}} x → x
 
 -- Uncommented: Other available type classes which I don’t want to expose.

@@ -22,7 +22,7 @@ import Data.Sequence (Seq (Empty))
 import Data.Sequence qualified as Seq
 import Data.Set qualified as Set
 import Data.Text qualified as Text
-import Reflex qualified
+import Reflex (Reflex)
 import Relude
 import Shh (Proc, (|>))
 import Shh qualified
@@ -312,7 +312,7 @@ retry n act
 
 -- * Entry point
 
-app ∷ Reflex.Reflex t ⇒ IOE e → Seq (Text, Output) → App e t
+app ∷ Reflex t ⇒ IOE e → Seq (Text, Output) → App e t
 app io outs = proc () → do
   chosen ← select ⤙ MkPrompt "Audio-Ausgabe wählen" outs
   effectIO io activate ⤙ chosen

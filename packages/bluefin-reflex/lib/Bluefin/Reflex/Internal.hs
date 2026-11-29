@@ -17,7 +17,7 @@ import Control.Concurrent (Chan)
 import Control.Monad (ap)
 import Data.Dependent.Sum (DSum)
 import GHC.Base qualified as GHC
-import Reflex hiding (Reflex, runRequesterT)
+import Reflex hiding (runRequesterT)
 import Reflex.Requester.Base.Internal (RequesterState)
 import Reflex.Spider.Internal (HasSpiderTimeline, SpiderHostFrame, runSpiderHostFrame, unEventM)
 import Relude hiding (Handle, State, get, put)

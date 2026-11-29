@@ -44,7 +44,7 @@ import UnliftIO.Temporary (withSystemTempFile)
 runTermDialog
   ∷ ∀ es
    . IOE es
-  → (∀ t. Reflex.Reflex t ⇒ App es t)
+  → (∀ t. Reflex t ⇒ App es t)
   → Eff es ()
 runTermDialog io = \app → withEffToIO_ io \runInIO → do
   prompts ← newTChanIO

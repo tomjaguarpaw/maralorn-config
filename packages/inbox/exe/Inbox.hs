@@ -85,6 +85,7 @@ import Network.Wreq (JSONError)
 import Reflex
   ( Dynamic
   , Event
+  , Reflex
   , attachWith
   , constDyn
   , current
@@ -100,7 +101,6 @@ import Reflex
   , sample
   , updated
   )
-import Reflex qualified
 import Relude hiding (State)
 import System.Exit (ExitCode (..))
 import System.IO (hPutStrLn)
@@ -211,7 +211,7 @@ data Focus = MkFocus
 --   next are opened ahead.
 --   The given menu is shown until the loaded one arrives, and in its place if loading fails.
 --   The loaded menu leaves out the titles hidden with 'Hide' or finished with 'Finish' or by a focus run.
-inboxApp ∷ Reflex.Reflex t ⇒ IOE e → Worker → Dialog e t (Event t ()) (Store t) → Menu → App e t
+inboxApp ∷ Reflex t ⇒ IOE e → Worker → Dialog e t (Event t ()) (Store t) → Menu → App e t
 inboxApp io worker sources placeholder = proc () → do
   (reloads, reload) ← signal ⤙ ()
   store ← sources ⤙ reloads
@@ -228,7 +228,7 @@ emptyHandled = MkHandled mempty mempty mempty mempty mempty
 --   from what has loaded and changes as sources deliver, also from an item to the menu or to the
 --   next focus's items. Failures of earlier effects are shown first. The action given beside the
 --   live data loads every source again.
-step ∷ Reflex.Reflex t ⇒ IOE e → Menu → Dialog e t ((Live t, IO ()), State) (Either () State)
+step ∷ Reflex t ⇒ IOE e → Menu → Dialog e t ((Live t, IO ()), State) (Either () State)
 step io placeholder = proc ((l, reload), previous) → do
   turn ← turnStart ⤙ (l, previous)
   session ← tidy io ⤙ (l, turn)
@@ -343,7 +343,7 @@ scopeOf = \case
 -- | The session brought up to date with what has loaded: finished titles the menu no longer lists
 --   are forgotten, and a walk that has run out of items ends; every focus whose queues are cleared
 --   is finished, the only place one is (unless an item is pinned).
-tidy ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t (Live t, State) State
+tidy ∷ Reflex t ⇒ IOE e → Dialog e t (Live t, State) State
 tidy io = proc (l, previous) → do
   loaded ← sampleDyn ⤙ l.store.menu
   queues ← sampleDyn ⤙ l.store.queues
@@ -357,7 +357,7 @@ tidy io = proc (l, previous) → do
   finishing io ⤙ (l, pruned{mode}, done)
 
 -- | Run the finish effect of every focus and count their titles as finished.
-finishing ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t (Live t, State, [Focus]) State
+finishing ∷ Reflex t ⇒ IOE e → Dialog e t (Live t, State, [Focus]) State
 finishing io = proc (l, session, foci) → do
   started ← effectIO io (\(l', fs) → traverse (\f → (f,) <$> l'.start f.finish) fs) ⤙ (l, due session foci)
   returnA ⤙ foldl' finish session started
@@ -463,7 +463,7 @@ signal = effect \() → MkBuildAction \r → withReflex r do
   pure (ev, fire ())
 
 -- | Build the network of outside data once: effect results, openings and the open-ahead.
-live ∷ Reflex.Reflex t ⇒ IOE e → Worker → Dialog e t (Store t) (Live t)
+live ∷ Reflex t ⇒ IOE e → Worker → Dialog e t (Store t) (Live t)
 live io worker = effect \store → MkBuildAction \r → withReflex r do
   (settled, settleResult) ← build r newTriggerEvent
   results ← build r (foldDyn (uncurry Map.insert) mempty settled)
@@ -583,7 +583,7 @@ settle results session =
   )
 
 -- | The start of every turn: take stock of the effects that finished and show the failed ones.
-turnStart ∷ Reflex.Reflex t ⇒ Dialog e t (Live t, State) State
+turnStart ∷ Reflex t ⇒ Dialog e t (Live t, State) State
 turnStart = proc (l, session) → do
   results ← sampleDyn ⤙ l.results
   let (settled, failures) = settle results session
@@ -606,7 +606,7 @@ readyOf focus h queues = case pending focus h queues of
 -- | Hold the first 'Just' of the dynamic, so the item on screen does not change under the user, and
 --   open it if it has no opening yet.
 pin
-  ∷ Reflex.Reflex t
+  ∷ Reflex t
   ⇒ IOE e → Dialog e t (Live t, Dynamic t (Maybe Found)) (Dynamic t (Maybe Found))
 pin io = effect \(l, d) → MkBuildAction \r → withReflex r do
   initial ← build r (sample (current d))
@@ -625,7 +625,7 @@ pin io = effect \(l, d) → MkBuildAction \r → withReflex r do
 
 -- | The walk's position as it changes. A walk that reaches the menu keeps that menu: a menu
 --   reached because nothing was left stays on screen when a later load brings a new item.
-latchMenu ∷ Reflex.Reflex t ⇒ Dialog e t (Dynamic t (Mode, [Focus])) (Dynamic t (Mode, [Focus]))
+latchMenu ∷ Reflex t ⇒ Dialog e t (Dynamic t (Mode, [Focus])) (Dynamic t (Mode, [Focus]))
 latchMenu = effect \d → MkBuildAction \r → withReflex r do
   initial ← build r (sample (current d))
   case fst initial of
@@ -641,7 +641,7 @@ latchMenu = effect \d → MkBuildAction \r → withReflex r do
 -- | The prompt without the updates that change neither its text nor its options' labels, which the
 --   terminal would redraw as an image each time.
 distinct
-  ∷ Reflex.Reflex t
+  ∷ Reflex t
   ⇒ Dialog e t (Dynamic t (Prompt (Seq (Text, a)))) (Dynamic t (Prompt (Seq (Text, a))))
 distinct = effect \d → MkBuildAction \r → withReflex r do
   build r (holdUniqDynBy (\a b → a.msg == b.msg && fmap fst a.opts == fmap fst b.opts) d)
@@ -788,7 +788,7 @@ pendingItems ∷ Maybe Focus → Handled → [Queue] → [Item]
 pendingItems focus h queues = [item | queue ← offered focus queues, item ← toList (pendingIn h queue)]
 
 -- | Follow the action through its questions; the item's effect, not yet run, when it is finished.
-runAction ∷ Reflex.Reflex t ⇒ IOE e → Dialog e t Action Outcome
+runAction ∷ Reflex t ⇒ IOE e → Dialog e t Action Outcome
 runAction io = untilLeft follow
  where
   follow = proc action → case action of

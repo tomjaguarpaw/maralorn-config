@@ -16,9 +16,8 @@ import Data.Text qualified as Text
 import Language.Haskell.TH (bindCode)
 import Language.Haskell.TH.Syntax (liftTyped)
 import Optics
-import Reflex hiding (Reflex)
-import Reflex qualified
-import Reflex.Dom.Core hiding (Reflex, Widget, el, elAttr, (.~))
+import Reflex
+import Reflex.Dom.Core hiding (Widget, el, elAttr, (.~))
 import Reflex.Dom.Core qualified as Dom
 import Relude
 import Typst (typstPlain, typstSVG)
@@ -183,7 +182,7 @@ runDomDialog
       → IOE ei
       → Eff es ()
     )
-  → (∀ t. Reflex.Reflex t ⇒ App es t)
+  → (∀ t. Reflex t ⇒ App es t)
   → Eff es ()
 runDomDialog = \io engine app →
   engine
@@ -193,7 +192,7 @@ runDomDialog = \io engine app →
 
 runDomDialogHead
   ∷ ∀ root er es t
-   . (Reflex.Reflex t, er :> es)
+   . (Reflex t, er :> es)
   ⇒ Build Dom t root er
   → Eff es ()
 runDomDialogHead = \r → do
@@ -208,7 +207,7 @@ css = $$(bindCode createCss liftTyped)
 
 runDomDialogBody
   ∷ ∀ t e es er
-   . (Reflex.Reflex t, e <: es, er <: es)
+   . (Reflex t, e <: es, er <: es)
   ⇒ Build Dom t e er
   → IOE e
   → App e t

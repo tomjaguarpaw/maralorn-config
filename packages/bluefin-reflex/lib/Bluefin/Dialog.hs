@@ -26,11 +26,11 @@
 -- import "Bluefin.Eff"
 -- import "Bluefin.IO"
 -- import qualified Data.Sequence as Seq
--- import qualified Reflex
+-- import Reflex (Reflex)
 --
 -- data Paradigm = Functional | Imperative deriving stock Show
 --
--- app ∷ Reflex.'Reflex.Reflex' t ⇒ 'Bluefin.IO.IOE' e → 'App' e t
+-- app ∷ 'Reflex' t ⇒ 'Bluefin.IO.IOE' e → 'App' e t
 -- app io = proc () → do
 --   paradigm ← 'select' ⤙ MkPrompt{msg = "Pick a *paradigm*", opts = Seq.fromList [("Functional", Functional), ("Imperative", Imperative)]}
 --   name     ← 'text' ⤙ MkPrompt{msg = "What is your *name*?", opts = ("Alonzo", Seq.fromList ["Ada", "Grace"])}

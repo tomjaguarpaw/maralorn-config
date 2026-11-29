@@ -13,8 +13,7 @@ import Control.Concurrent.Chan (newChan, readChan)
 import Control.Monad.Ref (readRef)
 import Data.Dependent.Sum (DSum (..), (==>))
 import Data.Traversable (for)
-import Reflex hiding (Reflex, runRequesterT)
-import Reflex qualified
+import Reflex hiding (runRequesterT)
 import Reflex.Host.Class
 import Reflex.Spider.Internal (HasSpiderTimeline)
 import Relude hiding (Handle, runState)
@@ -24,7 +23,7 @@ import Relude.Monad.Reexport qualified as MTL
 runReflexHeadless
   ∷ eio :> root
   ⇒ IOE eio
-  → (∀ t er. Reflex.Reflex t ⇒ Build Headless t root er → Eff (er :& root) (Event t a))
+  → (∀ t er. Reflex t ⇒ Build Headless t root er → Eff (er :& root) (Event t a))
   → Eff root a
 runReflexHeadless io network =
   withEffToIO_ io \runInIO →
