@@ -7,7 +7,7 @@ import Bluefin.Dialog.Keys (assignKeys)
 import Bluefin.Dialog.ReflexDom.TH (createCss)
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Reflex (BuildAction (MkBuildAction), performEffEvent, reflex, withReflex)
+import Bluefin.Reflex (BuildAction (MkBuildAction), build, performEffEvent, withReflex)
 import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
@@ -142,8 +142,8 @@ serveDialog io = \host app → withEffToIO_ io \runInIO → do
 -- | Whether a page shows the dialog; puts the trigger counting open pages into the 'TMVar'.
 pagesShown ∷ Handle (h t) ⇒ IOE e → TMVar (Int → IO ()) → BuildAction h t e (Dynamic t Visible)
 pagesShown io opened = MkBuildAction $ effReader \r → withReflex r do
-  (changes, cnt) ← reflex r newTriggerEvent
-  shown ← reflex r do
+  (changes, cnt) ← build r newTriggerEvent
+  shown ← build r do
     pages ← foldDyn (+) (0 ∷ Int) changes
     holdUniqDyn (bool Hidden Visible . (> 0) <$> pages)
   effIO io (atomically (putTMVar opened cnt))
@@ -213,8 +213,8 @@ runApp io screen pending = \app → runKleisliProgram interpret app ()
   interpret = \case
     Run f → \i' → MkWidget $ Left <$> f i'
     Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkBuildAction $ effReader $ \r → withReflex r do
-      (ev, fire) ← reflex r newTriggerEvent
-      initial ← reflex r $ sample (current prompt)
+      (ev, fire) ← build r newTriggerEvent
+      initial ← build r $ sample (current prompt)
       n ← effIO io $ atomically $ open screen pending \n → renderPage n input fire initial
       -- Only the newest render job is kept; typst runs on the render thread.
       _ ← performEffEvent r $ ffor (updated prompt) \p →

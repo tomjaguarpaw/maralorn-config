@@ -17,7 +17,7 @@ runWidget' ∷ Widget h t e a → BuildAction h t e (Event t a)
 runWidget' = \w → do
   eith_b ← w.run
   case eith_b of
-    Left b → MkBuildAction $ effReader $ \r → withReflex r $ reflex r $ (b <$) <$> now
+    Left b → MkBuildAction $ effReader $ \r → withReflex r $ build r $ (b <$) <$> now
     Right ev → pure ev
 
 hideOnFire ∷ BuildAction h t e (Event t a) → BuildAction h t e (Event t a)
@@ -45,4 +45,4 @@ instance Monad (Widget h t e) where
         MkBuildAction $ effReader $ \r → withReflex r $ do
           ev_eith_c ← fmap snd $ runWithReplaceEff r pass $ ffor ev_b \b → (cont b).run
           let (ev_left, ev_right) = fanEither ev_eith_c
-          reflex r $ Right <$> switchHold ev_left ev_right
+          build r $ Right <$> switchHold ev_left ev_right

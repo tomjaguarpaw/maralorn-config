@@ -49,7 +49,7 @@ import Bluefin.Dialog
   , validatedText
   )
 import Bluefin.IO (IOE, effIO, effReader)
-import Bluefin.Reflex (BuildAction (MkBuildAction), performEffEvent, reflex, withReflex)
+import Bluefin.Reflex (BuildAction (MkBuildAction), build, performEffEvent, withReflex)
 import Control.Arrow (returnA)
 import Control.Concurrent (forkIO)
 import Control.Exception (Handler (..), IOException, catches)
@@ -459,16 +459,16 @@ data OpenedChange
 -- | An event and the action firing it, for effects outside the network to make requests of it.
 signal ∷ Dialog e t () (Event t (), IO ())
 signal = effect \() → MkBuildAction $ effReader \r → withReflex r do
-  (ev, fire) ← reflex r newTriggerEvent
+  (ev, fire) ← build r newTriggerEvent
   pure (ev, fire ())
 
 -- | Build the network of outside data once: effect results, openings and the open-ahead.
 live ∷ Reflex.Reflex t ⇒ IOE e → Worker → Dialog e t (Store t) (Live t)
 live io worker = effect \store → MkBuildAction $ effReader \r → withReflex r do
-  (settled, settleResult) ← reflex r newTriggerEvent
-  results ← reflex r (foldDyn (uncurry Map.insert) mempty settled)
+  (settled, settleResult) ← build r newTriggerEvent
+  results ← build r (foldDyn (uncurry Map.insert) mempty settled)
   (counter, inFlight) ← effIO io ((,) <$> newIORef (0 ∷ Int) <*> newIORef (Set.empty ∷ Set (Text, Text)))
-  (openedEv, deliver) ← reflex r newTriggerEvent
+  (openedEv, deliver) ← build r newTriggerEvent
   let listedKeys = ffor store.queues \byScope →
         let qs = byScope Urgent <> byScope Full
          in if any (isNothing . (.items)) qs
@@ -478,7 +478,7 @@ live io worker = effect \store → MkBuildAction $ effReader \r → withReflex r
       change = \case
         Insert key o → Map.insert key o
         Prune keys → maybe id (flip Map.restrictKeys) keys
-  opened ← reflex r (foldDyn change mempty changes)
+  opened ← build r (foldDyn change mempty changes)
   let startEffect act = do
         n ← atomicModifyIORef' counter (\k → (k + 1, k))
         result ← Worker.start worker (attempt act)
@@ -495,17 +495,17 @@ live io worker = effect \store → MkBuildAction $ effReader \r → withReflex r
             atomicModifyIORef' inFlight (\s → (Set.delete k s, ()))
       keyed = fmap \item → (item.key, item.version)
       needed ops = filter \item → maybe True ((/= item.version) . (.version)) (Map.lookup item.key ops)
-  (aheadEv, setAhead) ← reflex r newTriggerEvent
-  want ← reflex r (holdDyn ((Urgent, Nothing), emptyHandled) aheadEv)
+  (aheadEv, setAhead) ← build r newTriggerEvent
+  want ← build r (holdDyn ((Urgent, Nothing), emptyHandled) aheadEv)
   nextItems ←
-    reflex
+    build
       r
       ( holdUniqDynBy
           (\a b → keyed a == keyed b)
           (ffor ((,) <$> want <*> store.queues) \(((scope, focus), h), qs) → take 2 (pendingItems focus h (qs scope)))
       )
-  initialOps ← reflex r (sample (current opened))
-  initialNext ← reflex r (sample (current nextItems))
+  initialOps ← build r (sample (current opened))
+  initialNext ← build r (sample (current nextItems))
   effIO io (traverse_ open (needed initialOps initialNext))
   _ ←
     performEffEvent r $
@@ -609,30 +609,30 @@ pin
   ∷ Reflex.Reflex t
   ⇒ IOE e → Dialog e t (Live t, Dynamic t (Maybe Found)) (Dynamic t (Maybe Found))
 pin io = effect \(l, d) → MkBuildAction $ effReader \r → withReflex r do
-  initial ← reflex r (sample (current d))
-  known ← reflex r (sample (current l.opened))
+  initial ← build r (sample (current d))
+  known ← build r (sample (current l.opened))
   case initial of
     Just found → do
       effIO io (unless (Map.member found.item.key known) (l.open found.item))
       pure (constDyn initial)
     Nothing → do
-      arrived ← reflex r (headE (fmapMaybe id (updated d)))
+      arrived ← build r (headE (fmapMaybe id (updated d)))
       _ ←
         performEffEvent r $
           ffor (attachWith (,) (current l.opened) arrived) \(ops, found) →
             effIO io (unless (Map.member found.item.key ops) (l.open found.item))
-      reflex r (holdDyn Nothing (Just <$> arrived))
+      build r (holdDyn Nothing (Just <$> arrived))
 
 -- | The walk's position as it changes. A walk that reaches the menu keeps that menu: a menu
 --   reached because nothing was left stays on screen when a later load brings a new item.
 latchMenu ∷ Reflex.Reflex t ⇒ Dialog e t (Dynamic t (Mode, [Focus])) (Dynamic t (Mode, [Focus]))
 latchMenu = effect \d → MkBuildAction $ effReader \r → withReflex r do
-  initial ← reflex r (sample (current d))
+  initial ← build r (sample (current d))
   case fst initial of
     InMenu → pure d
     Walking _ _ → do
-      firstMenu ← reflex r (headE (ffilter (isMenu . fst) (updated d)))
-      reflex r (join <$> holdDyn d (constDyn <$> firstMenu))
+      firstMenu ← build r (headE (ffilter (isMenu . fst) (updated d)))
+      build r (join <$> holdDyn d (constDyn <$> firstMenu))
  where
   isMenu = \case
     InMenu → True
@@ -644,7 +644,7 @@ distinct
   ∷ Reflex.Reflex t
   ⇒ Dialog e t (Dynamic t (Prompt (Seq (Text, a)))) (Dynamic t (Prompt (Seq (Text, a))))
 distinct = effect \d → MkBuildAction $ effReader \r → withReflex r do
-  reflex r (holdUniqDynBy (\a b → a.msg == b.msg && fmap fst a.opts == fmap fst b.opts) d)
+  build r (holdUniqDynBy (\a b → a.msg == b.msg && fmap fst a.opts == fmap fst b.opts) d)
 
 -- | The menu with what has loaded so far.
 menuPrompt ∷ Menu → Handled → Loaded (Set Text → [Text] → Menu) → (Scope → [Queue]) → Prompt (Seq (Text, MenuChoice))

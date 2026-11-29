@@ -1,7 +1,7 @@
 module Bluefin.Reflex
   ( Build
-  , reflex
-  , reflexIO
+  , build
+  , buildIO
   , MonadReflex
   , MonadReflexIO
   , performEffEvent
@@ -41,14 +41,14 @@ dynEff = \r dyn' → do
   snd <$> runWithReplaceEff r pass in_ev
 
 dynToEv ∷ e :> es ⇒ Build h t root e → Dynamic t a → Eff es (Event t a)
-dynToEv = \r dyn' → reflex r $ do
+dynToEv = \r dyn' → build r $ do
   pb ← getPostBuild
   pure $ leftmost [updated dyn', current dyn' <@ pb]
 
 dynEffEv ∷ e :> es ⇒ Build h t root e → Dynamic t (BuildAction h t root (Event t b)) → Eff es (Event t b)
 dynEffEv = \r dyn' → do
   ev ← dynEff r dyn'
-  reflex r $ switchHold never ev
+  build r $ switchHold never ev
 
 withReflex ∷ Build h t root es → (Reflex.Reflex t ⇒ a) → a
 withReflex = \MkBuild{spiderData = MkSpiderData{}} x → x
@@ -94,18 +94,18 @@ performEffEvent ∷ er :> es ⇒ Build s t root er → Event t (Eff root a) → 
 performEffEvent = \MkBuild{runInRoot, spiderData} ev →
   reflexRunSpiderData spiderData $ performEvent $ liftIO . runInRoot . const <$> ev
 
-reflex
+build
   ∷ ∀ a t root e es r
    . e :> es
   ⇒ Build a t root e
   → (∀ m. MonadReflex t m ⇒ m r)
   → Eff es r
-reflex r a = reflexRunSpiderData r.spiderData a
+build r a = reflexRunSpiderData r.spiderData a
 
-reflexIO
+buildIO
   ∷ (er :> es, eio :> es)
   ⇒ IOE eio
   → Build a t root er
   → (∀ m. MonadReflexIO t m ⇒ m r)
   → Eff es r
-reflexIO _ r a = reflexRunSpiderData r.spiderData a
+buildIO _ r a = reflexRunSpiderData r.spiderData a

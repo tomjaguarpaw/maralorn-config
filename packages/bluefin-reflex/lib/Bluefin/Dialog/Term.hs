@@ -6,7 +6,7 @@ import Bluefin.Dialog.Definition (Input (..))
 import Bluefin.Dialog.Keys (assignKeys)
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Reflex (BuildAction (MkBuildAction), performEffEvent, reflex, withReflex)
+import Bluefin.Reflex (BuildAction (MkBuildAction), build, performEffEvent, withReflex)
 import Bluefin.Reflex.Headless (runReflexHeadless)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
@@ -67,8 +67,8 @@ runApp io prompts = \app → runKleisliProgram interpret app ()
   interpret = \case
     Run f → \i' → MkWidget $ Left <$> f i'
     Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ MkBuildAction $ effReader $ \r → withReflex r do
-      (ev, fire) ← reflex r newTriggerEvent
-      initial ← reflex r $ sample (current prompt)
+      (ev, fire) ← build r newTriggerEvent
+      initial ← build r $ sample (current prompt)
       updates ← effIO io newTChanIO
       -- Forward every later value of the prompt 'Dynamic' to the running session.
       _ ← performEffEvent r $ ffor (updated prompt) \p → effIO io $ atomically $ writeTChan updates p
