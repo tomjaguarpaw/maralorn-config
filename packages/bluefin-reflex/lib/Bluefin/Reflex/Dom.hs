@@ -5,7 +5,7 @@ import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex
-import Bluefin.Reflex.Internal (Reflex (..), SpiderData (..), reflexRunSpiderData, runPerformEventT)
+import Bluefin.Reflex.Internal (Reflex (..), SpiderData (..), runAction, runPerformEventT)
 import Bluefin.Reflex.Internal qualified
 import Control.Concurrent (Chan)
 import Data.Dependent.Sum (DSum)
@@ -53,10 +53,12 @@ runReflexDom
   → BFWidget es es ()
   → IOE ei
   → Eff es ()
-runReflexDom = \runner html_head body io → withEffToIO_ io \_runInIO →
-  let runInRoot ∷ ∀ r. (IOE es → Eff es r) → IO r
-      runInRoot = error "TODO: root runner for both widgets, from the outer unlift"
-   in runner $ mainWidgetWithHead (inWidget runInRoot runInRoot html_head) (inWidget runInRoot runInRoot body)
+runReflexDom = \runner html_head body io → withEffToIO_ io \runInIO → do
+  let io' = (mapHandle io)
+      runInRoot ∷ ∀ r. (IOE es → Eff es r) → IO r
+      runInRoot = \act → runInIO $ act io'
+      widget = inWidget runInRoot runInRoot
+  runner $ mainWidgetWithHead (widget html_head) (widget body)
 
 withDom
   ∷ e :> es
@@ -69,7 +71,7 @@ withDom = \r@ReflexHandle{payload = DomHandle{}, spiderData = MkSpiderData{io}, 
     runInIO $
       runWithDomData
         r
-        (runner (inWidget runInRoot (error "TODO: runner for the current row, valid only during this call") inner))
+        (runner (inWidget runInRoot (\act → runInIO $ act (mapHandle io)) inner))
 
 elAttr ∷ e :> es ⇒ Reflex Dom t root e → Text → Map Text Text → BFPartWidget t root es a → Eff es a
 elAttr r t attr = withDom r (Dom.elAttr t attr)
@@ -89,7 +91,7 @@ inWidget
   → (∀ r. (IOE es → Eff es r) → IO r)
   → BFWidgetIntern root es a
   → (∀ x. Widget x a)
-inWidget = \runInRoot runIn act → do
+inWidget = \runInRoot runInLocalContext act → do
   env ← unsafeHydrationDomBuilderT ask
   jsmRequesterPre ← unsafeHydrationDomBuilderT . lift . RequesterT $ MTL.get
   jsContext ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . lift . lift . WithJSContextSingleton $ ask
@@ -111,7 +113,7 @@ inWidget = \runInRoot runIn act → do
   domRequesterSelector ← unsafeHydrationDomBuilderT . lift . RequesterT . lift $ ask
   triggerChan ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . TriggerEventT $ ask
   postBuild ← getPostBuild
-  ((a, jsmRequesterPost), requesterPost) ← liftIO $ runIn \io →
+  ((a, jsmRequesterPost), requesterPost) ← liftIO $ runInLocalContext \io →
     runModify requesterPre \requesterStateHandle → runModify jsmRequesterPre \jsmRequesterState →
       let
         r =
@@ -133,7 +135,11 @@ inWidget = \runInRoot runIn act → do
                     , requesterSelector = domRequesterSelector
                     }
             , runInRoot
-            , runWithReplaceImpl = \_ _ → error "TODO: start initial and replacements as root sub-networks"
+            , runWithReplaceImpl = \initial ev →
+                runWithDomData r $
+                  runWithReplace
+                    (actionInWidget runInRoot initial)
+                    (actionInWidget runInRoot <$> ev)
             }
        in
         useImplIn act r
@@ -153,7 +159,7 @@ inWidget = \runInRoot runIn act → do
 
 actionInWidget
   ∷ (∀ r. (IOE root → Eff root r) → IO r) → ReflexAction Dom (SpiderTimeline Global) root a → Widget x a
-actionInWidget = \_ _ → error "TODO: run the action as a widget whose current row is root"
+actionInWidget = \runInRoot act → inWidget runInRoot runInRoot (runAction act)
 
 -- runReflexDomGUI
 --   :: ei :> es

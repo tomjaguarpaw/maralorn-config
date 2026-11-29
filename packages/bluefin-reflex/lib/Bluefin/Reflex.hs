@@ -91,7 +91,8 @@ type MonadReflex t m =
   )
 
 performEffEvent ∷ er :> es ⇒ Reflex s t root er → Event t (Eff root a) → Eff es (Event t a)
-performEffEvent = \_ _ → error "TODO: run each payload at root with the handle's runner"
+performEffEvent = \r@ReflexHandle{runInRoot, spiderData = MkSpiderData{io}} ev →
+  reflexIO io r $ performEvent $ liftIO . runInRoot . const <$> ev
 
 reflex
   ∷ ∀ a t root e es r

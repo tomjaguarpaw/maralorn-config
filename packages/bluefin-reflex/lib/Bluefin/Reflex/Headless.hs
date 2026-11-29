@@ -6,7 +6,7 @@ module Bluefin.Reflex.Headless (runReflexHeadless) where
 import Bluefin.Capability.Modify (runModify)
 import Bluefin.Compound
 import Bluefin.Eff
-import Bluefin.IO (IOE, runEffReader, withEffToIO_)
+import Bluefin.IO (IOE, effReader, withEffToIO_)
 import Bluefin.Reflex
 import Bluefin.Reflex.Internal
 import Control.Concurrent.Chan (newChan, readChan)
@@ -22,17 +22,21 @@ import Relude.Monad.Reexport qualified as MTL
 
 -- | Reflex Handler
 runReflexHeadless
-  ∷ eio :> es
+  ∷ eio :> root
   ⇒ IOE eio
-  → (∀ t er. Reflex.Reflex t ⇒ Reflex Headless t es er → Eff (er :& es) (Event t a))
-  → Eff es a
+  → (∀ t er. Reflex.Reflex t ⇒ Reflex Headless t root er → Eff (er :& root) (Event t a))
+  → Eff root a
 runReflexHeadless io network =
-  withEffToIO_ io \_runInIO → runHeadlessApp $ inHeadlessApp (error "TODO: root runner for the whole network, from the outer unlift") network
+  withEffToIO_ io \runInIO →
+    runHeadlessApp $
+      inHeadlessApp
+        (\act → runInIO $ act (mapHandle io))
+        (MkReflexAction (effReader network))
 
 inHeadlessApp
   ∷ HasSpiderTimeline x
   ⇒ (∀ r. (IOE root → Eff root r) → IO r)
-  → (∀ er. Reflex Headless (SpiderTimeline x) root er → Eff (er :& root) b)
+  → ReflexAction Headless (SpiderTimeline x) root b
   → TriggerEventT
       (SpiderTimeline x)
       ( PostBuildT
@@ -59,24 +63,15 @@ inHeadlessApp runInRoot network = do
             { spiderData
             , payload = Headless
             , runInRoot
-            , runWithReplaceImpl = \_ _ → error "TODO: start initial and replacements as root sub-networks"
+            , runWithReplaceImpl = \initial ev →
+                reflexRunSpiderData spiderData $
+                  runWithReplace
+                    (inHeadlessApp runInRoot initial)
+                    (inHeadlessApp runInRoot <$> ev)
             }
-    useImplIn network r
+    useImplIn (runAction network) r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState
   pure ret
-
-actionInHeadless
-  ∷ HasSpiderTimeline x
-  ⇒ (∀ r. (IOE root → Eff root r) → IO r)
-  → ReflexAction Headless (SpiderTimeline x) root b
-  → TriggerEventT
-      (SpiderTimeline x)
-      ( PostBuildT
-          (SpiderTimeline x)
-          (PerformEventT (SpiderTimeline x) (SpiderHost x))
-      )
-      b
-actionInHeadless = \_ _ → error "TODO: run the action as a sub-network at root"
 
 data Headless t es = Headless
   deriving stock Generic

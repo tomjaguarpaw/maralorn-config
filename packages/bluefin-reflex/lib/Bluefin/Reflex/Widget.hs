@@ -6,7 +6,6 @@ module Bluefin.Reflex.Widget
 where
 
 import Bluefin.Compound
-import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex
 import Control.Monad (ap)

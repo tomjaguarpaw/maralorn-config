@@ -1,6 +1,7 @@
 module Bluefin.Reflex.Internal
   ( Reflex (..)
   , ReflexAction (..)
+  , runAction
   , SpiderData (..)
   , reflexRunSpiderData
   , runRequesterT
@@ -61,6 +62,9 @@ instance Monad (ReflexAction h t root) where
   MkReflexAction act >>= f = MkReflexAction $ do
     MkReflexAction a ← f <$> act
     a
+
+runAction ∷ ReflexAction h t root a → Reflex h t root e → Eff (e :& root) a
+runAction = \(MkReflexAction act) r → runEffReader r act
 
 data SpiderData t (es ∷ Effects) where
   MkSpiderData
