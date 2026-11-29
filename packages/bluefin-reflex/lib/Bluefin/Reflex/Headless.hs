@@ -24,16 +24,15 @@ import Relude.Monad.Reexport qualified as MTL
 runReflexHeadless
   ∷ eio :> es
   ⇒ IOE eio
-  → (∀ t er. Reflex.Reflex t ⇒ Reflex Headless t er → Eff (er :& es) (Event t a))
+  → (∀ t er. Reflex.Reflex t ⇒ Reflex Headless t es er → Eff (er :& es) (Event t a))
   → Eff es a
 runReflexHeadless io network =
-  withEffToIO_ io \runInIO → runHeadlessApp $ inHeadlessApp io runInIO network
+  withEffToIO_ io \_runInIO → runHeadlessApp $ inHeadlessApp (error "TODO: root runner for the whole network, from the outer unlift") network
 
 inHeadlessApp
-  ∷ (HasSpiderTimeline x, eio <: es)
-  ⇒ IOE eio
-  → (∀ r. Eff es r → IO r)
-  → (∀ er. Reflex Headless (SpiderTimeline x) er → Eff (er :& es) b)
+  ∷ HasSpiderTimeline x
+  ⇒ (∀ r. (IOE root → Eff root r) → IO r)
+  → (∀ er. Reflex Headless (SpiderTimeline x) root er → Eff (er :& root) b)
   → TriggerEventT
       (SpiderTimeline x)
       ( PostBuildT
@@ -41,40 +40,35 @@ inHeadlessApp
           (PerformEventT (SpiderTimeline x) (SpiderHost x))
       )
       b
-inHeadlessApp io runInIO network = do
+inHeadlessApp runInRoot network = do
   triggerChan ← TriggerEventT ask
   postBuild ← getPostBuild
   initialRequesterState ← lift . lift . PerformEventT . RequesterT $ MTL.get
   requesterSelector ← lift . lift . PerformEventT . RequesterT . lift $ ask
-  (ret, finalState) ← liftIO . runInIO $ runModify initialRequesterState \requesterStateHandle → do
-    let io' = mapHandle io
+  (ret, finalState) ← liftIO . runInRoot $ \io → runModify initialRequesterState \requesterStateHandle → do
     let spiderData =
           MkSpiderData
             { triggerChan
             , postBuild
             , requesterStateHandle = mapHandle requesterStateHandle
             , requesterSelector
-            , io = io'
+            , io = mapHandle io
             }
     let r =
           ReflexHandle
             { spiderData
             , payload = Headless
-            , runWithReplaceImpl =
-                \initial ev → withEffToIO_ io' \runInIO' → runInIO' $ reflexRunSpiderData spiderData do
-                  runWithReplace
-                    (actionInHeadless io' runInIO' initial)
-                    (actionInHeadless io' runInIO' <$> ev)
+            , runInRoot
+            , runWithReplaceImpl = \_ _ → error "TODO: start initial and replacements as root sub-networks"
             }
     useImplIn network r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState
   pure ret
 
 actionInHeadless
-  ∷ (HasSpiderTimeline x, eio <: es, e <: es)
-  ⇒ IOE eio
-  → (∀ r. Eff es r → IO r)
-  → ReflexAction Headless (SpiderTimeline x) e b
+  ∷ HasSpiderTimeline x
+  ⇒ (∀ r. (IOE root → Eff root r) → IO r)
+  → ReflexAction Headless (SpiderTimeline x) root b
   → TriggerEventT
       (SpiderTimeline x)
       ( PostBuildT
@@ -82,8 +76,7 @@ actionInHeadless
           (PerformEventT (SpiderTimeline x) (SpiderHost x))
       )
       b
-actionInHeadless io runInIO (MkReflexAction act) =
-  inHeadlessApp io runInIO \r → useImplUnder $ runEffReader r act
+actionInHeadless = \_ _ → error "TODO: run the action as a sub-network at root"
 
 data Headless t es = Headless
   deriving stock Generic

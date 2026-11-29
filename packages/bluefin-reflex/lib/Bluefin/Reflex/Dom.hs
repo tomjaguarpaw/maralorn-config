@@ -5,7 +5,8 @@ import Bluefin.Compound
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex
-import Bluefin.Reflex.Internal
+import Bluefin.Reflex.Internal (Reflex (..), SpiderData (..), reflexRunSpiderData, runPerformEventT)
+import Bluefin.Reflex.Internal qualified
 import Control.Concurrent (Chan)
 import Data.Dependent.Sum (DSum)
 import Data.String.Interpolate (i)
@@ -38,52 +39,57 @@ instance e <: es ⇒ OneWayCoercible (Dom t e) (Dom t es) where
   oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \DomHandle{env, jsContext, jsmRequesterState, requesterSelector} →
     DomHandle{env, jsContext, jsmRequesterState = mapHandle jsmRequesterState, requesterSelector}
 
-type BFWidget es a = ∀ t e. Reflex.Reflex t ⇒ Reflex Dom t e → Eff (e :& es) a
+type BFWidget root es a = ∀ t e. Reflex.Reflex t ⇒ Reflex Dom t root e → Eff (e :& es) a
 
-type BFPartWidget t es a = ∀ e. Reflex.Reflex t ⇒ Reflex Dom t e → Eff (e :& es) a
+type BFPartWidget t root es a = ∀ e. Reflex.Reflex t ⇒ Reflex Dom t root e → Eff (e :& es) a
 
-type BFWidgetIntern es a = ∀ e. Reflex Dom (SpiderTimeline Global) e → Eff (e :& es) a
+type BFWidgetIntern root es a = ∀ e. Reflex Dom (SpiderTimeline Global) root e → Eff (e :& es) a
 
 runReflexDom
-  ∷ ei :> es
+  ∷ ∀ ei es
+   . ei :> es
   ⇒ (JSM () → IO ())
-  → BFWidget es ()
-  → BFWidget es ()
+  → BFWidget es es ()
+  → BFWidget es es ()
   → IOE ei
   → Eff es ()
-runReflexDom = \runner html_head body io → withEffToIO_ io \runInIO →
-  runner $
-    mainWidgetWithHead (inWidget io runInIO html_head) (inWidget io runInIO body)
+runReflexDom = \runner html_head body io → withEffToIO_ io \_runInIO →
+  let runInRoot ∷ ∀ r. (IOE es → Eff es r) → IO r
+      runInRoot = error "TODO: root runner for both widgets, from the outer unlift"
+   in runner $ mainWidgetWithHead (inWidget runInRoot runInRoot html_head) (inWidget runInRoot runInRoot body)
 
 withDom
   ∷ e :> es
-  ⇒ Reflex Dom t e
+  ⇒ Reflex Dom t root e
   → (∀ m r. (DomBuilder t m, MonadReflex t m) ⇒ m r → m r)
-  → BFPartWidget t es a
+  → BFPartWidget t root es a
   → Eff es a
-withDom = \r@ReflexHandle{payload = DomHandle{}, spiderData = MkSpiderData{io}} runner inner → do
-  withEffToIO_ io \runInIO → runInIO $ runWithDomData r (runner (inWidget io runInIO inner))
+withDom = \r@ReflexHandle{payload = DomHandle{}, spiderData = MkSpiderData{io}, runInRoot} runner inner → do
+  withEffToIO_ io \runInIO →
+    runInIO $
+      runWithDomData
+        r
+        (runner (inWidget runInRoot (error "TODO: runner for the current row, valid only during this call") inner))
 
-elAttr ∷ e :> es ⇒ Reflex Dom t e → Text → Map Text Text → BFPartWidget t es a → Eff es a
+elAttr ∷ e :> es ⇒ Reflex Dom t root e → Text → Map Text Text → BFPartWidget t root es a → Eff es a
 elAttr r t attr = withDom r (Dom.elAttr t attr)
 
-elClass ∷ e :> es ⇒ Reflex Dom t e → Text → Text → BFPartWidget t es a → Eff es a
+elClass ∷ e :> es ⇒ Reflex Dom t root e → Text → Text → BFPartWidget t root es a → Eff es a
 elClass r t cls inner = elAttr r t ("class" =: cls) inner
 
-elClss ∷ e :> es ⇒ Reflex Dom t e → Text → [Text] → BFPartWidget t es a → Eff es a
+elClss ∷ e :> es ⇒ Reflex Dom t root e → Text → [Text] → BFPartWidget t root es a → Eff es a
 elClss r tg clss = elClass r tg (Text.unwords clss)
 
-el ∷ e :> es ⇒ Reflex Dom t e → Text → BFWidget es a → Eff es a
+el ∷ e :> es ⇒ Reflex Dom t root e → Text → BFWidget root es a → Eff es a
 el r t inner = elAttr r t mempty inner
 
 inWidget
-  ∷ ∀ es a eio
-   . eio <: es
-  ⇒ IOE eio
-  → (∀ r. Eff es r → IO r)
-  → BFWidgetIntern es a
+  ∷ ∀ root es a
+   . (∀ r. (IOE root → Eff root r) → IO r)
+  → (∀ r. (IOE es → Eff es r) → IO r)
+  → BFWidgetIntern root es a
   → (∀ x. Widget x a)
-inWidget = \io runInIO act → do
+inWidget = \runInRoot runIn act → do
   env ← unsafeHydrationDomBuilderT ask
   jsmRequesterPre ← unsafeHydrationDomBuilderT . lift . RequesterT $ MTL.get
   jsContext ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . lift . lift . WithJSContextSingleton $ ask
@@ -105,10 +111,9 @@ inWidget = \io runInIO act → do
   domRequesterSelector ← unsafeHydrationDomBuilderT . lift . RequesterT . lift $ ask
   triggerChan ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . TriggerEventT $ ask
   postBuild ← getPostBuild
-  ((a, jsmRequesterPost), requesterPost) ← liftIO $ runInIO do
+  ((a, jsmRequesterPost), requesterPost) ← liftIO $ runIn \io →
     runModify requesterPre \requesterStateHandle → runModify jsmRequesterPre \jsmRequesterState →
       let
-        io' = mapHandle io
         r =
           ReflexHandle
             { spiderData =
@@ -117,7 +122,7 @@ inWidget = \io runInIO act → do
                   , requesterStateHandle = mapHandle requesterStateHandle
                   , triggerChan
                   , requesterSelector = reflexRequesterSelector
-                  , io = io'
+                  , io = mapHandle io
                   }
             , payload =
                 mapHandle $
@@ -127,8 +132,8 @@ inWidget = \io runInIO act → do
                     , jsContext
                     , requesterSelector = domRequesterSelector
                     }
-            , runWithReplaceImpl = \initial ev → withEffToIO_ io' \runInIO' → runInIO' $ runWithDomData r do
-                runWithReplace (actionInWidget io' runInIO' initial) (actionInWidget io' runInIO' <$> ev)
+            , runInRoot
+            , runWithReplaceImpl = \_ _ → error "TODO: start initial and replacements as root sub-networks"
             }
        in
         useImplIn act r
@@ -147,8 +152,8 @@ inWidget = \io runInIO act → do
   pure a
 
 actionInWidget
-  ∷ (eio <: e, es <: e) ⇒ IOE eio → (∀ r. Eff e r → IO r) → ReflexAction Dom (SpiderTimeline Global) es a → Widget x a
-actionInWidget = \io runInIO (MkReflexAction a) → inWidget io runInIO (\r → useImplUnder $ runEffReader r a)
+  ∷ (∀ r. (IOE root → Eff root r) → IO r) → ReflexAction Dom (SpiderTimeline Global) root a → Widget x a
+actionInWidget = \_ _ → error "TODO: run the action as a widget whose current row is root"
 
 -- runReflexDomGUI
 --   :: ei :> es
@@ -161,8 +166,8 @@ actionInWidget = \io runInIO (MkReflexAction a) → inWidget io runInIO (\r → 
 runReflexDomServer
   ∷ ei :> es
   ⇒ Int
-  → BFWidget es ()
-  → BFWidget es ()
+  → BFWidget es es ()
+  → BFWidget es es ()
   → IOE ei
   → Eff es ()
 runReflexDomServer = \port → runReflexDom \app → do
@@ -178,7 +183,7 @@ unsafeHydrationDomBuilderT
 unsafeHydrationDomBuilderT = unsafeCoerce
 
 runWithDomData
-  ∷ ∀ t e es r. e :> es ⇒ Reflex Dom t e → (∀ x. Widget x r) → Eff es r
+  ∷ ∀ t root e es r. e :> es ⇒ Reflex Dom t root e → (∀ x. Widget x r) → Eff es r
 runWithDomData ReflexHandle{spiderData, payload = d@(DomHandle env con _ _)} act = do
   modifyM @es d.jsmRequesterState \jsmPreState →
     modifyM @es (spiderData.requesterStateHandle) \preState →
@@ -195,9 +200,9 @@ runWithDomData ReflexHandle{spiderData, payload = d@(DomHandle env con _ _)} act
           preState
 
 dom
-  ∷ ∀ t e es r
+  ∷ ∀ t root e es r
    . e :> es
-  ⇒ Reflex Dom t e
+  ⇒ Reflex Dom t root e
   → (∀ m. (MonadWidget t m, MonadReflex t m) ⇒ m r)
   → Eff es r
 dom rd@ReflexHandle{payload = DomHandle{}} act = runWithDomData rd act

@@ -1,5 +1,3 @@
-{-# OPTIONS_GHC -Wno-orphans #-}
-
 module Bluefin.Reflex.Internal
   ( Reflex (..)
   , ReflexAction (..)
@@ -23,39 +21,43 @@ import Reflex.Requester.Base.Internal (RequesterState)
 import Reflex.Spider.Internal (HasSpiderTimeline, SpiderHostFrame, runSpiderHostFrame, unEventM)
 import Relude hiding (Handle, State, get, put)
 
--- | Reflex Effect Handle
-data Reflex a t (es ∷ Effects) where
+-- | Reflex effect handle. @root@ is the row the runner was started in: 'Bluefin.Reflex.performEffEvent'
+-- payloads and 'Bluefin.Reflex.runWithReplaceEff' replacements run in it on the host thread, under
+-- 'Bluefin.Reflex.Dom.runReflexDomServer' possibly concurrently from several networks against the
+-- same @root@ handles.
+data Reflex a t (root ∷ Effects) (es ∷ Effects) where
   ReflexHandle
     ∷ { spiderData ∷ SpiderData t es
       , payload ∷ a t es
+      , runInRoot ∷ ∀ r. (IOE root → Eff root r) → IO r
       , runWithReplaceImpl
-          ∷ ∀ e r b
-           . ReflexAction a t e r
-          → (Event t (ReflexAction a t e b))
-          → Eff (e :& es) (r, Event t b)
+          ∷ ∀ r b
+           . ReflexAction a t root r
+          → Event t (ReflexAction a t root b)
+          → Eff es (r, Event t b)
       }
-    → Reflex a t es
-  deriving Handle via OneWayCoercibleHandle (Reflex a t)
+    → Reflex a t root es
+  deriving Handle via OneWayCoercibleHandle (Reflex a t root)
 
-instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Reflex a t e) (Reflex a t es) where
-  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \ReflexHandle{spiderData, payload, runWithReplaceImpl} →
+instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Reflex a t root e) (Reflex a t root es) where
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \ReflexHandle{spiderData, payload, runInRoot, runWithReplaceImpl} →
     ReflexHandle
       { spiderData = mapHandle spiderData
       , payload = mapHandle payload
-      , runWithReplaceImpl = \initial ev →
-          useImplUnder $ runWithReplaceImpl initial ev
+      , runInRoot
+      , runWithReplaceImpl = \initial ev → useImpl (runWithReplaceImpl initial ev)
       }
 
-newtype ReflexAction h t e a = MkReflexAction (∀ ei. EffReader (Reflex h t ei) (ei :& e) a)
+newtype ReflexAction h t root a = MkReflexAction (∀ ei. EffReader (Reflex h t root ei) (ei :& root) a)
 
-instance Functor (ReflexAction h t e) where
+instance Functor (ReflexAction h t root) where
   fmap f (MkReflexAction act) = MkReflexAction $ fmap f act
 
-instance Applicative (ReflexAction h t e) where
+instance Applicative (ReflexAction h t root) where
   pure x = MkReflexAction $ pure x
   (<*>) = ap
 
-instance Monad (ReflexAction h t e) where
+instance Monad (ReflexAction h t root) where
   MkReflexAction act >>= f = MkReflexAction $ do
     MkReflexAction a ← f <$> act
     a

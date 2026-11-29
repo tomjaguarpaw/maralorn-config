@@ -24,7 +24,7 @@ runWidget' = \w → do
 
 hideOnFire ∷ Handle (h t) ⇒ ReflexAction h t e (Event t a) → ReflexAction h t e (Event t a)
 hideOnFire = \act → MkReflexAction $ effReader $ \r → withReflex r $ do
-  rec ev ← fst <$> runWithReplaceEff r (embedReflexAction act) (pass <$ ev)
+  rec ev ← fst <$> runWithReplaceEff r act (pass <$ ev)
   pure ev
 
 instance Functor (Widget h t e) where
@@ -45,10 +45,6 @@ instance Handle (h t) ⇒ Monad (Widget h t e) where
       Left b → (cont b).run
       Right ev_b → do
         MkReflexAction $ effReader $ \r → withReflex r $ do
-          ev_eith_c ← fmap snd $ runWithReplaceEff r pass $ ffor ev_b \b → embedReflexAction (cont b).run
+          ev_eith_c ← fmap snd $ runWithReplaceEff r pass $ ffor ev_b \b → (cont b).run
           let (ev_left, ev_right) = fanEither ev_eith_c
           reflex r $ Right <$> switchHold ev_left ev_right
-
-embedReflexAction ∷ Handle (h t) ⇒ ReflexAction h t e b → ReflexAction h t (ei :& e) b
-embedReflexAction = \(MkReflexAction act) →
-  MkReflexAction $ effReader $ \r → useImplUnder $ runEffReader r act

@@ -178,8 +178,8 @@ runDomDialog
   ∷ IOE es
   → ( ∀ ei
        . ei <: es
-      ⇒ BFWidget es ()
-      → BFWidget es ()
+      ⇒ BFWidget es es ()
+      → BFWidget es es ()
       → IOE ei
       → Eff es ()
     )
@@ -192,9 +192,9 @@ runDomDialog = \io engine app →
     io
 
 runDomDialogHead
-  ∷ ∀ er es t
+  ∷ ∀ root er es t
    . (Reflex.Reflex t, er :> es)
-  ⇒ Reflex Dom t er
+  ⇒ Reflex Dom t root er
   → Eff es ()
 runDomDialogHead = \r → do
   el r "style" $ \r' →
@@ -209,7 +209,7 @@ css = $$(bindCode createCss liftTyped)
 runDomDialogBody
   ∷ ∀ t e es er
    . (Reflex.Reflex t, e <: es, er <: es)
-  ⇒ Reflex Dom t er
+  ⇒ Reflex Dom t e er
   → IOE e
   → App e t
   → Eff es ()
