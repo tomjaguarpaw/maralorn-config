@@ -5,7 +5,6 @@ module Bluefin.Reflex.Widget
   )
 where
 
-import Bluefin.Compound
 import Bluefin.IO
 import Bluefin.Reflex
 import Control.Monad (ap)
@@ -21,7 +20,7 @@ runWidget' = \w → do
     Left b → MkReflexAction $ effReader $ \r → withReflex r $ reflex r $ (b <$) <$> now
     Right ev → pure ev
 
-hideOnFire ∷ Handle (h t) ⇒ ReflexAction h t e (Event t a) → ReflexAction h t e (Event t a)
+hideOnFire ∷ ReflexAction h t e (Event t a) → ReflexAction h t e (Event t a)
 hideOnFire = \act → MkReflexAction $ effReader $ \r → withReflex r $ do
   rec ev ← fst <$> runWithReplaceEff r act (pass <$ ev)
   pure ev
@@ -33,11 +32,11 @@ instance Functor (Widget h t e) where
       Left b → pure $ Left (f b)
       Right ev → MkReflexAction $ effReader $ \r → withReflex r $ pure $ Right $ ffor ev f
 
-instance Handle (h t) ⇒ Applicative (Widget h t e) where
+instance Applicative (Widget h t e) where
   pure x = MkWidget $ pure $ Left x
   (<*>) = ap
 
-instance Handle (h t) ⇒ Monad (Widget h t e) where
+instance Monad (Widget h t e) where
   (>>=) = \(MkWidget f) cont → MkWidget $ do
     eith_b ← f
     case eith_b of

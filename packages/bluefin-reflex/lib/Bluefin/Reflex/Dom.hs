@@ -54,7 +54,7 @@ runReflexDom
   → IOE ei
   → Eff es ()
 runReflexDom = \runner html_head body io → withEffToIO_ io \runInIO → do
-  let io' = (mapHandle io)
+  let io' = mapHandle io
       runInRoot ∷ ∀ r. (IOE es → Eff es r) → IO r
       runInRoot = \act → runInIO $ act io'
       widget = inWidget runInRoot runInRoot

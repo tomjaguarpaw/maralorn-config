@@ -91,8 +91,8 @@ type MonadReflex t m =
   )
 
 performEffEvent ∷ er :> es ⇒ Reflex s t root er → Event t (Eff root a) → Eff es (Event t a)
-performEffEvent = \r@ReflexHandle{runInRoot, spiderData = MkSpiderData{io}} ev →
-  reflexIO io r $ performEvent $ liftIO . runInRoot . const <$> ev
+performEffEvent = \ReflexHandle{runInRoot, spiderData} ev →
+  reflexRunSpiderData spiderData $ performEvent $ liftIO . runInRoot . const <$> ev
 
 reflex
   ∷ ∀ a t root e es r
