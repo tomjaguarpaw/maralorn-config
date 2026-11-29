@@ -14,6 +14,7 @@ import Data.Time
   ( Day
   , DayOfWeek (..)
   , LocalTime (..)
+  , TimeOfDay (..)
   , addDays
   , addLocalTime
   , dayOfWeek
@@ -123,7 +124,8 @@ getRecords work_mode = runEff_ $ \io → withEarlyReturn $ \r → do
 
   local_now ← zonedTimeToLocalTime <$> effIO io getZonedTime
   let today = localDay local_now
-  let last_7_days = MkDate . flip addDays today <$> [-6 .. 0]
+  let last_day = if (localTimeOfDay local_now).todHour < morningHour then -1 else 0
+  let last_7_days = MkDate . flip addDays today <$> [-6 .. last_day]
   let missing =
         last_7_days & mapMaybe \day → case Map.lookup day entries of
           Just e | not (Text.isSuffixOf "!" e.should_total) → Just $ mkWarning Count [[i|Keine Zielzeit für #{day}|]]
@@ -224,6 +226,9 @@ shouldDate ∷ Map Date KlogDay → Day → Int
 shouldDate entries d =
   maybe (if isWorkDate d then hoursToMinutes 8 else 0) klogShould $
     Map.lookup (MkDate d) entries
+
+morningHour ∷ Int
+morningHour = 5
 
 isWorkDate ∷ Day → Bool
 isWorkDate d = dayOfWeek d `notElem` [Saturday, Sunday]
