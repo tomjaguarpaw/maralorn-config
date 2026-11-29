@@ -70,8 +70,6 @@ module Bluefin.Dialog
   , effectEff
   , effectIO
   , effectIOAsync
-  , Loader (..)
-  , effectIOLoader
   , sampleDyn
 
     -- * Loops
@@ -96,10 +94,9 @@ import Control.Arrow (returnA)
 import Control.Arrow.Loop
 import Control.Arrow.Operational (op)
 import Control.Concurrent (forkIO)
-import Control.Concurrent.MVar (modifyMVar_)
 import Data.Profunctor (lmap)
 import Data.Text qualified as Text
-import Reflex (Dynamic, Reflex, constDyn, current, foldDyn, holdDyn, newTriggerEvent, sample)
+import Reflex (Dynamic, Reflex, constDyn, current, holdDyn, newTriggerEvent, sample)
 import Relude hiding (Handle)
 import Typst (typstEscape, typstLines, typstString)
 
@@ -186,39 +183,6 @@ effectIOAsync io f = effect \i' → buildAction \r → do
   result ← build r (holdDyn Nothing (Just <$> finished))
   _ ← effIO io (forkIO (f i' >>= deliver))
   pure result
-
--- | Data loaded in the background whenever 'reload' is called, for @*Dyn@ prompts that keep
--- showing the last result while the next load runs.
-data Loader t i o = MkLoader
-  { latest ∷ Dynamic t (Maybe o)
-  -- ^ 'Nothing' until a load has finished, then the results of the finished loads combined in
-  --   the order they were started; an older load finishing after a newer one is dropped.
-  , reload ∷ i → IO (STM o)
-  -- ^ Start a load in the background; the transaction waits for this load's own result, before
-  --   it is combined with the one held. If the load throws, the exception goes to stderr,
-  --   'latest' keeps its value and the transaction never finishes, so catch what it may fail with.
-  }
-
--- | Build a 'Loader' once, at the start of the app, and call its 'reload' from effects. The
--- function combines a newly loaded result with the one held, e.g. to keep the last good part
--- when a load fails; pass 'const' to replace it.
-effectIOLoader ∷ IOE e → (o → o → o) → (i → IO o) → Dialog e t () (Loader t i o)
-effectIOLoader io combine f = effect \() → buildAction \r → do
-  (finished, deliver) ← build r newTriggerEvent
-  latest ← build r (foldDyn (\new old → Just (maybe new (combine new) old)) Nothing finished)
-  (started, delivered) ← effIO io ((,) <$> newIORef (0 ∷ Int) <*> newMVar 0)
-  pure
-    MkLoader
-      { latest
-      , reload = \i' → do
-          n ← atomicModifyIORef' started (\k → (k + 1, k + 1))
-          result ← newEmptyTMVarIO
-          void $ forkIO do
-            o ← f i'
-            modifyMVar_ delivered \d → if n > d then deliver o $> n else pure d
-            atomically (putTMVar result o)
-          pure (readTMVar result)
-      }
 
 -- | Sample a reflex 'Dynamic' to its current value when the arrow runs.
 sampleDyn ∷ Dialog e t (Dynamic t a) a
