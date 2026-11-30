@@ -169,15 +169,22 @@ export const renderPage = (title: string, view: SessionView): string => {
       }\n`,
     )
   }
+  const lists: string[] = []
   if (waiting.length > 0)
-    sections.push(`## Needs you\n\n${waiting.map(item).join('')}`)
+    lists.push(`## Needs you\n\n${waiting.map(item).join('')}`)
   if (rest.length > 0 || list?.length === 0 || state === 'ended')
-    sections.push(
+    lists.push(
       `## Tasks\n\n${
         state === 'ended' ? '*Not updating: the backlog watch ended.*\n\n' : ''
       }${list?.length === 0 ? 'No tasks assigned to this session.\n' : rest.map(item).join('')}`,
     )
-  return sections.join('\n')
+  return [
+    ...sections,
+    ...(asked && lists.length > 0
+      ? ['<!--raw-typst #pagebreak(weak: true) -->\n']
+      : []),
+    ...lists,
+  ].join('\n')
 }
 
 export const taskSummary = (

@@ -398,7 +398,7 @@ test('pinning a task writes its notes', async ($, on) => {
     '/home/u/git/config/.agents/session-pages/s1.md',
   )
   expect(writes.at(-1)?.text).toMatch(
-    /^### config · session s1\n\n## T1 title TASK-1\n\nfresh\n\n## Needs you\n\n- T1 title TASK-1 — question, waiting <1m\n/,
+    /^### config · session s1\n\n## T1 title TASK-1\n\nfresh\n\n<!--raw-typst #pagebreak\(weak: true\) -->\n\n## Needs you\n\n- T1 title TASK-1 — question, waiting <1m\n/,
   )
   const held = store.get(undefined, { key: 'details' }) as {
     value: { value: { value: Record<string, unknown> } }
@@ -487,6 +487,7 @@ test('renderPage lists the heading, question, waiting tasks and the rest', () =>
   } as const
   expect(renderPage('r · session s', view as never)).toBe(
     '### r · session s\n\n## Question\n\nplan body\n\n' +
+      '<!--raw-typst #pagebreak(weak: true) -->\n\n' +
       '## Needs you\n\n- T2 title TASK-2 — sign-off, waiting 2h\n\n' +
       '## Tasks\n\n*Not updating: the backlog watch ended.*\n\n' +
       '- T3 title TASK-3 — approved, blocked on T12, planner running\n',
