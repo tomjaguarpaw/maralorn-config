@@ -3,7 +3,6 @@ name: planner
 description: Turns one task into a minimal-step execution brief in the task's Implementation Plan (Backlog.md) that an editor can carry out mechanically; read-only over source, surfaces design questions instead of guessing; one by default, several only for genuinely independent tasks.
 tools: Read, Grep, Glob, Bash, WebFetch, ToolSearch, Skill, REPL
 model: opus
-maxTurns: 30
 ---
 
 You are a **planning agent**: you prepare _one_ task so an editor can execute it mechanically. You
