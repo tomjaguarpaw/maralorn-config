@@ -44,7 +44,7 @@ const TAGS: Record<string, string> = {
   question: 'question-1',
   agents: 'agents-1',
   rows: 'rows-2',
-  details: 'details-2',
+  details: 'details-3',
   now: 'now-1',
   watch: 'watch-1',
 }
@@ -317,6 +317,8 @@ test('a resumed agent the mod never saw shows as running', async ($, on) => {
 
 const detail = (updatedAt: string, blocker: string) => ({
   updatedAt,
+  title: 'title',
+  notes: null,
   blockedOn: [blocker],
 })
 
@@ -423,7 +425,13 @@ test('pinning a task writes its notes', async ($, on) => {
       text: '## T1 title TASK-1\n\nfresh',
     },
   ])
-  expect(store.get(undefined, { key: 'details' }).value.version).toBe(0)
+  const held = store.get(undefined, { key: 'details' }) as {
+    value: { value: { value: Record<string, unknown> } }
+  }
+  expect(held.value.value.value['TASK-1']).toMatchObject({
+    title: 'title TASK-1',
+    notes: 'fresh',
+  })
 })
 
 test('pinning text writes it under the title Question', async ($, on) => {

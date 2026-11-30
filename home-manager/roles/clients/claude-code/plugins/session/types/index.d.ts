@@ -43,10 +43,14 @@ export type TaskRow = {
   updatedAt: string
 }
 
-/** What `backlog task view <id> --json` adds for one task, re-read when its updatedAt changes. */
+/** What `backlog task view <id> --json` gives for one task, re-read when its updatedAt changes. */
 export type TaskDetail = {
   /** The TaskRow.updatedAt this was read at. */
   updatedAt: string
+  /** The task's title; names the pinned task even when the watch has not listed it. */
+  title: string
+  /** implementationNotes; null when the task has none. */
+  notes: string | null
   /** readiness.blockingDependencies. */
   blockedOn: string[]
 }
@@ -60,7 +64,7 @@ declare module 'claude-code' {
       agents: Shaped<Record<string, AgentRun>>
       /** Latest list from the watch, in the CLI's order; null until the first list or when backlog is unavailable. */
       rows: Shaped<TaskRow[] | null>
-      /** Details keyed by task id, for rows that wait on the user or are not ready. */
+      /** Details keyed by task id, for rows that wait on the user or are not ready, and for the pinned task. */
       details: Shaped<Record<string, TaskDetail>>
       /** Epoch ms, advanced once a minute, so the waiting times redraw. */
       now: Shaped<number>

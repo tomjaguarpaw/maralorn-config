@@ -30,7 +30,7 @@ const rows = atom(
 const details = atom(
   { plugin: 'session', key: 'details' } as const,
   {} as Record<string, TaskDetail>,
-  { shape: 'details-2' },
+  { shape: 'details-3' },
 )
 const now = atom({ plugin: 'session', key: 'now' } as const, 0, {
   shape: 'now-1',
@@ -125,7 +125,7 @@ const isWaiting = (row: TaskRow): boolean =>
 const readDetail = async (
   $: EngineInterface,
   id: string,
-): Promise<{ detail: TaskDetail; title: string; notes: string | null } | null> => {
+): Promise<TaskDetail | null> => {
   const run = await $.process.run(['backlog', 'task', 'view', id, '--json'])
   if (run.exitCode !== 0) return null
   const { task } = JSON.parse(run.stdout) as {
@@ -137,20 +137,20 @@ const readDetail = async (
     }
   }
   return {
-    detail: {
-      updatedAt: task.updatedAt,
-      blockedOn: task.readiness?.blockingDependencies ?? [],
-    },
+    updatedAt: task.updatedAt,
     title: task.title,
     notes: task.implementationNotes,
+    blockedOn: task.readiness?.blockingDependencies ?? [],
   }
 }
 
 const neededIds = async ($: EngineInterface): Promise<Set<string>> => {
   const list = (await read($, rows)) ?? []
-  return new Set(
-    list.filter(row => isWaiting(row) || !row.isReady).map(row => row.id),
-  )
+  const asked = await read($, question)
+  return new Set([
+    ...list.filter(row => isWaiting(row) || !row.isReady).map(row => row.id),
+    ...(asked?.kind === 'task' ? [asked.taskId] : []),
+  ])
 }
 
 export const mergeDetails = (
@@ -168,16 +168,19 @@ export const mergeDetails = (
     }),
   )
 
-const syncDetails = async ($: EngineInterface): Promise<void> => {
+const syncDetails = async (
+  $: EngineInterface,
+  fresh: Record<string, TaskDetail> = {},
+): Promise<void> => {
   const list = (await read($, rows)) ?? []
   const known = await read($, details)
-  const fresh: Record<string, TaskDetail> = {}
   for (const id of await neededIds($)) {
+    if (fresh[id]) continue
     const row = list.find(one => one.id === id)
     const held = known[id]
     if (!held || (row && held.updatedAt !== row.updatedAt)) {
       const got = await readDetail($, id)
-      if (got) fresh[id] = got.detail
+      if (got) fresh[id] = got
     }
   }
   const needed = await neededIds($)
@@ -339,6 +342,7 @@ export const register: Register = on => {
       let hasNotes = true
       if (asked.kind === 'task') {
         const got = await readDetail($, asked.taskId)
+        await syncDetails($, got ? { [asked.taskId]: got } : {})
         const notes = got?.notes ?? null
         title = got ? `${short(asked.taskId)} ${got.title}` : short(asked.taskId)
         hasNotes = notes !== null
