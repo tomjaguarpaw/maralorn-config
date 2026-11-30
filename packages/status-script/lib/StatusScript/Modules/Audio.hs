@@ -1,5 +1,6 @@
 module StatusScript.Modules.Audio (audioUpdateEvent, audioInfos) where
 
+import AudioLabels (audioLabel)
 import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Aeson.Schema (get, schema)
@@ -8,7 +9,6 @@ import Data.ByteString.Lazy.Char8 qualified as LazyByteStringChar
 import Data.Foldable qualified as Foldable
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
-import Data.Text qualified as Text
 import GHC.Generics (Generically (..))
 import Reflex
 import Reflex.Host.Headless (MonadHeadlessApp)
@@ -90,24 +90,6 @@ extractJSON = \path obj → foldlM (\obj' key → extractOneJSON key obj') obj p
 extractOneJSON ∷ Aeson.Key → Value → Maybe Value
 extractOneJSON = \key → fromJSON @(Aeson.Object) >=> KeyMap.lookup key
 
-aliases ∷ [(Text, Text)]
-aliases =
-  [ ("Q30", "Overears")
-  , ("USB PnP Audio Device", "USB Mic")
-  , ("athene", "Boxen")
-  , ("HDA ATI HDMI", "Monitor")
-  , ("Audio Controller HDMI", "Monitor")
-  , ("Audio Controller Speaker", "Intern")
-  , ("Audio Controller Digital Microphone", "Intern")
-  , ("DP Audio Digital Stereo (HDMI)", "TV")
-  , ("DP Audio Digital Stereo (HDMI 4)", "Monitor")
-  , ("DisplayPort 2 Output", "Monitor")
-  , ("Headphones", "Kopfhörer Klinke")
-  , ("Built-in Audio", "Intern")
-  , ("Dock", "Dock")
-  , ("Dummy Output", "No Output")
-  ]
-
 mkInfos ∷ IntMap (Schema.Object PipeWireObject) → [AudioEndPoint]
 mkInfos = \objects →
   let
@@ -117,9 +99,7 @@ mkInfos = \objects →
         >>= extractJSON path . [get|.info|]
     get_name ∷ Int → Text
     get_name id' =
-      let raw = get_info id' ["props", "node.description"] & fromMaybe "unknown"
-       in find (fst >>> (`Text.isInfixOf` raw)) aliases
-            & maybe raw snd
+      audioLabel (get_info id' ["props", "node.description"] & fromMaybe "unknown")
     find_volume ∷ Int → Maybe Double
     find_volume = \id' →
       get_info id' ["params", "Props"]

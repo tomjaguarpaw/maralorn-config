@@ -35,6 +35,7 @@ common common-config
     aeson,
     aeson-schemas,
     async,
+    audio-labels,
     base,
     bluefin,
     bytestring,
