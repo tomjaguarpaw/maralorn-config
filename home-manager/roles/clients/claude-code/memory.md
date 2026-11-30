@@ -31,8 +31,8 @@ Default to these; grep is the fallback.
 
 # Code Mode
 
-Keep a REPL script's result to around 10k characters: return small outputs and task texts whole,
-and narrow large ones inside the same script.
+Keep a REPL script's result small: return small outputs and task texts whole, and narrow large
+ones inside the same script.
 
 # Version control
 
