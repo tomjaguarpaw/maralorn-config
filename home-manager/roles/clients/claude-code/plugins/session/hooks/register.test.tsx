@@ -398,7 +398,7 @@ test('pinning a task writes its notes', async ($, on) => {
     '/home/u/git/config/.agents/session-pages/s1.md',
   )
   expect(writes.at(-1)?.text).toMatch(
-    /^### config · session s1\n\n## T1 title TASK-1\n\nfresh\n\n<!--raw-typst #pagebreak\(weak: true\) -->\n\n## Needs you\n\n- T1 title TASK-1 — question, waiting <1m\n/,
+    /^### config · session s1\n\n## T1 title TASK-1\n\nfresh\n\n<!--raw-typst #pagebreak\(weak: true\) -->\n\n## Needs you\n\n\| Task \| Title \| State \|\n\|---\|---\|---\|\n\| T1 \| title TASK-1 \| question, waiting <1m \|\n/,
   )
   const held = store.get(undefined, { key: 'details' }) as {
     value: { value: { value: Record<string, unknown> } }
@@ -467,7 +467,7 @@ test('an agent turn rewrites the page', async ($, on) => {
   })
   await $.turn.start({ agentId: 'a9', turnId: 't1', text: '' })
   expect(writes.at(-1)?.text).toContain(
-    '- T3 title TASK-3 — approved, planner running\n',
+    '| T3 | title TASK-3 | approved, planner running |\n',
   )
 })
 
@@ -488,14 +488,19 @@ test('renderPage lists the heading, question, waiting tasks and the rest', () =>
   expect(renderPage('r · session s', view as never)).toBe(
     '### r · session s\n\n## Question\n\nplan body\n\n' +
       '<!--raw-typst #pagebreak(weak: true) -->\n\n' +
-      '## Needs you\n\n- T2 title TASK-2 — sign-off, waiting 2h\n\n' +
+      '## Needs you\n\n| Task | Title | State |\n|---|---|---|\n| T2 | title TASK-2 | sign-off, waiting 2h |\n\n' +
       '## Tasks\n\n*Not updating: the backlog watch ended.*\n\n' +
-      '- T3 title TASK-3 — approved, blocked on T12, planner running\n',
+      '| Task | Title | State |\n|---|---|---|\n| T3 | title TASK-3 | approved, blocked on T12, planner running |\n',
   )
   const empty = { ...view, asked: null, known: {}, runs: {}, state: 'running' }
   expect(renderPage('t', { ...empty, list: null } as never)).toBe('### t\n')
   expect(renderPage('t', { ...empty, list: [] } as never)).toBe(
     '### t\n\n## Tasks\n\nNo tasks assigned to this session.\n',
+  )
+  expect(
+    renderPage('t', { ...empty, list: [row('TASK-4', 'new', { title: 'a | b' })] } as never),
+  ).toBe(
+    '### t\n\n## Tasks\n\n| Task | Title | State |\n|---|---|---|\n| T4 | a \\| b | new |\n',
   )
   const task = { kind: 'task', taskId: 'TASK-1', askedAt: 0 }
   expect(renderPage('t', { ...empty, list: null, asked: task } as never)).toBe(

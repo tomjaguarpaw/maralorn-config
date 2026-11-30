@@ -154,8 +154,15 @@ export const rowWords = (row: TaskRow, view: SessionView): string => {
 
 export const renderPage = (title: string, view: SessionView): string => {
   const { asked, list, known, state } = view
-  const item = (row: TaskRow): string =>
-    `- ${short(row.id)} ${row.title} — ${rowWords(row, view)}\n`
+  const table = (rows: TaskRow[]): string =>
+    rows.length === 0
+      ? ''
+      : `| Task | Title | State |\n|---|---|---|\n${rows
+          .map(
+            row =>
+              `| ${short(row.id)} | ${row.title.replaceAll('|', '\\|')} | ${rowWords(row, view)} |\n`,
+          )
+          .join('')}`
   const waiting = (list ?? []).filter(isWaiting)
   const rest = (list ?? []).filter(row => !isWaiting(row))
   const sections = [`### ${title}\n`]
@@ -171,12 +178,12 @@ export const renderPage = (title: string, view: SessionView): string => {
   }
   const lists: string[] = []
   if (waiting.length > 0)
-    lists.push(`## Needs you\n\n${waiting.map(item).join('')}`)
+    lists.push(`## Needs you\n\n${table(waiting)}`)
   if (rest.length > 0 || list?.length === 0 || state === 'ended')
     lists.push(
       `## Tasks\n\n${
         state === 'ended' ? '*Not updating: the backlog watch ended.*\n\n' : ''
-      }${list?.length === 0 ? 'No tasks assigned to this session.\n' : rest.map(item).join('')}`,
+      }${list?.length === 0 ? 'No tasks assigned to this session.\n' : table(rest)}`,
     )
   return [
     ...sections,
