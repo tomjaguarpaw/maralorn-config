@@ -100,6 +100,7 @@ in
       extraConfig = {
         code-challenge-method = "S256";
         skip-provider-button = true;
+        cookie-csrf-per-request = true;
         whitelist-domain = domain;
       };
       nginx = {

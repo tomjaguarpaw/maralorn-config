@@ -46,7 +46,7 @@ in
         error_page 401 = @oauth2_login;
       '';
       locations = {
-        "/oauth2/" = {
+        "^~ /oauth2/" = {
           proxyPass = "http://${proxyAddress}";
           extraConfig = ''
             auth_request off;
@@ -104,6 +104,7 @@ in
           cookie-refresh = "14m";
           code-challenge-method = "S256";
           skip-provider-button = true;
+          cookie-csrf-per-request = true;
           whitelist-domain = domain;
         }
       }";
