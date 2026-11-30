@@ -276,8 +276,37 @@ export const pagePaths = (
     dir,
     file: `${dir}/${sid}.md`,
     url: `file://${prefix}agent-state/${repo.slice(prefix.length)}/${PAGES}/${sid}.md`,
-    title: `${repo.slice(prefix.length)} · session ${sid}`,
+    repo: repo.slice(prefix.length),
   }
+}
+
+export const sessionName = (sid: string, lines: string): string => {
+  let custom: string | undefined
+  let ai: string | undefined
+  for (const line of lines.split('\n')) {
+    let entry: { type?: string; customTitle?: string; aiTitle?: string }
+    try {
+      entry = JSON.parse(line)
+    } catch {
+      continue
+    }
+    if (entry.type === 'custom-title' && entry.customTitle)
+      custom = entry.customTitle
+    if (entry.type === 'ai-title' && entry.aiTitle) ai = entry.aiTitle
+  }
+  return custom ?? ai ?? `session ${sid.slice(0, 8)}`
+}
+
+const readName = async ($: EngineInterface, sid: string): Promise<string> => {
+  const { transcriptPath } = await $.session.info()
+  if (transcriptPath === '') return sessionName(sid, '')
+  const run = await $.process.run([
+    'grep',
+    '-E',
+    '^\\{"type":"(custom-title|ai-title)"',
+    transcriptPath,
+  ])
+  return sessionName(sid, run.stdout)
 }
 
 let page: PagePaths | null = null
@@ -344,10 +373,11 @@ const startWatch = ($: EngineInterface, sid: string): void => {
 }
 
 let written: string | null = null
+let name = ''
 
 const syncPage = async ($: EngineInterface): Promise<void> => {
   if (page === null) return
-  const text = renderPage(page.title, await readView($))
+  const text = renderPage(`${page.repo} · ${name}`, await readView($))
   if (text === written) return
   written = text
   await $.fs.write(`${page.dir}/.gitignore`, '*\n')
@@ -374,6 +404,7 @@ export const register: Register = on => {
     const repo = await $.env.get('CLAUDE_SANDBOX')
     page = home && repo ? pagePaths(home, repo, sid) : null
     written = null
+    name = await readName($, sid)
     await $.tool.register({
       name: 'set_question_context',
       description:
@@ -388,6 +419,7 @@ export const register: Register = on => {
       void (async () => {
         const at = await $.clock.now()
         await update($, now, () => at)
+        name = await readName($, await $.session.id())
         await syncPage($)
       })()
     })

@@ -22,7 +22,7 @@ export type ActiveQuestion =
   | { kind: 'task'; taskId: string; askedAt: number }
   | { kind: 'text'; markdown: string; askedAt: number }
 
-/** Where this session's page is written, as the sandbox sees it, the URL that opens it in the host's Markdown viewer, and its heading. */
+/** Where this session's page is written, as the sandbox sees it, the URL that opens it in the host's Markdown viewer, and the repo its heading names. */
 export type PagePaths = {
   /** `<repo>/.agents/session-pages`; holds the pages and their `.gitignore`. */
   dir: string
@@ -30,8 +30,8 @@ export type PagePaths = {
   file: string
   /** `file://<home>/git/agent-state/<repo below ~/git>/session-pages/<session id>.md`. */
   url: string
-  /** The page's heading, `<repo below ~/git> · session <session id>`, e.g. "config · session cf987278-…". */
-  title: string
+  /** The repo below ~/git, e.g. "config"; the page's heading is `<repo> · <session name>`. */
+  repo: string
 }
 
 /** One task of `backlog task list --json`, reduced to what the band shows. */

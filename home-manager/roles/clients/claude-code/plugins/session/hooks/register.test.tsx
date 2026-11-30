@@ -6,6 +6,7 @@ import {
   pagePaths,
   questionLines,
   renderPage,
+  sessionName,
   short,
   splitJsonValues,
   taskSummary,
@@ -298,12 +299,22 @@ test('mergeDetails keeps the newer detail and prunes', () => {
   })
 })
 
+test('sessionName prefers the last custom title, then the last AI title, then the short id', () => {
+  const ai = (t: string) => `{"type":"ai-title","aiTitle":"${t}"}\n`
+  const custom = (t: string) => `{"type":"custom-title","customTitle":"${t}"}\n`
+  expect(sessionName('cf987278-c956', '')).toBe('session cf987278')
+  expect(sessionName('s', ai('One') + ai('Two'))).toBe('Two')
+  expect(sessionName('s', custom('Mine') + ai('Auto'))).toBe('Mine')
+  expect(sessionName('s', custom('Old') + custom('New'))).toBe('New')
+  expect(sessionName('s', ai('One') + '{"type":"ai-title","aiT')).toBe('One')
+})
+
 test('pagePaths maps the sandbox repo to the host store', () => {
   expect(pagePaths('/home/u', '/home/u/git/config', 's1')).toEqual({
     dir: '/home/u/git/config/.agents/session-pages',
     file: '/home/u/git/config/.agents/session-pages/s1.md',
     url: 'file:///home/u/git/agent-state/config/session-pages/s1.md',
-    title: 'config · session s1',
+    repo: 'config',
   })
   expect(pagePaths('/home/u', '/srv/config', 's1')).toBeNull()
 })
@@ -315,6 +326,7 @@ const pinning = async (
     notes?: string | null
     seed?: Record<string, unknown>
     answered?: boolean
+    titles?: string
   } = {},
 ) => {
   const writes: { path: string; text: string }[] = []
@@ -337,7 +349,18 @@ const pinning = async (
     writes.push(e)
     return { value: undefined }
   }) as never)
-  on('process.run', (() => {
+  on('session.info', (() => ({
+    value: { transcriptPath: '/t/s1.jsonl' },
+  })) as never)
+  on('process.run', ((_: unknown, e: { argv: readonly string[] }) => {
+    if (e.argv[0] === 'grep')
+      return {
+        value: {
+          exitCode: options.titles === undefined ? 1 : 0,
+          stdout: options.titles ?? '',
+          stderr: '',
+        },
+      }
     return {
       value: {
         exitCode: 0,
@@ -384,6 +407,14 @@ test('pinning a task writes its notes', async ($, on) => {
     title: 'title TASK-1',
     notes: 'fresh',
   })
+})
+
+test("the page is headed by the session's title", async ($, on) => {
+  const { writes } = await pinning($ as never, on as never, {
+    titles: '{"type":"custom-title","customTitle":"Coordinator"}\n',
+  })
+  await call($ as never)({ markdown: 'x' })
+  expect(writes.at(-1)?.text).toMatch(/^### config · Coordinator\n/)
 })
 
 test('pinning text writes it under the title Question', async ($, on) => {
