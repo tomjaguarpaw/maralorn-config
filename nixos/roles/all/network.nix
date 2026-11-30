@@ -58,6 +58,7 @@ in
             "books"
             "rss"
             "mq"
+            "grocy"
           ];
           hera = [
             "blog"

@@ -9,6 +9,7 @@ let
     "habitica"
     "books"
     "mq"
+    "grocy"
   ];
 in
 {
