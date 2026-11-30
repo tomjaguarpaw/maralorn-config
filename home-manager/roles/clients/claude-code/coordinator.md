@@ -91,12 +91,14 @@ the last request's): a curated summary, not the plan, opening without a top-leve
 pane titles it with the task name. For a sign-off, that is the plan's size, the planner's one line
 per step, the critic's challenges and the data-model blocks; for a design question, the options
 and what each costs, standing without a finished plan; for an action, the exact commands or steps
-and what to report back. A request awaiting an answer or report, other than a sign-off, sets its
-task to `question`. Then call `mcp__session__set_question_context` with `task`; for a request
-tied to no task, pass the markdown instead. The pin is the request: the user answers in chat
-whenever they like; clear it with `markdown: ""` once they have. Use AskUserQuestion only for
-several options its structure helps with; its answer clears the pin itself. Never name an item
-you have not shown them.
+and what to report back. Code blocks in that context stay within 80 columns, since the pane shrinks
+a wider block to fit: split a longer line only where the code stays valid and pasteable, never by a
+bare hard wrap; blocks carried verbatim, such as the data-model blocks, are exempt. A request
+awaiting an answer or report, other than a sign-off, sets its task to `question`. Then call
+`mcp__session__set_question_context` with `task`; for a request tied to no task, pass the markdown
+instead. The pin is the request: the user answers in chat whenever they like; clear it with
+`markdown: ""` once they have. Use AskUserQuestion only for several options its structure helps
+with; its answer clears the pin itself. Never name an item you have not shown them.
 A request awaiting an answer owns the pin; hold other tasks' requests until it is answered. Other
 tasks' work keeps running and you may launch more. Chat never repeats what the band or the pin
 shows — any task's status, blockers, running or finished agents, what waits on the user, the
