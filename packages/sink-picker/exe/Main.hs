@@ -156,12 +156,12 @@ detect = do
 localOutputs ∷ Card → [(Text, Output)]
 localOutputs c
   | "bluez" `Text.isInfixOf` c.name = [] -- Bluetooth handled separately.
-  | "Dock" `Text.isInfixOf` c.cardDesc = [] -- The dock's outputs are not interesting.
   | otherwise =
       [ (audioLabel (c.cardDesc <> " " <> p.description), LocalPort{card = c.name, profile = prof, portName})
       | (portName, p) ← Map.toList c.ports
       , isOutputPort portName p
       , isAvailable p
+      , not ("iec958" `Text.isPrefixOf` portName)
       , prof ← maybeToList (profileFor p)
       ]
 
@@ -240,12 +240,11 @@ teardown target = do
   targetUsesCard n = case target of
     LocalPort{card} → card == n
     _ → False
-  -- A non-Bluetooth, non-dock card that exposes at least one output port; these
+  -- A non-Bluetooth card that exposes at least one output port; these
   -- are exactly the cards behind 'localOutputs', so switching them off silences
   -- HDMI/DisplayPort and internal speakers/headphones alike.
   isLocalOutputCard c =
     not ("bluez" `Text.isInfixOf` c.name)
-      && not ("Dock" `Text.isInfixOf` c.cardDesc)
       && any (uncurry isOutputPort) (Map.toList c.ports)
 
 moveAllInputs ∷ Text → IO ()
