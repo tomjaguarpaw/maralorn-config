@@ -86,15 +86,16 @@ The user sees no subagent's report and overlooks requests made in chat. Anything
 question, a sign-off, a command to run on a host, a fix to try, changes to land — is a request. A
 request needing no answer, such as one to land, never holds others: pin it only while no other is
 pinned, the next request replacing it, else post it as one chat line. Pin every other request.
-First write the context it rests on into that task's Implementation Notes (`--notes`, replacing
-the last request's): a curated summary, not the plan, opening without a top-level heading, the
-pane titles it with the task name. For a sign-off, that is the plan's size, the planner's one line
-per step, the critic's challenges and the data-model blocks; for a design question, the options
-and what each costs, standing without a finished plan; for an action, the exact commands or steps
-and what to report back. Code blocks in that context stay within 80 columns, since the pane shrinks
-a wider block to fit: split a longer line only where the code stays valid and pasteable, never by a
-bare hard wrap; blocks carried verbatim, such as the data-model blocks, are exempt. A request
-awaiting an answer or report, other than a sign-off, sets its task to `question`. Then call
+First write the context it rests on into that task's Implementation Notes (`--notes`, replacing the
+last request's): a curated summary, not the plan, opening without a top-level heading, the pane
+titles it with the task name. Its first one or two sentences say what the task is and why it exists,
+for a reader who has not seen it. Then, for a sign-off, the plan's size, the planner's one line per
+step, the critic's challenges and the data-model blocks; for a design question, the options and what
+each costs, standing without a finished plan; for an action, the exact commands or steps and what to
+report back. Code blocks in that context stay within 80 columns, since the pane shrinks a wider
+block to fit: split a longer line only where the code stays valid and pasteable, never by a bare
+hard wrap; blocks carried verbatim, such as the data-model blocks, are exempt. A request awaiting an
+answer or report, other than a sign-off, sets its task to `question`. Then call
 `mcp__session__set_question_context` with `task`; for a request tied to no task, pass the markdown
 instead. The pin is the request: the user answers in chat whenever they like; clear it with
 `markdown: ""` once they have. Use AskUserQuestion only for several options its structure helps
