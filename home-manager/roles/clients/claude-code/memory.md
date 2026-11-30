@@ -29,6 +29,11 @@ Default to these; grep is the fallback.
 - Symbols (definition/references/hover), main session: `LSP` — ToolSearch it first, it is deferred;
   in Nix, `nil` lacks both, so grep. The five coordinate agents lack this grant, so grep too.
 
+# Code Mode
+
+Keep a REPL script's result small: return small outputs and task texts whole, and narrow large
+ones inside the same script.
+
 # Version control
 
 The user rewrites history by hand while agents work — squashing, reordering, splitting, abandoning
