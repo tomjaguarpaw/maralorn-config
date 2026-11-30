@@ -1,8 +1,8 @@
-{ mkDerivation, aeson, aeson-schemas, async, audio-labels, base
-, bluefin, bytestring, containers, directory, exceptions, extra
-, filepath, fsnotify, github, http-client, http-types, lib, network
+{ mkDerivation, aeson, aeson-schemas, async, base, bluefin
+, bytestring, containers, directory, exceptions, extra, filepath
+, fsnotify, github, http-client, http-types, lib, network
 , nonempty-containers, optics, reflex, relude, safe-exceptions, say
-, shh, stm, string-interpolate, template-haskell, time
+, shh, sink-picker, stm, string-interpolate, template-haskell, time
 , typed-process, uuid, vikunja-tools, which, witherable, wreq
 }:
 mkDerivation {
@@ -13,18 +13,18 @@ mkDerivation {
   isExecutable = true;
   enableSeparateDataOutput = true;
   libraryHaskellDepends = [
-    aeson aeson-schemas async audio-labels base bluefin bytestring
-    containers directory exceptions extra filepath fsnotify github
-    http-client http-types network nonempty-containers optics reflex
-    relude safe-exceptions say shh stm string-interpolate
+    aeson aeson-schemas async base bluefin bytestring containers
+    directory exceptions extra filepath fsnotify github http-client
+    http-types network nonempty-containers optics reflex relude
+    safe-exceptions say shh sink-picker stm string-interpolate
     template-haskell time typed-process uuid vikunja-tools which
     witherable wreq
   ];
   executableHaskellDepends = [
-    aeson aeson-schemas async audio-labels base bluefin bytestring
-    containers directory exceptions extra filepath fsnotify github
-    http-client http-types network nonempty-containers optics reflex
-    relude safe-exceptions say shh stm string-interpolate
+    aeson aeson-schemas async base bluefin bytestring containers
+    directory exceptions extra filepath fsnotify github http-client
+    http-types network nonempty-containers optics reflex relude
+    safe-exceptions say shh sink-picker stm string-interpolate
     template-haskell time typed-process uuid vikunja-tools which
     witherable wreq
   ];

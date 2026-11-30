@@ -9,6 +9,7 @@
 -- tool unifies them behind a single 'Bluefin.Dialog' selection.
 module Main (main) where
 
+import AudioLabels (audioLabel)
 import Bluefin.Dialog (App, Prompt (..), effectIO, select)
 import Bluefin.Dialog.Html (runHtmlWindow)
 import Bluefin.Dialog.Term (runTermDialog)
@@ -40,27 +41,7 @@ knownBluetooth =
 -- | Remote PulseAudio server we can tunnel to, and the label it gets in the menu.
 tunnelServer, tunnelLabel ∷ Text
 tunnelServer = "athene"
-tunnelLabel = "Boxen"
-
--- | Substring → friendly-label table, shared in spirit with the @aliases@ list in
--- @status-script@'s @StatusScript.Modules.Audio@. Matched against
--- @\<card description\> \<port description\>@.
-aliases ∷ [(Text, Text)]
-aliases =
-  [ ("Q30", "Overears")
-  , ("athene", "Boxen")
-  , ("HDA ATI HDMI", "Monitor")
-  , ("Audio Controller HDMI", "Monitor")
-  , ("Audio Controller Speaker", "Intern")
-  , ("DisplayPort 2 Output", "Monitor")
-  , ("DisplayPort 1 Output", "Monitor")
-  , ("DisplayPort 3 Output", "Monitor")
-  , ("Panasonic-TV", "TV")
-  , ("HDMI", "HDMI")
-  , ("Headphones", "Kopfhörer Klinke")
-  , ("Speaker", "Intern")
-  , ("Built-in Audio", "Intern")
-  ]
+tunnelLabel = audioLabel tunnelServer
 
 -- * Output model
 
@@ -177,7 +158,7 @@ localOutputs c
   | "bluez" `Text.isInfixOf` c.name = [] -- Bluetooth handled separately.
   | "Dock" `Text.isInfixOf` c.cardDesc = [] -- The dock's outputs are not interesting.
   | otherwise =
-      [ (aliasLabel (c.cardDesc <> " " <> p.description), LocalPort{card = c.name, profile = prof, portName})
+      [ (audioLabel (c.cardDesc <> " " <> p.description), LocalPort{card = c.name, profile = prof, portName})
       | (portName, p) ← Map.toList c.ports
       , isOutputPort portName p
       , isAvailable p
@@ -196,9 +177,6 @@ isAvailable p = p.availability `elem` ["available", "availability unknown"]
 -- | First non-@off@ profile that exposes the port — set this to materialise it.
 profileFor ∷ Port → Maybe Text
 profileFor p = find (/= "off") p.profiles
-
-aliasLabel ∷ Text → Text
-aliasLabel raw = maybe (Text.strip raw) snd (find (\(k, _) → k `Text.isInfixOf` raw) aliases)
 
 isPaired ∷ Text → IO Bool
 isPaired m = do

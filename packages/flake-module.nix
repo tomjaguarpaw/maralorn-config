@@ -105,7 +105,6 @@ let
       };
     };
     abs-import = cleanCabalPackage ./abs-import { };
-    audio-labels = cleanCabalPackage ./audio-labels { };
     inbox = cleanCabalPackage ./inbox {
       overrides = _: {
         enableSeparateBinOutput = false;

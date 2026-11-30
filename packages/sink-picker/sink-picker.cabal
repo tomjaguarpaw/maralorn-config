@@ -33,6 +33,16 @@ common common
 
   default-language: GHC2024
 
+library
+  import: common
+  hs-source-dirs: lib
+  -- cabal-gild: discover lib
+  exposed-modules: AudioLabels
+  build-depends:
+    base,
+    relude,
+    text,
+
 executable sink-picker
   import: common
   main-is: Main.hs
@@ -47,6 +57,7 @@ executable sink-picker
     reflex,
     relude,
     shh,
+    sink-picker,
     string-interpolate,
     text,
 
