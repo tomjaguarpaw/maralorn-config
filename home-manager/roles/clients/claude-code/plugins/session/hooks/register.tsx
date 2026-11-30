@@ -6,6 +6,7 @@ import type {
   AgentRun,
   PagePaths,
   QuestionContextInput,
+  SessionView,
   TaskDetail,
   TaskRow,
 } from '../types'
@@ -122,6 +123,63 @@ export const questionLines = (
 const isWaiting = (row: TaskRow): boolean =>
   row.status === 'question' || row.status === 'plan-signoff'
 
+const readView = async ($: EngineInterface): Promise<SessionView> => ({
+  asked: await read($, question),
+  list: await read($, rows),
+  known: await read($, details),
+  runs: await read($, agents),
+  state: await read($, watch),
+  at: await read($, now),
+})
+
+export const rowWords = (row: TaskRow, view: SessionView): string => {
+  if (isWaiting(row))
+    return `${statusWord(row.status)}, waiting ${waited(Date.parse(row.updatedAt), view.at)}`
+  const blocked = view.known[row.id]?.blockedOn ?? []
+  const mine = Object.values(view.runs).filter(run => run.taskId === row.id)
+  const running = mine.filter(run => run.isRunning)
+  const last = mine[mine.length - 1]
+  const work =
+    running.length > 0
+      ? running
+          .map(run => `, ${run.type}${run.label ? ` ${run.label}` : ''} running`)
+          .join('')
+      : last
+        ? `, ${last.type} done`
+        : ''
+  return `${statusWord(row.status)}${
+    blocked.length > 0 ? `, blocked on ${blocked.map(short).join(', ')}` : ''
+  }${work}`
+}
+
+export const renderPage = (title: string, view: SessionView): string => {
+  const { asked, list, known, state } = view
+  const item = (row: TaskRow): string =>
+    `- ${short(row.id)} ${row.title} — ${rowWords(row, view)}\n`
+  const waiting = (list ?? []).filter(isWaiting)
+  const rest = (list ?? []).filter(row => !isWaiting(row))
+  const sections = [`### ${title}\n`]
+  if (asked?.kind === 'text')
+    sections.push(`## Question\n\n${asked.markdown}\n`)
+  if (asked?.kind === 'task') {
+    const pinned = known[asked.taskId]
+    sections.push(
+      `## ${short(asked.taskId)}${pinned ? ` ${pinned.title}` : ''}\n\n${
+        pinned?.notes ?? '*No Implementation Notes yet.*'
+      }\n`,
+    )
+  }
+  if (waiting.length > 0)
+    sections.push(`## Needs you\n\n${waiting.map(item).join('')}`)
+  if (rest.length > 0 || list?.length === 0 || state === 'ended')
+    sections.push(
+      `## Tasks\n\n${
+        state === 'ended' ? '*Not updating: the backlog watch ended.*\n\n' : ''
+      }${list?.length === 0 ? 'No tasks assigned to this session.\n' : rest.map(item).join('')}`,
+    )
+  return sections.join('\n')
+}
+
 const readDetail = async (
   $: EngineInterface,
   id: string,
@@ -199,6 +257,7 @@ export const pagePaths = (
     dir,
     file: `${dir}/${sid}.md`,
     url: `file://${prefix}agent-state/${repo.slice(prefix.length)}/${PAGES}/${sid}.md`,
+    title: `${repo.slice(prefix.length)} · session ${sid}`,
   }
 }
 
@@ -253,25 +312,28 @@ const startWatch = ($: EngineInterface, sid: string): void => {
           if (current?.stream !== stream) break
           await update($, rows, () => next)
           await syncDetails($)
+          await syncPage($)
         }
       }
     } finally {
-      if (current?.stream === stream) await update($, watch, () => 'ended')
+      if (current?.stream === stream) {
+        await update($, watch, () => 'ended')
+        await syncPage($)
+      }
     }
   })()
 }
 
-const writePage = async (
-  $: EngineInterface,
-  title: string,
-  markdown: string,
-) => {
-  if (page === null) return
-  await $.fs.write(`${page.dir}/.gitignore`, '*\n')
-  await $.fs.write(page.file, `## ${title}\n\n${markdown}`)
-}
+let written: string | null = null
 
-const clearPage = ($: EngineInterface) => writePage($, 'No open question', '')
+const syncPage = async ($: EngineInterface): Promise<void> => {
+  if (page === null) return
+  const text = renderPage(page.title, await readView($))
+  if (text === written) return
+  written = text
+  await $.fs.write(`${page.dir}/.gitignore`, '*\n')
+  await $.fs.write(page.file, text)
+}
 
 const setRunning = async (
   $: EngineInterface,
@@ -292,6 +354,7 @@ export const register: Register = on => {
     const home = await $.env.get('HOME')
     const repo = await $.env.get('CLAUDE_SANDBOX')
     page = home && repo ? pagePaths(home, repo, sid) : null
+    written = null
     await $.tool.register({
       name: 'set_question_context',
       description:
@@ -306,11 +369,13 @@ export const register: Register = on => {
       void (async () => {
         const at = await $.clock.now()
         await update($, now, () => at)
+        await syncPage($)
       })()
     })
     const at = await $.clock.now()
     await update($, now, () => at)
     startWatch($, sid)
+    await syncPage($)
     return started
   })
 
@@ -327,32 +392,25 @@ export const register: Register = on => {
       if ((task === undefined) === (markdown === undefined))
         return { deny: 'Give exactly one of task or markdown.' }
       const askedAt = await $.clock.now()
-      if (markdown === '') {
-        await update($, question, () => null)
-        await clearPage($)
-        return { result: 'Cleared.' }
+      if (markdown === '' || task === undefined) {
+        await update($, question, () =>
+          markdown === ''
+            ? null
+            : { kind: 'text', markdown: markdown ?? '', askedAt },
+        )
+        await syncPage($)
+        return { result: markdown === '' ? 'Cleared.' : 'Pinned.' }
       }
-      const asked: ActiveQuestion =
-        task === undefined
-          ? { kind: 'text', markdown: markdown ?? '', askedAt }
-          : { kind: 'task', taskId: task.toUpperCase(), askedAt }
-      await update($, question, () => asked)
-      let title = 'Question'
-      let body = asked.kind === 'text' ? asked.markdown : ''
-      let hasNotes = true
-      if (asked.kind === 'task') {
-        const got = await readDetail($, asked.taskId)
-        await syncDetails($, got ? { [asked.taskId]: got } : {})
-        const notes = got?.notes ?? null
-        title = got ? `${short(asked.taskId)} ${got.title}` : short(asked.taskId)
-        hasNotes = notes !== null
-        body = notes ?? '*No Implementation Notes yet.*'
-      }
-      await writePage($, title, body)
+      const taskId = task.toUpperCase()
+      const got = await readDetail($, taskId)
+      await update($, question, () => ({ kind: 'task', taskId, askedAt }))
+      await syncDetails($, got ? { [taskId]: got } : {})
+      await syncPage($)
       return {
-        result: hasNotes
-          ? 'Pinned.'
-          : 'Pinned. The task has no Implementation Notes yet.',
+        result:
+          got === null || got.notes === null
+            ? 'Pinned. The task has no Implementation Notes yet.'
+            : 'Pinned.',
       }
     },
   )
@@ -367,7 +425,7 @@ export const register: Register = on => {
       (Object.keys(out.answers).length > 0 || !!out.response)
     if (isAnswered) {
       await update($, question, () => null)
-      await clearPage($)
+      await syncPage($)
     }
     return r
   })
@@ -381,6 +439,7 @@ export const register: Register = on => {
         ...all,
         [agentId]: { ...parsed, type: e.subagentType, isRunning: true },
       }))
+      await syncPage($)
     }
     return r
   })
@@ -397,12 +456,14 @@ export const register: Register = on => {
         }))
     }
     await setRunning($, e.agentId, true)
+    await syncPage($)
     return next(e)
   })
 
   on('turn.complete', async ($, e, next) => {
     const done = await next(e)
     await setRunning($, e.agentId, false)
+    await syncPage($)
     return done
   })
 
@@ -410,33 +471,13 @@ export const register: Register = on => {
     if (e.props.hasSurvey) return next(e)
     const { Box, Text, Link } = $.ui.resolve(e)
     const columns = e.props.bodyColumns
-    const asked = await read($, question)
-    const list = await read($, rows)
-    const at = await read($, now)
-    const known = await read($, details)
-    const runs = await read($, agents)
-    const state = await read($, watch)
+    const view = await readView($)
+    const { asked, list, at, state } = view
     if (asked === null && list === null && state !== 'ended') return next(e)
 
     const waiting = (list ?? []).filter(isWaiting)
     const lines = asked === null ? null : questionLines(asked, list, at)
-    const work = (row: TaskRow): string => {
-      const mine = Object.values(runs).filter(run => run.taskId === row.id)
-      const running = mine.filter(run => run.isRunning)
-      if (running.length > 0)
-        return running
-          .map(run => `, ${run.type}${run.label ? ` ${run.label}` : ''} running`)
-          .join('')
-      const last = mine[mine.length - 1]
-      return last ? `, ${last.type} done` : ''
-    }
     const head = (row: TaskRow): string => `${short(row.id)} ${row.title}`
-    const detail = (row: TaskRow): string => {
-      const blocked = known[row.id]?.blockedOn ?? []
-      return `  ${statusWord(row.status)}${
-        blocked.length > 0 ? `, blocked on ${blocked.map(short).join(', ')}` : ''
-      }${work(row)}`
-    }
     const rest = (list ?? []).filter(row => !waiting.includes(row))
 
     return (
@@ -461,10 +502,7 @@ export const register: Register = on => {
               <Box flexDirection="column">
                 <Text>{clip(head(row), columns)}</Text>
                 <Text>
-                  {clip(
-                    `  ${statusWord(row.status)}, waiting ${waited(Date.parse(row.updatedAt), at)}`,
-                    columns,
-                  )}
+                  {clip(`  ${rowWords(row, view)}`, columns)}
                 </Text>
               </Box>
             ))}
@@ -484,7 +522,7 @@ export const register: Register = on => {
             {rest.map(row => (
               <Box flexDirection="column">
                 <Text>{clip(head(row), columns)}</Text>
-                <Text>{clip(detail(row), columns)}</Text>
+                <Text>{clip(`  ${rowWords(row, view)}`, columns)}</Text>
               </Box>
             ))}
           </Box>

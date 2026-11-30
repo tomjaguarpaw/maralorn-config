@@ -17,12 +17,12 @@ export type QuestionContextInput = {
   markdown?: string
 }
 
-/** The question being asked now, pinned at the top of "Needs you". */
+/** The question being asked now, pinned in the band and at the top of the session page. */
 export type ActiveQuestion =
   | { kind: 'task'; taskId: string; askedAt: number }
   | { kind: 'text'; markdown: string; askedAt: number }
 
-/** Where this session's question page is written, as the sandbox sees it, and the URL that opens it in the host's Markdown viewer. */
+/** Where this session's page is written, as the sandbox sees it, the URL that opens it in the host's Markdown viewer, and its heading. */
 export type PagePaths = {
   /** `<repo>/.agents/session-pages`; holds the pages and their `.gitignore`. */
   dir: string
@@ -30,6 +30,8 @@ export type PagePaths = {
   file: string
   /** `file://<home>/git/agent-state/<repo below ~/git>/session-pages/<session id>.md`. */
   url: string
+  /** The page's heading, `<repo below ~/git> · session <session id>`, e.g. "config · session cf987278-…". */
+  title: string
 }
 
 /** One task of `backlog task list --json`, reduced to what the band shows. */
@@ -72,4 +74,16 @@ declare module 'claude-code' {
       watch: Shaped<'running' | 'ended'>
     }
   }
+}
+
+/** Everything the band and the session page are drawn from, read from the plugin's state at once. */
+export type SessionView = {
+  asked: ActiveQuestion | null
+  /** Latest list from the watch; null until the first list. */
+  list: TaskRow[] | null
+  known: Record<string, TaskDetail>
+  runs: Record<string, AgentRun>
+  state: 'running' | 'ended'
+  /** Epoch ms of the last minute tick. */
+  at: number
 }
