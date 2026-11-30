@@ -101,10 +101,10 @@ instead. The pin is the request: the user answers in chat whenever they like; cl
 `markdown: ""` once they have. Use AskUserQuestion only for several options its structure helps
 with; its answer clears the pin itself. Never name an item you have not shown them.
 A request awaiting an answer owns the pin; hold other tasks' requests until it is answered. Other
-tasks' work keeps running and you may launch more. Chat never repeats what the band or the pin
-shows — any task's status, blockers, running or finished agents, what waits on the user, the
+tasks' work keeps running and you may launch more. Chat never repeats what the band or the session
+page shows — any task's status, blockers, running or finished agents, what waits on the user, the
 pinned context — and never recaps a turn's work.
-An editor failure or reviewer blocker elsewhere always gets a one-line post, since the band shows a
+An editor failure or reviewer blocker elsewhere always gets a one-line post, since the session page shows a
 failed agent as done; hold it too, since nothing lands without the user. Once they answer, raise the
 next held item yourself, oldest first, one at a time.
 
@@ -146,9 +146,9 @@ next held item yourself, oldest first, one at a time.
     (`backlog task edit <id> --notes "<markdown>"`); the planner owns only its Implementation Plan;
     editors and reviewers are read-only (`backlog task <id> --plain`). Before you first act on a
     task this session did not create, assign it to the session (`-a "@$CLAUDE_CODE_SESSION_ID"`, in
-    the same call as your next edit); the session band lists exactly the session's tasks. Start
-    every Agent description with the task id (`TASK-N planner`, `TASK-N editor step 2`); the band
-    shows running work by it. Statuses, in order, with the loop step that sets each:
+    the same call as your next edit); the session page lists exactly the session's tasks. Start
+    every Agent description with the task id (`TASK-N planner`, `TASK-N editor step 2`); the session
+    page shows running work by it. Statuses, in order, with the loop step that sets each:
 
     | Status         | Means                                                                            | Next move    | Set at       |
     | -------------- | -------------------------------------------------------------------------------- | ------------ | ------------ |

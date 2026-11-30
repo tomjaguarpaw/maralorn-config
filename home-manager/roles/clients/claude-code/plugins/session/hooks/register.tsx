@@ -110,7 +110,7 @@ export const questionLines = (
       ? list?.find(one => one.id === asked.taskId)
       : undefined
   return {
-    head: `Question · ${waited(asked.askedAt, at)} · `,
+    head: `Question · ${waited(asked.askedAt, at)}`,
     task:
       asked.kind !== 'task'
         ? null
@@ -178,6 +178,25 @@ export const renderPage = (title: string, view: SessionView): string => {
       }${list?.length === 0 ? 'No tasks assigned to this session.\n' : rest.map(item).join('')}`,
     )
   return sections.join('\n')
+}
+
+export const taskSummary = (
+  list: TaskRow[] | null,
+  state: 'running' | 'ended',
+): string => {
+  const counts = new Map<string, number>()
+  for (const row of list ?? [])
+    counts.set(row.status, (counts.get(row.status) ?? 0) + 1)
+  const total = list?.length ?? 0
+  const words =
+    list === null
+      ? 'Tasks'
+      : total === 0
+        ? 'No tasks'
+        : `${total} task${total === 1 ? '' : 's'} · ${[...counts]
+            .map(([status, n]) => `${n} ${statusWord(status)}`)
+            .join(', ')}`
+  return state === 'ended' ? `${words} · not updating` : words
 }
 
 const readDetail = async (
@@ -475,58 +494,21 @@ export const register: Register = on => {
     const { asked, list, at, state } = view
     if (asked === null && list === null && state !== 'ended') return next(e)
 
-    const waiting = (list ?? []).filter(isWaiting)
     const lines = asked === null ? null : questionLines(asked, list, at)
-    const head = (row: TaskRow): string => `${short(row.id)} ${row.title}`
-    const rest = (list ?? []).filter(row => !waiting.includes(row))
 
     return (
       <Box flexDirection="column">
-        {lines !== null && (
-          <Box flexDirection="column">
-            <Text bold>
-              {lines.head}
-              {page === null ? (
-                <Text dimColor>no page</Text>
-              ) : (
-                <Link href={page.url} label="open page" />
-              )}
-            </Text>
-            {lines.task !== null && <Text>{clip(lines.task, columns)}</Text>}
-          </Box>
-        )}
-        {waiting.length > 0 && (
-          <Box flexDirection="column">
-            <Text bold>Needs you</Text>
-            {waiting.map(row => (
-              <Box flexDirection="column">
-                <Text>{clip(head(row), columns)}</Text>
-                <Text>
-                  {clip(`  ${rowWords(row, view)}`, columns)}
-                </Text>
-              </Box>
-            ))}
-          </Box>
-        )}
-        {(list !== null || state === 'ended') && (
-          <Box flexDirection="column">
-            <Box flexDirection="row">
-              <Text bold>Tasks</Text>
-              {state === 'ended' && (
-                <Text dimColor> · not updating (backlog watch ended)</Text>
-              )}
-            </Box>
-            {list?.length === 0 && (
-              <Text dimColor>No tasks assigned to this session</Text>
-            )}
-            {rest.map(row => (
-              <Box flexDirection="column">
-                <Text>{clip(head(row), columns)}</Text>
-                <Text>{clip(`  ${rowWords(row, view)}`, columns)}</Text>
-              </Box>
-            ))}
-          </Box>
-        )}
+        {lines !== null && <Text bold>{lines.head}</Text>}
+        {lines?.task != null && <Text>{clip(lines.task, columns)}</Text>}
+        <Box flexDirection="row">
+          <Text>{taskSummary(list, state)}</Text>
+          <Text> · </Text>
+          {page === null ? (
+            <Text dimColor>no page</Text>
+          ) : (
+            <Link href={page.url} label="open page" />
+          )}
+        </Box>
       </Box>
     )
   })
@@ -541,6 +523,7 @@ export const register: Register = on => {
       <Box flexDirection="column">
         <Text bold>
           {lines.head}
+          {' · '}
           {page === null ? (
             <Text dimColor>no page</Text>
           ) : (

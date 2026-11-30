@@ -8,6 +8,7 @@ import {
   renderPage,
   short,
   splitJsonValues,
+  taskSummary,
   waited,
 } from './register'
 
@@ -91,9 +92,9 @@ const texts = async (ui: {
     'waiting',
     'blocked on T12',
     'planner running',
-    'not updating (backlog watch ended)',
+    'not updating',
   ]) {
-    const pattern = new RegExp(text.replace(/[()]/g, '\\$&'))
+    const pattern = new RegExp(text)
     if (await ui.find({ type: 'Text', text: pattern })) found.push(text)
   }
   return found
@@ -152,7 +153,7 @@ test('the band draws a task question with its head', async ($, on) => {
   await ui.unmount()
 })
 
-test('the band draws waiting rows, blockers, agents, a stale watch', async ($, on) => {
+test('the band sums the tasks up by status', async ($, on) => {
   on(
     'state.get',
     seeded({
@@ -160,40 +161,16 @@ test('the band draws waiting rows, blockers, agents, a stale watch', async ($, o
         row('TASK-2', 'plan-signoff'),
         row('TASK-3', 'approved', { isReady: false }),
       ],
-      details: {
-        'TASK-3': {
-          updatedAt: '2026-01-01T00:00:00Z',
-          blockedOn: ['TASK-12'],
-        },
-      },
-      agents: {
-        a1: { taskId: 'TASK-3', type: 'planner', label: '', isRunning: true },
-      },
       now: Date.parse('2026-01-01T02:00:00Z'),
       watch: 'ended',
     }),
   )
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect(await texts(ui)).toEqual([
-    'Needs you',
-    'waiting',
-    'blocked on T12',
-    'planner running',
-    'not updating (backlog watch ended)',
-  ])
-  expect((await ui.find({ type: 'Text', text: /waiting/ }))?.text).toBe(
-    '  sign-off, waiting 2h',
+  expect(await texts(ui)).toEqual(['not updating'])
+  expect((await ui.find({ type: 'Text', text: /tasks/ }))?.text).toBe(
+    '2 tasks · 1 sign-off, 1 approved · not updating',
   )
-  expect((await ui.find({ type: 'Text', text: /^T2 / }))?.text).toBe(
-    'T2 title TASK-2',
-  )
-  expect((await ui.find({ type: 'Text', text: /blocked on/ }))?.text).toBe(
-    '  approved, blocked on T12, planner running',
-  )
-  expect((await ui.find({ type: 'Text', text: /^T3 / }))?.text).toBe(
-    'T3 title TASK-3',
-  )
-  expect(await ui.find({ type: 'Text', text: /\(title/ })).toBeFalsy()
+  expect(await ui.find({ type: 'Text', text: /^T2 / })).toBeFalsy()
   await ui.unmount()
 })
 
@@ -201,9 +178,7 @@ test('a running watch with no tasks says so', async ($, on) => {
   on('state.get', seeded({ rows: [], watch: 'running' }))
   const live = await $.ui.mount({ ...BAND, surface: 'terminal' })
   expect(await texts(live)).toEqual([])
-  expect(
-    await live.find({ type: 'Text', text: /No tasks assigned/ }),
-  ).toBeTruthy()
+  expect(await live.find({ type: 'Text', text: /^No tasks$/ })).toBeTruthy()
   await live.unmount()
 })
 
@@ -289,31 +264,6 @@ test('agentLabel strips the repeated type word and needs a task id', () => {
     label: 'step 2',
   })
   expect(agentLabel('no id here', 'editor')).toBeNull()
-})
-
-test('a resumed agent the mod never saw shows as running', async ($, on) => {
-  const s = storing({ rows: [row('TASK-3', 'approved', { isReady: false })] })
-  on('state.get', s.get)
-  on('state.set', s.set)
-  on(
-    'agent.list',
-    () =>
-      ({
-        value: [
-          {
-            id: 'a9',
-            description: 'TASK-3 planner',
-            type: 'planner',
-            status: 'running',
-          },
-        ],
-      }) as never,
-  )
-  on('turn.start', (_, e) => ({ turnId: e.turnId }))
-  await $.turn.start({ agentId: 'a9', turnId: 't1', text: '' })
-  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
-  expect(await texts(ui)).toContain('planner running')
-  await ui.unmount()
 })
 
 const detail = (updatedAt: string, blocker: string) => ({
@@ -631,7 +581,7 @@ test('the dialog is framed by the question line and its link', async ($, on) => 
   await ui.unmount()
 })
 
-test('a pinned question comes before Needs you and Tasks', async ($, on) => {
+test('the band shows the question, then the task summary', async ($, on) => {
   await pinning($ as never, on as never, {
     seed: {
       rows: [
@@ -644,12 +594,32 @@ test('a pinned question comes before Needs you and Tasks', async ($, on) => {
   await call($ as never)({ task: 'TASK-1' })
   const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
   const shown = (await ui.findAll({ type: 'Text' })).map(one => one.text)
-  const question = shown.findIndex(text => /^Question · /.test(text))
-  const needs = shown.indexOf('Needs you')
-  const tasks = shown.indexOf('Tasks')
-  expect(question).toBe(0)
-  expect(needs).toBeGreaterThan(question)
-  expect(tasks).toBeGreaterThan(needs)
-  expect(shown).toContain('T3 title TASK-3')
+  expect(shown[0]).toMatch(/^Question · /)
+  const line = shown.indexOf('T1 title TASK-1, question')
+  expect(line).toBeGreaterThan(0)
+  const summary = shown.findIndex(text =>
+    text.startsWith('3 tasks · 1 question, 1 sign-off, 1 approved'),
+  )
+  expect(summary).toBeGreaterThan(line)
+  expect(shown).not.toContain('Needs you')
+  expect(shown).not.toContain('T3 title TASK-3')
   await ui.unmount()
+})
+
+test('the band links the page with nothing pinned', async ($, on) => {
+  await pinning($ as never, on as never)
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect((await ui.find({ type: 'Link' }))?.props).toMatchObject({
+    href: 'file:///home/u/git/agent-state/config/session-pages/s1.md',
+  })
+  expect(await ui.find({ type: 'Text', text: /^Question/ })).toBeFalsy()
+  await ui.unmount()
+})
+
+test('taskSummary counts the tasks by status', () => {
+  expect(taskSummary(null, 'running')).toBe('Tasks')
+  expect(taskSummary([], 'ended')).toBe('No tasks · not updating')
+  expect(taskSummary([row('TASK-1', 'question')] as never, 'running')).toBe(
+    '1 task · 1 question',
+  )
 })
