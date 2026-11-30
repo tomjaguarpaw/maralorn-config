@@ -96,6 +96,7 @@ in
             "gomuks"
             "graphs"
             "grist"
+            "grocy"
             "habitica"
             "habitica-hook"
             "home"
