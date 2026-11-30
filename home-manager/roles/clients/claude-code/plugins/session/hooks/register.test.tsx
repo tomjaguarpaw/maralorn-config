@@ -389,6 +389,7 @@ const pinning = async (
         exitCode: 0,
         stdout: JSON.stringify({
           task: {
+            title: 'title TASK-1',
             updatedAt: '2026-01-01T00:00:00Z',
             implementationNotes:
               options.notes === undefined ? 'fresh' : options.notes,
@@ -441,6 +442,14 @@ test('pinning a task without notes writes a placeholder', async ($, on) => {
   expect(writes.at(-1)?.text).toBe(
     '## T1 title TASK-1\n\n*No Implementation Notes yet.*',
   )
+})
+
+test('pinning a task the watch has not listed names it', async ($, on) => {
+  const { writes } = await pinning($ as never, on as never, {
+    seed: { rows: [] },
+  })
+  await call($ as never)({ task: 'TASK-1' })
+  expect(writes.at(-1)?.text).toBe('## T1 title TASK-1\n\nfresh')
 })
 
 test('clearing writes the empty page', async ($, on) => {

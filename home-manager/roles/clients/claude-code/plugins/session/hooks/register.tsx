@@ -125,11 +125,12 @@ const isWaiting = (row: TaskRow): boolean =>
 const readDetail = async (
   $: EngineInterface,
   id: string,
-): Promise<{ detail: TaskDetail; notes: string | null } | null> => {
+): Promise<{ detail: TaskDetail; title: string; notes: string | null } | null> => {
   const run = await $.process.run(['backlog', 'task', 'view', id, '--json'])
   if (run.exitCode !== 0) return null
   const { task } = JSON.parse(run.stdout) as {
     task: {
+      title: string
       updatedAt: string
       implementationNotes: string | null
       readiness?: { blockingDependencies?: string[] }
@@ -140,6 +141,7 @@ const readDetail = async (
       updatedAt: task.updatedAt,
       blockedOn: task.readiness?.blockingDependencies ?? [],
     },
+    title: task.title,
     notes: task.implementationNotes,
   }
 }
@@ -338,12 +340,7 @@ export const register: Register = on => {
       if (asked.kind === 'task') {
         const got = await readDetail($, asked.taskId)
         const notes = got?.notes ?? null
-        const askedRow = ((await read($, rows)) ?? []).find(
-          one => one.id === asked.taskId,
-        )
-        title = askedRow
-          ? `${short(asked.taskId)} ${askedRow.title}`
-          : short(asked.taskId)
+        title = got ? `${short(asked.taskId)} ${got.title}` : short(asked.taskId)
         hasNotes = notes !== null
         body = notes ?? '*No Implementation Notes yet.*'
       }
