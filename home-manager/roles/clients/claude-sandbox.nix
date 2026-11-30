@@ -209,7 +209,7 @@ let
   '';
   coordinatorSettings = pkgs.writeText "coordinator-settings.json" (
     builtins.toJSON {
-      autoCompactWindow = 125000;
+      autoCompactWindow = 133000;
       hooks = {
         PreCompact = [
           {
