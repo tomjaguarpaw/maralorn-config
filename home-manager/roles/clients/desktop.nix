@@ -18,6 +18,15 @@ let
     #show heading: set par(leading: 0.4em)
     #show heading: set block(above: 1.6em, below: 1.3em)
     #show raw: set text(font: "Inconsolata")
+    #show raw.line: it => box(it)
+    #show raw.where(block: true): it => context layout(size => {
+      let m = measure(it)
+      if m.width > size.width {
+        scale(size.width / m.width * 100%, reflow: true, origin: top + left, it)
+      } else {
+        it
+      }
+    })
     #show link: set text(fill: rgb("#1830c0"))
     #cmarker.render(
       read(sys.inputs.md),
