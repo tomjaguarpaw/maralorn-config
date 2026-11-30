@@ -1,0 +1,23 @@
+cabal-version: 3.4
+name: audio-labels
+version: 0.1.0.0
+build-type: Simple
+
+common common
+  ghc-options: -Wall
+  default-extensions:
+    NoImplicitPrelude
+    OverloadedStrings
+    UnicodeSyntax
+
+  default-language: GHC2024
+
+library
+  import: common
+  hs-source-dirs: lib
+  -- cabal-gild: discover lib
+  exposed-modules: AudioLabels
+  build-depends:
+    base,
+    relude,
+    text,
