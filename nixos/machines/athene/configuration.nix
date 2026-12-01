@@ -28,6 +28,8 @@ flake-inputs:
     hostId = "33ca7d62";
   };
 
+  hardware.intelgpu.computeRuntime = "legacy";
+
   myOptions.local.syncthing = {
     root = "/disk/persist/media/maralorn";
     versioning = {

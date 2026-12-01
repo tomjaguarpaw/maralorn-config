@@ -15,6 +15,7 @@ let
     "/disk/persist/var/lib/outline"
     "/disk/persist/var/lib/audiobookshelf"
     "/disk/persist/var/lib/grocy"
+    "/disk/persist/var/lib/jellyfin"
     "/disk/persist/var/www/rss"
     "/disk/persist/var/lib/private/gitea-runner/athene"
     "/disk/persist/var/lib/private/gitea-runner/forgejo-runner-key"
@@ -90,6 +91,10 @@ in
         "/disk/persist/home-assistant/home-assistant_v2.db*"
         "/disk/persist/var/lib/audiobookshelf/config/absdatabase.sqlite*"
         "/disk/persist/var/lib/grocy/grocy.db*"
+        "/disk/persist/var/lib/jellyfin/data/jellyfin.db*"
+
+        # Downloaded again by the service.
+        "/disk/persist/var/lib/jellyfin/metadata"
       ];
       repositories = [
         {
@@ -158,6 +163,10 @@ in
         {
           name = "grocy";
           path = "/disk/persist/var/lib/grocy/grocy.db";
+        }
+        {
+          name = "jellyfin";
+          path = "/disk/persist/var/lib/jellyfin/data/jellyfin.db";
         }
       ];
     };
