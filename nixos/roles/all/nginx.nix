@@ -40,39 +40,12 @@ in
     };
   };
 
-  systemd.services =
+  systemd.services.prometheus-nginx-exporter =
     let
-      hosts = builtins.attrNames config.services.nginx.virtualHosts;
-      makeConfig =
-        host:
-        let
-          restartSec = 120;
-          burst = 3;
-        in
-        {
-          name = "acme-${host}";
-          value = {
-            # Let's Encrypt Failed Validation Limit allows 5 retries per hour, per account, hostname and hour.
-            serviceConfig = {
-              Restart = "on-failure";
-              RestartSec = lib.mkForce restartSec; # Upstream sets 900s but does not change StartLimit
-            };
-            unitConfig = {
-              StartLimitIntervalSec = lib.mkForce (mylib.startLimitIntervalSec { inherit restartSec burst; });
-              StartLimitBurst = burst;
-            };
-          };
-        };
+      restartSec = 10;
     in
     {
-      prometheus-nginx-exporter =
-        let
-          restartSec = 10;
-        in
-        {
-          serviceConfig.RestartSec = restartSec;
-          unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
-        };
-    }
-    // builtins.listToAttrs (map makeConfig hosts);
+      serviceConfig.RestartSec = restartSec;
+      unitConfig.StartLimitIntervalSec = mylib.startLimitIntervalSec { inherit restartSec; };
+    };
 }
