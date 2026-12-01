@@ -59,6 +59,7 @@ in
             "rss"
             "mq"
             "grocy"
+            "jellyfin"
           ];
           hera = [
             "blog"
@@ -102,6 +103,7 @@ in
             "habitica-hook"
             "home"
             "inbox"
+            "jellyfin"
             "monitoring"
             "mq"
             "notes"
