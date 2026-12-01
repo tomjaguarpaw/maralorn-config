@@ -28,11 +28,16 @@ in
       wants = [ "jellyfin.service" ];
     };
   };
-  services.greetd = {
-    enable = true;
-    settings.default_session = {
-      user = "maralorn";
-      command = "${lib.getExe pkgs.cage} -d -s -- ${lib.getExe pkgs.jellyfin-desktop} --fullscreen --tv";
+  services = {
+    greetd = {
+      enable = true;
+      settings.default_session = {
+        user = "maralorn";
+        command = "${lib.getExe pkgs.cage} -d -s -- ${lib.getExe pkgs.jellyfin-desktop} --fullscreen --tv";
+      };
     };
+    udev.extraRules = ''
+      SUBSYSTEM=="input", ATTRS{name}=="ITE8708 CIR transceiver", ENV{LIBINPUT_IGNORE_DEVICE}="1"
+    '';
   };
 }
