@@ -9,7 +9,10 @@ let
   profileDir = "${stateDir}/profiles/00000000000000000000000000000001";
   settings = builtins.toJSON {
     version = 7;
-    sections.main.userWebClient = "https://jellyfin.maralorn.de";
+    sections.main = {
+      userWebClient = "https://jellyfin.maralorn.de";
+      forceAlwaysFS = true;
+    };
   };
 in
 {
@@ -29,7 +32,7 @@ in
     enable = true;
     settings.default_session = {
       user = "maralorn";
-      command = "${lib.getExe pkgs.cage} -s -- ${lib.getExe pkgs.jellyfin-desktop} --fullscreen --tv";
+      command = "${lib.getExe pkgs.cage} -d -s -- ${lib.getExe pkgs.jellyfin-desktop} --fullscreen --tv";
     };
   };
 }
