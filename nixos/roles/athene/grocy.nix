@@ -24,6 +24,12 @@ in
       extraConfig = ''
         Setting('AUTH_CLASS', 'Grocy\Middleware\ReverseProxyAuthMiddleware');
         Setting('REVERSE_PROXY_AUTH_USE_ENV', true);
+        Setting('FEATURE_FLAG_RECIPES', false);
+        Setting('FEATURE_FLAG_CHORES', false);
+        Setting('FEATURE_FLAG_TASKS', false);
+        Setting('FEATURE_FLAG_BATTERIES', false);
+        Setting('FEATURE_FLAG_EQUIPMENT', false);
+        Setting('FEATURE_FLAG_CALENDAR', false);
       '';
     };
     kanidm.provision.systems.oauth2.${clientId} = {
