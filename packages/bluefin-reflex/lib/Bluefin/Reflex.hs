@@ -53,7 +53,8 @@ dynToEv = \r dyn' → build r $ do
   pure $ leftmost [updated dyn', current dyn' <@ pb]
 
 dynEffEv
-  ∷ (e :> es, Handle (h t)) ⇒ Build h t root e → Dynamic t (BuildAction h t root (Event t b)) → Eff es (Event t b)
+  ∷ (e :> es, Handle (h t))
+  ⇒ Build h t root e → Dynamic t (BuildAction h t root (Event t b)) → Eff es (Event t b)
 dynEffEv = \r dyn' → do
   ev ← dynEff r dyn'
   build r $ switchHold never ev
