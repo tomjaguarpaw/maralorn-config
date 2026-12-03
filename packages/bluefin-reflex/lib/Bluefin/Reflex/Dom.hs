@@ -137,14 +137,7 @@ inWidget = \runInLocalContext act → do
                     , jsContext
                     , requesterSelector = domRequesterSelector
                     }
-            , runWithReplaceImpl = \r' initial ev →
-                withEffToIO_ r'.spiderData.io \runInEs →
-                  runInEs $
-                    useImpl $
-                      runWithDomDataInBuildRow r' $
-                        runWithReplace
-                          (actionInWidget r'.spiderData.io runInEs initial)
-                          (actionInWidget r'.spiderData.io runInEs <$> ev)
+            , runWithReplaceImpl = runWithReplaceDom
             }
        in
         useImplIn act r
@@ -168,6 +161,22 @@ actionInWidget = \io runInEs act →
   inWidget
     (\action → runInEs $ useImpl $ action io)
     (\r → useImplUnder $ runAction act r)
+
+runWithReplaceDom
+  ∷ ∀ root es' r b
+   . root :> es'
+  ⇒ Build Dom (SpiderTimeline Global) es'
+  → BuildAction Dom (SpiderTimeline Global) root r
+  → Event (SpiderTimeline Global) (BuildAction Dom (SpiderTimeline Global) root b)
+  → Eff es' (r, Event (SpiderTimeline Global) b)
+runWithReplaceDom r' initial ev =
+  withEffToIO_ r'.spiderData.io \runInEs →
+    runInEs $
+      useImpl $
+        runWithDomDataInBuildRow r' $
+          runWithReplace
+            (actionInWidget r'.spiderData.io runInEs initial)
+            (actionInWidget r'.spiderData.io runInEs <$> ev)
 
 -- runReflexDomGUI
 --   :: ei :> es

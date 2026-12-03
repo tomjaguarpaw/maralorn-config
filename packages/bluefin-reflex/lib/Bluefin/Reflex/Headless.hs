@@ -68,14 +68,7 @@ inHeadlessApp ioRoot runInRoot network = do
           MkBuild
             { spiderData
             , payload = Headless
-            , runWithReplaceImpl = \r' initial ev →
-                withEffToIO_ r'.spiderData.io \runInEs →
-                  runInEs $
-                    useImpl $
-                      reflexRunSpiderDataInBuildRow r'.spiderData $
-                        runWithReplace
-                          (inHeadlessApp r'.spiderData.io (\action → runInEs $ useImpl action) initial)
-                          (inHeadlessApp r'.spiderData.io (\action → runInEs $ useImpl action) <$> ev)
+            , runWithReplaceImpl = runWithReplaceHeadless
             }
     makeOp $ useImplUnder @root @(e :& es) @(e :& es) $ runAction network r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState
@@ -102,6 +95,22 @@ reflexRunSpiderDataInBuildRow
     )
   → Eff es r
 reflexRunSpiderDataInBuildRow = reflexRunSpiderData
+
+runWithReplaceHeadless
+  ∷ ∀ x root es' r b
+   . (HasSpiderTimeline x, root :> es')
+  ⇒ Build Headless (SpiderTimeline x) es'
+  → BuildAction Headless (SpiderTimeline x) root r
+  → Event (SpiderTimeline x) (BuildAction Headless (SpiderTimeline x) root b)
+  → Eff es' (r, Event (SpiderTimeline x) b)
+runWithReplaceHeadless r' initial ev =
+  withEffToIO_ r'.spiderData.io \runInEs →
+    runInEs $
+      useImpl $
+        reflexRunSpiderDataInBuildRow r'.spiderData $
+          runWithReplace
+            (inHeadlessApp r'.spiderData.io (\action → runInEs $ useImpl action) initial)
+            (inHeadlessApp r'.spiderData.io (\action → runInEs $ useImpl action) <$> ev)
 
 --- Everything below this point is basically copied from Reflex.Host.Headless
 
