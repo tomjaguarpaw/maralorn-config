@@ -71,7 +71,7 @@ runApp io prompts = \app → runKleisliProgram interpret app ()
       initial ← build r $ sample (current prompt)
       updates ← effIO io newTChanIO
       -- Forward every later value of the prompt 'Dynamic' to the running session.
-      _ ← performEffEvent r $ ffor (updated prompt) \p → effIO io $ atomically $ writeTChan updates p
+      _ ← performEffEvent @e r $ ffor (updated prompt) \p → effIO io $ atomically $ writeTChan updates p
       -- The widget body runs once, when this question becomes active, so we
       -- enqueue a single prompt session straight away. The session draws the
       -- prompt and, on every update, kills the in-flight prompt thread and

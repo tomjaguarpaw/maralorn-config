@@ -217,7 +217,7 @@ runApp io screen pending = \app → runKleisliProgram interpret app ()
       initial ← build r $ sample (current prompt)
       n ← effIO io $ atomically $ open screen pending \n → renderPage n input fire initial
       -- Only the newest render job is kept; typst runs on the render thread.
-      _ ← performEffEvent r $ ffor (updated prompt) \p →
+      _ ← performEffEvent @e r $ ffor (updated prompt) \p →
         effIO io $ atomically $ update screen pending n (renderPage n input fire p)
       pure ev
 

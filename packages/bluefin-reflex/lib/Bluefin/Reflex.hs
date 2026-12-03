@@ -27,36 +27,35 @@ import Relude hiding (Handle, State)
 liftEff ∷ Eff e a → BuildAction h t e a
 liftEff = \act → dslBuilderEff \_ → useImpl act
 
-buildAction ∷ (∀ ei. Reflex t ⇒ Build h t root ei → Eff (ei :& root) a) → BuildAction h t root a
+buildAction ∷ (∀ ei. Reflex t ⇒ Build h t ei → Eff (ei :& root) a) → BuildAction h t root a
 buildAction = \f → dslBuilderEff \r@MkBuild{spiderData = MkSpiderData{}} → f r
 
 runWithReplaceEff
   ∷ ∀ h t root e es r b
    . (e :> es, root :> es, Handle (h t))
-  ⇒ Build h t root e
+  ⇒ Build h t e
   → BuildAction h t root r
   → Event t (BuildAction h t root b)
   → Eff es (r, Event t b)
 runWithReplaceEff = \r initial ev →
-  let r' ∷ Build h t root es
+  let r' ∷ Build h t es
       r' = mapHandle r
    in case r' of
         MkBuild{runWithReplaceImpl} → runWithReplaceImpl r' initial ev
 
-dynEff
-  ∷ (e :> es, root :> es, Handle (h t)) ⇒ Build h t root e → Dynamic t (BuildAction h t root a) → Eff es (Event t a)
+dynEff ∷ (e :> es, root :> es, Handle (h t)) ⇒ Build h t e → Dynamic t (BuildAction h t root a) → Eff es (Event t a)
 dynEff = \r dyn' → do
   in_ev ← dynToEv r dyn'
   snd <$> runWithReplaceEff r pass in_ev
 
-dynToEv ∷ e :> es ⇒ Build h t root e → Dynamic t a → Eff es (Event t a)
+dynToEv ∷ e :> es ⇒ Build h t e → Dynamic t a → Eff es (Event t a)
 dynToEv = \r dyn' → build r $ do
   pb ← getPostBuild
   pure $ leftmost [updated dyn', current dyn' <@ pb]
 
 dynEffEv
-  ∷ (e :> es, root :> es, Handle (h t))
-  ⇒ Build h t root e → Dynamic t (BuildAction h t root (Event t b)) → Eff es (Event t b)
+  ∷ ∀ h t root e es b
+   . (e :> es, root :> es, Handle (h t)) ⇒ Build h t e → Dynamic t (BuildAction h t root (Event t b)) → Eff es (Event t b)
 dynEffEv = \r dyn' → do
   ev ← dynEff r dyn'
   build r $ switchHold never ev
@@ -98,18 +97,18 @@ type MonadReflex t m =
   , PostBuild t m
   )
 
-performEffEvent ∷ (er :> es, root :> es) ⇒ Build s t root er → Event t (Eff root a) → Eff es (Event t a)
-performEffEvent = \MkBuild{ioRoot, spiderData} ev →
-  withEffToIO_ ioRoot \runInIO →
+performEffEvent ∷ ∀ root er es s t a. (er :> es, root :> es) ⇒ Build s t er → Event t (Eff root a) → Eff es (Event t a)
+performEffEvent = \MkBuild{spiderData = d@MkSpiderData{io}} ev →
+  withEffToIO_ (mapHandle io ∷ IOE es) \runInIO →
     runInIO $
-      reflexRunSpiderData spiderData $
+      reflexRunSpiderData d $
         performEvent $
           liftIO . runInIO . useImpl <$> ev
 
 build
-  ∷ ∀ a t root e es r
+  ∷ ∀ a t e es r
    . e :> es
-  ⇒ Build a t root e
+  ⇒ Build a t e
   → (∀ m. MonadReflex t m ⇒ m r)
   → Eff es r
 build r a = reflexRunSpiderData r.spiderData a
@@ -117,7 +116,7 @@ build r a = reflexRunSpiderData r.spiderData a
 buildIO
   ∷ (er :> es, eio :> es)
   ⇒ IOE eio
-  → Build a t root er
+  → Build a t er
   → (∀ m. MonadReflexIO t m ⇒ m r)
   → Eff es r
 buildIO _ r a = reflexRunSpiderData r.spiderData a

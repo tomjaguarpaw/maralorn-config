@@ -38,9 +38,10 @@ runApp io = \app → runKleisliProgram interpret app ()
 -- | Render a question that tracks the prompt 'Dynamic': on every update the
 -- inner widget is torn down and rebuilt from the fresh 'Prompt' (via 'dynEffEv'),
 -- and the answer event follows the current build.
-renderQuery ∷ e :> es ⇒ IOE e → Input opts res → Dynamic t (Prompt opts) → BuildAction Dom t es (Event t res)
+renderQuery
+  ∷ ∀ e es t opts res. e :> es ⇒ IOE e → Input opts res → Dynamic t (Prompt opts) → BuildAction Dom t es (Event t res)
 renderQuery io = \input prompt → buildAction \r →
-  dynEffEv r $ ffor prompt (renderPrompt io input)
+  dynEffEv @Dom @t @es r $ ffor prompt (renderPrompt io input)
 
 -- | Render one snapshot of the prompt: the typst 'msg' as SVG above the input
 -- widget that collects the answer. The typst source is recompiled on every rebuild.
@@ -178,8 +179,8 @@ runDomDialog
   ∷ IOE es
   → ( ∀ ei
        . ei <: es
-      ⇒ BFWidget es es ()
-      → BFWidget es es ()
+      ⇒ BFWidget es ()
+      → BFWidget es ()
       → IOE ei
       → Eff es ()
     )
@@ -192,9 +193,9 @@ runDomDialog = \io engine app →
     io
 
 runDomDialogHead
-  ∷ ∀ root er es t
+  ∷ ∀ er es t
    . (Reflex t, er :> es)
-  ⇒ Build Dom t root er
+  ⇒ Build Dom t er
   → Eff es ()
 runDomDialogHead = \r → do
   el r "style" $ \r' →
@@ -209,7 +210,7 @@ css = $$(bindCode createCss liftTyped)
 runDomDialogBody
   ∷ ∀ t e es er
    . (Reflex t, e <: es, er <: es)
-  ⇒ Build Dom t e er
+  ⇒ Build Dom t er
   → IOE e
   → App e t
   → Eff es ()

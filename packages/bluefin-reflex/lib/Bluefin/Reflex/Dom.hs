@@ -38,65 +38,63 @@ instance e <: es ⇒ OneWayCoercible (Dom t e) (Dom t es) where
   oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \DomHandle{env, jsContext, jsmRequesterState, requesterSelector} →
     DomHandle{env, jsContext, jsmRequesterState = mapHandle jsmRequesterState, requesterSelector}
 
-type BFWidget root es a = ∀ t e. Reflex t ⇒ Build Dom t root e → Eff (e :& es) a
+type BFWidget es a = ∀ t e. Reflex t ⇒ Build Dom t e → Eff (e :& es) a
 
-type BFPartWidget t root es a = ∀ e. Reflex t ⇒ Build Dom t root e → Eff (e :& es) a
+type BFPartWidget t es a = ∀ e. Reflex t ⇒ Build Dom t e → Eff (e :& es) a
 
-type BFWidgetIntern root es a = ∀ e. Build Dom (SpiderTimeline Global) root e → Eff (e :& es) a
+type BFWidgetIntern es a = ∀ e. Build Dom (SpiderTimeline Global) e → Eff (e :& es) a
 
 runReflexDom
   ∷ ∀ ei es
    . ei :> es
   ⇒ (JSM () → IO ())
-  → BFWidget es es ()
-  → BFWidget es es ()
+  → BFWidget es ()
+  → BFWidget es ()
   → IOE ei
   → Eff es ()
 runReflexDom = \runner html_head body io → withEffToIO_ io \runInIO → do
   let io' = mapHandle io
       runInRoot ∷ ∀ r. (IOE es → Eff es r) → IO r
       runInRoot = \act → runInIO $ act io'
-      widget = inWidget io' runInRoot
+      widget = inWidget runInRoot
   runner $ mainWidgetWithHead (widget html_head) (widget body)
 
 withDom
   ∷ e :> es
-  ⇒ Build Dom t root e
+  ⇒ Build Dom t e
   → (∀ m r. (DomBuilder t m, MonadReflex t m) ⇒ m r → m r)
-  → BFPartWidget t root es a
+  → BFPartWidget t es a
   → Eff es a
-withDom = \r@MkBuild{payload = DomHandle{}, spiderData = MkSpiderData{io}, ioRoot} runner inner →
+withDom = \r@MkBuild{payload = DomHandle{}, spiderData = MkSpiderData{io}} runner inner →
   withEffToIO_ io \runInLocalContext →
     runInLocalContext $
       runWithDomData
         r
         ( runner
             ( inWidget
-                ioRoot
                 (\act → runInLocalContext $ act (mapHandle io))
                 inner
             )
         )
 
-elAttr ∷ e :> es ⇒ Build Dom t root e → Text → Map Text Text → BFPartWidget t root es a → Eff es a
+elAttr ∷ e :> es ⇒ Build Dom t e → Text → Map Text Text → BFPartWidget t es a → Eff es a
 elAttr r t attr = withDom r (Dom.elAttr t attr)
 
-elClass ∷ e :> es ⇒ Build Dom t root e → Text → Text → BFPartWidget t root es a → Eff es a
+elClass ∷ e :> es ⇒ Build Dom t e → Text → Text → BFPartWidget t es a → Eff es a
 elClass r t cls inner = elAttr r t ("class" =: cls) inner
 
-elClss ∷ e :> es ⇒ Build Dom t root e → Text → [Text] → BFPartWidget t root es a → Eff es a
+elClss ∷ e :> es ⇒ Build Dom t e → Text → [Text] → BFPartWidget t es a → Eff es a
 elClss r tg clss = elClass r tg (Text.unwords clss)
 
-el ∷ e :> es ⇒ Build Dom t root e → Text → BFWidget root es a → Eff es a
+el ∷ e :> es ⇒ Build Dom t e → Text → BFWidget es a → Eff es a
 el r t inner = elAttr r t mempty inner
 
 inWidget
-  ∷ ∀ root es a
-   . IOE root
-  → (∀ r. (IOE es → Eff es r) → IO r)
-  → BFWidgetIntern root es a
+  ∷ ∀ es a
+   . (∀ r. (IOE es → Eff es r) → IO r)
+  → BFWidgetIntern es a
   → (∀ x. Widget x a)
-inWidget = \ioRoot runInLocalContext act → do
+inWidget = \runInLocalContext act → do
   env ← unsafeHydrationDomBuilderT ask
   jsmRequesterPre ← unsafeHydrationDomBuilderT . lift . RequesterT $ MTL.get
   jsContext ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . lift . lift . WithJSContextSingleton $ ask
@@ -139,15 +137,14 @@ inWidget = \ioRoot runInLocalContext act → do
                     , jsContext
                     , requesterSelector = domRequesterSelector
                     }
-            , ioRoot
             , runWithReplaceImpl = \r' initial ev →
-                withEffToIO_ r'.ioRoot \runInEs →
+                withEffToIO_ r'.spiderData.io \runInEs →
                   runInEs $
                     useImpl $
                       runWithDomDataInBuildRow r' $
                         runWithReplace
-                          (actionInWidget r'.ioRoot (\action → runInEs $ useImpl action) initial)
-                          (actionInWidget r'.ioRoot (\action → runInEs $ useImpl action) <$> ev)
+                          (actionInWidget r'.spiderData.io runInEs initial)
+                          (actionInWidget r'.spiderData.io runInEs <$> ev)
             }
        in
         useImplIn act r
@@ -166,9 +163,11 @@ inWidget = \ioRoot runInLocalContext act → do
   pure a
 
 actionInWidget
-  ∷ IOE root → (∀ r. Eff root r → IO r) → BuildAction Dom (SpiderTimeline Global) root a → Widget x a
-actionInWidget = \ioRoot runInRoot act →
-  inWidget ioRoot (\action → runInRoot $ useImpl $ action ioRoot) (runAction act)
+  ∷ root :> es ⇒ IOE es → (∀ r. Eff es r → IO r) → BuildAction Dom (SpiderTimeline Global) root a → Widget x a
+actionInWidget = \io runInEs act →
+  inWidget
+    (\action → runInEs $ useImpl $ action io)
+    (\r → useImplUnder $ runAction act r)
 
 -- runReflexDomGUI
 --   :: ei :> es
@@ -181,8 +180,8 @@ actionInWidget = \ioRoot runInRoot act →
 runReflexDomServer
   ∷ ei :> es
   ⇒ Int
-  → BFWidget es es ()
-  → BFWidget es es ()
+  → BFWidget es ()
+  → BFWidget es ()
   → IOE ei
   → Eff es ()
 runReflexDomServer = \port → runReflexDom \app → do
@@ -198,7 +197,7 @@ unsafeHydrationDomBuilderT
 unsafeHydrationDomBuilderT = unsafeCoerce
 
 runWithDomData
-  ∷ ∀ t root e es r. e :> es ⇒ Build Dom t root e → (∀ x. Widget x r) → Eff es r
+  ∷ ∀ t e es r. e :> es ⇒ Build Dom t e → (∀ x. Widget x r) → Eff es r
 runWithDomData MkBuild{spiderData, payload = d@(DomHandle env con _ _)} act = do
   modifyM @es d.jsmRequesterState \jsmPreState →
     modifyM @es (spiderData.requesterStateHandle) \preState →
@@ -215,15 +214,15 @@ runWithDomData MkBuild{spiderData, payload = d@(DomHandle env con _ _)} act = do
           preState
 
 runWithDomDataInBuildRow
-  ∷ Build Dom t root es
+  ∷ Build Dom t es
   → (∀ x. Widget x r)
   → Eff es r
 runWithDomDataInBuildRow = runWithDomData
 
 dom
-  ∷ ∀ t root e es r
+  ∷ ∀ t e es r
    . e :> es
-  ⇒ Build Dom t root e
+  ⇒ Build Dom t e
   → (∀ m. (MonadWidget t m, MonadReflex t m) ⇒ m r)
   → Eff es r
 dom rd@MkBuild{payload = DomHandle{}} act = runWithDomData rd act
