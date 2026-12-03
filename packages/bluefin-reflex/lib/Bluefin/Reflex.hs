@@ -31,19 +31,17 @@ buildAction ∷ (∀ ei. Reflex t ⇒ Build h t root ei → Eff (ei :& root) a) 
 buildAction = \f → dslBuilderEff \r@MkBuild{spiderData = MkSpiderData{}} → f r
 
 runWithReplaceEff
-  ∷ (e :> es, root :> es, Handle (h t))
+  ∷ ∀ h t root e es r b
+   . (e :> es, root :> es, Handle (h t))
   ⇒ Build h t root e
   → BuildAction h t root r
   → Event t (BuildAction h t root b)
   → Eff es (r, Event t b)
-runWithReplaceEff = \MkBuild{ioRoot, runWithReplaceImpl} initial ev →
-  withEffToIO_ ioRoot \runInEs →
-    runInEs $
-      useImpl $
-        runWithReplaceImpl
-          (\act → runInEs $ useImpl $ act ioRoot)
-          initial
-          ev
+runWithReplaceEff = \r initial ev →
+  let r' ∷ Build h t root es
+      r' = mapHandle r
+   in case r' of
+        MkBuild{runWithReplaceImpl} → runWithReplaceImpl r' initial ev
 
 dynEff
   ∷ (e :> es, root :> es, Handle (h t)) ⇒ Build h t root e → Dynamic t (BuildAction h t root a) → Eff es (Event t a)

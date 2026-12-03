@@ -30,12 +30,14 @@ runReflexHeadless io network =
   withEffToIO_ io \runInIO →
     runHeadlessApp $
       inHeadlessApp
-        (\act → runInIO $ act (mapHandle io))
+        (mapHandle io)
+        (\action → runInIO $ useImpl action)
         (dslBuilderEff network)
 
 inHeadlessApp
   ∷ HasSpiderTimeline x
-  ⇒ (∀ r. (IOE root → Eff root r) → IO r)
+  ⇒ IOE root
+  → (∀ r. Eff root r → IO r)
   → BuildAction Headless (SpiderTimeline x) root b
   → TriggerEventT
       (SpiderTimeline x)
@@ -44,30 +46,33 @@ inHeadlessApp
           (PerformEventT (SpiderTimeline x) (SpiderHost x))
       )
       b
-inHeadlessApp runInRoot network = do
+inHeadlessApp ioRoot runInRoot network = do
   triggerChan ← TriggerEventT ask
   postBuild ← getPostBuild
   initialRequesterState ← lift . lift . PerformEventT . RequesterT $ MTL.get
   requesterSelector ← lift . lift . PerformEventT . RequesterT . lift $ ask
-  (ret, finalState) ← liftIO . runInRoot $ \io → runModify initialRequesterState \requesterStateHandle → do
+  (ret, finalState) ← liftIO . runInRoot $ runModify initialRequesterState \requesterStateHandle → do
     let spiderData =
           MkSpiderData
             { triggerChan
             , postBuild
             , requesterStateHandle = mapHandle requesterStateHandle
             , requesterSelector
-            , io = mapHandle io
+            , io = mapHandle ioRoot
             }
     let r =
           MkBuild
             { spiderData
             , payload = Headless
-            , ioRoot = io
-            , runWithReplaceImpl = \runRootAction initial ev →
-                reflexRunSpiderData spiderData $
-                  runWithReplace
-                    (inHeadlessApp runRootAction initial)
-                    (inHeadlessApp runRootAction <$> ev)
+            , ioRoot
+            , runWithReplaceImpl = \r' initial ev →
+                withEffToIO_ r'.ioRoot \runInEs →
+                  runInEs $
+                    useImpl $
+                      reflexRunSpiderDataInBuildRow r'.spiderData $
+                        runWithReplace
+                          (inHeadlessApp r'.ioRoot (\action → runInEs $ useImpl action) initial)
+                          (inHeadlessApp r'.ioRoot (\action → runInEs $ useImpl action) <$> ev)
             }
     useImplIn (runAction network) r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState
@@ -79,6 +84,21 @@ data Headless t es = Headless
 
 instance e <: es ⇒ OneWayCoercible (Headless t e) (Headless t es) where
   oneWayCoercibleImpl = gOneWayCoercible
+
+reflexRunSpiderDataInBuildRow
+  ∷ SpiderData t es
+  → ( ∀ x
+       . (SpiderTimeline x ~ t, HasSpiderTimeline x)
+      ⇒ TriggerEventT
+          (SpiderTimeline x)
+          ( PostBuildT
+              (SpiderTimeline x)
+              (PerformEventT (SpiderTimeline x) (SpiderHost x))
+          )
+          r
+    )
+  → Eff es r
+reflexRunSpiderDataInBuildRow = reflexRunSpiderData
 
 --- Everything below this point is basically copied from Reflex.Host.Headless
 

@@ -33,23 +33,24 @@ data Build a t (root ∷ Effects) (es ∷ Effects) where
       , ioRoot ∷ IOE root
       -- ^ Retained as a capability so operations can make a runner in a row containing @root@.
       , runWithReplaceImpl
-          ∷ ∀ r b
-           . (∀ x. (IOE root → Eff root x) → IO x)
+          ∷ ∀ es' r b
+           . root :> es'
+          ⇒ Build a t root es'
           → BuildAction a t root r
           → Event t (BuildAction a t root b)
-          → Eff es (r, Event t b)
-      -- ^ Supplied by the caller, since this 'Build' can be widened to rows that omit @root@.
+          → Eff es' (r, Event t b)
+      -- ^ Run against the caller's widened handle, whose row contains @root@.
       }
     → Build a t root es
   deriving Handle via OneWayCoercibleHandle (Build a t root)
 
 instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Build a t root e) (Build a t root es) where
-  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkBuild{spiderData, payload, ioRoot, runWithReplaceImpl} →
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkBuild{spiderData, payload, ioRoot, runWithReplaceImpl = impl} →
     MkBuild
       { spiderData = mapHandle spiderData
       , payload = mapHandle payload
       , ioRoot
-      , runWithReplaceImpl = \runInRoot initial ev → useImpl (runWithReplaceImpl runInRoot initial ev)
+      , runWithReplaceImpl = \widenedBuild initial ev → impl widenedBuild initial ev
       }
 
 type BuildAction h t root = DslBuilderEff (Build h t root) root

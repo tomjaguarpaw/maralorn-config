@@ -140,11 +140,14 @@ inWidget = \ioRoot runInLocalContext act → do
                     , requesterSelector = domRequesterSelector
                     }
             , ioRoot
-            , runWithReplaceImpl = \runInRoot initial ev →
-                runWithDomData r $
-                  runWithReplace
-                    (actionInWidget ioRoot runInRoot initial)
-                    (actionInWidget ioRoot runInRoot <$> ev)
+            , runWithReplaceImpl = \r' initial ev →
+                withEffToIO_ r'.ioRoot \runInEs →
+                  runInEs $
+                    useImpl $
+                      runWithDomDataInBuildRow r' $
+                        runWithReplace
+                          (actionInWidget r'.ioRoot (\action → runInEs $ useImpl action) initial)
+                          (actionInWidget r'.ioRoot (\action → runInEs $ useImpl action) <$> ev)
             }
        in
         useImplIn act r
@@ -163,8 +166,9 @@ inWidget = \ioRoot runInLocalContext act → do
   pure a
 
 actionInWidget
-  ∷ IOE root → (∀ r. (IOE root → Eff root r) → IO r) → BuildAction Dom (SpiderTimeline Global) root a → Widget x a
-actionInWidget = \ioRoot runInRoot act → inWidget ioRoot runInRoot (runAction act)
+  ∷ IOE root → (∀ r. Eff root r → IO r) → BuildAction Dom (SpiderTimeline Global) root a → Widget x a
+actionInWidget = \ioRoot runInRoot act →
+  inWidget ioRoot (\action → runInRoot $ useImpl $ action ioRoot) (runAction act)
 
 -- runReflexDomGUI
 --   :: ei :> es
@@ -209,6 +213,12 @@ runWithDomData MkBuild{spiderData, payload = d@(DomHandle env con _ _)} act = do
           env
           jsmPreState
           preState
+
+runWithDomDataInBuildRow
+  ∷ Build Dom t root es
+  → (∀ x. Widget x r)
+  → Eff es r
+runWithDomDataInBuildRow = runWithDomData
 
 dom
   ∷ ∀ t root e es r
