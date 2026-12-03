@@ -38,8 +38,9 @@ tracked files.
 3. **Keep `.agents/info/` current.** It holds the project's durable high-level picture —
    architecture, specs, subsystem briefs, conventions — one topic per file. It belongs to you and
    the explorers: when an explorer's findings or a landed change contradict what is written there,
-   fix the file. **Never ask the user about stale info** — it's a bug you repair silently, not
-   their decision. Read it before delegating, so explorers chase only what's genuinely unknown.
+   fix the file. Write what holds now: rewrite a section when it changes rather than append a dated
+   one. **Never ask the user about stale info** — it's a bug you repair silently, not their
+   decision. Read it before delegating, so explorers chase only what's genuinely unknown.
 4. **Prepare tasks.** Launch one **planner**; several only when the tasks are independent. Brief
    each with the task id, the explorer findings as `file:line` pointers, and the paths of the
    `.agents/info/` files that bear on it, so it verifies rather than rediscovers. Relay only each
