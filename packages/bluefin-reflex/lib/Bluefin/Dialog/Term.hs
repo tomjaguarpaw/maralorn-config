@@ -6,8 +6,9 @@ import Bluefin.Dialog.Definition (Input (..))
 import Bluefin.Dialog.Keys (assignKeys)
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Reflex (BuildAction (MkBuildAction), build, buildAction, performEffEvent)
+import Bluefin.Reflex (build, buildAction, performEffEvent)
 import Bluefin.Reflex.Headless (runReflexHeadless)
+import Bluefin.Reflex.Internal (runAction)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
 import Control.Concurrent.Async (race, race_, waitSTM, withAsync)
@@ -49,8 +50,7 @@ runTermDialog
 runTermDialog io = \app → withEffToIO_ io \runInIO → do
   prompts ← newTChanIO
   race_ (supervisePrompts prompts) $ runInIO $ runReflexHeadless io \r →
-    let MkBuildAction act = runWidget' (runApp io prompts app)
-     in act r
+    runAction (runWidget' (runApp io prompts app)) r
 
 -- | Run queued prompts on a dedicated thread, off the reflex host thread, so a
 -- blocking prompt never stalls the reflex runtime. Prompts are run in the order

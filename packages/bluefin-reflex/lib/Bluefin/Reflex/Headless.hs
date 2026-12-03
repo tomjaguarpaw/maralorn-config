@@ -5,6 +5,7 @@ module Bluefin.Reflex.Headless (runReflexHeadless) where
 
 import Bluefin.Capability.Modify (runModify)
 import Bluefin.Compound
+import Bluefin.DslBuilderEff (dslBuilderEff)
 import Bluefin.Eff
 import Bluefin.IO (IOE, withEffToIO_)
 import Bluefin.Reflex
@@ -30,7 +31,7 @@ runReflexHeadless io network =
     runHeadlessApp $
       inHeadlessApp
         (\act → runInIO $ act (mapHandle io))
-        (MkBuildAction network)
+        (dslBuilderEff network)
 
 inHeadlessApp
   ∷ HasSpiderTimeline x

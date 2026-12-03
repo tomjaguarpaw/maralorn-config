@@ -8,6 +8,7 @@ import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex
 import Bluefin.Reflex.Dom
+import Bluefin.Reflex.Internal (runAction)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire)
 import Control.Arrow.Operational (runKleisliProgram)
 import Control.Concurrent.Async (concurrently)
@@ -213,5 +214,5 @@ runDomDialogBody
   → App e t
   → Eff es ()
 runDomDialogBody = \r io app → do
-  let MkWidget (MkBuildAction body) = runApp io app
-  makeOp $ useImplUnder $ void (body (mapHandle r))
+  let MkWidget action = runApp io app
+  makeOp $ useImplUnder $ void (runAction action (mapHandle r))

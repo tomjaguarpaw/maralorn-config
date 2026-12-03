@@ -1,6 +1,6 @@
 module Bluefin.Reflex.Internal
   ( Build (..)
-  , BuildAction (..)
+  , BuildAction
   , runAction
   , SpiderData (..)
   , reflexRunSpiderData
@@ -11,10 +11,10 @@ where
 
 import Bluefin.Capability.Modify (Modify, get, put)
 import Bluefin.Compound
+import Bluefin.DslBuilderEff (DslBuilderEff, runDslBuilderEffMappedArgs)
 import Bluefin.Eff
 import Bluefin.IO
 import Control.Concurrent (Chan)
-import Control.Monad (ap)
 import Data.Dependent.Sum (DSum)
 import GHC.Base qualified as GHC
 import Reflex hiding (runRequesterT)
@@ -49,22 +49,10 @@ instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Build a t root e) (Build a
       , runWithReplaceImpl = \initial ev → useImpl (runWithReplaceImpl initial ev)
       }
 
-newtype BuildAction h t root a = MkBuildAction (∀ ei. Build h t root ei → Eff (ei :& root) a)
+type BuildAction h t root = DslBuilderEff (Build h t root) root
 
-instance Functor (BuildAction h t root) where
-  fmap f (MkBuildAction act) = MkBuildAction $ fmap f . act
-
-instance Applicative (BuildAction h t root) where
-  pure x = MkBuildAction \_ → pure x
-  (<*>) = ap
-
-instance Monad (BuildAction h t root) where
-  MkBuildAction act >>= f = MkBuildAction \r → do
-    a ← act r
-    runAction (f a) r
-
-runAction ∷ BuildAction h t root a → Build h t root e → Eff (e :& root) a
-runAction = \(MkBuildAction act) → act
+runAction ∷ Handle (h t) ⇒ BuildAction h t root a → Build h t root e → Eff (e :& root) a
+runAction action handle = runDslBuilderEffMappedArgs handle action
 
 data SpiderData t (es ∷ Effects) where
   MkSpiderData

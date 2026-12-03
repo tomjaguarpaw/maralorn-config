@@ -5,7 +5,7 @@ module Bluefin.Reflex
   , MonadReflex
   , MonadReflexIO
   , performEffEvent
-  , BuildAction (..)
+  , BuildAction
   , buildAction
   , runWithReplaceEff
   , dynEffEv
@@ -16,6 +16,7 @@ module Bluefin.Reflex
 where
 
 import Bluefin.Compound
+import Bluefin.DslBuilderEff (dslBuilderEff)
 import Bluefin.Eff
 import Bluefin.IO
 import Bluefin.Reflex.Internal
@@ -24,20 +25,20 @@ import Reflex
 import Relude hiding (Handle, State)
 
 liftEff ∷ Eff e a → BuildAction h t e a
-liftEff = \act → MkBuildAction \_ → useImpl act
+liftEff = \act → dslBuilderEff \_ → useImpl act
 
 buildAction ∷ (∀ ei. Reflex t ⇒ Build h t root ei → Eff (ei :& root) a) → BuildAction h t root a
-buildAction = \f → MkBuildAction \r@MkBuild{spiderData = MkSpiderData{}} → f r
+buildAction = \f → dslBuilderEff \r@MkBuild{spiderData = MkSpiderData{}} → f r
 
 runWithReplaceEff
-  ∷ e :> es
+  ∷ (e :> es, Handle (h t))
   ⇒ Build h t root e
   → BuildAction h t root r
   → Event t (BuildAction h t root b)
   → Eff es (r, Event t b)
 runWithReplaceEff = \MkBuild{runWithReplaceImpl} initial ev → useImpl (runWithReplaceImpl initial ev)
 
-dynEff ∷ e :> es ⇒ Build h t root e → Dynamic t (BuildAction h t root a) → Eff es (Event t a)
+dynEff ∷ (e :> es, Handle (h t)) ⇒ Build h t root e → Dynamic t (BuildAction h t root a) → Eff es (Event t a)
 dynEff = \r dyn' → do
   in_ev ← dynToEv r dyn'
   snd <$> runWithReplaceEff r pass in_ev
@@ -47,7 +48,8 @@ dynToEv = \r dyn' → build r $ do
   pb ← getPostBuild
   pure $ leftmost [updated dyn', current dyn' <@ pb]
 
-dynEffEv ∷ e :> es ⇒ Build h t root e → Dynamic t (BuildAction h t root (Event t b)) → Eff es (Event t b)
+dynEffEv
+  ∷ (e :> es, Handle (h t)) ⇒ Build h t root e → Dynamic t (BuildAction h t root (Event t b)) → Eff es (Event t b)
 dynEffEv = \r dyn' → do
   ev ← dynEff r dyn'
   build r $ switchHold never ev

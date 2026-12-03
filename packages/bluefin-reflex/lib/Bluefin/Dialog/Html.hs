@@ -7,8 +7,9 @@ import Bluefin.Dialog.Keys (assignKeys)
 import Bluefin.Dialog.ReflexDom.TH (createCss)
 import Bluefin.Eff
 import Bluefin.IO
-import Bluefin.Reflex (BuildAction (MkBuildAction), build, buildAction, performEffEvent)
+import Bluefin.Reflex (build, buildAction, performEffEvent)
 import Bluefin.Reflex.Headless (runReflexHeadless)
+import Bluefin.Reflex.Internal (BuildAction, runAction)
 import Bluefin.Reflex.Widget (Widget (..), hideOnFire, runWidget')
 import Control.Arrow.Operational (runKleisliProgram)
 import Control.Concurrent.Async (concurrently, race_)
@@ -136,8 +137,7 @@ serveDialog io = \host app → withEffToIO_ io \runInIO → do
   host (application boot screen opened) $
     race_ (renderLoop screen pending) $
       runInIO $ runReflexHeadless io \r →
-        let MkBuildAction act = pagesShown io opened >>= runWidget' . runApp io screen pending . app
-         in act r
+        runAction (pagesShown io opened >>= runWidget' . runApp io screen pending . app) r
 
 -- | Whether a page shows the dialog; puts the trigger counting open pages into the 'TMVar'.
 pagesShown ∷ Handle (h t) ⇒ IOE e → TMVar (Int → IO ()) → BuildAction h t e (Dynamic t Visible)
