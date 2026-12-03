@@ -36,7 +36,7 @@ runWithReplaceEff
   → BuildAction h t root r
   → Event t (BuildAction h t root b)
   → Eff es (r, Event t b)
-runWithReplaceEff = \MkBuild{runWithReplaceImpl} initial ev → useImpl (runWithReplaceImpl initial ev)
+runWithReplaceEff = \MkBuild{runWithReplaceImpl} initial ev → useImpl $ runWithReplaceImpl initial ev
 
 dynEff ∷ (e :> es, Handle (h t)) ⇒ Build h t root e → Dynamic t (BuildAction h t root a) → Eff es (Event t a)
 dynEff = \r dyn' → do
