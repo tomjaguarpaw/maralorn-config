@@ -30,7 +30,8 @@ data Build a t (root ∷ Effects) (es ∷ Effects) where
   MkBuild
     ∷ { spiderData ∷ SpiderData t es
       , payload ∷ a t es
-      , runInRoot ∷ ∀ r. (IOE root → Eff root r) → IO r
+      , ioRoot ∷ IOE root
+      , runInRoot ∷ ∀ r. Eff root r → IO r
       , runWithReplaceImpl
           ∷ ∀ r b
            . BuildAction a t root r
@@ -41,10 +42,11 @@ data Build a t (root ∷ Effects) (es ∷ Effects) where
   deriving Handle via OneWayCoercibleHandle (Build a t root)
 
 instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Build a t root e) (Build a t root es) where
-  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkBuild{spiderData, payload, runInRoot, runWithReplaceImpl} →
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkBuild{spiderData, payload, ioRoot, runInRoot, runWithReplaceImpl} →
     MkBuild
       { spiderData = mapHandle spiderData
       , payload = mapHandle payload
+      , ioRoot
       , runInRoot
       , runWithReplaceImpl = \initial ev → useImpl (runWithReplaceImpl initial ev)
       }
