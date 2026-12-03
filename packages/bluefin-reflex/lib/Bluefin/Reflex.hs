@@ -31,16 +31,19 @@ buildAction ∷ (∀ ei. Reflex t ⇒ Build h t root ei → Eff (ei :& root) a) 
 buildAction = \f → dslBuilderEff \r@MkBuild{spiderData = MkSpiderData{}} → f r
 
 runWithReplaceEff
-  ∷ (e :> es, Handle (h t))
+  ∷ (e :> es, root :> es, Handle (h t))
   ⇒ Build h t root e
   → BuildAction h t root r
   → Event t (BuildAction h t root b)
   → Eff es (r, Event t b)
-runWithReplaceEff = \MkBuild{runWithReplaceImpl} initial ev →
-  useImpl $
-    runWithReplaceImpl
-      initial
-      ev
+runWithReplaceEff = \MkBuild{ioRoot, runWithReplaceImpl} initial ev →
+  withEffToIO_ ioRoot \runInEs →
+    runInEs $
+      useImpl $
+        runWithReplaceImpl
+          (\act → runInEs $ useImpl $ act ioRoot)
+          initial
+          ev
 
 dynEff
   ∷ (e :> es, root :> es, Handle (h t)) ⇒ Build h t root e → Dynamic t (BuildAction h t root a) → Eff es (Event t a)
@@ -54,7 +57,7 @@ dynToEv = \r dyn' → build r $ do
   pure $ leftmost [updated dyn', current dyn' <@ pb]
 
 dynEffEv
-  ∷ (e :> es, Handle (h t))
+  ∷ (e :> es, root :> es, Handle (h t))
   ⇒ Build h t root e → Dynamic t (BuildAction h t root (Event t b)) → Eff es (Event t b)
 dynEffEv = \r dyn' → do
   ev ← dynEff r dyn'
@@ -97,9 +100,13 @@ type MonadReflex t m =
   , PostBuild t m
   )
 
-performEffEvent ∷ er :> es ⇒ Build s t root er → Event t (Eff root a) → Eff es (Event t a)
-performEffEvent = \MkBuild{runInRoot, spiderData} ev →
-  reflexRunSpiderData spiderData $ performEvent $ liftIO . runInRoot <$> ev
+performEffEvent ∷ (er :> es, root :> es) ⇒ Build s t root er → Event t (Eff root a) → Eff es (Event t a)
+performEffEvent = \MkBuild{ioRoot, spiderData} ev →
+  withEffToIO_ ioRoot \runInIO →
+    runInIO $
+      reflexRunSpiderData spiderData $
+        performEvent $
+          liftIO . runInIO . useImpl <$> ev
 
 build
   ∷ ∀ a t root e es r
