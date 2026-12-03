@@ -37,6 +37,7 @@ in
       # "mode=default" in the generated file and thus override its invisible=1
       "mode=default app-name=niri summary=\"Screenshot captured\"" = always-visible;
       "mode=default desktop-entry=org.freedesktop.network-manager-applet" = always-visible;
+      "mode=default app-name=Protokoll".invisible = 0;
       "mode=show".invisible = 0;
       # mako is urgency-blind by default. eww.scss's $alert marks critical popups. The critical
       # section only changes the border, so the frost plate and ink text keep their contrast.
