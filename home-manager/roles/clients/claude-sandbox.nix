@@ -714,6 +714,7 @@ in
     # collision in favour of the wrapper.
     (lib.hiPrio (sandboxWrapper "claude" coordinator))
     (sandboxWrapper "claude-simple" claudeCode)
+    (sandboxWrapper "claude-nocode" "${lib.getExe' pkgs.coreutils "env"} CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=0 ${coordinator}")
   ];
 
   # Socket activation is the point: the broker exists only for as long as one request takes,
