@@ -70,7 +70,13 @@ withDom = \r@MkBuild{payload = DomHandle{}, spiderData = MkSpiderData{io}, runIn
     runInIO $
       runWithDomData
         r
-        (runner (inWidget runInRoot (\act → runInIO $ act (mapHandle io)) inner))
+        ( runner
+            ( inWidget
+                runInRoot
+                (\act → runInIO $ act (mapHandle io))
+                inner
+            )
+        )
 
 elAttr ∷ e :> es ⇒ Build Dom t root e → Text → Map Text Text → BFPartWidget t root es a → Eff es a
 elAttr r t attr = withDom r (Dom.elAttr t attr)
