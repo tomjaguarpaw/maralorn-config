@@ -93,7 +93,7 @@ type MonadReflex t m =
 
 performEffEvent ∷ er :> es ⇒ Build s t root er → Event t (Eff root a) → Eff es (Event t a)
 performEffEvent = \MkBuild{runInRoot, spiderData} ev →
-  reflexRunSpiderData spiderData $ performEvent $ liftIO . runInRoot . const <$> ev
+  reflexRunSpiderData spiderData $ performEvent $ liftIO . runInRoot <$> ev
 
 build
   ∷ ∀ a t root e es r

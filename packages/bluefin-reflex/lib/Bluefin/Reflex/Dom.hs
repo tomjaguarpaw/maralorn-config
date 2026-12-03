@@ -54,9 +54,9 @@ runReflexDom
   → Eff es ()
 runReflexDom = \runner html_head body io → withEffToIO_ io \runInIO → do
   let io' = mapHandle io
-      runInRoot ∷ ∀ r. (IOE es → Eff es r) → IO r
-      runInRoot = \act → runInIO $ act io'
-      widget = inWidget runInRoot runInRoot
+      runInRoot ∷ ∀ r. Eff es r → IO r
+      runInRoot = runInIO
+      widget = inWidget io' runInRoot (\act → runInIO $ act io')
   runner $ mainWidgetWithHead (widget html_head) (widget body)
 
 withDom
@@ -65,15 +65,16 @@ withDom
   → (∀ m r. (DomBuilder t m, MonadReflex t m) ⇒ m r → m r)
   → BFPartWidget t root es a
   → Eff es a
-withDom = \r@MkBuild{payload = DomHandle{}, spiderData = MkSpiderData{io}, runInRoot} runner inner → do
-  withEffToIO_ io \runInIO →
-    runInIO $
+withDom = \r@MkBuild{payload = DomHandle{}, spiderData = MkSpiderData{io}, ioRoot, runInRoot} runner inner →
+  withEffToIO_ io \runInLocalContext →
+    runInLocalContext $
       runWithDomData
         r
         ( runner
             ( inWidget
+                ioRoot
                 runInRoot
-                (\act → runInIO $ act (mapHandle io))
+                (\act → runInLocalContext $ act (mapHandle io))
                 inner
             )
         )
@@ -92,11 +93,12 @@ el r t inner = elAttr r t mempty inner
 
 inWidget
   ∷ ∀ root es a
-   . (∀ r. (IOE root → Eff root r) → IO r)
+   . IOE root
+  → (∀ r. Eff root r → IO r)
   → (∀ r. (IOE es → Eff es r) → IO r)
   → BFWidgetIntern root es a
   → (∀ x. Widget x a)
-inWidget = \runInRoot runInLocalContext act → do
+inWidget = \ioRoot runInRoot runInLocalContext act → do
   env ← unsafeHydrationDomBuilderT ask
   jsmRequesterPre ← unsafeHydrationDomBuilderT . lift . RequesterT $ MTL.get
   jsContext ← unsafeHydrationDomBuilderT . lift . RequesterT . lift . lift . lift . lift . WithJSContextSingleton $ ask
@@ -139,12 +141,13 @@ inWidget = \runInRoot runInLocalContext act → do
                     , jsContext
                     , requesterSelector = domRequesterSelector
                     }
+            , ioRoot
             , runInRoot
             , runWithReplaceImpl = \initial ev →
                 runWithDomData r $
                   runWithReplace
-                    (actionInWidget runInRoot initial)
-                    (actionInWidget runInRoot <$> ev)
+                    (actionInWidget ioRoot runInRoot initial)
+                    (actionInWidget ioRoot runInRoot <$> ev)
             }
        in
         useImplIn act r
@@ -163,8 +166,8 @@ inWidget = \runInRoot runInLocalContext act → do
   pure a
 
 actionInWidget
-  ∷ (∀ r. (IOE root → Eff root r) → IO r) → BuildAction Dom (SpiderTimeline Global) root a → Widget x a
-actionInWidget = \runInRoot act → inWidget runInRoot runInRoot (runAction act)
+  ∷ IOE root → (∀ r. Eff root r → IO r) → BuildAction Dom (SpiderTimeline Global) root a → Widget x a
+actionInWidget = \ioRoot runInRoot act → inWidget ioRoot runInRoot (\action → runInRoot $ action ioRoot) (runAction act)
 
 -- runReflexDomGUI
 --   :: ei :> es
