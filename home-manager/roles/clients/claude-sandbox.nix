@@ -455,6 +455,7 @@ let
     "monatskonto"
     "nix-output-monitor"
     "nixpkgs"
+    "protokoll"
   ];
 
   # pid 2 of the hub (bwrap's init is pid 1): the hub, and everything in it, ends when this exits.
