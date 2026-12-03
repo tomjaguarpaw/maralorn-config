@@ -65,6 +65,25 @@ in
               data.name = "ourdefault";
             };
           }
+          {
+            alias = "Protokoll reminder";
+            trigger = {
+              platform = "time_pattern";
+              minutes = 0;
+            };
+            action = {
+              service = "notify.mobile_app_pegasus";
+              data = {
+                message = "Protokoll";
+                data = {
+                  tag = "protokoll";
+                  sticky = true;
+                  channel = "Protokoll";
+                  importance = "low";
+                };
+              };
+            };
+          }
         ];
         recorder = { };
         zha = {
