@@ -30,14 +30,12 @@ runReflexHeadless io network =
   withEffToIO_ io \runInIO →
     runHeadlessApp $
       inHeadlessApp
-        (mapHandle io)
-        runInIO
+        (\act → runInIO $ act (mapHandle io))
         (dslBuilderEff network)
 
 inHeadlessApp
   ∷ HasSpiderTimeline x
-  ⇒ IOE root
-  → (∀ r. Eff root r → IO r)
+  ⇒ (∀ r. (IOE root → Eff root r) → IO r)
   → BuildAction Headless (SpiderTimeline x) root b
   → TriggerEventT
       (SpiderTimeline x)
@@ -46,31 +44,30 @@ inHeadlessApp
           (PerformEventT (SpiderTimeline x) (SpiderHost x))
       )
       b
-inHeadlessApp ioRoot runInRoot network = do
+inHeadlessApp runInRoot network = do
   triggerChan ← TriggerEventT ask
   postBuild ← getPostBuild
   initialRequesterState ← lift . lift . PerformEventT . RequesterT $ MTL.get
   requesterSelector ← lift . lift . PerformEventT . RequesterT . lift $ ask
-  (ret, finalState) ← liftIO . runInRoot $ runModify initialRequesterState \requesterStateHandle → do
+  (ret, finalState) ← liftIO . runInRoot $ \io → runModify initialRequesterState \requesterStateHandle → do
     let spiderData =
           MkSpiderData
             { triggerChan
             , postBuild
             , requesterStateHandle = mapHandle requesterStateHandle
             , requesterSelector
-            , io = mapHandle ioRoot
+            , io = mapHandle io
             }
     let r =
           MkBuild
             { spiderData
             , payload = Headless
-            , ioRoot
-            , runInRoot
-            , runWithReplaceImpl = \initial ev →
+            , ioRoot = io
+            , runWithReplaceImpl = \runRootAction initial ev →
                 reflexRunSpiderData spiderData $
                   runWithReplace
-                    (inHeadlessApp ioRoot runInRoot initial)
-                    (inHeadlessApp ioRoot runInRoot <$> ev)
+                    (inHeadlessApp runRootAction initial)
+                    (inHeadlessApp runRootAction <$> ev)
             }
     useImplIn (runAction network) r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState
