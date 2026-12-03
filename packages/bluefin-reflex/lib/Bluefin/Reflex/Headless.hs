@@ -26,7 +26,7 @@ runReflexHeadless
   ∷ ∀ eio root a
    . eio :> root
   ⇒ IOE eio
-  → (∀ t er. Reflex t ⇒ Build Headless t er → Eff (er :& root) (Event t a))
+  → (∀ t er. Reflex t ⇒ RunWithReplaceImpl Headless t → Build Headless t er → Eff (er :& root) (Event t a))
   → Eff root a
 runReflexHeadless io network =
   withEffToIO_ io \runInIO →
@@ -34,7 +34,7 @@ runReflexHeadless io network =
       inHeadlessApp
         (mapHandle io ∷ IOE root)
         (\action → runInIO $ useImpl action)
-        (dslBuilderEff network)
+        (dslBuilderEff (network runWithReplaceHeadless))
 
 inHeadlessApp
   ∷ ∀ x root es b
@@ -68,7 +68,6 @@ inHeadlessApp ioRoot runInRoot network = do
           MkBuild
             { spiderData
             , payload = Headless
-            , runWithReplaceImpl = runWithReplaceHeadless
             }
     makeOp $ useImplUnder @root @(e :& es) @(e :& es) $ runAction network r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState
@@ -97,12 +96,7 @@ reflexRunSpiderDataInBuildRow
 reflexRunSpiderDataInBuildRow = reflexRunSpiderData
 
 runWithReplaceHeadless
-  ∷ ∀ x root es' r b
-   . (HasSpiderTimeline x, root :> es')
-  ⇒ Build Headless (SpiderTimeline x) es'
-  → BuildAction Headless (SpiderTimeline x) root r
-  → Event (SpiderTimeline x) (BuildAction Headless (SpiderTimeline x) root b)
-  → Eff es' (r, Event (SpiderTimeline x) b)
+  ∷ ∀ x. HasSpiderTimeline x ⇒ RunWithReplaceImpl Headless (SpiderTimeline x)
 runWithReplaceHeadless r' initial ev =
   withEffToIO_ r'.spiderData.io \runInEs →
     runInEs $

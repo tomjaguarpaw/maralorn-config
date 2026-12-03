@@ -6,6 +6,7 @@ module Bluefin.Reflex
   , MonadReflexIO
   , performEffEvent
   , BuildAction
+  , RunWithReplaceImpl
   , buildAction
   , runWithReplaceEff
   , dynEffEv
@@ -33,20 +34,22 @@ buildAction = \f → dslBuilderEff \r@MkBuild{spiderData = MkSpiderData{}} → f
 runWithReplaceEff
   ∷ ∀ h t root e es r b
    . (e :> es, root :> es, Handle (h t))
-  ⇒ Build h t e
+  ⇒ RunWithReplaceImpl h t
+  → Build h t e
   → BuildAction h t root r
   → Event t (BuildAction h t root b)
   → Eff es (r, Event t b)
-runWithReplaceEff = \r initial ev →
+runWithReplaceEff = \runWithReplaceImpl r initial ev →
   let r' ∷ Build h t es
       r' = mapHandle r
-   in case r' of
-        MkBuild{runWithReplaceImpl} → runWithReplaceImpl r' initial ev
+   in runWithReplaceImpl r' initial ev
 
-dynEff ∷ (e :> es, root :> es, Handle (h t)) ⇒ Build h t e → Dynamic t (BuildAction h t root a) → Eff es (Event t a)
-dynEff = \r dyn' → do
+dynEff
+  ∷ (e :> es, root :> es, Handle (h t))
+  ⇒ RunWithReplaceImpl h t → Build h t e → Dynamic t (BuildAction h t root a) → Eff es (Event t a)
+dynEff = \runWithReplaceImpl r dyn' → do
   in_ev ← dynToEv r dyn'
-  snd <$> runWithReplaceEff r pass in_ev
+  snd <$> runWithReplaceEff runWithReplaceImpl r pass in_ev
 
 dynToEv ∷ e :> es ⇒ Build h t e → Dynamic t a → Eff es (Event t a)
 dynToEv = \r dyn' → build r $ do
@@ -55,9 +58,10 @@ dynToEv = \r dyn' → build r $ do
 
 dynEffEv
   ∷ ∀ h t root e es b
-   . (e :> es, root :> es, Handle (h t)) ⇒ Build h t e → Dynamic t (BuildAction h t root (Event t b)) → Eff es (Event t b)
-dynEffEv = \r dyn' → do
-  ev ← dynEff r dyn'
+   . (e :> es, root :> es, Handle (h t))
+  ⇒ RunWithReplaceImpl h t → Build h t e → Dynamic t (BuildAction h t root (Event t b)) → Eff es (Event t b)
+dynEffEv = \runWithReplaceImpl r dyn' → do
+  ev ← dynEff runWithReplaceImpl r dyn'
   build r $ switchHold never ev
 
 -- Uncommented: Other available type classes which I don’t want to expose.

@@ -1,4 +1,4 @@
-module Bluefin.Reflex.Dom (Dom, runReflexDomServer, dom, BFWidget, withDom, elAttr, elClass, el, elClss) where
+module Bluefin.Reflex.Dom (Dom, runReflexDomServer, dom, BFWidget, withDom, elAttr, elClass, el, elClss, runWithReplaceDom) where
 
 import Bluefin.Capability.Modify (Modify, get, put, runModify)
 import Bluefin.Compound
@@ -38,11 +38,12 @@ instance e <: es ⇒ OneWayCoercible (Dom t e) (Dom t es) where
   oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \DomHandle{env, jsContext, jsmRequesterState, requesterSelector} →
     DomHandle{env, jsContext, jsmRequesterState = mapHandle jsmRequesterState, requesterSelector}
 
-type BFWidget es a = ∀ t e. Reflex t ⇒ Build Dom t e → Eff (e :& es) a
+type BFWidget es a = ∀ t e. Reflex t ⇒ RunWithReplaceImpl Dom t → Build Dom t e → Eff (e :& es) a
 
-type BFPartWidget t es a = ∀ e. Reflex t ⇒ Build Dom t e → Eff (e :& es) a
+type BFPartWidget t es a = ∀ e. Reflex t ⇒ RunWithReplaceImpl Dom t → Build Dom t e → Eff (e :& es) a
 
-type BFWidgetIntern es a = ∀ e. Build Dom (SpiderTimeline Global) e → Eff (e :& es) a
+type BFWidgetIntern es a =
+  ∀ e. RunWithReplaceImpl Dom (SpiderTimeline Global) → Build Dom (SpiderTimeline Global) e → Eff (e :& es) a
 
 runReflexDom
   ∷ ∀ ei es
@@ -137,10 +138,9 @@ inWidget = \runInLocalContext act → do
                     , jsContext
                     , requesterSelector = domRequesterSelector
                     }
-            , runWithReplaceImpl = runWithReplaceDom
             }
        in
-        useImplIn act r
+        useImplIn (act runWithReplaceDom) r
   unsafeHydrationDomBuilderT . lift . RequesterT $ MTL.put jsmRequesterPost
   unsafeHydrationDomBuilderT
     . lift
@@ -160,15 +160,10 @@ actionInWidget
 actionInWidget = \io runInEs act →
   inWidget
     (\action → runInEs $ useImpl $ action io)
-    (\r → useImplUnder $ runAction act r)
+    (\_runWithReplaceImpl r → useImplUnder $ runAction act r)
 
 runWithReplaceDom
-  ∷ ∀ root es' r b
-   . root :> es'
-  ⇒ Build Dom (SpiderTimeline Global) es'
-  → BuildAction Dom (SpiderTimeline Global) root r
-  → Event (SpiderTimeline Global) (BuildAction Dom (SpiderTimeline Global) root b)
-  → Eff es' (r, Event (SpiderTimeline Global) b)
+  ∷ RunWithReplaceImpl Dom (SpiderTimeline Global)
 runWithReplaceDom r' initial ev =
   withEffToIO_ r'.spiderData.io \runInEs →
     runInEs $

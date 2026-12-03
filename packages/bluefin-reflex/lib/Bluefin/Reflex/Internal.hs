@@ -1,6 +1,7 @@
 module Bluefin.Reflex.Internal
   ( Build (..)
   , BuildAction
+  , RunWithReplaceImpl
   , runAction
   , SpiderData (..)
   , reflexRunSpiderData
@@ -23,33 +24,31 @@ import Reflex.Spider.Internal (HasSpiderTimeline, SpiderHostFrame, runSpiderHost
 import Relude hiding (Handle, State, get, put)
 
 -- | Handle for building into a Reflex network. The @es@ row indexes the stored spider data and
--- payload. 'BuildAction' carries its own @root@ row, which replacement implementations require to
--- be present in the caller's widened row.
+-- payload.
 data Build a t (es ∷ Effects) where
   MkBuild
     ∷ { spiderData ∷ SpiderData t es
       , payload ∷ a t es
-      , runWithReplaceImpl
-          ∷ ∀ root es' r b
-           . root :> es'
-          ⇒ Build a t es'
-          → BuildAction a t root r
-          → Event t (BuildAction a t root b)
-          → Eff es' (r, Event t b)
-      -- ^ Run against the caller's widened handle, whose row contains @root@.
       }
     → Build a t es
   deriving Handle via OneWayCoercibleHandle (Build a t)
 
 instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Build a t e) (Build a t es) where
-  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkBuild{spiderData, payload, runWithReplaceImpl = impl} →
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkBuild{spiderData, payload} →
     MkBuild
       { spiderData = mapHandle spiderData
       , payload = mapHandle payload
-      , runWithReplaceImpl = \widenedBuild initial ev → impl widenedBuild initial ev
       }
 
 type BuildAction h t root = DslBuilderEff (Build h t) root
+
+type RunWithReplaceImpl h t =
+  ∀ root es' r b
+   . root :> es'
+  ⇒ Build h t es'
+  → BuildAction h t root r
+  → Event t (BuildAction h t root b)
+  → Eff es' (r, Event t b)
 
 runAction ∷ Handle (h t) ⇒ BuildAction h t root a → Build h t e → Eff (e :& root) a
 runAction action handle = runDslBuilderEffMappedArgs handle action
