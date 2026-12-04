@@ -32,12 +32,7 @@ data Build a t (root ∷ Effects) (es ∷ Effects) where
       , payload ∷ a t es
       , ioRoot ∷ IOE root
       -- ^ Retained as a capability so operations can make a runner in a row containing @root@.
-      , runWithReplaceImpl
-          ∷ ∀ r b
-           . (∀ x. (IOE root → Eff root x) → IO x)
-          → BuildAction a t root r
-          → Event t (BuildAction a t root b)
-          → Eff es (r, Event t b)
+      , runWithReplaceImpl ∷ ∀ r b. RunWithReplaceImpl a t root es r b
       -- ^ Supplied by the caller, since this 'Build' can be widened to rows that omit @root@.
       }
     → Build a t root es
@@ -53,6 +48,12 @@ instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Build a t root e) (Build a
       }
 
 type BuildAction h t root = DslBuilderEff (Build h t root) root
+
+type RunWithReplaceImpl h t root es r b =
+  (∀ x. (IOE root → Eff root x) → IO x)
+  → BuildAction h t root r
+  → Event t (BuildAction h t root b)
+  → Eff es (r, Event t b)
 
 runAction ∷ Handle (h t) ⇒ BuildAction h t root a → Build h t root e → Eff (e :& root) a
 runAction action handle = runDslBuilderEffMappedArgs handle action
