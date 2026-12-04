@@ -32,15 +32,17 @@ runApp io = \app → runKleisliProgram interpret app ()
  where
   interpret ∷ Cmd e t i o → i → Widget Dom t e o
   interpret = \case
-    Run f → \i' → MkWidget $ Left <$> f i'
-    Query input → \prompt → MkWidget $ fmap Right $ hideOnFire $ renderQuery io input prompt
+    Run f → \i' → MkWidget $ \_ → Left <$> f i'
+    Query input → \prompt → MkWidget $ \runWithReplaceImpl → fmap Right $ hideOnFire runWithReplaceImpl $ renderQuery runWithReplaceImpl io input prompt
 
 -- | Render a question that tracks the prompt 'Dynamic': on every update the
 -- inner widget is torn down and rebuilt from the fresh 'Prompt' (via 'dynEffEv'),
 -- and the answer event follows the current build.
-renderQuery ∷ e :> es ⇒ IOE e → Input opts res → Dynamic t (Prompt opts) → BuildAction Dom t es (Event t res)
-renderQuery io = \input prompt → buildAction \r →
-  dynEffEv r $ ffor prompt (renderPrompt io input)
+renderQuery
+  ∷ e :> es
+  ⇒ RunWithReplaceImpl Dom t → IOE e → Input opts res → Dynamic t (Prompt opts) → BuildAction Dom t es (Event t res)
+renderQuery runWithReplaceImpl io = \input prompt → buildAction \r →
+  dynEffEv runWithReplaceImpl r $ ffor prompt (renderPrompt io input)
 
 -- | Render one snapshot of the prompt: the typst 'msg' as SVG above the input
 -- widget that collects the answer. The typst source is recompiled on every rebuild.
@@ -187,21 +189,22 @@ runDomDialog
   → Eff es ()
 runDomDialog = \io engine app →
   engine
-    (\r → runDomDialogHead r)
-    (\r → runDomDialogBody r io app)
+    (\runWithReplaceImpl r → runDomDialogHead runWithReplaceImpl r)
+    (\runWithReplaceImpl r → runDomDialogBody runWithReplaceImpl r io app)
     io
 
 runDomDialogHead
   ∷ ∀ root er es t
    . (Reflex t, er :> es)
-  ⇒ Build Dom t root er
+  ⇒ RunWithReplaceImpl Dom t
+  → Build Dom t root er
   → Eff es ()
-runDomDialogHead = \r → do
-  el r "style" $ \r' →
+runDomDialogHead = \_ r → do
+  el r "style" $ \_ r' →
     dom r' $ text [i|html, body { background: \#eff1f5; padding: 0; margin: 0; height: 100%; }\n#{css}|]
-  elAttr r "link" (fromList [("rel", "manifest"), ("href", "/app.webmanifest")]) $ const pass
-  elAttr r "base" (fromList [("target", "_blank")]) $ const pass
-  elAttr r "meta" (fromList [("name", "viewport"), ("content", "width=device-width, initial-scale=1")]) $ const pass
+  elAttr r "link" (fromList [("rel", "manifest"), ("href", "/app.webmanifest")]) $ \_ _ → pass
+  elAttr r "base" (fromList [("target", "_blank")]) $ \_ _ → pass
+  elAttr r "meta" (fromList [("name", "viewport"), ("content", "width=device-width, initial-scale=1")]) $ \_ _ → pass
 
 css ∷ Text
 css = $$(bindCode createCss liftTyped)
@@ -209,10 +212,11 @@ css = $$(bindCode createCss liftTyped)
 runDomDialogBody
   ∷ ∀ t e es er
    . (Reflex t, e <: es, er <: es)
-  ⇒ Build Dom t e er
+  ⇒ RunWithReplaceImpl Dom t
+  → Build Dom t e er
   → IOE e
   → App e t
   → Eff es ()
-runDomDialogBody = \r io app → do
+runDomDialogBody = \runWithReplaceImpl r io app → do
   let MkWidget action = runApp io app
-  makeOp $ useImplUnder $ void (runAction action (mapHandle r))
+  makeOp $ useImplUnder $ void (runAction (action runWithReplaceImpl) (mapHandle r))

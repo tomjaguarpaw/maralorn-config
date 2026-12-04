@@ -1,6 +1,7 @@
 module Bluefin.Reflex.Internal
   ( Build (..)
   , BuildAction
+  , RunWithReplaceImpl
   , runAction
   , SpiderData (..)
   , reflexRunSpiderData
@@ -32,25 +33,24 @@ data Build a t (root ∷ Effects) (es ∷ Effects) where
       , payload ∷ a t es
       , ioRoot ∷ IOE root
       -- ^ Retained as a capability so operations can make a runner in a row containing @root@.
-      , runWithReplaceImpl ∷ ∀ r b. RunWithReplaceImpl a t root es r b
-      -- ^ Supplied by the caller, since this 'Build' can be widened to rows that omit @root@.
       }
     → Build a t root es
   deriving Handle via OneWayCoercibleHandle (Build a t root)
 
 instance (Handle (a t), e <: es) ⇒ OneWayCoercible (Build a t root e) (Build a t root es) where
-  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkBuild{spiderData, payload, ioRoot, runWithReplaceImpl} →
+  oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \MkBuild{spiderData, payload, ioRoot} →
     MkBuild
       { spiderData = mapHandle spiderData
       , payload = mapHandle payload
       , ioRoot
-      , runWithReplaceImpl = \runInRoot initial ev → useImpl (runWithReplaceImpl runInRoot initial ev)
       }
 
 type BuildAction h t root = DslBuilderEff (Build h t root) root
 
-type RunWithReplaceImpl h t root es r b =
-  (∀ x. (IOE root → Eff root x) → IO x)
+type RunWithReplaceImpl h t =
+  ∀ root es r b
+   . Build h t root es
+  → (∀ x. (IOE root → Eff root x) → IO x)
   → BuildAction h t root r
   → Event t (BuildAction h t root b)
   → Eff es (r, Event t b)

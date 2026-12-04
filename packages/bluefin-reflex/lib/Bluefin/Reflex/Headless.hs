@@ -24,14 +24,14 @@ import Relude.Monad.Reexport qualified as MTL
 runReflexHeadless
   ∷ eio :> root
   ⇒ IOE eio
-  → (∀ t er. Reflex t ⇒ Build Headless t root er → Eff (er :& root) (Event t a))
+  → (∀ t er. Reflex t ⇒ RunWithReplaceImpl Headless t → Build Headless t root er → Eff (er :& root) (Event t a))
   → Eff root a
 runReflexHeadless io network =
   withEffToIO_ io \runInIO →
     runHeadlessApp $
       inHeadlessApp
         (\act → runInIO $ act (mapHandle io))
-        (dslBuilderEff network)
+        (dslBuilderEff (network runWithReplaceHeadless))
 
 inHeadlessApp
   ∷ HasSpiderTimeline x
@@ -63,15 +63,18 @@ inHeadlessApp runInRoot network = do
             { spiderData
             , payload = Headless
             , ioRoot = io
-            , runWithReplaceImpl = \runRootAction initial ev →
-                reflexRunSpiderData spiderData $
-                  runWithReplace
-                    (inHeadlessApp runRootAction initial)
-                    (inHeadlessApp runRootAction <$> ev)
             }
     useImplIn (runAction network) r
   lift . lift . PerformEventT . RequesterT $ MTL.put finalState
   pure ret
+
+runWithReplaceHeadless
+  ∷ ∀ x. HasSpiderTimeline x ⇒ RunWithReplaceImpl Headless (SpiderTimeline x)
+runWithReplaceHeadless r runRootAction initial ev =
+  reflexRunSpiderData r.spiderData $
+    runWithReplace
+      (inHeadlessApp runRootAction initial)
+      (inHeadlessApp runRootAction <$> ev)
 
 data Headless t es = Headless
   deriving stock Generic

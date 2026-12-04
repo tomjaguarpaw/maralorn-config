@@ -1,4 +1,4 @@
-module Bluefin.Reflex.Dom (Dom, runReflexDomServer, dom, BFWidget, withDom, elAttr, elClass, el, elClss) where
+module Bluefin.Reflex.Dom (Dom, runReflexDomServer, dom, BFWidget, withDom, elAttr, elClass, el, elClss, runWithReplaceDom) where
 
 import Bluefin.Capability.Modify (Modify, get, put, runModify)
 import Bluefin.Compound
@@ -38,11 +38,12 @@ instance e <: es ⇒ OneWayCoercible (Dom t e) (Dom t es) where
   oneWayCoercibleImpl = oneWayCoercibleTrustMe $ \DomHandle{env, jsContext, jsmRequesterState, requesterSelector} →
     DomHandle{env, jsContext, jsmRequesterState = mapHandle jsmRequesterState, requesterSelector}
 
-type BFWidget root es a = ∀ t e. Reflex t ⇒ Build Dom t root e → Eff (e :& es) a
+type BFWidget root es a = ∀ t e. Reflex t ⇒ RunWithReplaceImpl Dom t → Build Dom t root e → Eff (e :& es) a
 
-type BFPartWidget t root es a = ∀ e. Reflex t ⇒ Build Dom t root e → Eff (e :& es) a
+type BFPartWidget t root es a = ∀ e. Reflex t ⇒ RunWithReplaceImpl Dom t → Build Dom t root e → Eff (e :& es) a
 
-type BFWidgetIntern root es a = ∀ e. Build Dom (SpiderTimeline Global) root e → Eff (e :& es) a
+type BFWidgetIntern root es a =
+  ∀ e. RunWithReplaceImpl Dom (SpiderTimeline Global) → Build Dom (SpiderTimeline Global) root e → Eff (e :& es) a
 
 runReflexDom
   ∷ ∀ ei es
@@ -140,14 +141,9 @@ inWidget = \ioRoot runInLocalContext act → do
                     , requesterSelector = domRequesterSelector
                     }
             , ioRoot
-            , runWithReplaceImpl = \runInRoot initial ev →
-                runWithDomData r $
-                  runWithReplace
-                    (actionInWidget ioRoot runInRoot initial)
-                    (actionInWidget ioRoot runInRoot <$> ev)
             }
        in
-        useImplIn act r
+        useImplIn (act runWithReplaceDom) r
   unsafeHydrationDomBuilderT . lift . RequesterT $ MTL.put jsmRequesterPost
   unsafeHydrationDomBuilderT
     . lift
@@ -164,7 +160,14 @@ inWidget = \ioRoot runInLocalContext act → do
 
 actionInWidget
   ∷ IOE root → (∀ r. (IOE root → Eff root r) → IO r) → BuildAction Dom (SpiderTimeline Global) root a → Widget x a
-actionInWidget = \ioRoot runInRoot act → inWidget ioRoot runInRoot (runAction act)
+actionInWidget = \ioRoot runInRoot act → inWidget ioRoot runInRoot (\_ → runAction act)
+
+runWithReplaceDom ∷ RunWithReplaceImpl Dom (SpiderTimeline Global)
+runWithReplaceDom r runInRoot initial ev =
+  runWithDomData r $
+    runWithReplace
+      (actionInWidget r.ioRoot runInRoot initial)
+      (actionInWidget r.ioRoot runInRoot <$> ev)
 
 -- runReflexDomGUI
 --   :: ei :> es
